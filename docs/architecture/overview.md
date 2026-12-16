@@ -1,5 +1,8 @@
 # Architecture overview
 
+> **Default:** direct access. The controller runs on the host against the real repositories
+> ([ADR 0015](../adr/0015-direct-access-by-default.md)). The sandbox described below is optional.
+
 Tesseract turns a Docker host into a development machine that you drive from a
 phone. The phone never runs builds and the host never runs development
 tooling. Everything happens in one sandbox container, and a single daemon in

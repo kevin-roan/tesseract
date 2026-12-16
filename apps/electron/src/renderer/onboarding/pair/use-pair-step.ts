@@ -5,7 +5,7 @@ import { ipc } from "../../lib/ipc";
 import { ONBOARDING_TOAST_SCOPE, useOnboardingAction, useOnboardingNavigation, useOnboardingStateQuery } from "../shell";
 import { REACHABILITY_FOCUS_SEARCH } from "./constants";
 import { PAIR_STEP_LABELS } from "./labels";
-import { pairView } from "./model";
+import { pairAudience, pairView } from "./model";
 
 export function usePairStep() {
   const state = useOnboardingStateQuery();
@@ -20,6 +20,11 @@ export function usePairStep() {
   }, [reload]);
 
   const pair = state.data?.pair ?? null;
+  const audience = pairAudience({
+    signedIn: state.data?.accountSignedIn ?? false,
+    mode: state.data?.choices.mode ?? null,
+    sandbox: state.data?.build.kind === "done",
+  });
   const view = useMemo(
     () => pairView(pair, load.error?.message ?? null, load.isPending),
     [pair, load.error, load.isPending],
@@ -33,6 +38,7 @@ export function usePairStep() {
 
   return {
     view,
+    description: PAIR_STEP_LABELS.description[audience],
     reload,
     copy,
     changeReachability: () => nav.goTo("sandbox", REACHABILITY_FOCUS_SEARCH),

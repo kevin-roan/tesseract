@@ -1,10 +1,9 @@
 import { SparkleIcon } from "phosphor-react-native";
 
-import { ListGroup, ListRow } from "@/components/list-group";
-import MotionItem from "@/components/motion-item";
-import Notice from "@/components/notice";
-import OptionSheet from "@/components/option-sheet";
-import Section from "@/components/section";
+import ListSection from "@/components/ui/list-section";
+import Notice from "@/components/ui/notice";
+import Row from "@/components/ui/row";
+import ChoiceSheet from "@/features/chat/components/choice-sheet";
 
 import type { ProjectClaudeAccountState } from "../../hooks/use-project-claude-account";
 import { CLAUDE_ACCOUNTS_COPY } from "../../utils/accounts";
@@ -16,24 +15,20 @@ export type ProjectClaudeAccountProps = {
 };
 
 const ProjectClaudeAccount = ({ state, title = CLAUDE_ACCOUNTS_COPY.projectSection, testID = "project-claude-account" }: ProjectClaudeAccountProps) => (
-  <Section title={title} testID={testID}>
-    {state.error ? (
-      <MotionItem>
-        <Notice tone="danger" message={state.error} />
-      </MotionItem>
-    ) : null}
-    <ListGroup>
-      <ListRow
+  <>
+    {state.error ? <Notice tone="danger" message={state.error} /> : null}
+    <ListSection title={title} testID={testID}>
+      <Row
         icon={SparkleIcon}
-        label={CLAUDE_ACCOUNTS_COPY.projectRow}
-        detail={state.summary}
+        title={CLAUDE_ACCOUNTS_COPY.projectRow}
+        subtitle={state.summary}
         value={state.saving ? CLAUDE_ACCOUNTS_COPY.saving : undefined}
         chevron={state.canChoose}
         onPress={state.canChoose ? state.open : undefined}
         testID={`${testID}-row`}
       />
-    </ListGroup>
-    <OptionSheet
+    </ListSection>
+    <ChoiceSheet
       visible={state.sheetOpen}
       title={CLAUDE_ACCOUNTS_COPY.projectRow}
       footnote={CLAUDE_ACCOUNTS_COPY.projectSheetFootnote}
@@ -42,7 +37,7 @@ const ProjectClaudeAccount = ({ state, title = CLAUDE_ACCOUNTS_COPY.projectSecti
       onSelect={state.select}
       onClose={state.close}
     />
-  </Section>
+  </>
 );
 
 export default ProjectClaudeAccount;

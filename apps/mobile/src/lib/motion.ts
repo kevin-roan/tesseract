@@ -1,16 +1,16 @@
 import { Easing, ReduceMotion, type WithTimingConfig } from "react-native-reanimated";
 
-import { Durations } from "@/theme";
+import { Durations, Easings } from "@/theme";
 
-/** The one curve every animation in the app moves on: straight, no spring, no overshoot. */
-export const MotionEasing = Easing.linear;
+const [x1, y1, x2, y2] = Easings.standard;
 
-/**
- * `withTiming` config on the shared linear curve.
- * The default is resolved in the body, not as a default parameter: the worklets plugin
- * does not capture identifiers used in default parameters, so `Durations` would be missing on the UI thread.
- */
-export function linearTiming(duration?: number): WithTimingConfig {
+/** The one curve every animation in the app moves on. */
+export const MotionEasing = Easing.bezier(x1, y1, x2, y2);
+
+/** The default is resolved in the body: the worklets plugin does not capture identifiers used in default parameters. */
+export function motionTiming(duration?: number): WithTimingConfig {
   "worklet";
   return { duration: duration ?? Durations.normal, easing: MotionEasing, reduceMotion: ReduceMotion.System };
 }
+
+export const linearTiming = motionTiming;

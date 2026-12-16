@@ -1,6 +1,7 @@
 package com.kevinroan.tesseract.tailnet
 
 import android.content.Context
+import android.net.Uri
 import expo.modules.kotlin.Promise
 import expo.modules.kotlin.exception.Exceptions
 import expo.modules.kotlin.modules.Module
@@ -8,6 +9,7 @@ import expo.modules.kotlin.modules.ModuleDefinition
 import expo.modules.kotlin.records.Field
 import expo.modules.kotlin.records.Record
 import java.io.File
+import java.util.UUID
 import java.util.concurrent.ExecutorService
 import java.util.concurrent.Executors
 import java.util.concurrent.ScheduledExecutorService
@@ -81,6 +83,16 @@ class TesseractTailnetModule : Module() {
       }
     }
 
+    AsyncFunction("login") { promise: Promise ->
+      run(promise) {
+        TailnetLibrary.login()
+        synchronized(lock) { started = true }
+        updatePolling()
+        emitStatus()
+        null
+      }
+    }
+
     AsyncFunction("logout") { promise: Promise ->
       run(promise) {
         stopPolling()
@@ -103,6 +115,58 @@ class TesseractTailnetModule : Module() {
         TailnetLibrary.closeForward(host, port.toLong())
         null
       }
+    }
+
+    AsyncFunction("claim") { host: String, port: Int, promise: Promise ->
+      run(promise) { TailnetLibrary.claim(host, port.toLong()) }
+    }
+
+    AsyncFunction("fileTargets") { promise: Promise ->
+      run(promise) { TailnetLibrary.fileTargets() }
+    }
+
+    AsyncFunction("sendFile") { peerId: String, uri: String, name: String, promise: Promise ->
+      run(promise) {
+        sendFile(peerId, uri, name)
+        null
+      }
+    }
+
+    AsyncFunction("waitingFiles") { promise: Promise ->
+      run(promise) { TailnetLibrary.waitingFiles() }
+    }
+
+    AsyncFunction("receiveFile") { name: String, promise: Promise ->
+      val destDir = receivedDirectory()
+      run(promise) { TailnetLibrary.receiveFile(name, destDir.absolutePath) }
+    }
+
+    AsyncFunction("deleteWaitingFile") { name: String, promise: Promise ->
+      run(promise) {
+        TailnetLibrary.deleteWaitingFile(name)
+        null
+      }
+    }
+  }
+
+  private fun receivedDirectory(): File = File(context.filesDir, RECEIVED_DIR).apply { mkdirs() }
+
+  /** Go needs a real path: `content://` URIs (document picker, share sheet) are copied to the cache first. */
+  private fun sendFile(peerId: String, uri: String, name: String) {
+    val parsed = Uri.parse(uri)
+    if (parsed.scheme != "content") {
+      val path = if (parsed.scheme == "file") parsed.path ?: uri else uri
+      TailnetLibrary.sendFile(peerId, name, path)
+      return
+    }
+    val folder = File(context.cacheDir, "$OUTBOX_DIR/${UUID.randomUUID()}").apply { mkdirs() }
+    val copy = File(folder, name.substringAfterLast('/').ifBlank { OUTBOX_FALLBACK_NAME })
+    try {
+      val input = context.contentResolver.openInputStream(parsed) ?: throw IllegalStateException("Could not read $uri")
+      input.use { source -> copy.outputStream().use { target -> source.copyTo(target) } }
+      TailnetLibrary.sendFile(peerId, name, copy.absolutePath)
+    } finally {
+      folder.deleteRecursively()
     }
   }
 
@@ -151,6 +215,9 @@ class TesseractTailnetModule : Module() {
   private companion object {
     const val STATUS_EVENT = "status"
     const val STATE_DIR = "tailnet"
+    const val RECEIVED_DIR = "Taildrop"
+    const val OUTBOX_DIR = "taildrop-outbox"
+    const val OUTBOX_FALLBACK_NAME = "file"
     const val ERROR_CODE = "ERR_TAILNET"
     const val POLL_MS = 1000L
   }

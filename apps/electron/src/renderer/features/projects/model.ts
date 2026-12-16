@@ -40,7 +40,7 @@ import {
   BUILD_TARGET_LABELS,
   CLAUDE_ACCOUNT_LABELS,
   CONFIDENTIAL_LABEL,
-  CREATE_LABELS,
+  CREATE_LABELS, CREATE_SOURCE_LABELS,
   FIX_LABELS,
   FRAMEWORK_FALLBACK,
   FRAMEWORK_LABELS,
@@ -103,6 +103,26 @@ export function validateProjectDraft(draft: ProjectDraft, existingIds: Iterable<
 export function locationHint(name: string, root = PROJECTS_ROOT): string {
   const id = projectIdFromName(name);
   return id ? CREATE_LABELS.location(root, id) : CREATE_LABELS.locationEmpty(root);
+}
+
+export function hostLocationHint(name: string): string {
+  const id = projectIdFromName(name);
+  return id ? CREATE_SOURCE_LABELS.location(id) : CREATE_SOURCE_LABELS.locationEmpty;
+}
+
+export function folderCrumbs(path: string, root: string): { id: string; label: string }[] {
+  const base = root.replace(/\/+$/, "");
+  const inside = path === base || path.startsWith(`${base}/`);
+  if (!inside) return [{ id: path, label: folderName(path) || path }];
+  const crumbs = [{ id: base, label: folderName(base) || "/" }];
+  for (const part of path.slice(base.length).split("/").filter(Boolean)) {
+    crumbs.push({ id: `${crumbs.at(-1)?.id}/${part}`, label: part });
+  }
+  return crumbs;
+}
+
+export function folderName(path: string): string {
+  return path.split("/").filter(Boolean).at(-1) ?? "";
 }
 
 export function createLabel(gitUrl: string): string {

@@ -9,8 +9,22 @@ version = '1.0.0'
 def tailnetAar = file('libs/tailnet.aar')
 def tailnetLinked = tailnetAar.exists()
 
+// The library is required in EAS builds other than development and in release tasks;
+// TESSERACT_TAILNET_OPTIONAL=1 opts out, TESSERACT_TAILNET_REQUIRED=1 opts in.
+def tailnetRequired = {
+  def env = System.getenv()
+  if (env['TESSERACT_TAILNET_OPTIONAL'] == '1') return false
+  if (env['TESSERACT_TAILNET_REQUIRED'] == '1') return true
+  def development = env['EAS_BUILD_PROFILE'] == 'development' || env['APP_VARIANT'] == 'development'
+  if (env['EAS_BUILD'] == 'true' && !development) return true
+  return gradle.startParameter.taskNames.any { it.toLowerCase().contains('release') } && !development
+}()
+
 if (!tailnetLinked) {
-  logger.warn('TesseractTailnet: android/libs/tailnet.aar is missing, so the Tesseract Network is disabled in this build. Run native/tailnet/scripts/build-android.sh, then rebuild.')
+  if (tailnetRequired) {
+    throw new GradleException('TesseractTailnet: android/libs/tailnet.aar is missing, and this build needs the Tesseract Network. Run apps/mobile/scripts/eas-build-tailnet.sh android (EAS runs it as eas-build-pre-install), or set TESSERACT_TAILNET_OPTIONAL=1 to build without it.')
+  }
+  logger.warn('TesseractTailnet: android/libs/tailnet.aar is missing, so the Tesseract Network is disabled in this build. Run apps/mobile/scripts/eas-build-tailnet.sh android, then rebuild.')
 }
 
 android {

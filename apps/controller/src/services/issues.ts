@@ -150,7 +150,7 @@ export class IssueService {
   dispatch(id: string, input: DispatchIssue = {}): Issue {
     const issue = this.require(id);
     if (isClosed(issue.status)) throw conflict(`Issue ${issueIdentifier(issue)} is ${issue.status}; reopen it first`);
-    if (isRunning(issue)) throw conflict(`Claude is already working on ${issueIdentifier(issue)} (${issue.agentRunId})`);
+    if (isRunning(issue)) throw conflict(`The agent is already working on ${issueIdentifier(issue)} (${issue.agentRunId})`);
     const next: Issue = { ...issue, assignee: "claude", ...(issue.status === "backlog" ? { status: "todo" as const } : {}) };
     const comments = this.repos.issueCommentList(id, LIMITS.maxIssueComments);
     return this.startRun(next, { prompt: issuePrompt(next, comments, input.note), mode: input.mode, model: input.model });
@@ -198,7 +198,7 @@ export class IssueService {
     }
     if (inProgress) next = this.moved(next, "todo");
     this.save(next);
-    const text = run.state === "cancelled" ? "Claude's run was cancelled" : `Claude's run failed: ${run.error ?? "unknown error"}`;
+    const text = run.state === "cancelled" ? "The run was cancelled" : `The run failed: ${run.error ?? "unknown error"}`;
     this.addComment(next, "system", text, run.id);
   }
 
@@ -215,7 +215,7 @@ export class IssueService {
       return this.startRun(issue, options);
     } catch (error) {
       this.logger.warn("could not start Claude on an issue", { issue: issue.id, error });
-      this.addComment(issue, "system", `Could not start Claude: ${errorMessage(error)}`);
+      this.addComment(issue, "system", `Could not start the agent: ${errorMessage(error)}`);
       return issue;
     }
   }
@@ -234,7 +234,7 @@ export class IssueService {
     const moved = issue.status === "in_progress" ? issue : this.moved(issue, "in_progress");
     const next: Issue = { ...moved, agentRunId: run.id, agentState: run.state, sessionId: run.sessionId ?? issue.sessionId, updatedAt: nowIso() };
     this.save(next);
-    this.addComment(next, "system", `Claude started working (${run.id})`, run.id);
+    this.addComment(next, "system", `The agent started working (${run.id})`, run.id);
     return next;
   }
 

@@ -1,9 +1,9 @@
 import { useMemo } from "react";
 import type { Appearance } from "../../../shared/runtime";
 import { ipc } from "../../lib/ipc";
-import { useConnectionActions } from "../connection";
+import { useConnectionActions, useHostRuntime } from "../connection";
 import { useNavigateTo, usePreferencesRoute } from "../navigation";
-import { PAGES } from "../registry/pages";
+import { pagesFor } from "../registry/pages";
 import { PREFERENCES_SECTIONS } from "../registry/preferences";
 import { useSettings, useUpdateSettings } from "../settings";
 import { primaryShortcut } from "../shortcuts/match";
@@ -18,6 +18,7 @@ export function useBuiltinCommands(): PaletteCommand[] {
   const navigateTo = useNavigateTo();
   const { openPreferences } = usePreferencesRoute();
   const connection = useConnectionActions();
+  const host = useHostRuntime();
   const settings = useSettings();
   const updateSettings = useUpdateSettings();
   const appearance = settings.appearance;
@@ -25,7 +26,7 @@ export function useBuiltinCommands(): PaletteCommand[] {
 
   return useMemo(() => {
     const G = L.groups;
-    const navigation: PaletteCommand[] = PAGES.map((page) => ({
+    const navigation: PaletteCommand[] = pagesFor(host).map((page) => ({
       id: `page:${page.id}`,
       title: L.goTo(page.title),
       group: G.navigation,
@@ -104,5 +105,5 @@ export function useBuiltinCommands(): PaletteCommand[] {
       { id: "window:quit", title: L.quit, group: G.window, icon: "logout", keywords: L.keywords.quit, shortcut: primaryShortcut("quit"), run: () => void ipc.app.quit().catch(ignore) },
     ];
     return [...navigation, ...actions, ...preferences, ...appearanceCommands, ...windowCommands];
-  }, [appearance, connection, mutate, navigateTo, openPreferences]);
+  }, [host, appearance, connection, mutate, navigateTo, openPreferences]);
 }

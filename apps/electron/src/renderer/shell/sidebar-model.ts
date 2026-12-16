@@ -1,7 +1,7 @@
 import type { AgentRun, Project } from "@tesseract/protocol";
 import { runTitle, runTone, workspaceState, type SidebarProjectItem, type SidebarProjectsState } from "../components/Sidebar";
 import { formatRelativeTime } from "../features/agents/format";
-import { projectBadge, projectBadges } from "../features/agents/tints";
+import { frameworkLogo } from "../features/agents/tints";
 import { SIDEBAR_MODEL } from "./constants";
 import { SHELL_LABELS } from "./labels";
 
@@ -22,7 +22,7 @@ function compareRuns(a: AgentRun, b: AgentRun): number {
 interface Bucket {
   id: string | null;
   name: string;
-  tint: number | null;
+  logo: string | null;
   confidential: boolean;
   runs: AgentRun[];
   activity: number;
@@ -34,13 +34,12 @@ export function sidebarProjectItems(
   nowSeconds: number,
   unassignedName: string = SHELL_LABELS.noProject,
 ): SidebarProjectItem[] {
-  const badges = projectBadges(projects);
   const buckets = new Map<string | null, Bucket>();
   for (const project of projects) {
     buckets.set(project.id, {
       id: project.id,
       name: project.name || project.id,
-      tint: projectBadge(project.id, badges).tint,
+      logo: frameworkLogo(project.framework),
       confidential: project.confidential,
       runs: [],
       activity: timestamp(project.git?.lastCommit?.date),
@@ -51,7 +50,7 @@ export function sidebarProjectItems(
     const key = run.projectId && buckets.has(run.projectId) ? run.projectId : null;
     let bucket = buckets.get(key);
     if (!bucket) {
-      bucket = { id: null, name: unassignedName, tint: null, confidential: false, runs: [], activity: 0 };
+      bucket = { id: null, name: unassignedName, logo: null, confidential: false, runs: [], activity: 0 };
       buckets.set(null, bucket);
     }
     bucket.runs.push(run);
@@ -69,7 +68,7 @@ export function sidebarProjectItems(
     .map(({ bucket, running }) => ({
       id: bucket.id,
       name: bucket.name,
-      tint: bucket.tint,
+      logo: bucket.logo,
       confidential: bucket.confidential,
       running,
       runs: [...bucket.runs]

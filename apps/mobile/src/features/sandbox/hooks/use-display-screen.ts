@@ -3,7 +3,7 @@ import type { LayoutChangeEvent } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import type { VncAction } from "@tesseract/protocol";
 
-import type { GlassToolbarAction } from "@/components/glass-toolbar";
+import type { HeaderAction } from "@/components/ui/header";
 import { useRotationToggle } from "@/hooks/use-orientation-lock";
 
 import { useDisplayStore } from "../store/display-store";
@@ -59,13 +59,13 @@ export function useDisplayScreen() {
   const closeWindows = useCallback(() => setWindowsOpen(false), []);
   const toggleInputMode = useCallback(() => setInputMode(nextInputMode(inputMode)), [inputMode, setInputMode]);
 
-  const barActions = useMemo<GlassToolbarAction[]>(
+  const barActions = useMemo<HeaderAction[]>(
     () => [
       { ...INPUT_MODE_ACTIONS[inputMode], onPress: toggleInputMode },
       { ...DISPLAY_ACTIONS.windows, onPress: openWindows },
       { ...DISPLAY_ACTIONS.browser, onPress: openBrowser },
       ...(rotation.supported
-        ? [{ ...DISPLAY_ACTIONS.rotate, onPress: rotation.toggle, selected: rotation.landscape }]
+        ? [{ ...DISPLAY_ACTIONS.rotate, onPress: rotation.toggle, active: rotation.landscape }]
         : []),
       { ...DISPLAY_ACTIONS.fullscreen, onPress: enterFullscreen },
       ...display.headerActions,

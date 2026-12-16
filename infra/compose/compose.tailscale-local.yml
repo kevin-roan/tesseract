@@ -1,0 +1,8 @@
+# Added by the desktop app (TESSERACT_TAILSCALE_PUBLISH=1) in the tailscale mode: publishes the
+# controller on 127.0.0.1 only, so the desktop app on this computer reaches the sandbox while
+# the sidecar still waits for its login and when this computer has no Tailscale of its own
+# (under Docker Desktop it cannot reach the container's IP). Phones use the tailnet.
+services:
+  tailscale:
+    ports:
+      - "127.0.0.1:${TESSERACT_CONTROLLER_HOST_PORT:-7700}:7700"

@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { ERROR_CODES, PROJECT_RUNTIMES, PROTOCOL_VERSION } from "../constants";
+import { CLAIM_SERVICES, ERROR_CODES, PROJECT_RUNTIMES, PROTOCOL_VERSION } from "../constants";
 import { ByteCountSchema, PortSchema, TimestampSchema } from "./primitives";
 
 export const ErrorCodeSchema = z.enum(ERROR_CODES);
@@ -22,8 +22,14 @@ export const HealthSchema = z.object({
   sandboxId: z.string(),
   /** Older controllers omit it. */
   runtime: ProjectRuntimeSchema.default("sandbox"),
+  /** Controller role (`sandbox` or `host-workspace`), so the phone can recognise Tesseract machines among tailnet peers. Older controllers omit it. */
+  service: z.enum(CLAIM_SERVICES).optional(),
+  /** Display name of the machine. Older controllers omit it. */
+  name: z.string().optional(),
+  /** `host` runtime: the `sandboxId` of the sandbox on the same computer, so clients show both as one machine. */
+  localSandbox: z.string().optional(),
 });
-export type Health = z.infer<typeof HealthSchema>;
+export type Health =z.infer<typeof HealthSchema>;
 
 export const TicketSchema = z.object({
   ticket: z.string().min(1),

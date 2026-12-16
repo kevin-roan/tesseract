@@ -21,12 +21,12 @@ describe("describeError", () => {
 
   it("names both protocol versions on a mismatch", () => {
     expect(describeError(versionMismatch)).toBe(
-      "The sandbox speaks protocol v2 and this app speaks v1. Update the app or the sandbox so they match.",
+      "The computer speaks protocol v2 and this app speaks v1. Update the app or Tesseract on the computer so they match.",
     );
   });
 
   it("explains offline, timeouts, format drift and server messages", () => {
-    expect(describeError(new NetworkError("fetch failed"))).toMatch(/Can't reach the sandbox/);
+    expect(describeError(new NetworkError("fetch failed"))).toMatch(/Can't reach the computer/);
     expect(describeError(new TimeoutError("/v1/status", 15_000))).toMatch(/too long/);
     expect(describeError(new ProtocolError("/v1/status", "bad"))).toMatch(/unexpected format/);
     expect(describeError(new ApiError(409, "conflict", "Port 3000 is in use"))).toBe("Port 3000 is in use");

@@ -17,12 +17,20 @@ export function isAuthorized(header: string | undefined | null, token: string): 
   return presented !== null && tokensEqual(presented, token);
 }
 
-/** Bearer auth for every /v1 route except GET /v1/health; artifact, build output and project file downloads and upload content also accept a one-time ticket. */
-export function requireAuth(token: string, tickets: TicketStore): MiddlewareHandler {
+/** Accepts a bearer token that is not the main token (a device token issued by a claim). */
+export type DeviceTokenCheck = (token: string) => boolean;
+
+/**
+ * Bearer auth (the main token or a device token) for every /v1 route except GET /v1/health and POST /v1/auth/claim;
+ * artifact, build output and project file downloads and upload content also accept a one-time ticket.
+ */
+export function requireAuth(token: string, tickets: TicketStore, isDeviceToken: DeviceTokenCheck = () => false): MiddlewareHandler {
   return async (c, next) => {
     const path = c.req.path;
     if (c.req.method === "GET" && path === routePatterns.rest.health) return next();
-    if (isAuthorized(c.req.header("authorization"), token)) return next();
+    if (c.req.method === "POST" && path === routePatterns.rest.authClaim) return next();
+    const presented = bearerToken(c.req.header("authorization"));
+    if (presented !== null && (tokensEqual(presented, token) || isDeviceToken(presented))) return next();
     if (c.req.method === "GET" && TICKET_DOWNLOADS.some((pattern) => pattern.test(path)) && tickets.consume(c.req.query(TICKET_PARAM))) return next();
     c.header("WWW-Authenticate", 'Bearer realm="tesseract"');
     return c.json(errorBody("unauthorized", "Missing or invalid credentials"), 401);

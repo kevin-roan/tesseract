@@ -69,7 +69,7 @@ export function ProcessesTab({ project, processes, host }: ProcessesTabProps) {
             label={L.scripts}
             items={project.scripts}
             getKey={(script) => script}
-            renderItem={(script) => <RecordRow {...scriptRow(script, pm, tab.isStarting(script), scriptHandlers)} />}
+            renderItem={(script) => <RecordRow {...scriptRow(script, pm, tab.isStarting(script), scriptHandlers, project.runtime !== "host")} />}
           />
         </ListGroup>
       ) : null}

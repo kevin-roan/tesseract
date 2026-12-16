@@ -132,7 +132,7 @@ export class InboxService {
     const text = kind === "completed" ? (run.result ?? "") : (run.error ?? "");
     this.add({
       kind,
-      title: kind === "completed" ? "Claude finished" : "Claude run failed",
+      title: kind === "completed" ? "Completed" : "Failed",
       body: snippet(text) || snippet(run.prompt),
       projectId: run.projectId,
       sessionId: run.sessionId,

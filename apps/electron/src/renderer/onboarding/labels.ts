@@ -17,6 +17,7 @@ export const ONBOARDING_LABELS = {
   },
   rail: {
     welcome: "Welcome",
+    account: "Sign in",
     docker: "Docker",
     claude: "Claude Code",
     sandbox: "Sandbox",
@@ -27,6 +28,7 @@ export const ONBOARDING_LABELS = {
   } satisfies Record<OnboardingStepId, string>,
   titles: {
     welcome: "Welcome to Tesseract",
+    account: "Sign in",
     docker: "Docker",
     claude: "Claude Code",
     sandbox: "Sandbox",

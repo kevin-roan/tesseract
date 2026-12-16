@@ -1,0 +1,11 @@
+# Installed by infra/headscale/deploy.
+[Unit]
+Description=Daily Tesseract Network backup
+
+[Timer]
+OnCalendar=daily
+RandomizedDelaySec=1h
+Persistent=true
+
+[Install]
+WantedBy=timers.target

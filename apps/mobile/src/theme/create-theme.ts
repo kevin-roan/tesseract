@@ -10,10 +10,9 @@ import {
 } from './colors';
 import { isTablet as isTabletSize, resolveBreakpoint, resolveDeviceClass } from './tokens/breakpoints';
 import { CompactHeight, GridColumns, MaxBubbleWidthRatio, MaxContentWidth, SidebarWidth } from './tokens/layout';
-import { createRadius, type CornerShape } from './tokens/radius';
+import { createRadius } from './tokens/radius';
 import { ScreenGutter, SectionGap, createSpacing } from './tokens/spacing';
-import type { Typeface } from './typography/fonts';
-import { LightHeadingWeights, createTextStyles, type VariantWeights } from './typography/scale';
+import { createTextStyles } from './typography/scale';
 
 export type ThemeInput = {
   scheme: ColorSchemeName;
@@ -21,52 +20,21 @@ export type ThemeInput = {
   height: number;
   /** Surface the theme is resolved inside; its ink overrides the scheme colors. */
   tone?: SurfaceTone;
+  /** False until the bundled faces are registered; text then draws in the system font. */
+  fonts?: boolean;
 };
 
 export type Theme = ReturnType<typeof buildTheme>;
 
-const ShapeFor: Record<ColorSchemeName, CornerShape> = {
-  light: 'soft',
-  dark: 'soft',
-  graphite: 'square',
-  graphiteLight: 'square',
-};
-
-const KeyboardAppearanceFor: Record<ColorSchemeName, 'default' | 'light' | 'dark'> = {
-  light: 'default',
-  dark: 'default',
+const KeyboardAppearanceFor: Record<ColorSchemeName, SystemScheme> = {
   graphite: 'dark',
   graphiteLight: 'light',
 };
 
 /** Whether a scheme is drawn light or dark; native chrome (status bar, keyboards, navigation) follows this. */
 const ModeFor: Record<ColorSchemeName, SystemScheme> = {
-  light: 'light',
-  dark: 'dark',
   graphite: 'dark',
   graphiteLight: 'light',
-};
-
-const TypefaceFor: Record<ColorSchemeName, Typeface> = {
-  light: 'classic',
-  dark: 'classic',
-  graphite: 'classic',
-  graphiteLight: 'classic',
-};
-
-/** Visual language a scheme is drawn in; components branch on this, never on the typeface. */
-export type Look = 'classic' | 'graphite';
-
-const LookFor: Record<ColorSchemeName, Look> = {
-  light: 'classic',
-  dark: 'classic',
-  graphite: 'graphite',
-  graphiteLight: 'graphite',
-};
-
-const WeightsFor: Record<Look, VariantWeights> = {
-  classic: {},
-  graphite: LightHeadingWeights,
 };
 
 /**
@@ -74,7 +42,7 @@ const WeightsFor: Record<Look, VariantWeights> = {
  * depends on the viewport is computed here once, so components read finished
  * numbers instead of calling scaling helpers inline.
  */
-function buildTheme({ scheme, width, height, tone }: ThemeInput) {
+function buildTheme({ scheme, width, height, tone, fonts = true }: ThemeInput) {
   const surfaces = surfacesFor(scheme);
   const breakpoint = resolveBreakpoint(width);
   const device = resolveDeviceClass(width, height);
@@ -92,10 +60,8 @@ function buildTheme({ scheme, width, height, tone }: ThemeInput) {
     chart: chartFor(scheme),
 
     spacing: createSpacing(width, height),
-    radius: createRadius(width, height, ShapeFor[scheme]),
-    text: createTextStyles(width, height, TypefaceFor[scheme], WeightsFor[LookFor[scheme]]),
-    typeface: TypefaceFor[scheme],
-    look: LookFor[scheme],
+    radius: createRadius(width, height),
+    text: createTextStyles(width, height, fonts),
     keyboardAppearance: KeyboardAppearanceFor[scheme],
 
     /** Viewport facts, for the occasional branch a token cannot express. */
@@ -128,7 +94,7 @@ const cache = new Map<string, Theme>();
  * stylesheets built from it valid).
  */
 export function createTheme(input: ThemeInput): Theme {
-  const key = `${input.scheme}:${Math.round(input.width)}:${Math.round(input.height)}:${input.tone ?? ''}`;
+  const key = `${input.scheme}:${Math.round(input.width)}:${Math.round(input.height)}:${input.tone ?? ''}:${input.fonts ?? true}`;
   const cached = cache.get(key);
   if (cached) return cached;
 

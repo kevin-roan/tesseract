@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useLocation } from "react-router";
 import { useAppCommands } from "../app/commands";
-import { ConnectionBanner, GlobalLayer, PageOutlet } from "../app/feedback";
+import { ConnectionBanner, DirectAccessNotice, GlobalLayer, PageOutlet } from "../app/feedback";
 import { ResizeHandle } from "../components/ResizeHandle";
 import { SplitView } from "../components/SplitView";
 import { ToastHost } from "../components/Toast";
@@ -52,6 +52,7 @@ export function Shell() {
           onShowSidebar={sidebarHidden ? visibility.show : undefined}
         />
         <ConnectionBanner />
+        <DirectAccessNotice />
         <div className={styles.page}>
           <PageOutlet />
         </div>

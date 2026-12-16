@@ -1,5 +1,5 @@
 export const ACCOUNT_LABELS = {
-  noServer: "Set the Tesseract account server URL first",
+  notConfigured: "This build of Tesseract has no account service configured. Set a custom server under Advanced.",
   badServer: (url: string) => `"${url}" is not an http(s) URL`,
   signedOut: "Sign in to your Tesseract account first",
   unreachable: (url: string, detail: string) => `Couldn't reach the account service at ${url}: ${detail}`,

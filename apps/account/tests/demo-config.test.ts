@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, test } from "bun:test";
+import { DEFAULT_ACCOUNT_URL } from "@tesseract/protocol";
 import { loadConfig } from "../src/config";
 import { seedDemoAccount } from "../src/demo";
 import { RateLimiter } from "../src/rate-limit";
@@ -24,6 +25,16 @@ describe("seedDemoAccount", () => {
     expect(row.provider).toBe("password");
     expect(await Bun.password.verify("review password 2", row.password_hash!)).toBe(true);
     expect(store.db.query("SELECT count(*) AS n FROM accounts").get()).toEqual({ n: 1 });
+    expect(row.is_demo).toBe(1);
+  });
+
+  test("flags an existing account with the demo email", async () => {
+    store = new Store(":memory:");
+    const row = store.createAccount({ email: "review@example.com", displayName: null, provider: "password", passwordHash: null, appleSub: null });
+    expect(row.is_demo).toBe(0);
+    expect(await seedDemoAccount(store, "review@example.com", "review password 1")).toBe("updated");
+    expect(store.accountById(row.id)?.is_demo).toBe(1);
+    expect(await seedDemoAccount(store, "review@example.com", "review password 1")).toBe("unchanged");
   });
 
   test("rejects a password shorter than the account minimum", async () => {
@@ -40,6 +51,28 @@ describe("loadConfig", () => {
     expect(config.headscaleUrl).toBe("http://headscale:8080");
     expect(config.appleAudiences).toEqual([]);
     expect(config.trustProxy).toBe(false);
+    expect(config.publicUrl).toBe(DEFAULT_ACCOUNT_URL);
+    expect(config.publicUrlIsDefault).toBe(true);
+    expect(config.signingKey).toBeNull();
+    expect(config.signingKeyPath).toEndWith("/data/signing-key.pem");
+    expect(config.accountLimit).toEqual({ max: 30, windowMs: 3_600_000 });
+  });
+
+  test("reads the signing key and public URL", () => {
+    const config = loadConfig({
+      ...required,
+      ACCOUNT_DATA_DIR: "/var/lib/account",
+      ACCOUNT_SIGNING_KEY: " pem ",
+      ACCOUNT_PUBLIC_URL: "https://account.example.com/",
+    });
+    expect(config).toMatchObject({
+      signingKey: "pem",
+      signingKeyPath: "/var/lib/account/signing-key.pem",
+      publicUrl: "https://account.example.com",
+      publicUrlIsDefault: false,
+    });
+    expect(() => loadConfig({ ...required, ACCOUNT_PUBLIC_URL: "not a url" })).toThrow("ACCOUNT_PUBLIC_URL");
+    expect(() => loadConfig({ ...required, ACCOUNT_PUBLIC_URL: "ftp://x.example" })).toThrow("ACCOUNT_PUBLIC_URL");
   });
 
   test("reads the environment", () => {

@@ -1,4 +1,5 @@
 import type { Server } from "bun";
+import { DeviceKeySchema, generateClaimSigningKey, type AccountDeviceKind, type ClaimSigningKey } from "@tesseract/protocol";
 import { createAppleVerifier } from "../src/apple";
 import { createApp } from "../src/app";
 import { APPLE_ISSUER, loadConfig, type Config } from "../src/config";
@@ -7,6 +8,7 @@ import { Store } from "../src/store";
 import { FakeHeadscale } from "./fake-headscale";
 
 export const APPLE_AUDIENCE = "dev.tesseract.app";
+export const PUBLIC_URL = "https://account.tesseract.test";
 
 /** A local RSA key pair served as a JWKS, signing tokens shaped like Apple identity tokens. */
 export class FakeApple {
@@ -67,8 +69,11 @@ export type Harness = {
   store: Store;
   headscale: FakeHeadscale;
   apple: FakeApple;
+  signingKey: ClaimSigningKey;
   call(method: string, path: string, options?: { body?: unknown; token?: string; ip?: string }): Promise<Response>;
   signUp(email?: string, password?: string): Promise<{ token: string; accountId: string }>;
+  /** Creates a device key for `kind` and joins it to the fake Headscale as a node. */
+  addNode(token: string, kind: AccountDeviceKind, hostname: string, givenName?: string): Promise<{ id: string; givenName: string }>;
   close(): Promise<void>;
 };
 
@@ -83,18 +88,22 @@ export async function createHarness(overrides: Partial<Config> = {}): Promise<Ha
       ACCOUNT_LOGIN_SERVER: "https://net.tesseract.test/",
       ACCOUNT_APPLE_AUDIENCES: `other.app, ${APPLE_AUDIENCE}`,
       ACCOUNT_TRUST_PROXY: "1",
+      ACCOUNT_PUBLIC_URL: `${PUBLIC_URL}/`,
     }),
     appleJwksUrl: apple.jwksUrl,
     signInLimit: { max: 1000, windowMs: 60_000 },
     signUpLimit: { max: 1000, windowMs: 60_000 },
+    accountLimit: { max: 1000, windowMs: 60_000 },
     ...overrides,
   };
   const store = new Store(":memory:");
+  const signingKey = await generateClaimSigningKey();
   const app = createApp({
     config,
     store,
     headscale: createHeadscaleClient(config.headscaleUrl, config.headscaleApiKey),
     apple: createAppleVerifier({ audiences: config.appleAudiences, jwksUrl: config.appleJwksUrl }),
+    signingKey,
     dummyPasswordHash: await Bun.password.hash("dummy-password", { algorithm: "argon2id" }),
   });
   let counter = 0;
@@ -113,6 +122,7 @@ export async function createHarness(overrides: Partial<Config> = {}): Promise<Ha
     store,
     headscale,
     apple,
+    signingKey,
     call,
     async signUp(email, password = "correct horse battery") {
       counter += 1;
@@ -120,6 +130,12 @@ export async function createHarness(overrides: Partial<Config> = {}): Promise<Ha
       if (response.status !== 201) throw new Error(`sign-up failed: ${response.status} ${await response.text()}`);
       const session = (await response.json()) as { token: string; account: { id: string } };
       return { token: session.token, accountId: session.account.id };
+    },
+    async addNode(token, kind, hostname, givenName) {
+      const response = await call("POST", "/v1/devices/keys", { token, body: { kind, hostname } });
+      if (response.status !== 201) throw new Error(`device key failed: ${response.status} ${await response.text()}`);
+      const key = DeviceKeySchema.parse(await response.json());
+      return headscale.register(key.authKey, hostname, true, givenName ?? hostname);
     },
     async close() {
       store.close();

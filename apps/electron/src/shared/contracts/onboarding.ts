@@ -47,6 +47,8 @@ export interface OnboardingState {
   android: AndroidPhase;
   androidSupport: AndroidHostSupport | null;
   pair: PairingInfo | null;
+  /** The sign-in step is done once this computer is signed in with Tailscale or to a Tesseract account (ADR 0017). */
+  accountSignedIn: boolean;
   log: Record<OnboardingLogKey, string[]>;
   completedAt: string | null;
 }
@@ -85,7 +87,7 @@ export type OnboardingContract = DefineContract<{
     androidUseExisting(sdkRoot: string, avd: string): OnboardingState;
     pairLoad(): OnboardingState;
     connectRemote(input: ConnectionInput): OnboardingState;
-    finish(sandboxAutostart: boolean): OnboardingState;
+    finish(sandboxAutostart: boolean | null): OnboardingState;
     openExternal(key: OnboardingUrlKey): void;
   };
   events: {

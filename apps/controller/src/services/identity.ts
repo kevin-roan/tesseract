@@ -49,6 +49,53 @@ export function unixSocketFetch(socket: string): TailscaleFetch {
     } as RequestInit);
 }
 
+/** Runs a CLI with argv, returning its exit status and stdout. */
+export type CliRunner = (argv: string[], signal: AbortSignal) => Promise<{ ok: boolean; stdout: string }>;
+
+/** `tailscale whois` takes a bare `ip[:port]` / `[ipv6]:port`; anything else (an option, say) is refused. */
+const WHOIS_ARG = /^[0-9a-f.:[\]]+$/i;
+/** How long the CLI may take (it starts a process and asks the Tailscale app): longer than a socket round trip. */
+export const TAILSCALE_CLI_TIMEOUT_MS = 5_000;
+
+const runCli: CliRunner = async (argv, signal) => {
+  try {
+    const proc = Bun.spawn(argv, { stdout: "pipe", stderr: "ignore", stdin: "ignore", signal });
+    const [stdout, code] = await Promise.all([new Response(proc.stdout).text(), proc.exited]);
+    return { ok: code === 0, stdout };
+  } catch {
+    return { ok: false, stdout: "" };
+  }
+};
+
+/**
+ * A `TailscaleFetch` answering the LocalAPI status and whois reads with the Tailscale CLI (`status --json`,
+ * `whois --json <addr>` print the same JSON), for the macOS app and Windows, whose LocalAPI has no unix socket.
+ */
+export function tailscaleCliFetch(bin: string, run: CliRunner = runCli): TailscaleFetch {
+  return async (path, signal) => {
+    const url = new URL(path, LOCALAPI_HOST);
+    let args: string[] | null = null;
+    if (url.pathname === "/localapi/v0/status") args = ["status", "--json"];
+    else if (url.pathname === "/localapi/v0/whois") {
+      const addr = url.searchParams.get("addr") ?? "";
+      if (WHOIS_ARG.test(addr)) args = ["whois", "--json", addr];
+    }
+    if (!args) return new Response("not supported by the tailscale CLI", { status: 404 });
+    const result = await run([bin, ...args], signal);
+    if (!result.ok) return new Response("tailscale CLI failed", { status: 502 });
+    try {
+      return Response.json(JSON.parse(result.stdout) as unknown);
+    } catch {
+      return new Response("tailscale CLI printed no JSON", { status: 502 });
+    }
+  };
+}
+
+/** The LocalAPI of a `TailnetClaimConfig`-like source: the system CLI when set, else the unix socket. */
+export function tailscaleFetchFor(source: { socket: string; cli: string | null }): TailscaleFetch {
+  return source.cli ? tailscaleCliFetch(source.cli) : unixSocketFetch(source.socket);
+}
+
 export function mapUserProfile(value: unknown): TailscaleUser | null {
   if (!isObject(value)) return null;
   const loginName = text(value.LoginName);
@@ -162,14 +209,15 @@ export class IdentityService {
     private readonly logger: Logger,
     options: IdentityOptions = {},
   ) {
-    this.fetcher = options.fetch ?? unixSocketFetch(config.tailscaleSocket);
-    this.timeoutMs = options.timeoutMs ?? DEFAULT_TIMEOUT_MS;
+    const cli = options.fetch ? null : config.tailnet.cli;
+    this.fetcher = options.fetch ?? tailscaleFetchFor({ socket: config.tailscaleSocket, cli });
+    this.timeoutMs = options.timeoutMs ?? (cli ? TAILSCALE_CLI_TIMEOUT_MS : DEFAULT_TIMEOUT_MS);
     this.statusTtlMs = options.statusTtlMs ?? DEFAULT_STATUS_TTL_MS;
   }
 
   async identity(request: IdentityRequest): Promise<Identity> {
-    // No serve on the Tesseract Network: a peer's request arrives from loopback too and could carry the headers.
-    const trustServe = this.config.netDomain === null && request.remote !== null && isLoopback(request.remote.address);
+    // No serve on the Tesseract Network or behind the embedded node's proxies: a peer's request arrives from loopback too and could carry the headers.
+    const trustServe = this.config.netDomain === null && this.config.tailnetWhoisSocket === null && request.remote !== null && isLoopback(request.remote.address);
     const serveViewer = trustServe ? this.serveViewer(request.headers) : null;
     const status = await this.localStatus();
     let viewer: TailscaleUser | null = null;

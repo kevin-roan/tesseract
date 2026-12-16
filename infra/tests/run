@@ -9,7 +9,7 @@ readonly SCRIPT_DIR REPO_ROOT
 readonly BATS_IMAGE=tesseract/infra-test:bats
 readonly SANDBOX_BATS_IMAGE=tesseract/infra-test:sandbox-bats
 readonly SANDBOX_IMAGE_CANDIDATES=(tesseract/sandbox:latest tesseract/sandbox:dev tesseract/sandbox:e2e)
-readonly SUITES=(sandbox lint compose rootfs-x11 rootfs-misc doctor entrypoint)
+readonly SUITES=(sandbox lint compose headscale rootfs-x11 rootfs-misc doctor entrypoint)
 readonly COVERAGE_DIR="${SCRIPT_DIR}/coverage"
 readonly COVERAGE_INCLUDE=/repo/infra/scripts,/repo/infra/docker/sandbox/rootfs
 
@@ -136,6 +136,30 @@ EOF
     || die "sandbox --mode local config with TESSERACT_HOST_ANDROID_SDK failed"
 }
 
+# Renders infra/headscale/compose.yml (profile tls) with a domain-only and an explicit env file.
+render_headscale() {
+  local rendered="${work}/compose" name
+  docker compose version > /dev/null 2>&1 || return 0
+  cat > "${work}/headscale-domain.env" << 'EOF'
+TESSERACT_DOMAIN=example.org
+ACME_EMAIL=ops@example.org
+ACCOUNT_SIGNING_KEY=test-signing-key
+EOF
+  cat > "${work}/headscale-explicit.env" << 'EOF'
+TESSERACT_LOGIN_SERVER=https://ctl.other.io
+ACCOUNT_PUBLIC_URL=https://id.other.io
+HEADSCALE_HOST=ctl.other.io
+ACCOUNT_HOST=id.other.io
+EOF
+  for name in headscale-domain headscale-explicit; do
+    env -i PATH="${PATH}" HOME="${HOME}" ${DOCKER_HOST:+DOCKER_HOST="${DOCKER_HOST}"} \
+      ${DOCKER_CONFIG:+DOCKER_CONFIG="${DOCKER_CONFIG}"} ${DOCKER_CONTEXT:+DOCKER_CONTEXT="${DOCKER_CONTEXT}"} \
+      docker compose -f "${REPO_ROOT}/infra/headscale/compose.yml" --env-file "${work}/${name}.env" --profile tls \
+      config --format json > "${rendered}/${name}.json" \
+      || die "headscale compose config (${name}) failed"
+  done
+}
+
 mounts() {
   printf '%s\n' \
     -v "${REPO_ROOT}/infra:/repo/infra:ro" \
@@ -219,6 +243,7 @@ run_sandbox_stage() {
 
 build_images
 render_compose
+render_headscale
 status=0
 run_unit_stage || status=$?
 if [[ -z "${quick}" ]]; then

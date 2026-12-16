@@ -1,4 +1,5 @@
 import { useCallback, useState } from "react";
+import { useHostRuntime } from "../../../app/connection";
 import { useConnectionSnapshot } from "../../../app/data";
 import { useHostClient } from "../../host-shell/hooks/use-host-access";
 import { canStart, canStop, deviceBadge, isLinkedTo, linkBadge, pickTarget, screenBadge, screenLive, screenOverlay } from "../model";
@@ -13,6 +14,7 @@ export function useDeviceView(kind: DeviceKind) {
   const target = pickTarget(snapshot, selected);
   const screen = useScreenSession(kind.screen, client, snapshot?.device ?? null, screenLive(snapshot));
 
+  const hostRuntime = useHostRuntime();
   const config = useConnectionSnapshot().data?.config ?? null;
   const sandbox: SandboxLink | null = config?.apiUrl && config.token ? { url: config.apiUrl, token: config.token } : null;
   const { link } = controls;
@@ -35,7 +37,7 @@ export function useDeviceView(kind: DeviceKind) {
     canStop: canStop(snapshot),
     start: startTarget,
     badge: deviceBadge(snapshot),
-    link: snapshot?.available && snapshot.link
+    link: !hostRuntime && snapshot?.available && snapshot.link
       ? { badge: linkBadge(snapshot.link, sandbox?.url ?? null), url: snapshot.link.sandboxUrl, error: snapshot.link.lastError, linked, run: linkToSandbox, hasSandbox: sandbox !== null }
       : null,
     screen,

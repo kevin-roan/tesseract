@@ -1,7 +1,12 @@
 # ADR 0014: Embedded tailnet and Tesseract accounts
 
-- **Status:** Accepted
+- **Status:** Accepted; superseded in part by [ADR 0016](0016-zero-setup-tesseract-network.md)
 - **Date:** 2026-11-08
+
+> **Superseded in part by [ADR 0016](0016-zero-setup-tesseract-network.md):** the account service URL now has a
+> built-in default (`DEFAULT_ACCOUNT_URL`), and phones pair with the account's machines through signed claim
+> assertions instead of a QR code. The account service gains `GET /v1/keys`, `POST /v1/devices/assertion` and
+> `POST /v1/me/password`.
 
 ## Context
 

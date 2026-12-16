@@ -1,6 +1,5 @@
 import { DEFAULT_ANDROID_STREAM, DEFAULT_IOS_STREAM, type AndroidDevice, type AndroidStreamSettings, type IosStreamSettings } from "@tesseract/protocol";
 
-import { stepValue } from "@/components/list-group";
 import { STREAM_HOST_EMULATOR, STREAM_VIEWER_SIZE } from "@/features/host-shell/utils/constants";
 import { STREAM_COPY } from "@/features/host-shell/utils/content";
 import {
@@ -77,9 +76,4 @@ describe("stream settings helpers", () => {
     expect(streamDeviceLabel([], null)).toBe(STREAM_COPY.deviceHost);
   });
 
-  it("steps a value within its range without float drift", () => {
-    expect(stepValue(0.1, 0.2, 0, 1)).toBe(0.3);
-    expect(stepValue(50, 0.5, 0.5, 50)).toBe(50);
-    expect(stepValue(1, -1, 1, 10)).toBe(1);
-  });
 });

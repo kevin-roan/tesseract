@@ -55,6 +55,12 @@ export default function createStyles(theme: Theme, large: boolean) {
       borderColor: theme.colors.border,
       backgroundColor: theme.colors.surfaceElevated,
     },
+    kind: {
+      width: ControlHeight.md,
+      height: ControlHeight.md,
+      alignItems: "center",
+      justifyContent: "center",
+    },
     failed: {
       borderWidth: BorderWidth.thin,
       borderColor: theme.colors.danger,

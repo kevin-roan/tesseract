@@ -29,6 +29,9 @@ export const SEALED_TOKEN_KEY = "tokenSealed";
 export const TOKEN_KEY = "token";
 export const MACHINES_KEY = "machines";
 export const LOCAL_MACHINE_KEY = "local";
+export const DIRECT_MACHINE_KEY = "direct";
+export const DIRECT_NOTICE_KEY = "directNotice";
+export const DIRECT_ADOPTED_KEY = "directAdopted";
 export const PAIRING_LINK_SCHEME = "tesseract://";
 
 export const MACHINE_STATUS = {

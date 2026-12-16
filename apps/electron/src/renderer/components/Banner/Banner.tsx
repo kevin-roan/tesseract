@@ -1,6 +1,7 @@
 import { AnimatePresence, motion } from "motion/react";
 import { cx } from "../../lib/cx";
 import type { Tone } from "../../theme/colors";
+import { IconButton } from "../IconButton";
 import { reveal } from "../../theme/motion";
 import styles from "./Banner.module.css";
 
@@ -9,11 +10,13 @@ export interface BannerProps {
   tone?: Tone;
   buttonLabel?: string | null;
   onButton?: () => void;
+  dismissLabel?: string;
+  onDismiss?: () => void;
   revealed?: boolean;
   className?: string;
 }
 
-export function Banner({ title, tone = "neutral", buttonLabel, onButton, revealed = true, className }: BannerProps) {
+export function Banner({ title, tone = "neutral", buttonLabel, onButton, dismissLabel, onDismiss, revealed = true, className }: BannerProps) {
   const role = tone === "danger" || tone === "warning" ? "alert" : "status";
   return (
     <AnimatePresence initial={false}>
@@ -27,6 +30,7 @@ export function Banner({ title, tone = "neutral", buttonLabel, onButton, reveale
                   {buttonLabel}
                 </button>
               ) : null}
+              {dismissLabel && onDismiss ? <IconButton icon="close" size={24} label={dismissLabel} onClick={onDismiss} /> : null}
             </div>
           </div>
         </motion.div>

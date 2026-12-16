@@ -89,6 +89,8 @@ Base font size: 13px. Tooltips 12px.
 
 ## 1. Overview page
 
+The Display section is hidden on a `host` runtime machine (ADR 0015).
+
 Page id `overview`, sidebar section "Sandbox", order 0, icon `house` (Lucide), header-bar title **"Overview"**. No header-bar buttons (the refresh button lives in the page body).
 
 ### 1.1 Data sources

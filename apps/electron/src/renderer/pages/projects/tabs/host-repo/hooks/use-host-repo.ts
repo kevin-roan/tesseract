@@ -67,6 +67,7 @@ export interface HostRepoMaster {
 }
 
 export interface HostChatHandle {
+  projectId: string;
   open: boolean;
   client: TesseractClient | null;
   close(): void;
@@ -79,6 +80,7 @@ export function useHostRepo({ projectId, projectName, report }: HostRepoOptions)
   const [unlockOpen, setUnlockOpen] = useState(false);
   const [message, setMessage] = useState("");
   const [chatClient, setChatClient] = useState<TesseractClient | null>(null);
+  const [chatProject, setChatProject] = useState(projectId);
   const [chatOpen, setChatOpen] = useState(false);
   const pending = useRef<HostTerminalKind | null>(null);
   const links = useQuery({ queryKey: HOST_LINKS_KEY, queryFn: () => ipc.syncback.links(), retry: false });
@@ -110,6 +112,7 @@ export function useHostRepo({ projectId, projectName, report }: HostRepoOptions)
     try {
       const target = await ipc.hostShell.openWorkspace(projectId);
       setChatClient(createApiClient({ apiUrl: target.apiUrl, token: target.token }));
+      setChatProject(target.projectId);
       setChatOpen(true);
     } catch (error) {
       say(L.claudeFailed(describeError(error)));
@@ -215,7 +218,7 @@ export function useHostRepo({ projectId, projectName, report }: HostRepoOptions)
   }, [machine, hostPath, busy, message]);
 
   const closeChat = useCallback(() => setChatOpen(false), []);
-  const chat = useMemo(() => ({ open: chatOpen, client: chatClient, close: closeChat }), [chatOpen, chatClient, closeChat]);
+  const chat = useMemo(() => ({ open: chatOpen, client: chatClient, projectId: chatProject, close: closeChat }), [chatOpen, chatClient, chatProject, closeChat]);
 
   const saveFolder = useCallback(
     async (path: string) => {

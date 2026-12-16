@@ -1,4 +1,4 @@
-import { lstatSync, mkdirSync, readdirSync, readFileSync, readlinkSync, realpathSync, renameSync, rmSync, statSync, symlinkSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, realpathSync, renameSync, rmSync, statSync, symlinkSync, writeFileSync } from "node:fs";
 import { homedir, hostname } from "node:os";
 import { basename, join, resolve } from "node:path";
 import { parseArgs } from "node:util";
@@ -8,32 +8,45 @@ import { resolveToken } from "../auth/token";
 import { CliError } from "../cli/local-api";
 import { ConfigError, ensureDirectories, loadConfig, localApiUrl, type Config } from "../config";
 import type { Env } from "../core/exec";
+import { acquireInstanceLock, instanceLockHeld, type InstanceLock } from "../core/instance-lock";
 import { isInside } from "../core/paths";
+import { entryKind, linkTarget, projectLinks, type ProjectLink } from "../core/project-links";
+import { forgetRemoved, wasRemoved } from "../core/removed-projects";
 import { startController } from "../server";
-import { HostConfigError, tailscaleIpv4, tailscaleServeUrl, validateBind, validatePort } from "./config";
+import { HostConfigError, hostToolPath, tailscaleIpv4, tailscaleServeUrl, validateBind, validatePort } from "./config";
 import type { HostCliIo } from "./cli";
 import { savedToolchainEnv } from "./toolchain";
 
+/** Exit code of `serve` when another one already serves this workspace. */
+export const ALREADY_RUNNING_EXIT = 3;
+
 export const HOST_WORKSPACE_USAGE = `  tesseract-controller host workspace serve [--bind <ipv4>] [--port <n>]
                                      run the host workspace controller (on the host, no sandbox) on the host's
-                                     Tailscale IPv4 (or loopback), port ${HOST_WORKSPACE_PORT}; its projects are links to host
-                                     repositories and Claude edits them in place (TESSERACT_HOST_WORKSPACE,
+                                     Tailscale IPv4 (loopback without Tailscale), port ${HOST_WORKSPACE_PORT}; its projects are links to host
+                                     repositories and Claude edits them in place; exits ${ALREADY_RUNNING_EXIT} when one is already running (TESSERACT_HOST_WORKSPACE,
                                      TESSERACT_HOST_WORKSPACE_BIND, TESSERACT_HOST_WORKSPACE_PORT, TESSERACT_HOST_WORKSPACE_PUBLIC_URL)
-  tesseract-controller host workspace add [<path>] [--name <name> | --id <id>] [--json]
+  tesseract-controller host workspace add [<path>] [--name <name> | --id <id> [--restore]] [--json]
                                      link a host repository (default: the current directory) into the host workspace;
-                                     --id links it as exactly <id>, replacing a link with that id (the desktop app links
-                                     each synced project's host copy under the sandbox project's id);
-                                     --json prints { id, path, created }
+                                     --id links it as <id>, or <id>-2, <id>-3, … when <id> links another existing folder
+                                     (the desktop app links each synced project's host copy under the sandbox project's
+                                     id); it skips a project the user removed unless --restore is given;
+                                     --json prints { id, path, created, skipped?: "removed" }
   tesseract-controller host workspace stop [--json]
                                      stop the running host workspace controller (pid file in its data dir);
                                      --json prints { stopped }
   tesseract-controller host workspace pair [--json]
                                      print the pairing link (tesseract://pair) of the host workspace controller;
-                                     --json prints { link, url, localUrl, name }`;
+                                     --json prints { link, url, localUrl, name, running: { bind, port, publicUrl } | null }`;
 
 /** Controller env that is only meant for the sandbox controller (or the CLI talking to it). */
 const SANDBOX_ONLY_ENV = ["TESSERACT_TOKEN", "TESSERACT_TOKEN_FILE", "TESSERACT_DATA_DIR", "TESSERACT_HOST", "TESSERACT_PORT", "TESSERACT_PUBLIC_URL"];
 const MAX_ID_SUFFIX = 99;
+const USER_BIN_DIRS = [".local/bin", ".bun/bin", ".claude/local"];
+const LOOPBACK = "127.0.0.1";
+const PS_BIN = "/bin/ps";
+const SERVE_COMMAND = /\bhost workspace serve\b/;
+const STOP_WAIT_MS = 15_000;
+const STOP_POLL_MS = 100;
 
 type Overrides = { bind?: string; port?: string };
 
@@ -48,7 +61,77 @@ function bindAddress(env: Env, requested: string | undefined, resolveBind: boole
     if (!requested.trim() || requested.trim() === "::") throw new HostConfigError("Refusing to listen on every interface; bind the host's Tailscale IPv4");
     return validateBind(requested);
   }
-  return resolveBind ? validateBind(tailscaleIpv4(env)) : "127.0.0.1";
+  if (!resolveBind) return LOOPBACK;
+  try {
+    return validateBind(tailscaleIpv4(env));
+  } catch (error) {
+    if (error instanceof HostConfigError) return LOOPBACK;
+    throw error;
+  }
+}
+
+const bindFile = (config: Config) => join(config.dataDir, "serve.bind");
+const pidFile = (config: Config) => join(config.dataDir, "serve.pid");
+const lockFile = (config: Config) => join(config.dataDir, "serve.lock");
+
+function readPid(config: Config): number | null {
+  try {
+    const pid = Number.parseInt(readFileSync(pidFile(config), "utf8").trim(), 10);
+    return Number.isInteger(pid) && pid > 1 ? pid : null;
+  } catch {
+    return null;
+  }
+}
+
+/** A `serve` from before the lock existed, recognised by its command line. */
+function isLegacyServe(pid: number): boolean {
+  try {
+    const result = Bun.spawnSync([PS_BIN, "-ww", "-o", "command=", "-p", String(pid)], { stdout: "pipe", stderr: "ignore" });
+    return result.success && SERVE_COMMAND.test(result.stdout.toString());
+  } catch {
+    return false;
+  }
+}
+
+/** Pid of the running `serve`. The pid file counts only while its writer holds the lock, so a reused pid is never trusted. */
+function runningPid(config: Config): number | null {
+  const pid = readPid(config);
+  if (pid === null) return null;
+  return (existsSync(lockFile(config)) && instanceLockHeld(lockFile(config))) || isLegacyServe(pid) ? pid : null;
+}
+
+export interface RunningWorkspace {
+  bind: string;
+  port: number;
+  publicUrl: string;
+}
+
+/** Where the running `serve` listens: Tailscale may have come up or gone since it resolved its bind. */
+function runningWorkspace(config: Config): RunningWorkspace | null {
+  if (runningPid(config) === null) return null;
+  try {
+    const saved = JSON.parse(readFileSync(bindFile(config), "utf8")) as Partial<RunningWorkspace>;
+    const bind = validateBind(String(saved.bind));
+    const port = validatePort(String(saved.port));
+    return { bind, port, publicUrl: typeof saved.publicUrl === "string" ? saved.publicUrl : `http://${bind}:${port}` };
+  } catch {
+    return null;
+  }
+}
+
+/** One `serve` per data dir. A `serve` that is shutting down (its pid file is gone) is waited for. */
+function lockWorkspace(config: Config): InstanceLock {
+  const deadline = Date.now() + STOP_WAIT_MS;
+  for (;;) {
+    const lock = acquireInstanceLock(lockFile(config));
+    const pid = readPid(config);
+    if (lock && (pid === null || !isLegacyServe(pid))) return lock;
+    lock?.release();
+    if (pid !== null || Date.now() >= deadline) {
+      throw new CliError(`The host workspace ${config.workspace} is already running${pid === null ? "" : ` (pid ${pid})`}; stop it with "host workspace stop"`, ALREADY_RUNNING_EXIT);
+    }
+    Bun.sleepSync(STOP_POLL_MS);
+  }
 }
 
 /** The controller config of the host workspace: `host` runtime, bound like the host shell daemon (Tailscale or loopback only). */
@@ -72,14 +155,6 @@ export function loadHostWorkspaceConfig(env: Env, overrides: Overrides = {}, res
   }
 }
 
-function linkTarget(path: string): string | null {
-  try {
-    return lstatSync(path).isSymbolicLink() ? realpathSync(resolve(path, "..", readlinkSync(path))) : null;
-  } catch {
-    return null;
-  }
-}
-
 function resolveRepository(config: Config, repo: string): string {
   let path: string;
   try {
@@ -92,70 +167,60 @@ function resolveRepository(config: Config, repo: string): string {
   return path;
 }
 
-/** Links `repo` as `<projectsDir>/<id>`; the same repository keeps its id, another one with the same name gets `-2`, `-3`, … */
-export function linkRepository(config: Config, repo: string, name?: string): { id: string; path: string; created: boolean } {
-  const path = resolveRepository(config, repo);
-  const base = projectIdFromName(name ?? basename(path));
-  if (!base) throw new CliError(`Cannot derive a project id from "${name ?? basename(path)}"; pass --name`, 2);
-  mkdirSync(config.projectsDir, { recursive: true });
+export interface LinkedRepository {
+  id: string;
+  path: string;
+  created: boolean;
+  /** Set when nothing was linked because the user removed this project. */
+  skipped?: "removed";
+}
+
+/** Links `path` under the first of `base`, `base-2`, … that links it already or is free. */
+function linkUnder(config: Config, path: string, base: string, reuse: (entry: string) => boolean): LinkedRepository {
   for (let attempt = 1; attempt <= MAX_ID_SUFFIX; attempt += 1) {
     const id = attempt === 1 ? base : `${base}-${attempt}`;
+    if (!isValidProjectId(id)) break;
     const entry = join(config.projectsDir, id);
-    const target = linkTarget(entry);
-    if (target === path) return { id, path, created: false };
-    try {
-      lstatSync(entry);
-      continue;
-    } catch {}
-    symlinkSync(path, entry, "dir");
+    if (linkTarget(entry) === path) return { id, path, created: false };
+    const kind = entryKind(entry);
+    if (kind === "missing") symlinkSync(path, entry, "dir");
+    else if (kind === "link" && reuse(entry)) {
+      const temp = `${entry}.${process.pid}.tmp`;
+      symlinkSync(path, temp, "dir");
+      renameSync(temp, entry);
+    } else continue;
     return { id, path, created: true };
   }
   throw new CliError(`Too many host projects named ${base}`, 2);
 }
 
-/** Links `repo` as exactly `<projectsDir>/<id>`, re-pointing an existing link; a real directory with that id is left alone. */
-export function linkRepositoryAs(config: Config, repo: string, id: string): { id: string; path: string; created: boolean } {
-  if (!isValidProjectId(id)) throw new CliError(`"${id}" is not a valid project id`, 2);
+/** Links `repo` as `<projectsDir>/<id>`; the same repository keeps its id, another one with the same name gets `-2`, `-3`, … */
+export function linkRepository(config: Config, repo: string, name?: string): LinkedRepository {
   const path = resolveRepository(config, repo);
+  const base = projectIdFromName(name ?? basename(path));
+  if (!base) throw new CliError(`Cannot derive a project id from "${name ?? basename(path)}"; pass --name`, 2);
   mkdirSync(config.projectsDir, { recursive: true });
-  const entry = join(config.projectsDir, id);
-  if (linkTarget(entry) === path) return { id, path, created: false };
-  const existing = entryKind(entry);
-  if (existing === "directory") throw new CliError(`${entry} is a directory, not a link to a host repository`, 2);
-  if (existing === "missing") {
-    symlinkSync(path, entry, "dir");
-  } else {
-    const temp = `${entry}.${process.pid}.tmp`;
-    symlinkSync(path, temp, "dir");
-    renameSync(temp, entry);
-  }
-  return { id, path, created: true };
+  const linked = linkUnder(config, path, base, () => false);
+  forgetRemoved(config.dataDir, linked);
+  return linked;
 }
 
-function entryKind(path: string): "missing" | "link" | "directory" {
-  try {
-    return lstatSync(path).isSymbolicLink() ? "link" : "directory";
-  } catch {
-    return "missing";
-  }
+/**
+ * Links `repo` as `<id>` for the desktop's sync. A link of that id is re-pointed only when its folder is gone; a live one
+ * keeps its folder and `repo` gets `-2`, `-3`, … Skips a project the user removed unless `restore`.
+ */
+export function linkRepositoryAs(config: Config, repo: string, id: string, restore = false): LinkedRepository {
+  if (!isValidProjectId(id)) throw new CliError(`"${id}" is not a valid project id`, 2);
+  const path = resolveRepository(config, repo);
+  if (!restore && wasRemoved(config.dataDir, { id, path })) return { id, path, created: false, skipped: "removed" };
+  mkdirSync(config.projectsDir, { recursive: true });
+  const linked = linkUnder(config, path, id, (entry) => linkTarget(entry) === null);
+  if (restore) forgetRemoved(config.dataDir, { id, path });
+  return linked;
 }
 
 /** The repositories linked into the host workspace, as `{ id, path }` (dangling links are skipped). */
-export function linkedRepositories(config: Config): { id: string; path: string }[] {
-  let names: string[];
-  try {
-    names = readdirSync(config.projectsDir);
-  } catch {
-    return [];
-  }
-  return names
-    .filter(isValidProjectId)
-    .flatMap((id) => {
-      const path = linkTarget(join(config.projectsDir, id));
-      return path ? [{ id, path }] : [];
-    })
-    .sort((a, b) => a.id.localeCompare(b.id));
-}
+export const linkedRepositories = (config: Config): ProjectLink[] => projectLinks(config.projectsDir);
 
 export interface WorkspacePairing {
   link: string;
@@ -163,11 +228,13 @@ export interface WorkspacePairing {
   localUrl: string;
   name: string;
   token: string;
+  running: RunningWorkspace | null;
 }
 
 /** Pairing details of the host workspace controller; `null` when it has no token yet and `create` is false. */
 export function workspacePairing(env: Env, create: boolean): WorkspacePairing | null {
-  const config = loadHostWorkspaceConfig(env, {}, !env.TESSERACT_HOST_WORKSPACE_BIND);
+  const running = runningWorkspace(loadHostWorkspaceConfig(env, {}, false));
+  const config = loadHostWorkspaceConfig(env, running ? { bind: running.bind, port: String(running.port) } : {});
   if (create) ensureDirectories(config);
   const resolved = resolveToken(config, { create });
   if (!resolved) {
@@ -176,7 +243,7 @@ export function workspacePairing(env: Env, create: boolean): WorkspacePairing | 
   }
   const url = env.TESSERACT_HOST_WORKSPACE_PUBLIC_URL ? config.publicUrl : (tailscaleServeUrl(config.host, config.port, env) ?? config.publicUrl);
   const name = `${config.sandboxId} (host)`;
-  return { link: buildPairingLink({ url, token: resolved.token, name }), url, localUrl: localApiUrl(config), name, token: resolved.token };
+  return { link: buildPairingLink({ url, token: resolved.token, name }), url, localUrl: localApiUrl(config), name, token: resolved.token, running };
 }
 
 /** `GET /v1/host/workspace` of the host shell daemon: how a PIN-unlocked device reaches the host workspace controller. */
@@ -187,20 +254,41 @@ export function hostWorkspaceAccess(env: Env): HostWorkspaceAccess | null {
   return { url: pairing.url, token: pairing.token, name: pairing.name, projects: linkedRepositories(config) };
 }
 
-const pidFile = (config: Config) => join(config.dataDir, "serve.pid");
+/** A service manager or the desktop app starts us with a short PATH: add where Claude Code and Homebrew install their commands. */
+function servePath(env: Env): string {
+  const home = env.HOME || homedir();
+  const parts = hostToolPath(env).split(":").filter(Boolean);
+  const extra = USER_BIN_DIRS.map((dir) => join(home, dir)).filter((dir) => !parts.includes(dir) && existsSync(dir));
+  return [...parts, ...extra].join(":");
+}
 
 function serve(args: string[], io: HostCliIo): null {
   const { values } = parseArgs({ args, options: { bind: { type: "string" }, port: { type: "string" } }, strict: true });
   const config = loadHostWorkspaceConfig(io.env, values);
   // Claude Code and its commands inherit this process's env: give them the SDK and JDK chosen for the host shell.
   Object.assign(process.env, savedToolchainEnv(io.env));
-  const controller = startController(config);
+  process.env.PATH = servePath(process.env);
+  if (config.host === LOOPBACK) io.output.err(`Listening on ${LOOPBACK} only: phones and other computers need Tailscale (or --bind <its IPv4>)`);
+  ensureDirectories(config);
+  const lock = lockWorkspace(config);
+  for (const file of [pidFile(config), bindFile(config)]) rmSync(file, { force: true });
+  let controller: ReturnType<typeof startController>;
+  try {
+    controller = startController(config);
+  } catch (error) {
+    lock.release();
+    throw error;
+  }
+  const running: RunningWorkspace = { bind: config.host, port: config.port, publicUrl: config.publicUrl };
+  writeFileSync(bindFile(config), JSON.stringify(running), { mode: 0o600 });
   writeFileSync(pidFile(config), `${process.pid}\n`, { mode: 0o600 });
-  const shutdown = () =>
+  const shutdown = () => {
+    if (readPid(config) === process.pid) rmSync(pidFile(config), { force: true });
     void controller.stop().finally(() => {
-      rmSync(pidFile(config), { force: true });
+      lock.release();
       process.exit(0);
     });
+  };
   process.once("SIGTERM", shutdown);
   process.once("SIGINT", shutdown);
   return null;
@@ -208,14 +296,9 @@ function serve(args: string[], io: HostCliIo): null {
 
 /** SIGTERMs the `serve` recorded in the pid file; `false` when none is running. */
 export function stopWorkspace(config: Config): boolean {
-  let pid: number;
-  try {
-    pid = Number.parseInt(readFileSync(pidFile(config), "utf8").trim(), 10);
-  } catch {
-    return false;
-  }
+  const pid = runningPid(config);
+  if (pid === null) return false;
   rmSync(pidFile(config), { force: true });
-  if (!Number.isInteger(pid) || pid <= 1) return false;
   try {
     process.kill(pid, "SIGTERM");
     return true;
@@ -234,7 +317,7 @@ function stop(args: string[], io: HostCliIo): number {
 function add(args: string[], io: HostCliIo): number {
   const { values, positionals } = parseArgs({
     args,
-    options: { name: { type: "string" }, id: { type: "string" }, json: { type: "boolean", default: false } },
+    options: { name: { type: "string" }, id: { type: "string" }, restore: { type: "boolean", default: false }, json: { type: "boolean", default: false } },
     allowPositionals: true,
     strict: true,
   });
@@ -243,8 +326,9 @@ function add(args: string[], io: HostCliIo): number {
   const config = loadHostWorkspaceConfig(io.env, {}, false);
   ensureDirectories(config);
   const repo = resolve(io.cwd ?? process.cwd(), positionals[0] ?? ".");
-  const linked = values.id !== undefined ? linkRepositoryAs(config, repo, values.id) : linkRepository(config, repo, values.name);
+  const linked = values.id !== undefined ? linkRepositoryAs(config, repo, values.id, values.restore) : linkRepository(config, repo, values.name);
   if (values.json) io.output.out(JSON.stringify(linked));
+  else if (linked.skipped) io.output.out(`Skipped ${linked.path}: you removed this project (--restore links it again)`);
   else io.output.out(`${linked.created ? "Linked" : "Already linked"} ${linked.path} as host project ${linked.id}`);
   return 0;
 }
@@ -253,9 +337,9 @@ function pair(args: string[], io: HostCliIo): number {
   const { values } = parseArgs({ args, options: { json: { type: "boolean", default: false } }, strict: true });
   const pairing = workspacePairing(io.env, true);
   if (!pairing) throw new CliError("Could not load or create the host workspace token");
-  const { link, url, localUrl, name } = pairing;
+  const { link, url, localUrl, name, running } = pairing;
   if (values.json) {
-    io.output.out(JSON.stringify({ link, url, localUrl, name }));
+    io.output.out(JSON.stringify({ link, url, localUrl, name, running }));
     return 0;
   }
   io.output.out(renderANSI(link, { ecc: "L", border: 2 }));

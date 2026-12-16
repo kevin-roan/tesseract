@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { parseArgs } from "./args.ts";
-import { builderArgs, DIST_VALUE_FLAGS, distPlan, missingCliMessage, requiredCliFiles, requiredTailnetFiles, tailnetGoTargets } from "./dist-plan.ts";
+import { builderArgs, buildEnv, DIST_VALUE_FLAGS, distPlan, missingCliMessage, requiredCliFiles, requiredTailnetFiles, tailnetGoTargets } from "./dist-plan.ts";
 
 function plan(argv: string[], env: Record<string, string | undefined> = {}, host: "linux" | "mac" | "win" = "linux", keychainIdentity = false) {
   return distPlan(parseArgs(argv, DIST_VALUE_FLAGS), env, host, keychainIdentity);
@@ -14,6 +14,7 @@ describe("distPlan", () => {
       publish: "never",
       updateUrl: null,
       channel: null,
+      accountUrl: null,
       build: true,
       cli: true,
       sandbox: true,
@@ -35,6 +36,16 @@ describe("distPlan", () => {
     const env = { TESSERACT_UPDATE_URL: "https://env.example/desktop", TESSERACT_UPDATE_CHANNEL: "beta" };
     expect(plan([], env)).toMatchObject({ updateUrl: "https://env.example/desktop", channel: "beta" });
     expect(plan(["--update-url", "https://flag.example/feed/"], env)).toMatchObject({ updateUrl: "https://flag.example/feed" });
+  });
+
+  it("reads the account URL from the flag before the environment and stamps it into the build env", () => {
+    const env = { TESSERACT_ACCOUNT_URL: "https://account.env.example/" };
+    expect(plan([], env).accountUrl).toBe("https://account.env.example");
+    const flagged = plan(["--account-url", "https://account.flag.example"], env);
+    expect(flagged.accountUrl).toBe("https://account.flag.example");
+    expect(buildEnv(flagged, { PATH: "/bin" })).toEqual({ PATH: "/bin", TESSERACT_ACCOUNT_URL: "https://account.flag.example" });
+    expect(buildEnv(plan([]), { TESSERACT_ACCOUNT_URL: "https://stale.example" }).TESSERACT_ACCOUNT_URL).toBe("");
+    expect(() => plan(["--account-url", "ftp://x"])).toThrow(/account URL must be http/);
   });
 
   it("rejects bad values", () => {

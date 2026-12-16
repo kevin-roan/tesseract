@@ -172,9 +172,9 @@ bottom-center of the content panel. Default timeout 3 s; failures 6 s.
 ### 3.1 Types (`apps/electron/src/shared/onboarding.ts`)
 
 ```ts
-type StepId = "welcome" | "docker" | "claude" | "sandbox" | "build" | "android" | "pair" | "finish";
+type StepId = "welcome" | "account" | "docker" | "claude" | "sandbox" | "build" | "android" | "pair" | "finish";
 type StepStatus = "pending" | "active" | "running" | "done" | "warning" | "skipped" | "error";
-const STEP_ORDER: StepId[] = ["welcome","docker","claude","sandbox","build","android","pair","finish"];
+const STEP_ORDER: StepId[] = ["welcome","account","docker","claude","sandbox","build","android","pair","finish"];
 const OPTIONAL_STEPS: StepId[] = ["android","pair"];
 
 type HostInfo = { platform: "linux"|"darwin"|"win32"; arch: "x64"|"arm64"; osVersion: string; distro?: { id: string; idLike: string[]; versionId: string };
@@ -237,7 +237,7 @@ type OnboardingState = {
 ### 3.2 Transitions
 
 ```
-welcome ──Continue──> docker
+welcome ──Continue──> account ──Continue / Skip──> docker (sandbox track) | claude
 docker:  idle ─auto─> checking ─┬─> ready ───────────────────────────────Continue──> claude
                                 ├─> blocked(missing CLI)  ─Install─> installing ─┬─> checking
                                 │                                               ├─> needs-relogin (Linux group) ─(app restart)─> checking
@@ -298,6 +298,16 @@ The banner `No sandbox is configured on this machine yet.` / **Set Up** *(GTK)* 
 
 ---
 
+## 3a. Direct access and the sandbox track (ADR 0015)
+
+Rail: Welcome, Account, Claude Code, Android emulator, Phone, Done. `docker` and `sandbox` (`SANDBOX_ONBOARDING_STEPS`) join it
+when the user picks **Add a sandbox › Set up** on Welcome (which chooses the sandbox track and opens Account), opens either step, or one of them is running, done, warning or
+failed (`useSandboxTrack`). Welcome shows, without the sandbox track, a warning notice "No isolation" and the optional
+"Add a sandbox" row instead of the requirements. Pair uses `connection` direct pairing unless the wizard built a sandbox,
+and on loopback points at the Tesseract account (or Tailscale). Done lists "This computer · Direct access, no isolation" instead of
+Docker and Sandbox, and hides the autostart switch (`finish(null)` leaves the setting). **Set up Tesseract…** in Settings
+opens Welcome; Settings › Sandbox opens the Docker and Sandbox steps.
+
 ## 4. Step: Welcome (`welcome`)
 
 - Rail label `Welcome`. Hero icon `sparkles`. Title `Welcome to Tesseract`. Description:
@@ -315,6 +325,36 @@ The banner `No sandbox is configured on this machine yet.` / **Set Up** *(GTK)* 
   - `Processor` — `{cpus} cores · {arch}`; Linux arm64 / Windows arm64 warning:
     `The Android emulator isn't available for this processor`.
 - Footer: primary `Get started`; start side flat `Connect to an existing Tesseract`. No Back.
+
+### 4.0 Step: Sign in (`account`, optional, ADR 0017)
+
+Both tracks, right after Welcome. Rail `Sign in` + `Optional`, hero icon `assignee`, title `Sign in`.
+
+Default (no account server configured, i.e. `AccountState.placeholder` and signed out; `accountConfigured()`):
+description `Sign in with Tailscale using Google, Apple, Microsoft or GitHub. Install Tesseract on your phone and sign in
+with the same account: it finds this computer and its sandbox by itself. No VPN app, no server address, no QR code.`
+
+- Group `Sign in with Tailscale` (description `You can skip this and pair your phone with a QR code instead.`, or the
+  last error) with a CheckRow `Tailscale` from `tailnet:state` (`tailscaleSignIn()`): `needs_login` → pending,
+  `Sign in with Google, Apple, Microsoft or GitHub on Tailscale's page` (`Your sign-in expired; sign in again` past
+  `keyExpiry`), primary action `Sign in with Tailscale`; after the click, until running, `Waiting for you to finish
+  signing in in the browser…`; `starting` → spinner `Connecting…`; `running` → ok `Signed in as {loginName}. This computer
+  is {hostname}.` with action `Sign out`; `off` → `Off for this computer` / `Tailscale is running on this computer, so
+  Tesseract uses it`, action `Sign in with Tailscale` (forces the node `on`); `missing` → warning; `error` → the error.
+  Then a row `On your phone` / `Open Tesseract and tap Continue with Tailscale, with the same account`.
+- `Sign in with Tailscale` = `tailnet.signIn()`: starts the node (setting `host_tailnet` to `on` if it was not
+  wanted), asks it for a login URL (`login` on its stdin) when it has none, waits up to 15 s for `authUrl` and opens it
+  with `shell.openExternal`. `Sign out` = `tailnet.signOut()`: `logout` on stdin (the node is removed from Tailscale
+  and its state wiped), then it starts again waiting for a sign-in.
+- Footer: Back, `Continue` once signed in, else secondary `Skip`.
+
+With an explicitly configured account server (ADR 0016, self-hosted): the old email/password UI, description `Sign in so
+your phone finds this computer and its sandbox by itself: install Tesseract on your phone and sign in with the same
+account. No VPN app, no server address, no QR code.`, group `Sign in or create an account` with the shared `SignInRows`;
+signed in, group `Signed in` with `Tesseract account · Signed in as {name}` and a CheckRow `Tesseract Network`.
+
+Status `done` once signed in (`OnboardingState.accountSignedIn` = Tesseract account signed in or the host node
+`running`, kept current from `onAccountChanged` and `onHostTailnetState`), `skipped` after Skip.
 
 ### 4.1 Connect to an existing Tesseract (no Docker on this computer)
 
@@ -521,9 +561,9 @@ and `docker image inspect <image> --format '{{json .}}'` (size, `Labels["org.ope
 
 | id | Title | Subtitle | Extra fields when selected |
 |---|---|---|---|
-| `local` (default) | `This computer only` | `The controller listens on 127.0.0.1:{port}. Phones can't reach it; use this to try Tesseract or for development.` | none |
-| `tesseract-net` | `Tesseract Network` | `The sandbox joins your Tesseract account's network as {hostname}.tesseract.internal; the phone app connects with no VPN app. Needs a Tesseract account.` | Row `Tesseract account`: signed in → `Signed in as {name}`; signed out → subtitle `Sign in or create an account; Tesseract fetches the sandbox's key with it` plus inline EntryRows `Account server`, `Email`, `Password` and buttons `Create account` / `Sign in` (same as Settings › Account). FieldRow `Hostname` (as in `tailscale`). Validation: field `mode` = `Sign in to your Tesseract account (Settings › Account) to use the Tesseract Network` while signed out, unless the stack already joined (saved `TESSERACT_LOGIN_SERVER` and the `<prefix>-tailscale` volume exists). See ADR 0014 |
-| `tailscale` | `Tailscale (sidecar)` | `A Tailscale container joins your tailnet as {hostname}; phones connect over HTTPS. Needs an auth key.` | FieldRows `Auth key` (password, placeholder `tskey-auth-…`, required unless the volume `<prefix>-tailscale` exists, subtitle `Used once for the first login`), `Tailnet domain` (placeholder `tail1234.ts.net`, required, regex `^[a-z0-9-]+(\.[a-z0-9-]+)+$`), `Hostname` (default `tesseract-sandbox`, regex `^[a-z0-9][a-z0-9-]{0,62}$`). Link `How to create an auth key` (`tailscale_keys`) |
+| `local` (default when Tailscale runs on this computer) | `This computer only` | `The controller listens on 127.0.0.1:{port}. Phones can't reach it; use this to try Tesseract or for development.` | none |
+| `tailscale` (listed first, badge `Recommended`; default when no Tailscale IPv4 is detected, `defaultMode`, ADR 0017) | `Tesseract Network (Tailscale)` | `The sandbox joins your Tailscale network as {hostname}. After it starts, approve it in the browser with your Tailscale account; your phone signed in with the same account finds it by itself.` | FieldRows `Auth key` (password, placeholder `tskey-auth-…`, optional, subtitle `Optional: leave empty to approve the sandbox in the browser`), `Tailnet domain` (optional, subtitle `Optional: read from Tailscale after the sandbox signs in`, regex `^[a-z0-9-]+(\.[a-z0-9-]+)+$` when typed), `Hostname` (default `tesseract-sandbox`, regex `^[a-z0-9][a-z0-9-]{0,62}$`). Link `How to create an auth key` (`tailscale_keys`). Writes `TESSERACT_TAILSCALE_LOCALAPI=1` (controller whois for auto-pairing) and `TESSERACT_TAILSCALE_PUBLISH=1` (controller on `127.0.0.1:{port}` for this app) |
+| `tesseract-net` (listed only with a configured account server or when already chosen, `reachabilityModes`) | `Self-hosted Tesseract Network` | `The sandbox joins your Tesseract account's network as {hostname}.tesseract.internal. Sign in on your phone with the same account and it connects by itself, with no VPN app or QR code.` | Row `Tesseract account`: signed in → `Signed in as {name}`; signed out → subtitle `Sign in or create an account; Tesseract fetches the sandbox's key with it` plus the shared sign-in rows. FieldRow `Hostname`. Validation: field `mode` = `Sign in to your Tesseract account (Settings › Account) to use the Tesseract Network` while signed out, unless the stack already joined. See ADR 0014 |
 | `host-tailscale` | `This computer's Tailscale` | `The ports are published on this computer's Tailscale address ({ip}).` | FieldRow `Bind address` prefilled from `tailscale ip -4` (first line). Disabled with subtitle `Tailscale isn't running on this computer` when that fails and the field is empty. Validation = `check_bind_addr` (§6.3). Recommended only on Linux: on Docker Desktop, publishing on a host Tailscale IP depends on the VM's port forwarding (open issue O5) |
 
 **Group `Tools in the image`** (ComponentRows; build args). Size estimates come from the layer sizes of the current
@@ -571,6 +611,11 @@ TESSERACT_VOLUME_PREFIX=
 TESSERACT_IMAGE=<image>
 TS_AUTHKEY=<key|empty>            # tailscale only; cleared again after the first successful `up`
 TS_TAILNET_DOMAIN=<domain>
+TESSERACT_LOGIN_SERVER=<url>         # tesseract-net only (DeviceKey.loginServer)
+TESSERACT_NET_DOMAIN=<domain>        # tesseract-net only
+TESSERACT_ACCOUNT_ID=<id|empty>      # tesseract-net only (ADR 0016): owner account for POST /v1/auth/claim
+TESSERACT_ACCOUNT_URL=<url|empty>    # tesseract-net only: account service URL = claim issuer
+TESSERACT_ACCOUNT_KEYS='<json>'      # tesseract-net only: pinned GET /v1/keys (empty → the controller fetches them)
 TESSERACT_HOSTNAME=<hostname>
 TESSERACT_BIND_ADDR=<ip|empty>
 TESSERACT_CONTROLLER_HOST_PORT=<port>
@@ -590,6 +635,12 @@ WHISPER_MODELS="base small"
 CLAUDE_CODE_VERSION=latest
 ```
 
+The three `TESSERACT_ACCOUNT_*` values come from the signed-in account (`AccountService.claim()`: account id, resolved
+account URL, keys fetched at sign-in); signed out, the saved ones are kept. `compose up` rewrites them first when they
+changed (`syncAccountEnv`), and an account or key change while the sandbox runs rewrites them and runs `compose up`
+again (sandbox IPC service). `compose.tesseract-net.yml` passes them, with `TESSERACT_HOSTNAME` (the claim `aud`), into
+the controller.
+
 On Linux `DEV_UID`/`DEV_GID` must match the owner of `~/.claude` (`.env.example`: "DEV_UID/DEV_GID must match its
 owner"). Use `fs.stat(claudeDir).uid/gid` when the dir exists, else the process ids.
 
@@ -601,10 +652,15 @@ The port must be exact; `infra/scripts/sandbox` stays the reference implementati
   `volumePrefix = TESSERACT_VOLUME_PREFIX || project` (regex `^[A-Za-z0-9][A-Za-z0-9_.-]*$`); ports default `7700`/`5901`,
   `^[1-9][0-9]{0,4}$` and ≤ 65535.
 - `resolveMode()`: files = `[compose.yml]` plus
-  - `tailscale` → `compose.tailscale.yml`; requires `TS_TAILNET_DOMAIN`, and `TS_AUTHKEY` unless
-    `docker volume inspect <prefix>-tailscale` succeeds (script messages
-    `TS_TAILNET_DOMAIN is required in tailscale mode (e.g. tail1234.ts.net, see infra/compose/.env.example)` and
-    `TS_AUTHKEY is required for the first start in tailscale mode (see infra/compose/.env.example)`);
+  - `tailscale` → `compose.tailscale.yml` (+ `compose.tailscale-local.yml` when `TESSERACT_TAILSCALE_PUBLISH=1`);
+    neither `TS_TAILNET_DOMAIN` nor `TS_AUTHKEY` is required (ADR 0017). Without a key and node state the sidecar waits
+    in `NeedsLogin`: the sandbox IPC service polls `docker exec <project>-tailscale-1 tailscale status --json` (on
+    `${TS_SOCKET:-/tmp/tailscaled.sock}`; every 3 s while starting or waiting, else every 30 s) and publishes
+    `sandbox:tailnet` (`SandboxTailnetState`: `off | starting | needs_login | needs_approval | running | error`,
+    `authUrl`, `dnsName`, `magicDnsSuffix`, `user`). The Phone step and Settings › Sandbox show a group
+    `Tesseract Network (Tailscale)` with `Approve sandbox` (`sandbox.approveTailnet()` opens `authUrl`). Once running
+    with an empty `TS_TAILNET_DOMAIN`, the app saves the sidecar's MagicDNS suffix there and runs `compose up` again so
+    `TESSERACT_PUBLIC_URL` becomes `https://{hostname}.{domain}` (empty until then);
   - `host-tailscale` → `compose.local.yml`, `TESSERACT_BIND_ADDR` = configured or `tailscale ip -4`; refuse
     `0.0.0.0`, `::`, `[::]` and `*`, anything that is not dotted IPv4 (no leading zeros, each octet ≤ 255), and `0.*`
     (messages: `TESSERACT_BIND_ADDR=… would publish the sandbox on every host interface; use the host's tailscale IPv4` /
@@ -1043,8 +1099,13 @@ Rail `Claude Code`, hero icon `mouse-pointer-2`, title `Claude Code`, descriptio
 
 ## 9. Step: Pair (`pair`, optional)
 
-Rail `Phone` + `Optional`. Hero icon `qr-code`, title `Pair your phone`, description
-`Install the Tesseract app and Tailscale on your phone, then scan this code in the app (Agents › Pair a sandbox).`
+Rail `Phone` + `Optional`. Hero icon `qr-code`, title `Pair your phone`, description by `pairAudience`:
+- signed in (not a Tailscale mode): `Install Tesseract on your phone and sign in with the same account: it finds this
+  computer by itself. Phones on other accounts can scan this code instead.`
+- signed out: `Install Tesseract on your phone and scan this code in the app. Or go back to sign in to a Tesseract
+  account, and the phone finds this computer by itself.`
+- a sandbox in `tailscale` / `host-tailscale` mode: `Install the Tesseract app and Tailscale on your phone, then scan
+  this code in the app.`
 
 - Body = the GTK `PairPanel` for the sandbox target (dialog spec in host-android.md §4.5 / pair dialog): QR 176×176
   in `.to-qr` (padding 12, radius 8, bg `#ffffff`), 4px under it; instructions
@@ -1053,7 +1114,7 @@ Rail `Phone` + `Optional`. Hero icon `qr-code`, title `Pair your phone`, descrip
   `The link contains the API token: share it only with your own devices.` *(GTK)*. The panel is centered,
   max-width 392 (= dialog 440 − 2×24).
 - `local` mode: replace the QR with a warning Notice title `Your phone can't reach this sandbox`, message
-  `It only listens on 127.0.0.1. Switch to Tailscale to use it from your phone.`, action `Change reachability`
+  `It only listens on 127.0.0.1. Switch to the Tesseract Network to use it from your phone.`, action `Change reachability`
   (goes back to `sandbox` with the Reachability group focused). The link still shows (it is useful on this computer).
 - Optional segmented control `Sandbox | This computer` *(GTK labels)* above the panel only when the host shell is
   running. The host panel is out of scope here (host-android.md §4.5).

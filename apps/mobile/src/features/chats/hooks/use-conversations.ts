@@ -1,0 +1,106 @@
+import { useCallback, useMemo, useState } from "react";
+
+import { useInbox } from "@/features/inbox/hooks/use-inbox";
+import { useAgentRuns, useProjects } from "@/features/sandbox/hooks/use-sandbox-queries";
+import { useNow } from "@/hooks/use-now";
+
+import { AGE_REFRESH_MS, CHAT_LIST_LIMIT } from "../utils/constants";
+import { CHATS_TAB_COPY, FILTER_LABELS } from "../utils/content";
+import {
+  buildConversations,
+  filterConversations,
+  groupConversations,
+  NO_PROJECT_KEY,
+  type ConversationFilter,
+  type ConversationGrouping,
+} from "../utils/conversations";
+import { projectLabel, projectNames } from "../utils/sessions";
+import { useSessions } from "./use-sessions";
+
+/** The chat list of the active machine with its search, filters and grouping. */
+export function useConversations() {
+  const sessions = useSessions({ limit: CHAT_LIST_LIMIT });
+  const runs = useAgentRuns();
+  const inbox = useInbox();
+  const projects = useProjects();
+  const [filter, setFilter] = useState<ConversationFilter>("all");
+  const [grouping, setGrouping] = useState<ConversationGrouping>("date");
+  const [projectId, setProjectId] = useState<string | null>(null);
+  const [query, setQuery] = useState("");
+  const [searching, setSearching] = useState(false);
+  const [optionsOpen, setOptionsOpen] = useState(false);
+  const now = useNow(true, AGE_REFRESH_MS);
+
+  const names = useMemo(() => projectNames(projects.data), [projects.data]);
+  const projectName = useCallback((id: string | null) => projectLabel(id, names), [names]);
+  const items = useMemo(
+    () => buildConversations({ sessions: sessions.data, runs: runs.data, inbox: inbox.data?.items }),
+    [sessions.data, runs.data, inbox.data],
+  );
+  const visible = useMemo(() => filterConversations(items, { filter, projectId, query, projectName }), [items, filter, projectId, query, projectName]);
+  const sections = useMemo(
+    () => groupConversations(visible, grouping, projectName, CHATS_TAB_COPY.noProject, now),
+    [visible, grouping, projectName, now],
+  );
+
+  const filters = useMemo(
+    () => [
+      { value: "all" as ConversationFilter, label: FILTER_LABELS.all, count: items.length },
+      { value: "running" as ConversationFilter, label: FILTER_LABELS.running, count: items.filter((item) => item.state === "running").length },
+      { value: "attention" as ConversationFilter, label: FILTER_LABELS.attention, count: items.filter((item) => item.attention).length },
+    ],
+    [items],
+  );
+
+  const options = useMemo(() => {
+    const ids = [...new Set(items.map((item) => item.projectId ?? NO_PROJECT_KEY))];
+    return [
+      { id: "group-date", label: CHATS_TAB_COPY.groupDate, selected: grouping === "date", onPress: () => setGrouping("date") },
+      { id: "group-project", label: CHATS_TAB_COPY.groupProject, selected: grouping === "project", onPress: () => setGrouping("project") },
+      { id: "project-all", label: CHATS_TAB_COPY.allProjects, selected: projectId === null, onPress: () => setProjectId(null) },
+      ...ids.map((id) => ({
+        id: `project-${id}`,
+        label: id === NO_PROJECT_KEY ? CHATS_TAB_COPY.noProject : (projectName(id) ?? id),
+        selected: projectId === id,
+        onPress: () => setProjectId(id),
+      })),
+    ];
+  }, [items, grouping, projectId, projectName]);
+
+  const toggleSearch = useCallback(() => {
+    setSearching((open) => !open);
+    setQuery("");
+  }, []);
+
+  const clear = useCallback(() => {
+    setFilter("all");
+    setProjectId(null);
+    setQuery("");
+  }, []);
+
+  return {
+    sections,
+    empty: items.length === 0,
+    loading: sessions.isLoading || runs.isLoading,
+    error: sessions.error ?? runs.error,
+    refetch: () => {
+      void sessions.refetch();
+      void runs.refetch();
+    },
+    projectName,
+    now,
+    filter,
+    filters,
+    setFilter,
+    query,
+    setQuery,
+    searching,
+    toggleSearch,
+    options,
+    optionsOpen,
+    openOptions: () => setOptionsOpen(true),
+    closeOptions: () => setOptionsOpen(false),
+    narrowed: projectId !== null || grouping !== "date",
+    clear,
+  };
+}

@@ -9,7 +9,7 @@ import { eventChannel } from "../../shared/ipc";
 import { DEFAULT_PAGE, ROUTE, type OnboardingStepId, type PageId } from "../../shared/routes";
 import type { LaunchAction } from "../app/deep-link";
 import { mainContext } from "../context";
-import { saveConnection } from "../ipc/connection";
+import { rememberDiscovered } from "../ipc/connection";
 import { createMainWindow, createOnboardingWindow, focusWindow, getWindow } from "../windows/manager";
 import { deliverWhenReady } from "./idle";
 import { completeOnboardingFromDiscovery } from "./onboarding";
@@ -22,7 +22,7 @@ export async function adoptDiscoveredSandbox(data: ConfigData): Promise<boolean>
   const config = await discoverHealthySandbox({ env: effectiveEnv(), project: stackProject(data) ?? undefined });
   if (!config) return false;
   try {
-    await saveConnection({ apiUrl: config.apiUrl, token: config.token, name: config.name, pairingUrl: config.pairingUrl });
+    await rememberDiscovered({ apiUrl: config.apiUrl, token: config.token, name: config.name, pairingUrl: config.pairingUrl });
     await completeOnboardingFromDiscovery();
   } catch (error) {
     log.warn(`could not save the discovered sandbox: ${error instanceof Error ? error.message : String(error)}`);

@@ -1,13 +1,15 @@
-import { useMemo } from "react";
+import { memo, useMemo } from "react";
 import { View } from "react-native";
 import type { AgentRun } from "@tesseract/protocol";
 
-import { useAppTheme } from "@/hooks/use-app-theme";
+import Markdown from "@/components/markdown";
+import Text from "@/components/ui/text";
 import UploadAttachment from "@/features/attachments/components/upload-attachment";
 import VoiceMessage from "@/features/voice/components/voice-message";
+import { useThemeStyles } from "@/hooks/use-theme-styles";
 
+import { CONVERSATION_COPY } from "../../utils/content";
 import { formatClock, partitionAttachments } from "../../utils/messages";
-import PromptCard from "../prompt-card";
 import createStyles from "./styles";
 
 export type RunMessageProps = {
@@ -15,14 +17,22 @@ export type RunMessageProps = {
   author?: string;
 };
 
-const RunMessage = ({ run, author = "You" }: RunMessageProps) => {
-  const theme = useAppTheme();
-  const styles = useMemo(() => createStyles(theme), [theme]);
+/** The prompt that started a turn, with its attachments. */
+const RunMessage = ({ run, author = CONVERSATION_COPY.you }: RunMessageProps) => {
+  const { styles } = useThemeStyles(createStyles);
   const { audio, images, files } = useMemo(() => partitionAttachments(run.attachments), [run.attachments]);
   const uploads = [...images, ...files];
 
   return (
-    <PromptCard author={author} text={audio ? undefined : run.prompt} timeLabel={formatClock(run.startedAt)}>
+    <View style={styles.card}>
+      <View style={styles.header}>
+        <Text variant="label" color="textSecondary" numberOfLines={1} style={styles.author}>
+          {author}
+        </Text>
+        <Text variant="caption" color="textTertiary" tabular>
+          {formatClock(run.startedAt)}
+        </Text>
+      </View>
       {uploads.length > 0 ? (
         <View style={styles.attachments}>
           {uploads.map((upload) => (
@@ -30,9 +40,9 @@ const RunMessage = ({ run, author = "You" }: RunMessageProps) => {
           ))}
         </View>
       ) : null}
-      {audio ? <VoiceMessage upload={audio} transcript={run.prompt} /> : null}
-    </PromptCard>
+      {audio ? <VoiceMessage upload={audio} transcript={run.prompt} /> : <Markdown color="bubbleUserText">{run.prompt}</Markdown>}
+    </View>
   );
 };
 
-export default RunMessage;
+export default memo(RunMessage);

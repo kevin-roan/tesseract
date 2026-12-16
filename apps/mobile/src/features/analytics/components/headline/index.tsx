@@ -2,7 +2,7 @@ import { useMemo } from "react";
 import { View } from "react-native";
 import { ArrowDownRightIcon, ArrowUpRightIcon } from "phosphor-react-native";
 
-import { ThemedText } from "@/components/themed-text";
+import Text from "@/components/ui/text";
 import { useAppTheme } from "@/hooks/use-app-theme";
 import { IconSize, MaxFontSizeMultiplier } from "@/theme";
 
@@ -29,23 +29,23 @@ const Headline = ({ label, headline, testID }: HeadlineProps) => {
       accessible
       accessibilityLabel={`${label}: ${headline.exact}${headline.caption ? `. ${headline.caption}` : ""}`}
     >
-      <ThemedText variant="label" color="textSecondary" maxFontSizeMultiplier={MaxFontSizeMultiplier.chrome}>
+      <Text variant="label" color="textSecondary" maxFontSizeMultiplier={MaxFontSizeMultiplier.chrome}>
         {label}
-      </ThemedText>
+      </Text>
       <View style={styles.figure}>
-        <ThemedText variant="metric" numberOfLines={1} style={styles.value}>
+        <Text variant="metric" numberOfLines={1} style={styles.value}>
           {headline.value}
-        </ThemedText>
-        <ThemedText variant="caption" color="textSecondary" style={styles.tabular}>
+        </Text>
+        <Text variant="caption" color="textSecondary" style={styles.tabular}>
           {headline.exact}
-        </ThemedText>
+        </Text>
       </View>
       {headline.caption ? (
         <View style={styles.delta}>
           {DeltaIcon ? <DeltaIcon size={IconSize.xs} color={theme.colors.textSecondary} weight="regular" /> : null}
-          <ThemedText variant="caption" color="textSecondary" style={styles.tabular}>
+          <Text variant="caption" color="textSecondary" style={styles.tabular}>
             {headline.caption}
-          </ThemedText>
+          </Text>
         </View>
       ) : null}
     </View>

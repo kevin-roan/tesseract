@@ -2,8 +2,6 @@ import { useCallback, useMemo, useRef, useState } from "react";
 import { isApiError } from "@tesseract/client";
 import { LIMITS, projectIdFromName, type AgentRun, type AgentRunMode, type AgentRunModel } from "@tesseract/protocol";
 
-import type { ChoiceOption } from "@/components/choice-group";
-import type { MenuOption } from "@/components/menu-sheet/types";
 import { useAttachments } from "@/features/attachments/hooks/use-attachments";
 import { useClipboardImage } from "@/features/attachments/hooks/use-clipboard-image";
 import type { PickerSource } from "@/features/attachments/types";
@@ -12,13 +10,14 @@ import { ATTACH_OPTIONS, isPickerSource } from "@/features/attachments/utils/sou
 import { useDraftInjection } from "@/features/island/hooks/use-draft-injection";
 import { mergeDraftText } from "@/features/island/utils/shared";
 import { useCreateProject, useStartAgentRun } from "@/features/sandbox/hooks/use-sandbox-mutations";
-import { PROJECTS_ROOT } from "@/features/sandbox/utils/constants";
+import { useSandboxRuntime } from "@/features/sandbox/hooks/use-sandbox-runtime";
 import { describeError } from "@/features/sandbox/utils/errors";
 import { projectLocationHint } from "@/features/sandbox/utils/new-project";
 import { useVoiceMessage, type VoiceNote } from "@/features/voice/hooks/use-voice-message";
 
 import { AGENT_MODEL_DETAILS, AGENT_MODEL_OPTIONS, AGENT_MODEL_SHEET, isAgentModel, modelId } from "../utils/models";
 import { AGENT_MODE_DETAILS, AGENT_MODE_OPTIONS, AGENT_MODE_SHEET, DEFAULT_AGENT_MODE, isAgentMode } from "../utils/modes";
+import type { ComposerOption } from "../utils/options";
 import { freeProjectName, projectNameError } from "../utils/project-name";
 import { useSlashCommands } from "./use-slash-commands";
 
@@ -29,7 +28,7 @@ type PendingChat = { prompt: string; attachmentIds: string[] };
 
 type ChatComposerOptions = {
   defaultProjectId?: string | null;
-  projectOptions?: ChoiceOption[];
+  projectOptions?: ComposerOption[];
   resumeSessionId?: string | null;
   defaultMode?: AgentRunMode | null;
   defaultModel?: AgentRunModel | null;
@@ -65,6 +64,7 @@ export function useChatComposer({
   const inFlightRef = useRef(false);
   const attachments = useAttachments();
   const clipboard = useClipboardImage();
+  const { onHost } = useSandboxRuntime();
   const start = useStartAgentRun();
   const createProject = useCreateProject();
   const { mutateAsync } = start;
@@ -143,7 +143,7 @@ export function useChatComposer({
     } catch (cause) {
       resetCreateProject();
       setProjectNameIssue(
-        isApiError(cause, "conflict") ? `${PROJECTS_ROOT}/${projectIdFromName(name) ?? name} already exists.` : describeError(cause),
+        isApiError(cause, "conflict") ? `${projectIdFromName(name) ?? name} already exists.` : describeError(cause),
       );
       return;
     }
@@ -275,7 +275,7 @@ export function useChatComposer({
     [clipboard.present],
   );
 
-  const projectMenu = useMemo<MenuOption[] | null>(
+  const projectMenu = useMemo<ComposerOption[] | null>(
     () => (projectOptions && projectOptions.length > 0 ? projectOptions : null),
     [projectOptions],
   );
@@ -319,7 +319,7 @@ export function useChatComposer({
       name: projectName,
       setName: changeProjectName,
       error: projectNameIssue,
-      hint: projectLocationHint(projectName),
+      hint: onHost ? undefined : projectLocationHint(projectName),
       creating: createProject.isPending,
       create: createAndStart,
       skip: startWithoutProject,

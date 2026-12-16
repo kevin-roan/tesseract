@@ -1,7 +1,7 @@
 import { useMemo } from "react";
 import { View } from "react-native";
 
-import { ThemedText } from "@/components/themed-text";
+import Text from "@/components/ui/text";
 import { useAppTheme } from "@/hooks/use-app-theme";
 
 import createStyles from "./styles";
@@ -31,13 +31,13 @@ const SeriesReadout = ({ title, total, items, live = false }: SeriesReadoutProps
   return (
     <View style={styles.readout} accessibilityLiveRegion={live ? "polite" : "none"}>
       <View style={styles.head}>
-        <ThemedText variant="caption" color="textTertiary" numberOfLines={1} style={styles.title}>
+        <Text variant="caption" color="textTertiary" numberOfLines={1} style={styles.title}>
           {title}
-        </ThemedText>
+        </Text>
         {total ? (
-          <ThemedText variant="h4" style={styles.value}>
+          <Text variant="h4" style={styles.value}>
             {total}
-          </ThemedText>
+          </Text>
         ) : null}
       </View>
       {items.length > 0 ? (
@@ -45,12 +45,12 @@ const SeriesReadout = ({ title, total, items, live = false }: SeriesReadoutProps
           {items.map((item) => (
             <View key={item.key} style={styles.item} accessible accessibilityLabel={`${item.label} ${item.value}`}>
               <View style={[styles.swatch, { backgroundColor: item.color }]} />
-              <ThemedText variant="label" style={styles.value}>
+              <Text variant="label" style={styles.value}>
                 {item.value}
-              </ThemedText>
-              <ThemedText variant="caption" color="textTertiary">
+              </Text>
+              <Text variant="caption" color="textTertiary">
                 {item.label}
-              </ThemedText>
+              </Text>
             </View>
           ))}
         </View>

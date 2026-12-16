@@ -1,8 +1,11 @@
 import { ActionButton } from "../../../components/ActionButton";
 import { ConfirmDialog } from "../../../components/ConfirmDialog";
 import { IconButton } from "../../../components/IconButton";
-import { ButtonRow, PreferenceRow, SettingsActions, SettingsGroup } from "../../../components/PreferenceRows";
+import { ButtonRow, EntryRow, ExpanderRow, PreferenceRow, SettingsActions, SettingsGroup } from "../../../components/PreferenceRows";
+import { ACCOUNT_FORM_LABELS } from "../../../features/account/labels";
+import { accountConfigured } from "../../../features/account/model";
 import { SignInRows } from "../../../features/account/SignInRows";
+import { TailscaleSignInRow } from "../../../features/account/TailscaleSignInRow";
 import { PreferencesPage } from "../shared/PreferencesPage";
 import { PropertyList } from "../shared/PropertyList";
 import { ACCOUNT_LABELS as L } from "./labels";
@@ -12,9 +15,27 @@ import { useAccount } from "./use-account";
 export default function AccountPreferences() {
   const view = useAccount();
   const { state, dialog } = view;
+  const signIn = view.signIn;
   return (
     <PreferencesPage>
-      {state?.account ? (
+      <SettingsGroup title={L.tailscale.title} description={L.tailscale.description}>
+        <TailscaleSignInRow />
+      </SettingsGroup>
+      {state && !accountConfigured(state) ? (
+        <SettingsGroup>
+          <ExpanderRow title={L.selfHosted.title} subtitle={L.selfHosted.subtitle}>
+            <EntryRow
+              title={ACCOUNT_FORM_LABELS.server.title}
+              type="url"
+              placeholder={ACCOUNT_FORM_LABELS.server.placeholder}
+              value={signIn.server}
+              disabled={signIn.busy}
+              onChange={signIn.setServer}
+              onBlur={() => void signIn.saveServer()}
+            />
+          </ExpanderRow>
+        </SettingsGroup>
+      ) : state?.account ? (
         <>
           <SettingsGroup
             title={L.account.title}
@@ -44,11 +65,11 @@ export default function AccountPreferences() {
             <ButtonRow title={L.danger.title} subtitle={L.danger.subtitle} label={L.danger.action} variant="destructive" disabled={view.busy} onActivate={view.askDelete} />
           </SettingsGroup>
         </>
-      ) : (
-        <SettingsGroup title={L.account.title} description={state?.error ?? L.account.signedOutDescription}>
-          <SignInRows form={view.signIn} withName disabled={!state} />
+      ) : state ? (
+        <SettingsGroup title={L.account.title} description={state.error ?? L.account.signedOutDescription}>
+          <SignInRows form={signIn} withName />
         </SettingsGroup>
-      )}
+      ) : null}
       <ConfirmDialog
         open={dialog !== null}
         destructive

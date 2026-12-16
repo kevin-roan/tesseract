@@ -11,3 +11,9 @@
 - Never start, restart, or kill the mobile app or the Expo dev server yourself. The user already has it running, and it picks up changes automatically.
 - Only run an app (mobile, controller, desktop) when the user explicitly asks for it in their message.
 - To check your work, use `bun run typecheck` and `bun run test`, then tell the user to reload the app on the device.
+
+# EAS (mobile OTA updates and builds)
+
+- The EAS project is owned by `streaxfit`. Run EAS as that account: `eas-streaxfit <args>` (a zsh function that sets `EXPO_TOKEN` from `~/.config/eas/streaxfit.token`). The default `eas` login (`kevinroan`) has no access.
+- The global `eas` is too old for `eas.json` (needs >= 20.2.0), so without updating it run: `EXPO_TOKEN="$(<~/.config/eas/streaxfit.token)" npx -y eas-cli@latest <args>`.
+- Preview OTA, from `apps/mobile`: `APP_VARIANT=production <eas> update --channel preview --environment preview --message "<summary>" --non-interactive`. Only when the user asks.

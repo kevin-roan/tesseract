@@ -87,7 +87,7 @@ describe("OverviewPage", () => {
   it("shows an empty state when the sandbox is unreachable", async () => {
     setScenario(SCENARIOS.offline);
     renderPage();
-    expect(await screen.findByText("Sandbox unreachable")).toBeTruthy();
+    expect(await screen.findByText("Machine unreachable")).toBeTruthy();
     const retry = screen.getByRole("button", { name: "Retry" });
     expect(retry).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Preferences" }));

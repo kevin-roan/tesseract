@@ -238,7 +238,7 @@ The `onboarding` controller composes `src/core/{docker,sandbox,android,claude}`;
 |---|---|
 | `#/<pageId>[/<sub…>]` | Shell + page. Page ids (`PAGE_IDS` order): sandbox `overview`, `agents`, `projects`, `files`, `terminals`, `display`, `processes`; host `containers`, `domains`, `shell`, `emulator` |
 | `#/<pageId>?preferences=<section>` | Shell + Settings dialog. Sections (`PREFERENCES_SECTION_IDS`): `connection`, `appearance`, `claude`, `host-shell`, `stt`, `sandbox`, `android`, `about` |
-| `#/onboarding/<step>` | Setup wizard window. Steps: `welcome`, `docker`, `claude`, `sandbox`, `build`, `android`, `pair`, `finish` |
+| `#/onboarding/<step>` | Setup wizard window. Steps (Docker and Sandbox only on the sandbox track): `welcome`, `docker`, `claude`, `sandbox`, `build`, `android`, `pair`, `finish` |
 | `#/gallery[/<entryId>]` | Component gallery (all entries, or one entry alone for snapshots) |
 
 Query flags usable on any route: `?fixtures` (fixture mode in a plain browser), `?scheme=light|dark`,

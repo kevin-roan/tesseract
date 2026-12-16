@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { useHostRuntime } from "../../../app/connection";
 import { useNavigateTo } from "../../../app/navigation";
 import { copyText } from "../../../components/CopyButton";
 import { showToast } from "../../../components/Toast";
@@ -26,6 +27,7 @@ export function useDetailPage({ projectId, initialTab, tabAt, syncCount, refresh
   const detail = useProjectDetail(projectId);
   const { state } = detail;
   const project = state.project;
+  const hostRuntime = useHostRuntime() || project?.runtime === "host";
   const [tab, setTab] = useState<ProjectTabId>(initialTab ?? DEFAULT_PROJECT_TAB);
   const [renameOpen, setRenameOpen] = useState(false);
 
@@ -42,8 +44,8 @@ export function useDetailPage({ projectId, initialTab, tabAt, syncCount, refresh
   );
 
   const tabs = useMemo(
-    () => detailTabs({ processes: state.processes, builds: state.builds, artifacts: state.artifacts, sessions: state.sessions, syncCount }),
-    [state.processes, state.builds, state.artifacts, state.sessions, syncCount],
+    () => detailTabs({ processes: state.processes, builds: state.builds, artifacts: state.artifacts, sessions: state.sessions, syncCount, hostRuntime }),
+    [state.processes, state.builds, state.artifacts, state.sessions, syncCount, hostRuntime],
   );
 
   const accountOptions = useMemo(() => (project && state.accounts ? claudeAccountOptions(project, state.accounts) : null), [project, state.accounts]);
@@ -56,8 +58,8 @@ export function useDetailPage({ projectId, initialTab, tabAt, syncCount, refresh
   const detailRefresh = detail.refresh;
   const refresh = useCallback(() => {
     detailRefresh();
-    refreshSync(projectId);
-  }, [detailRefresh, refreshSync, projectId]);
+    if (!hostRuntime) refreshSync(projectId);
+  }, [detailRefresh, refreshSync, projectId, hostRuntime]);
 
   const copyPath = useCallback(async () => {
     if (!project) return;
@@ -80,7 +82,8 @@ export function useDetailPage({ projectId, initialTab, tabAt, syncCount, refresh
     detail,
     project,
     title: project ? project.name || project.id : projectId,
-    tab,
+    tab: hostRuntime && tab === "sync" ? DEFAULT_PROJECT_TAB : tab,
+    hostRuntime,
     setTab,
     tabs,
     chips,

@@ -11,6 +11,8 @@ import {
   parseExistingContainer,
   parsePsLines,
   removeAuthKey,
+  syncAccountEnv,
+  uniqueNetHostname,
 } from "./compose";
 import { FakeDocker, ok, tempStack, type TempStack } from "./test-support";
 
@@ -65,11 +67,14 @@ describe("compose commands", () => {
     expect(readFileSync(context.envFile, "utf8")).toBe("TESSERACT_MODE=tailscale\nTS_TAILNET_DOMAIN=t.ts.net\nTS_AUTHKEY=\nCUSTOM=1\n");
   });
 
-  it("up refuses a first tailscale start without an auth key or node volume", async () => {
+  it("up starts a first tailscale sandbox without an auth key or domain, with the LocalAPI and loopback files", async () => {
     const docker = new FakeDocker();
-    const context = configured(docker, "TESSERACT_MODE=tailscale\nTS_TAILNET_DOMAIN=t.ts.net\n");
-    await expect(composeUp(context)).rejects.toThrow(/TS_AUTHKEY is required/);
-    expect(docker.calls.filter((call) => call.args[0] === "volume").map((call) => call.args.join(" "))).toContain("volume inspect tesseract-tailscale");
+    const context = configured(docker, "TESSERACT_MODE=tailscale\nTS_TAILNET_DOMAIN=\nTESSERACT_TAILSCALE_LOCALAPI=1\nTESSERACT_TAILSCALE_PUBLISH=1\n");
+    await composeUp(context);
+    const up = docker.streams[0]!.args.join(" ");
+    expect(up).toContain("compose.tailscale.yml");
+    expect(up).toContain("compose.tailscale-local.yml");
+    expect(up).toContain("compose.tailscale-api-sidecar.yml");
   });
 
   it("tesseract-net fetches a sandbox key before the first start, writes it and clears it afterwards", async () => {
@@ -84,13 +89,24 @@ describe("compose commands", () => {
     });
     const logs: string[] = [];
     await composeUp({ ...context, tesseractNetKey: async (hostname) => (hostnames.push(hostname), key) }, { onLog: (line) => logs.push(line) });
-    expect(hostnames).toEqual(["box"]);
-    expect(logs[0]).toMatch(/Fetching a Tesseract Network key for box/);
+    // The requested hostname gets a unique suffix so Headscale's given name (the claim audience) equals it.
+    expect(hostnames).toHaveLength(1);
+    const hostname = hostnames[0] as string;
+    expect(hostname).toMatch(/^box-[0-9a-f]{8}$/);
+    expect(logs[0]).toBe(`Fetching a Tesseract Network key for ${hostname}`);
     expect(envAtUp).toBe(
-      "TESSERACT_MODE=tesseract-net\nTESSERACT_HOSTNAME=box\nTS_AUTHKEY=hskey-1\nTESSERACT_LOGIN_SERVER=https://net.example\nCUSTOM=1\nTESSERACT_NET_DOMAIN=u1.tesseract.internal\n",
+      `TESSERACT_MODE=tesseract-net\nTESSERACT_HOSTNAME=${hostname}\nTS_AUTHKEY=hskey-1\nTESSERACT_LOGIN_SERVER=https://net.example\nCUSTOM=1\nTESSERACT_NET_DOMAIN=u1.tesseract.internal\n`,
     );
     expect(docker.streams[0]?.args.join(" ")).toContain("compose.tesseract-net.yml");
     expect(readFileSync(context.envFile, "utf8")).toContain("TS_AUTHKEY=\n");
+  });
+
+  it("tesseract-net hostnames get a random suffix once, within 63 characters", () => {
+    expect(uniqueNetHostname("tesseract-sandbox", () => "ab12cd34")).toBe("tesseract-sandbox-ab12cd34");
+    expect(uniqueNetHostname("tesseract-sandbox-ab12cd34", () => "ffffffff")).toBe("tesseract-sandbox-ab12cd34");
+    const long = uniqueNetHostname(`${"a".repeat(53)}-${"b".repeat(9)}`, () => "ab12cd34");
+    expect(long).toBe(`${"a".repeat(53)}-ab12cd34`);
+    expect(long.length).toBeLessThanOrEqual(63);
   });
 
   it("tesseract-net reuses the node volume without a key and refuses a first start signed out", async () => {
@@ -102,6 +118,33 @@ describe("compose commands", () => {
 
     const fresh = new FakeDocker().onRun((args) => (args[0] === "volume" ? { code: 1 } : undefined));
     await expect(composeUp(configured(fresh, "TESSERACT_MODE=tesseract-net\n"))).rejects.toThrow(/TESSERACT_LOGIN_SERVER is required/);
+  });
+
+  it("tesseract-net writes the signed-in account's claim env before up, and only when it changed", async () => {
+    const docker = new FakeDocker().onRun((args) => (args[0] === "volume" ? ok("[]") : undefined));
+    const context = configured(docker, "TESSERACT_MODE=tesseract-net\nTESSERACT_LOGIN_SERVER=https://net.example\nTESSERACT_ACCOUNT_ID=\n");
+    const keys = { keys: [{ kid: "0123456789abcdef", alg: "EdDSA" as const, publicKey: "A".repeat(43) }] };
+    let claim: { accountId: string; accountUrl: string; keys: typeof keys | null } | null = { accountId: "acc1", accountUrl: "https://account.example", keys };
+    const signedIn = { ...context, accountClaim: () => claim };
+    let envAtUp = "";
+    docker.onStream(() => {
+      envAtUp = readFileSync(context.envFile, "utf8");
+      return { code: 0 };
+    });
+    await composeUp(signedIn);
+    expect(envAtUp).toContain("TESSERACT_ACCOUNT_ID=acc1\n");
+    expect(envAtUp).toContain("TESSERACT_ACCOUNT_URL=https://account.example\n");
+    expect(envAtUp).toContain(`TESSERACT_ACCOUNT_KEYS='${JSON.stringify(keys)}'\n`);
+    expect(await syncAccountEnv(signedIn)).toBe(false);
+    claim = { ...claim, keys: null };
+    expect(await syncAccountEnv(signedIn)).toBe(true);
+    expect(readFileSync(context.envFile, "utf8")).toContain("TESSERACT_ACCOUNT_KEYS=\n");
+    claim = null;
+    expect(await syncAccountEnv(signedIn)).toBe(false);
+    expect(readFileSync(context.envFile, "utf8")).toContain("TESSERACT_ACCOUNT_ID=acc1\n");
+    stack.cleanup();
+    const local = configured(new FakeDocker(), "TESSERACT_MODE=local\n");
+    expect(await syncAccountEnv({ ...local, accountClaim: () => ({ accountId: "acc1", accountUrl: "u", keys: null }) })).toBe(false);
   });
 
   it("down passes --volumes only when asked and surfaces compose errors", async () => {

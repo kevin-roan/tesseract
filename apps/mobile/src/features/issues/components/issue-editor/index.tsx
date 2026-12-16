@@ -3,11 +3,11 @@ import { TextInput, View } from "react-native";
 import { CheckIcon } from "phosphor-react-native";
 import { LIMITS, type Issue } from "@tesseract/protocol";
 
-import ActionButton from "@/components/action-button";
+import Button from "@/components/ui/button";
+import Pressable from "@/components/ui/pressable";
+import Text from "@/components/ui/text";
+import TextField from "@/components/ui/text-field";
 import Markdown from "@/components/markdown";
-import PressableScale from "@/components/pressable-scale";
-import TextField from "@/components/text-field";
-import { ThemedText } from "@/components/themed-text";
 import { useAppTheme } from "@/hooks/use-app-theme";
 
 import type { useDraftText } from "../../hooks/use-draft-text";
@@ -32,9 +32,9 @@ const IssueEditor = ({ issue, identifier, title, description }: IssueEditorProps
     <View style={styles.editor}>
       <View style={styles.meta}>
         <IssueStatusIcon status={issue.status} />
-        <ThemedText variant="caption" color="textSecondary">
+        <Text variant="caption" color="textSecondary">
           {`${identifier} · ${ISSUE_STATUS_LABELS[issue.status]}`}
-        </ThemedText>
+        </Text>
       </View>
       <TextInput
         value={title.value}
@@ -67,8 +67,8 @@ const IssueEditor = ({ issue, identifier, title, description }: IssueEditorProps
             testID="issue-description-input"
           />
           <View style={styles.actions}>
-            <ActionButton label={ISSUE_DETAIL_COPY.cancel} variant="secondary" size="sm" onPress={description.cancel} testID="issue-description-cancel" />
-            <ActionButton
+            <Button label={ISSUE_DETAIL_COPY.cancel} variant="secondary" size="sm" onPress={description.cancel} testID="issue-description-cancel" />
+            <Button
               label={ISSUE_DETAIL_COPY.save}
               icon={CheckIcon}
               size="sm"
@@ -79,7 +79,7 @@ const IssueEditor = ({ issue, identifier, title, description }: IssueEditorProps
           </View>
         </View>
       ) : (
-        <PressableScale
+        <Pressable
           accessibilityRole="button"
           accessibilityLabel={`${ISSUE_DETAIL_COPY.edit} ${ISSUE_DETAIL_COPY.descriptionLabel}`}
           onPress={description.begin}
@@ -89,11 +89,11 @@ const IssueEditor = ({ issue, identifier, title, description }: IssueEditorProps
           {issue.description.trim() ? (
             <Markdown copyable={false}>{issue.description}</Markdown>
           ) : (
-            <ThemedText variant="body" color="textTertiary">
+            <Text variant="body" color="textTertiary">
               {ISSUE_DETAIL_COPY.descriptionPlaceholder}
-            </ThemedText>
+            </Text>
           )}
-        </PressableScale>
+        </Pressable>
       )}
     </View>
   );

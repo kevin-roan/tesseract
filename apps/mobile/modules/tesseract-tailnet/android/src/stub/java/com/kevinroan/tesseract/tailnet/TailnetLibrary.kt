@@ -11,6 +11,8 @@ object TailnetLibrary {
 
   fun stop() = Unit
 
+  fun login(): Unit = throw UnsupportedOperationException(MISSING)
+
   fun logout() = Unit
 
   fun statusJson(): String = ""
@@ -18,4 +20,16 @@ object TailnetLibrary {
   fun forward(host: String, port: Long): Long = throw UnsupportedOperationException(MISSING)
 
   fun closeForward(host: String, port: Long) = Unit
+
+  fun claim(host: String, port: Long): String = throw UnsupportedOperationException(MISSING)
+
+  fun fileTargets(): String = throw UnsupportedOperationException(MISSING)
+
+  fun sendFile(peerId: String, name: String, path: String): Unit = throw UnsupportedOperationException(MISSING)
+
+  fun waitingFiles(): String = throw UnsupportedOperationException(MISSING)
+
+  fun receiveFile(name: String, destDir: String): String = throw UnsupportedOperationException(MISSING)
+
+  fun deleteWaitingFile(name: String): Unit = throw UnsupportedOperationException(MISSING)
 }

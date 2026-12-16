@@ -3,6 +3,7 @@
 #
 # Output: apps/mobile/modules/tesseract-tailnet/ios/Tailnet.xcframework
 # (device and simulator slices). ObjC prefix "Tailnet" (TailnetStart, ...).
+# shellcheck source=common.sh
 source "$(dirname "${BASH_SOURCE[0]}")/common.sh"
 
 if [[ "$(uname -s)" != Darwin ]]; then
@@ -19,7 +20,7 @@ ensure_gomobile
 out="$REPO_ROOT/apps/mobile/modules/tesseract-tailnet/ios/Tailnet.xcframework"
 mkdir -p "$(dirname "$out")"
 rm -rf "$out"
-cd "$MODULE_DIR"
+cd "$MODULE_DIR" || exit 1
 gomobile bind \
   -target ios,iossimulator \
   -iosversion "${IOS_VERSION:-15.1}" \

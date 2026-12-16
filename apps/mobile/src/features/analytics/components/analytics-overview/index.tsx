@@ -2,9 +2,8 @@ import { useMemo } from "react";
 import { View } from "react-native";
 import type { ClaudeSession } from "@tesseract/protocol";
 
-import MotionItem from "@/components/motion-item";
-import Notice from "@/components/notice";
-import Section from "@/components/section";
+import Notice from "@/components/ui/notice";
+import ListSection from "@/components/ui/list-section";
 import { useAppTheme } from "@/hooks/use-app-theme";
 
 import { useChartColors } from "../../hooks/use-chart-colors";
@@ -53,65 +52,58 @@ const AnalyticsOverview = ({
 
   return (
     <View style={[styles.overview, stale && styles.stale]} testID="analytics-overview">
-      <MotionItem index={0} style={styles.lead}>
+      <View style={styles.lead}>
         <Headline label={`Tokens, ${title.toLowerCase()}`} headline={view.headline} testID="analytics-headline" />
         <TokensCard buckets={view.tokenBuckets} bucketSize={view.bucketSize} rangeTitle={title} />
-      </MotionItem>
+      </View>
 
       <KpiGrid items={view.kpis} testID="analytics-kpis" />
 
-      <MotionItem index={2}>
-        <Section
-          title="By model"
-          testID="models-section"
-          isEmpty={view.models.length === 0}
-          emptyLabel="No model replies in this range."
-        >
-          <BarList items={view.models} color={colors.single} testID="models" />
-        </Section>
-      </MotionItem>
+      <ListSection
+        variant="plain"
+        title="By model"
+        testID="models-section"
+        empty="No model replies in this range."
+      >
+        {view.models.length > 0 ? <BarList items={view.models} color={colors.single} testID="models" /> : null}
+      </ListSection>
 
-      <MotionItem index={3}>
-        <Section
-          title="By project"
-          testID="projects-section"
-          isEmpty={projects.length === 0}
-          emptyLabel="No project usage in this range."
-        >
-          <BarList items={projects} color={colors.single} testID="projects" />
-        </Section>
-      </MotionItem>
+      <ListSection
+        variant="plain"
+        title="By project"
+        testID="projects-section"
+        empty="No project usage in this range."
+      >
+        {projects.length > 0 ? <BarList items={projects} color={colors.single} testID="projects" /> : null}
+      </ListSection>
 
-      <MotionItem index={4}>
-        <Section title="Activity" testID="activity-section">
-          <ActivityCard
-            sessionBuckets={view.sessionBuckets}
-            heatmap={view.heatmap}
-            sample={view.heatmapSample}
-            rangeTitle={title}
+      <ListSection variant="plain" title="Activity" testID="activity-section">
+        <ActivityCard
+          sessionBuckets={view.sessionBuckets}
+          heatmap={view.heatmap}
+          sample={view.heatmapSample}
+          rangeTitle={title}
+        />
+      </ListSection>
+
+      <ListSection
+        variant="plain"
+        title="Top sessions"
+        testID="top-sessions-section"
+        loading={sessionsLoading}
+        empty="No sessions were active in this range."
+      >
+        {sessionsError ? (
+          <Notice tone="danger" message={sessionsError} actionLabel="Retry" onAction={onRetrySessions} />
+        ) : view.topSessions.length > 0 ? (
+          <SessionList
+            sessions={view.topSessions}
+            onPress={sessionPress}
+            caption="Ranked by each session's lifetime tokens, among sessions active in this range."
+            testID="top-sessions"
           />
-        </Section>
-      </MotionItem>
-
-      <MotionItem index={5}>
-        <Section
-          title="Top sessions"
-          testID="top-sessions-section"
-          isEmpty={!sessionsLoading && !sessionsError && view.topSessions.length === 0}
-          emptyLabel="No sessions were active in this range."
-        >
-          {sessionsError ? (
-            <Notice tone="danger" message={sessionsError} actionLabel="Retry" onAction={onRetrySessions} />
-          ) : (
-            <SessionList
-              sessions={view.topSessions}
-              onPress={sessionPress}
-              caption="Ranked by each session's lifetime tokens, among sessions active in this range."
-              testID="top-sessions"
-            />
-          )}
-        </Section>
-      </MotionItem>
+        ) : null}
+      </ListSection>
     </View>
   );
 };

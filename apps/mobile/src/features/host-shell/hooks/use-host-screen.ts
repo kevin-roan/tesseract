@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useLocalSearchParams } from "expo-router";
 
-import type { HeaderAction } from "@/components/screen-header";
+import type { HeaderAction } from "@/components/ui/header";
 import { useQrScanner } from "@/features/sandbox/hooks/use-qr-scanner";
 import { draftFromSearchParams } from "@/features/sandbox/utils/pairing";
 import type { PairingDraft } from "@/features/sandbox/types";

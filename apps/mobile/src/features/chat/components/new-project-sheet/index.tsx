@@ -1,64 +1,64 @@
-import { useMemo } from "react";
-import { View } from "react-native";
-import { ChatCircleIcon, FolderSimplePlusIcon } from "phosphor-react-native";
+import { ChatsCircleIcon, FolderSimplePlusIcon } from "phosphor-react-native";
 
-import ActionButton from "@/components/action-button";
-import BottomSheet from "@/components/bottom-sheet";
-import TextField from "@/components/text-field";
-import { ThemedText } from "@/components/themed-text";
-import { useAppTheme } from "@/hooks/use-app-theme";
+import Button from "@/components/ui/button";
+import Sheet from "@/components/ui/sheet";
+import Text from "@/components/ui/text";
+import TextField from "@/components/ui/text-field";
 
 import type { ChatComposerState } from "../../hooks/use-chat-composer";
-import createStyles from "./styles";
+import { NEW_CHAT_COPY } from "../../utils/content";
 
 export type NewProjectSheetProps = {
   state: ChatComposerState["newProject"];
 };
 
 /** Asks whether a new chat gets its own project folder, and what to call it. */
-const NewProjectSheet = ({ state }: NewProjectSheetProps) => {
-  const theme = useAppTheme();
-  const styles = useMemo(() => createStyles(theme), [theme]);
-
-  return (
-    <BottomSheet visible={state.visible} onClose={state.close} title="New chat" avoidKeyboard testID="new-project-sheet">
-      <ThemedText variant="bodySmall" color="textSecondary" style={styles.message}>
-        Create a project folder for this chat, or chat in the workspace without one.
-      </ThemedText>
-      <TextField
-        label="Project name"
-        value={state.name}
-        onChangeText={state.setName}
-        error={state.error ?? undefined}
-        hint={state.error ? undefined : state.hint}
-        autoCapitalize="none"
-        autoCorrect={false}
-        returnKeyType="done"
-        onSubmitEditing={() => void state.create()}
-        editable={!state.creating}
-        testID="new-project-name"
-      />
-      <View style={styles.actions}>
-        <ActionButton
-          label="Create project"
+const NewProjectSheet = ({ state }: NewProjectSheetProps) => (
+  <Sheet
+    visible={state.visible}
+    onClose={state.close}
+    title={NEW_CHAT_COPY.title}
+    avoidKeyboard
+    testID="new-project-sheet"
+    footer={
+      <>
+        <Button
+          label={NEW_CHAT_COPY.create}
           icon={FolderSimplePlusIcon}
           onPress={() => void state.create()}
           loading={state.creating}
           stretch
           testID="new-project-create"
         />
-        <ActionButton
-          label="Chat without a project"
-          icon={ChatCircleIcon}
+        <Button
+          label={NEW_CHAT_COPY.skip}
+          icon={ChatsCircleIcon}
           variant="secondary"
           onPress={state.skip}
           disabled={state.creating}
           stretch
           testID="new-project-skip"
         />
-      </View>
-    </BottomSheet>
-  );
-};
+      </>
+    }
+  >
+    <Text variant="bodySmall" color="textSecondary">
+      {NEW_CHAT_COPY.message}
+    </Text>
+    <TextField
+      label={NEW_CHAT_COPY.nameLabel}
+      value={state.name}
+      onChangeText={state.setName}
+      error={state.error ?? undefined}
+      hint={state.error ? undefined : state.hint}
+      autoCapitalize="none"
+      autoCorrect={false}
+      returnKeyType="done"
+      onSubmitEditing={() => void state.create()}
+      editable={!state.creating}
+      testID="new-project-name"
+    />
+  </Sheet>
+);
 
 export default NewProjectSheet;

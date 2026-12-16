@@ -9,6 +9,7 @@ import { PreferencesPage } from "../shared/PreferencesPage";
 import { SECTION_LABELS } from "./labels";
 import { MachinesGroup } from "./MachinesGroup";
 import { MasterHostRow } from "./MasterHostRow";
+import { PhonesGroup } from "./phones/PhonesGroup";
 import { useConnectionForm } from "./use-connection-form";
 import { useMasterHostRow } from "./use-master-host-row";
 
@@ -62,6 +63,7 @@ export default function ConnectionPreferences() {
           />
         ) : null}
       </SettingsGroup>
+      <PhonesGroup />
       <SettingsGroup title={SECTION_LABELS.statusGroup}>
         <PreferenceRow
           title={SECTION_LABELS.status}

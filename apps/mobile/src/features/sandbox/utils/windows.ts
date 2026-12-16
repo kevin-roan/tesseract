@@ -9,6 +9,9 @@ export const WINDOWS_COPY = {
   loading: "Reading the sandbox's windows…",
   forceTitle: "Force quit this app?",
   forceMessage: "Its process is killed without a chance to save. Use this when the window doesn't respond to Close.",
+  activate: (title: string) => `Bring ${title} to the front`,
+  close: (title: string) => `Close ${title}`,
+  forceQuit: (title: string) => `Force quit ${title}`,
 } as const;
 
 export function windowTitle(window: DisplayWindow): string {

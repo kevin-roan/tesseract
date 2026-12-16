@@ -109,3 +109,14 @@ export const ZIndex = {
   tooltip: 70,
   splash: 100,
 } as const;
+
+/** Fixed chrome of the app shell. */
+export const ShellSize = {
+  tabBar: 52,
+  header: 52,
+  sheetMaxHeightRatio: 0.88,
+  composerMaxHeight: 168,
+  emptyMaxWidth: 460,
+  handleWidth: 36,
+  handleHeight: 4,
+} as const;

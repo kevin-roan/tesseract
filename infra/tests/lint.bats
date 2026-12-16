@@ -11,6 +11,10 @@ bash_scripts() {
     "${REPO}/infra/e2e/run" \
     "${REPO}/infra/e2e/web/run" \
     "${REPO}/infra/tests/run" \
+    "${REPO}/infra/headscale/bootstrap" \
+    "${REPO}/infra/headscale/deploy" \
+    "${REPO}/infra/headscale/backup" \
+    "${REPO}/infra/headscale/restore" \
     "${ROOTFS_BIN}"/tesseract-* \
     "${ROOTFS_BIN}/tesseract" \
     "${ROOTFS}/etc/claude-code/.claude/skills/send-file/find-files"

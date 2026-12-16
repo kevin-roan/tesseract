@@ -2,8 +2,8 @@ import { Fragment, useMemo } from "react";
 import { View } from "react-native";
 import type { ClaudeSession } from "@tesseract/protocol";
 
-import { Surface } from "@/components/surface";
-import { ThemedText } from "@/components/themed-text";
+import Card from "@/components/ui/card";
+import Text from "@/components/ui/text";
 import { useAppTheme } from "@/hooks/use-app-theme";
 
 import { summarizeSession } from "../../utils/activity";
@@ -25,12 +25,12 @@ const SessionList = ({ sessions, onPress, caption, testID }: SessionListProps) =
   return (
     <View style={styles.list} testID={testID}>
       {caption ? (
-        <ThemedText variant="caption" color="textTertiary">
+        <Text variant="caption" color="textTertiary">
           {caption}
-        </ThemedText>
+        </Text>
       ) : null}
       {rows.length > 0 ? (
-        <Surface>
+        <Card padded={false}>
           {rows.map(({ session, summary }, index) => (
             <Fragment key={session.sessionId}>
               {index > 0 ? <View style={styles.divider} /> : null}
@@ -42,7 +42,7 @@ const SessionList = ({ sessions, onPress, caption, testID }: SessionListProps) =
               />
             </Fragment>
           ))}
-        </Surface>
+        </Card>
       ) : null}
     </View>
   );

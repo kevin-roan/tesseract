@@ -1,6 +1,7 @@
 import { KanbanIcon } from "phosphor-react-native";
 
-import { ListGroup, ListRow } from "@/components/list-group";
+import ListSection from "@/components/ui/list-section";
+import Row from "@/components/ui/row";
 
 import { useIssuesEntry } from "../../hooks/use-issues-entry";
 import { ISSUES_COPY } from "../../utils/content";
@@ -12,17 +13,17 @@ export type IssuesEntryProps = {
 const IssuesEntry = ({ projectId }: IssuesEntryProps) => {
   const entry = useIssuesEntry(projectId);
   return (
-    <ListGroup>
-      <ListRow
-        label={ISSUES_COPY.entry}
-        detail={ISSUES_COPY.entryDetail(entry.openCount)}
+    <ListSection>
+      <Row
+        title={ISSUES_COPY.entry}
+        subtitle={ISSUES_COPY.entryDetail(entry.openCount)}
         icon={KanbanIcon}
-        badge={entry.openCount > 0 ? entry.openCount : null}
+        value={entry.openCount > 0 ? String(entry.openCount) : undefined}
         chevron
         onPress={entry.open}
         testID="project-issues"
       />
-    </ListGroup>
+    </ListSection>
   );
 };
 

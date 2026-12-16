@@ -2,11 +2,20 @@ import type { AccountDeviceKind } from "@tesseract/protocol";
 
 export const ACCOUNT_LABELS = {
   title: "Account",
+  tailscale: {
+    title: "Sign in with Tailscale",
+    description:
+      "Your phone finds this computer and its sandbox by itself when it is signed in to Tesseract with the same Tailscale account (Google, Apple, Microsoft or GitHub). No VPN app needed.",
+  },
+  selfHosted: {
+    title: "Self-hosted account server",
+    subtitle: "For your own Tesseract account service (apps/account with Headscale) instead of Tailscale",
+  },
   account: {
     title: "Tesseract account",
     description:
-      "Your account runs the Tesseract Network: the phone app reaches your sandbox and this computer through it, with no VPN app. Tailscale keeps working next to it.",
-    signedOutDescription: "Sign in to use the Tesseract Network for the sandbox, the host shell and the host workspace.",
+      "Your self-hosted account runs the Tesseract Network: the phone app reaches your sandbox and this computer through it, with no VPN app. Tailscale keeps working next to it.",
+    signedOutDescription: "Sign in to use your self-hosted Tesseract Network for the sandbox, the host shell and the host workspace.",
     email: "Email",
     name: "Name",
     server: "Server",

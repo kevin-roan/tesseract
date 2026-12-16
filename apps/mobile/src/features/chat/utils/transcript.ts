@@ -61,6 +61,15 @@ export function toTranscript(events: AgentRunEvent[], { startedAt, endedAt, runn
   return blocks;
 }
 
+/** An activity only ever grows at its end, so its length and times say whether it changed. */
+export const sameActivity = (a: TranscriptActivity, b: TranscriptActivity): boolean =>
+  a === b ||
+  (a.key === b.key &&
+    a.startedAt === b.startedAt &&
+    a.endedAt === b.endedAt &&
+    a.events.length === b.events.length &&
+    a.events.at(-1) === b.events.at(-1));
+
 /** "00:04", "12:30", "1:02:03". */
 export function formatTimer(seconds: number): string {
   const total = Math.max(0, Math.floor(seconds));

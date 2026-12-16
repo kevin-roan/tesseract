@@ -6,6 +6,7 @@ import { ANDROID_LABELS } from "../src/renderer/onboarding/android/labels";
 import { DOCKER_LABELS } from "../src/renderer/onboarding/docker/labels";
 import { DONE_LABELS } from "../src/renderer/onboarding/done/labels";
 import { ONBOARDING_LABELS } from "../src/renderer/onboarding/labels";
+import { WELCOME_LABELS } from "../src/renderer/onboarding/welcome/labels";
 import { SANDBOX_STEP_LABELS } from "../src/renderer/onboarding/sandbox/labels";
 import { SHELL_LABELS } from "../src/renderer/shell/labels";
 import { launchApp, type LaunchedApp } from "./app";
@@ -55,14 +56,13 @@ test.describe("fresh profile", () => {
     const { window } = launched;
     await expect(window).toHaveURL(/#\/onboarding\/welcome/);
     await expect(window.getByText(ONBOARDING_LABELS.titles.welcome).first()).toBeVisible();
-    await expect(window.getByText("Requirements")).toBeVisible();
-    await expect(window.getByText(/cores · (x64|arm64)/)).toBeVisible();
-    for (const label of Object.values(ONBOARDING_LABELS.rail)) {
-      if (label !== ONBOARDING_LABELS.rail.build) await expect(window.getByText(label, { exact: true }).first()).toBeVisible();
+    await expect(window.getByText(WELCOME_LABELS.isolation)).toBeVisible();
+    const { build: _build, docker: _docker, sandbox: _sandbox, ...rail } = ONBOARDING_LABELS.rail;
+    for (const label of Object.values(rail)) {
+      await expect(window.getByText(label, { exact: true }).first()).toBeVisible();
     }
     await footer(window).getByRole("button", { name: BUTTONS.getStarted }).click();
-    await expect(window).toHaveURL(/#\/onboarding\/docker/);
-    await expect(window.getByText(DOCKER_LABELS.group)).toBeVisible();
+    await expect(window).toHaveURL(/#\/onboarding\/claude/);
   });
 });
 
@@ -73,7 +73,7 @@ test.describe("docker step", () => {
   test("detects the local Docker engine and Compose", async () => {
     launched = await launchApp({ config: {}, env: REAL_SERVICES_ENV });
     const { window } = launched;
-    await footer(window).getByRole("button", { name: BUTTONS.getStarted }).click();
+    await window.getByRole("button", { name: WELCOME_LABELS.sandboxAction, exact: true }).click();
     await expect(window).toHaveURL(/#\/onboarding\/docker/);
     await expect(window.getByText(CHECK_TITLES.compose, { exact: true })).toBeVisible({ timeout: 30_000 });
     await expect(window.getByText(/^Running · \w+\/\w+/)).toBeVisible({ timeout: 30_000 });

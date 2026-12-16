@@ -8,5 +8,6 @@ export default definePage({
   icon: "display",
   section: "sandbox",
   order: 40,
+  sandboxOnly: true,
   component: lazy(() => import("./DisplayPage")),
 });

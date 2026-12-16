@@ -52,7 +52,7 @@ const ActivityCard = ({ sessionBuckets, heatmap, sample, rangeTitle }: ActivityC
       ) : null}
       <ChartCard
         title="When sessions start"
-        subtitle={`Local time, from the ${plural(sample, "most recent session", "most recent sessions")} the sandbox reported.`}
+        subtitle={`Local time, from the ${plural(sample, "most recent session", "most recent sessions")} the computer reported.`}
         testID="heatmap-card"
         table={<DataTable columns={["Hour", "Session starts"]} rows={heatmapTableRows(heatmap)} />}
       >

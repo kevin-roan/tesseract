@@ -34,6 +34,7 @@ export const INITIAL_CONNECTION_STATE: ConnectionState = {
   config: null,
   configFile: null,
   machines: [],
+  directNotice: null,
   health: null,
   sandbox: null,
   errorMessage: null,

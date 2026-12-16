@@ -6,12 +6,14 @@ import { showToast, TOAST_TIMEOUT_MS } from "../Toast";
 import { PAIR_TARGETS, type PairTarget } from "./constants";
 import { PAIR_LABELS } from "./labels";
 import {
+  directPanel,
   fill,
   hostPanel,
   masterPanel,
   pairTargets,
   sandboxPanel,
   visibleTarget,
+  type DirectTarget,
   type HostPairingState,
   type PairPanelModel,
   type SandboxPairing,
@@ -20,7 +22,10 @@ import {
 export interface PairDialogOptions {
   open: boolean;
   initialTarget: PairTarget;
+  direct?: DirectTarget | null;
   sandbox: SandboxPairing;
+  /** The desktop's signed-in Tesseract account (name), for the same-account hint. */
+  account?: string | null;
   host: HostPairingState | null;
   master?: MasterHostState | null;
   onOpenPreferences(): void;
@@ -69,7 +74,9 @@ export function usePairDialog(options: PairDialogOptions): PairDialogState {
   const {
     open,
     initialTarget,
+    direct,
     sandbox,
+    account = null,
     host,
     master,
     onOpenPreferences,
@@ -103,7 +110,7 @@ export function usePairDialog(options: PairDialogOptions): PairDialogState {
     latest.current.onRefreshMaster?.();
   }, [open]);
 
-  const visible = pairTargets(master);
+  const visible = pairTargets(master, direct);
   const target = visibleTarget(selected, visible);
   const targets = PAIR_TARGETS.filter((option) => visible.includes(option.id)).map(({ id, label }) => ({ id, label }));
 
@@ -116,13 +123,14 @@ export function usePairDialog(options: PairDialogOptions): PairDialogState {
   };
 
   const panels: Record<PairTarget, PairPanelModel> = {
-    sandbox: sandboxPanel(sandbox, { openPreferences: onOpenPreferences }),
+    direct: directPanel(direct?.pairing, account),
+    sandbox: sandboxPanel(sandbox, { openPreferences: onOpenPreferences }, account),
     host: hostPanel(host, {
       openPreferences: onOpenPreferences,
       startHost: onStartHost,
       retryHost: onRefreshHost,
       setPin: onSavePin ? () => setPinOpen(true) : undefined,
-    }),
+    }, account),
     master: masterPanel(master ?? null, { openPreferences: onOpenPreferences, unlinkMaster }),
   };
   const active = panels[target];

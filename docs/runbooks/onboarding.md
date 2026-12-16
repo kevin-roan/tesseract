@@ -1,6 +1,6 @@
 # Set up Tesseract on your computer
 
-Tesseract runs Claude Code and your builds in a Docker sandbox on this computer, and lets
+Tesseract runs Claude Code and your builds on this computer (direct access, [ADR 0015](../adr/0015-direct-access-by-default.md)), and lets
 you follow them from your phone. The first time you open it, a setup wizard (like
 Android Studio's) takes the computer from nothing to a running sandbox, an optional
 Android emulator and a paired phone. Plan for about an hour; most of it is the first
@@ -49,6 +49,10 @@ Sandbox step can still find the sandbox and offer **Use it**. `TESSERACT_DISABLE
 turns the lookup off (the tests set it). The step rail on the left shows where you are;
 each step can be revisited. Setup remembers the current step, so after a log-out or a
 restart it continues where you left off.
+
+The default path is **Welcome → Claude Code → Android emulator (optional) → Phone (optional) → Done** and needs no
+Docker. Claude, commands and terminals then work directly on your files as your user; nothing isolates them. **Add a
+sandbox › Set up** on the Welcome step adds the Docker and Sandbox steps; they also open from **Settings › Sandbox**.
 
 To run it again later: **Settings › Connection › Set up Tesseract…**, **Settings › Sandbox ›
 Set up…** (or **Open setup** when Docker needs attention), the command palette
@@ -415,9 +419,10 @@ cached. **Show details** shows the failing step's last lines. See also
 → The container started but the controller didn't come up. → **Show details** has the last
 50 container log lines; `tesseract sandbox logs` shows more.
 
-**Sandbox: `TS_AUTHKEY is required for the first start in tailscale mode`**
-→ Tailscale mode needs an auth key until the sidecar has logged in once. → Create a key
-(**How to create an auth key**) and paste it.
+**Sandbox: `TS_AUTHKEY is required for the first start in tesseract-net mode`**
+→ The self-hosted Tesseract Network needs a device key until the sidecar has logged in once.
+Tailscale mode no longer needs one (ADR 0017): without a key the sidecar waits for a browser
+login (**Approve sandbox** in the app, or the URL in `tesseract sandbox logs tailscale`).
 
 **Sandbox: `TESSERACT_BIND_ADDR=… would publish the sandbox on every host interface`**
 → A wildcard bind address. → Use this computer's Tailscale IPv4 (`tailscale ip -4`).

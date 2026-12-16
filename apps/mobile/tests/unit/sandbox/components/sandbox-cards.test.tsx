@@ -3,18 +3,15 @@ import { Linking } from "react-native";
 import { fireEvent, render, screen } from "@testing-library/react-native";
 import type { AgentRunEvent, GitDetails } from "@tesseract/protocol";
 import {
-  sampleAgentRun,
   sampleArtifact,
   sampleBuild,
   sampleGitDetails,
   sampleProcess,
   sampleProject,
-  sampleTerminal,
 } from "@tesseract/protocol/fixtures";
 
 import type { WebSurfaceHandle } from "@/components/web-surface";
 import AgentEvent from "@/features/sandbox/components/agent-event";
-import AgentRunCard from "@/features/sandbox/components/agent-run-card";
 import ArtifactCard from "@/features/sandbox/components/artifact-card";
 import BuildCard from "@/features/sandbox/components/build-card";
 import BuildTargetCard from "@/features/sandbox/components/build-target-card";
@@ -26,9 +23,8 @@ import ProjectForm from "@/features/sandbox/components/project-form";
 import QrScanner from "@/features/sandbox/components/qr-scanner";
 import RemoteSurface from "@/features/sandbox/components/remote-surface";
 import ScriptCard from "@/features/sandbox/components/script-card";
-import TerminalCard from "@/features/sandbox/components/terminal-card";
 import WebLinkCard from "@/features/sandbox/components/web-link-card";
-import { buildTargetOptions, terminalKindLabel } from "@/features/sandbox/utils/labels";
+import { buildTargetOptions } from "@/features/sandbox/utils/labels";
 import { EMPTY_PAIRING_DRAFT } from "@/features/sandbox/utils/pairing";
 import { EMPTY_PROJECT_DRAFT } from "@/features/sandbox/utils/new-project";
 
@@ -55,15 +51,6 @@ describe("<AgentEvent />", () => {
 });
 
 describe("resource cards", () => {
-  it("renders an agent run with its outcome", async () => {
-    const onPress = jest.fn();
-    await render(<AgentRunCard run={{ ...sampleAgentRun, state: "failed", error: "Out of budget" }} onPress={onPress} />);
-    expect(screen.getByText("Out of budget")).toBeOnTheScreen();
-    expect(screen.getByText("Failed")).toBeOnTheScreen();
-    await fireEvent.press(screen.getByRole("button"));
-    expect(onPress).toHaveBeenCalled();
-  });
-
   it("renders an artifact with a download button", async () => {
     const onDownload = jest.fn();
     await render(<ArtifactCard artifact={sampleArtifact} onDownload={onDownload} />);
@@ -154,19 +141,6 @@ describe("resource cards", () => {
     expect(onShowDisplay).toHaveBeenCalled();
   });
 
-  it("renders shell and Claude terminals and closes only running ones", async () => {
-    const onOpen = jest.fn();
-    const onClose = jest.fn();
-    await render(<TerminalCard terminal={sampleTerminal} onOpen={onOpen} onClose={onClose} />);
-    await fireEvent.press(screen.getByLabelText("Close session"));
-    expect(onClose).toHaveBeenCalled();
-
-    await render(<TerminalCard terminal={{ ...sampleTerminal, kind: "claude", title: "", state: "exited" }} onOpen={onOpen} onClose={onClose} />);
-    expect(screen.getByText(terminalKindLabel("claude"))).toBeOnTheScreen();
-    expect(screen.queryByLabelText("Close session")).toBeNull();
-    await fireEvent.press(screen.getByRole("button"));
-    expect(onOpen).toHaveBeenCalled();
-  });
 });
 
 describe("<GitCard />", () => {
@@ -215,11 +189,11 @@ describe("forms", () => {
         onSubmit={onSubmit}
       />,
     );
-    await fireEvent.changeText(screen.getByLabelText("Controller URL"), "http://127.0.0.1:7700");
+    await fireEvent.changeText(screen.getByLabelText("Address"), "http://127.0.0.1:7700");
     await fireEvent.changeText(screen.getByLabelText("Token"), "tok");
     await fireEvent.changeText(screen.getByLabelText("Name (optional)"), "Box");
     await fireEvent(screen.getByLabelText("Name (optional)"), "submitEditing");
-    await fireEvent.press(screen.getByLabelText("Pair sandbox"));
+    await fireEvent.press(screen.getByLabelText("Add computer"));
 
     expect(onChange.mock.calls).toEqual([
       ["url", "http://127.0.0.1:7700"],
@@ -234,13 +208,14 @@ describe("forms", () => {
       <PairingForm draft={EMPTY_PAIRING_DRAFT} errors={{}} message={null} status="validating" onChange={onChange} onSubmit={onSubmit} />,
     );
     expect(screen.getByLabelText("Token").props.editable).toBe(false);
-    expect(isBusy("Pair sandbox")).toBe(true);
+    expect(isBusy("Add computer")).toBe(true);
   });
 
   it("edits every project field", async () => {
     const onChange = jest.fn();
     await render(
       <ProjectForm
+        clone
         draft={EMPTY_PROJECT_DRAFT}
         errors={{ gitUrl: "Bad URL" }}
         locationHint="hint"
@@ -251,8 +226,8 @@ describe("forms", () => {
         onSubmit={jest.fn()}
       />,
     );
-    await fireEvent.changeText(screen.getByLabelText("Name"), "app");
-    await fireEvent.changeText(screen.getByLabelText("Git URL (optional)"), "https://x/y.git");
+    await fireEvent.changeText(screen.getByLabelText("Name (optional)"), "app");
+    await fireEvent.changeText(screen.getByLabelText("Git URL"), "https://x/y.git");
     await fireEvent.changeText(screen.getByLabelText("Branch (optional)"), "dev");
     expect(onChange.mock.calls).toEqual([
       ["name", "app"],
@@ -266,7 +241,7 @@ describe("forms", () => {
 describe("<CloneProgress />", () => {
   it("shows the failure with a way into the project", async () => {
     const onOpenProject = jest.fn();
-    await render(<CloneProgress lines={[]} emptyLabel="Cloning…" failure="git exited with 128" onOpenProject={onOpenProject} />);
+    await render(<CloneProgress lines={[]} emptyLabel="Cloning…" failure="git exited with 128" actionLabel="Open project" onAction={onOpenProject} />);
     await fireEvent.press(screen.getByLabelText("Open project"));
     expect(onOpenProject).toHaveBeenCalled();
     expect(screen.getByText("Cloning…")).toBeOnTheScreen();

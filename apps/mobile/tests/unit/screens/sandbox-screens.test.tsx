@@ -27,6 +27,7 @@ import { toTranscript } from "@/features/chat/utils/transcript";
 import { EMPTY_PAIRING_DRAFT } from "@/features/sandbox/utils/pairing";
 import { buildTargetOptions } from "@/features/sandbox/utils/labels";
 import { SYNC_ACTIONS } from "@/features/sandbox/utils/actions";
+import { projectTabs } from "@/features/sandbox/utils/project-tabs";
 import { describeSyncRequest, describeSyncSheet, SYNC_COPY, type SyncSheetMode } from "@/features/sandbox/utils/sync";
 import { useDisplayStore } from "@/features/sandbox/store/display-store";
 import { storageRows } from "@/features/storage/utils/content";
@@ -96,6 +97,7 @@ jest.mock("@/features/host-shell/components/host-project-account", () => ({
   },
 }));
 const mockIssuesEntry = { openCount: 3, open: jest.fn() };
+jest.mock("@/features/machines/hooks/use-project-runtime", () => ({ useProjectRuntime: () => null }));
 jest.mock("@/features/issues/hooks/use-issues-entry", () => ({ useIssuesEntry: () => mockIssuesEntry }));
 jest.mock("@/features/host-shell/hooks/use-host-project", () => ({
   useHostProject: (id: string, enabled: boolean) => mockHooks.hostProject(id, enabled),
@@ -155,9 +157,9 @@ describe("PairScreen", () => {
     expect(screen.getByText("Or enter it by hand")).toBeOnTheScreen();
     await fireEvent.press(screen.getByLabelText("Allow camera"));
     expect(scanner.requestPermission).toHaveBeenCalled();
-    await fireEvent.press(screen.getByLabelText("Pair sandbox"));
+    await fireEvent.press(screen.getByLabelText("Add computer"));
     expect(pair).toHaveBeenCalled();
-    await fireEvent.press(screen.getByLabelText("Close"));
+    await fireEvent.press(screen.getByLabelText("Back"));
     expect(mockNav.back).toHaveBeenCalled();
   });
 
@@ -264,7 +266,7 @@ describe("AgentRunScreen", () => {
     expect(mockHooks.agentRun).toHaveBeenCalledWith(sampleAgentRun.id);
     expect(screen.getByText(sampleAgentRun.prompt)).toBeOnTheScreen();
     expect(screen.getByText("Starting the build.")).toBeOnTheScreen();
-    expect(screen.getByText("Opus 5.5")).toBeOnTheScreen();
+    expect(screen.getByText("Running · Opus 5.5")).toBeOnTheScreen();
     expect(screen.getByText("Working")).toBeOnTheScreen();
     expect(screen.getByTestId("activity-line")).toHaveTextContent("Bash · Build succeeded");
     expect(screen.queryByTestId("run-composer")).toBeNull();
@@ -280,7 +282,7 @@ describe("AgentRunScreen", () => {
     expect(screen.queryByText("npx electron-builder --win nsis --x64")).toBeNull();
     await fireEvent.press(screen.getByRole("button", { name: /^Working/ }));
     expect(screen.getByText("npx electron-builder --win nsis --x64")).toBeOnTheScreen();
-    await fireEvent.press(screen.getByRole("tab", { name: `Changes ${sampleSyncChanges.changes.length}` }));
+    await fireEvent.press(screen.getByRole("tab", { name: "Changes" }));
     expect(setTab).toHaveBeenCalledWith("changes");
 
     mockHooks.agentRun.mockReturnValue(runScreen({ tab: "changes", changes: sampleSyncChanges.changes }));
@@ -352,9 +354,9 @@ describe("AgentRunScreen", () => {
     expect(screen.getByLabelText("Reload")).toBeOnTheScreen();
     await fireEvent.press(screen.getByLabelText("Sync"));
     expect(sync).toHaveBeenCalled();
-    await fireEvent.press(screen.getByRole("menuitem", { name: "Sync to host" }));
+    await fireEvent.press(screen.getByRole("button", { name: "Sync to host" }));
     expect(onSelect).toHaveBeenCalledWith("pull");
-    await fireEvent.press(screen.getByRole("menuitem", { name: "Discard changes" }));
+    await fireEvent.press(screen.getByRole("button", { name: /^Discard changes/ }));
     expect(onSelect).toHaveBeenCalledTimes(1);
     expect(screen.getByText("Synced to host")).toBeOnTheScreen();
     expect(screen.getByText("1 added · 1 modified · 1 deleted")).toBeOnTheScreen();
@@ -366,7 +368,7 @@ describe("AgentRunScreen", () => {
     mockParams = { id: [sampleAgentRun.id, "ignored"] };
     mockHooks.agentRun.mockReturnValue(runScreen({ run: undefined, badge: undefined, events: [] }));
     await render(<AgentRunScreen />);
-    expect(screen.getByLabelText("Loading run…")).toBeOnTheScreen();
+    expect(screen.getByText("Loading chat…")).toBeOnTheScreen();
     expect(mockHooks.agentRun).toHaveBeenCalledWith(sampleAgentRun.id);
 
     const retry = jest.fn();
@@ -433,7 +435,7 @@ describe("BuildScreen", () => {
     mockHooks.build.mockReturnValue(detail({ build: undefined, badge: undefined }));
     await render(<BuildScreen />);
     expect(mockHooks.build).toHaveBeenCalledWith("");
-    expect(screen.getByLabelText("Loading build…")).toBeOnTheScreen();
+    expect(screen.getByText("Loading build…")).toBeOnTheScreen();
 
     const retry = jest.fn();
     mockHooks.build.mockReturnValue(detail({ build: undefined, badge: undefined, error: "Gone", retry }));
@@ -497,8 +499,7 @@ describe("DisplayScreen", () => {
     mockHooks.display.mockReturnValue(display());
     await render(<DisplayScreen />);
     expect(screen.getByTestId("webview")).toBeOnTheScreen();
-    expect(screen.getByText(":1 · 1600×900")).toBeOnTheScreen();
-    expect(screen.getByText("Connected")).toBeOnTheScreen();
+    expect(screen.getByText("Connected · :1 · 1600×900")).toBeOnTheScreen();
     for (const label of ["Go back", "Trackpad mode. Switch to touch mode", "Show open windows", "Show the browser's page", "Rotate screen", "Full screen"]) {
       expect(screen.getByLabelText(label)).toBeOnTheScreen();
     }
@@ -714,6 +715,25 @@ describe("ProjectScreen", () => {
     storage: storageState(),
     renameSheet: { visible: false, name: "", setName: jest.fn(), hint: "", error: null, saving: false, save: jest.fn(), close: jest.fn() },
     appRuns: appRunsState(),
+    onHost: false,
+    hostNotice: null,
+    runtimeBadge: undefined,
+    gitActions: {
+      openMenu: jest.fn(),
+      error: null,
+      sheets: {
+        menuVisible: false,
+        options: [],
+        closeMenu: jest.fn(),
+        select: jest.fn(),
+        commitVisible: false,
+        closeCommit: jest.fn(),
+        message: "",
+        setMessage: jest.fn(),
+        commit: jest.fn(),
+        pending: null,
+      },
+    },
     chats: chatsState(),
     actionError: null,
     ...overrides,
@@ -795,15 +815,15 @@ describe("ProjectScreen", () => {
     await render(<ProjectScreen />);
 
     expect(mockHooks.project).toHaveBeenCalledWith(sampleProject.id, sampleProcess.id);
-    expect(screen.getByText("Git")).toBeOnTheScreen();
     await fireEvent.press(screen.getByLabelText("Run start"));
     expect(state.runScript).toHaveBeenCalledWith("start", true);
-    await fireEvent.press(screen.getByLabelText("Build Windows installer"));
-    expect(state.build).toHaveBeenCalledWith("electron-windows", "debug");
     await fireEvent.press(screen.getByLabelText(`Stop ${sampleProcess.name}`));
     expect(state.stopProcess).toHaveBeenCalledWith(sampleProcess.id);
     await fireEvent.press(screen.getByLabelText("Logs"));
     expect(state.toggleLogs).toHaveBeenCalledWith(sampleProcess.id, "process");
+    await fireEvent.press(screen.getByTestId("project-tabs-builds"));
+    await fireEvent.press(screen.getByLabelText("Build Windows installer"));
+    expect(state.build).toHaveBeenCalledWith("electron-windows", "debug");
     await fireEvent.press(screen.getByLabelText(/^Windows installer, electron-hello/));
     expect(mockNav.build).toHaveBeenCalledWith(sampleBuild.id);
     await fireEvent.press(screen.getByLabelText(`Download ${sampleArtifact.fileName}`));
@@ -817,7 +837,7 @@ describe("ProjectScreen", () => {
     await render(<ProjectScreen />);
     await fireEvent.press(screen.getByLabelText("1.5 MB"));
     expect(state.chips[0]!.onPress).toHaveBeenCalled();
-    await fireEvent.press(screen.getByLabelText("Files"));
+    await fireEvent.press(screen.getAllByLabelText("Files").at(-1)!);
     expect(state.chips[1]!.onPress).toHaveBeenCalled();
     expect(screen.getByText("Stop process dev in project electron-hello first")).toBeOnTheScreen();
     expect(screen.getByText("node_modules")).toBeOnTheScreen();
@@ -846,14 +866,14 @@ describe("ProjectScreen", () => {
 
     await fireEvent.press(screen.getByLabelText(new RegExp(`^${sampleClaudeSession.title}`)));
     expect(chats.open).toHaveBeenCalledWith(sampleClaudeSession);
-    await fireEvent.press(screen.getByLabelText("View all, Chats"));
+    await fireEvent.press(screen.getByLabelText("View all"));
     expect(chats.viewAll).toHaveBeenCalled();
 
     const empty = chatsState();
     mockHooks.project.mockReturnValue(detail({ chats: empty }));
     await render(<ProjectScreen />);
     expect(screen.getByText("No chats about this project yet.")).toBeOnTheScreen();
-    expect(screen.queryByLabelText("View all, Chats")).toBeNull();
+    expect(screen.queryByLabelText("View all")).toBeNull();
     await fireEvent.press(screen.getByLabelText("New chat"));
     expect(empty.newChat).toHaveBeenCalled();
   });
@@ -881,11 +901,11 @@ describe("ProjectScreen", () => {
     expect(screen.getByText("This computer")).toBeOnTheScreen();
     expect(screen.getByText("/home/me/app")).toBeOnTheScreen();
     expect(screen.getByText(`account sbx_ws ${sampleProject.id}`)).toBeOnTheScreen();
-    await fireEvent.press(screen.getByLabelText("Claude"));
+    await fireEvent.press(screen.getByLabelText("Agent"));
     expect(ready.claude).toHaveBeenCalled();
     await fireEvent.press(screen.getByLabelText("Shell"));
     expect(ready.shell).toHaveBeenCalled();
-    await fireEvent.press(screen.getByLabelText("Git"));
+    await fireEvent.press(screen.getAllByLabelText("Git").at(-1)!);
     expect(git.openMenu).toHaveBeenCalled();
 
     const connect = jest.fn();
@@ -928,14 +948,17 @@ describe("ProjectScreen", () => {
     await render(<ProjectScreen />);
 
     expect(mockHooks.project).toHaveBeenCalledWith(sampleProject.id, null);
-    expect(screen.queryByText("Git")).toBeNull();
+    expect(screen.getByText("Build refused")).toBeOnTheScreen();
+    await fireEvent.press(screen.getByTestId("project-tabs-git"));
+    expect(screen.getByText("This folder is not a git repository.")).toBeOnTheScreen();
+    await fireEvent.press(screen.getByTestId("project-tabs-run"));
     expect(screen.getByText("No package scripts found.")).toBeOnTheScreen();
+    expect(screen.getByText("Log stream closed")).toBeOnTheScreen();
+    expect(screen.getByLabelText("Hide logs")).toBeOnTheScreen();
+    await fireEvent.press(screen.getByTestId("project-tabs-builds"));
     expect(screen.getByText("No build targets detected.")).toBeOnTheScreen();
     expect(screen.getByText("No artifacts yet.")).toBeOnTheScreen();
     expect(screen.queryByText("Recent builds")).toBeNull();
-    expect(screen.getByText("Log stream closed")).toBeOnTheScreen();
-    expect(screen.getByLabelText("Hide logs")).toBeOnTheScreen();
-    expect(screen.getByText("Build refused")).toBeOnTheScreen();
   });
 
   it("lists the project's websites and opens them in the browser", async () => {
@@ -949,7 +972,8 @@ describe("ProjectScreen", () => {
     expect(screen.getByText("Can't open that link")).toBeOnTheScreen();
     await fireEvent.press(screen.getAllByLabelText("Open :5173 in browser")[0]);
     expect(state.openSite).toHaveBeenCalledWith(TEST_SITE.url);
-    expect(screen.getAllByLabelText("Open :5173 in browser")).toHaveLength(2);
+    await fireEvent.press(screen.getByTestId("project-tabs-run"));
+    expect(screen.getByLabelText("Open :5173 in browser")).toBeOnTheScreen();
     expect(state.siteFor).toHaveBeenCalledWith(sampleProcess.id);
   });
 
@@ -964,6 +988,7 @@ describe("ProjectScreen", () => {
     mockParams = { id: sampleProject.id };
     mockHooks.project.mockReturnValue(detail({ downloads: { download: jest.fn(), pendingId: sampleArtifact.id, error: "Download refused" } }));
     await render(<ProjectScreen />);
+    await fireEvent.press(screen.getByTestId("project-tabs-builds"));
     expect(screen.getByText("Download refused")).toBeOnTheScreen();
     expect(screen.getByLabelText(`Download ${sampleArtifact.fileName}`).props.accessibilityState.busy).toBe(true);
   });
@@ -973,6 +998,7 @@ describe("ProjectScreen", () => {
     const sync = syncState({ fileToggleLabel: "Show all 12 files" });
     mockHooks.project.mockReturnValue(detail({ sync }));
     await render(<ProjectScreen />);
+    await fireEvent.press(screen.getByTestId("project-tabs-sync"));
 
     expect(screen.getByTestId("project-sync")).toBeOnTheScreen();
     expect(screen.getByText("Tesseract on workstation · online")).toBeOnTheScreen();
@@ -1000,6 +1026,7 @@ describe("ProjectScreen", () => {
     });
     mockHooks.project.mockReturnValue(detail({ sync }));
     await render(<ProjectScreen />);
+    await fireEvent.press(screen.getByTestId("project-tabs-sync"));
 
     expect(screen.getByText("Discarded sandbox changes")).toBeOnTheScreen();
     expect(screen.getByRole("checkbox", { name: "modified src/main.ts" })).toBeChecked();
@@ -1017,6 +1044,7 @@ describe("ProjectScreen", () => {
     const sync = syncState({ sheetOpen: true, sheet: sheetView("pull", true) });
     mockHooks.project.mockReturnValue(detail({ sync }));
     await render(<ProjectScreen />);
+    await fireEvent.press(screen.getByTestId("project-tabs-sync"));
 
     expect(screen.getByTestId("sync-confirm-sheet")).toBeOnTheScreen();
     await fireEvent(screen.getByLabelText("Overwrite host edits"), "valueChange", true);
@@ -1049,6 +1077,7 @@ describe("ProjectScreen", () => {
     });
     mockHooks.project.mockReturnValue(detail({ sync }));
     await render(<ProjectScreen />);
+    await fireEvent.press(screen.getByTestId("project-tabs-sync"));
 
     expect(screen.getByText(SYNC_COPY.upToDate)).toBeOnTheScreen();
     expect(screen.queryByLabelText("Sync to host")).toBeNull();
@@ -1061,21 +1090,29 @@ describe("ProjectScreen", () => {
 
     mockHooks.project.mockReturnValue(detail({ sync: syncState({ empty: "never-pushed", changes: [], files: [], requests: [] }) }));
     await render(<ProjectScreen />);
+    await fireEvent.press(screen.getByTestId("project-tabs-sync"));
     expect(screen.getByText(SYNC_COPY.neverPushed)).toBeOnTheScreen();
   });
 
   it("shows loading and load errors", async () => {
     mockHooks.project.mockReturnValue(detail({ project: undefined }));
     await render(<ProjectScreen />);
-    expect(screen.getByLabelText("Loading project…")).toBeOnTheScreen();
+    expect(screen.getByText("Loading project…")).toBeOnTheScreen();
 
     const retry = jest.fn();
     mockHooks.project.mockReturnValue(detail({ project: undefined, error: "No such project", retry }));
     await render(<ProjectScreen />);
     await fireEvent.press(screen.getByLabelText("Try again"));
     expect(retry).toHaveBeenCalled();
-    await fireEvent.press(screen.getByLabelText("Go back"));
+    await fireEvent.press(screen.getAllByLabelText("Back").at(-1)!);
     expect(mockNav.back).toHaveBeenCalled();
+  });
+});
+
+describe("ProjectScreen on direct access", () => {
+  it("offers no sync tab", () => {
+    expect(projectTabs(true).map(({ value }) => value)).not.toContain("sync");
+    expect(projectTabs(false).map(({ value }) => value)).toContain("sync");
   });
 });
 
@@ -1083,6 +1120,10 @@ describe("NewProjectScreen", () => {
   it("renders the new project form", async () => {
     mockHooks.newProject.mockReturnValue({
       nav: mockNav,
+      onHost: false,
+      mode: "create",
+      modes: [],
+      selectMode: jest.fn(),
       form: {
         draft: { name: "", gitUrl: "", branch: "" },
         errors: {},
@@ -1108,7 +1149,7 @@ describe("TerminalScreen", () => {
 
     const [launch, onCreated] = mockHooks.launcher.mock.calls[0] as [unknown, (terminal: { id: string }) => void];
     expect(launch).toEqual({ kind: "claude", projectId: "electron-hello" });
-    expect(screen.getByLabelText("Starting the session…")).toBeOnTheScreen();
+    expect(screen.getByText("Starting the session…")).toBeOnTheScreen();
     onCreated({ id: "trm_new" });
     expect(mockNav.replaceWithTerminal).toHaveBeenCalledWith("trm_new");
   });

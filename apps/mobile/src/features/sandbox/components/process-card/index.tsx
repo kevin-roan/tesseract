@@ -2,8 +2,8 @@ import type { ReactNode } from "react";
 import { ArrowSquareOutIcon, CaretDownIcon, CaretUpIcon, SparkleIcon, StopIcon, TerminalIcon } from "phosphor-react-native";
 import type { ListeningPort, ProcessInfo } from "@tesseract/protocol";
 
-import ActionButton from "@/components/action-button";
-import ResourceCard from "@/components/resource-card";
+import Button from "@/components/ui/button";
+import ResourceItem from "@/features/sandbox/components/resource-item";
 
 import { processMeta } from "../../utils/describe";
 import { canFixProcess } from "../../utils/fix-prompt";
@@ -45,7 +45,7 @@ const ProcessCard = ({
   const url = site && onOpenSite && active ? siteUrl(site) : null;
 
   return (
-    <ResourceCard
+    <ResourceItem
       icon={TerminalIcon}
       title={process.name}
       subtitle={commandLabel(process.command)}
@@ -57,7 +57,7 @@ const ProcessCard = ({
         url || fix || onToggleLogs || (onStop && active) ? (
           <>
             {url && site && onOpenSite ? (
-              <ActionButton
+              <Button
                 label={`Open ${siteLabel(site)}`}
                 icon={ArrowSquareOutIcon}
                 variant="secondary"
@@ -67,7 +67,7 @@ const ProcessCard = ({
               />
             ) : null}
             {fix ? (
-              <ActionButton
+              <Button
                 label="Fix with AI"
                 icon={SparkleIcon}
                 variant="secondary"
@@ -78,7 +78,7 @@ const ProcessCard = ({
               />
             ) : null}
             {onToggleLogs ? (
-              <ActionButton
+              <Button
                 label={logsOpen ? "Hide logs" : "Logs"}
                 icon={logsOpen ? CaretUpIcon : CaretDownIcon}
                 variant="secondary"
@@ -87,7 +87,7 @@ const ProcessCard = ({
               />
             ) : null}
             {onStop && active ? (
-              <ActionButton
+              <Button
                 label="Stop"
                 icon={StopIcon}
                 variant="danger"

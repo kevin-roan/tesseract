@@ -3,12 +3,14 @@ import { useCallback, useState } from "react";
 import { describeError } from "../utils/errors";
 import { projectRenameError, projectRenameHint, projectRenameValue } from "../utils/project-rename";
 import { useRenameProject } from "./use-sandbox-mutations";
+import { useProjects } from "./use-sandbox-queries";
 
 type RenameTarget = { id: string; title: string };
 
 /** A sheet that edits a project's display name; the id and folder never change. */
 export function useProjectRename() {
   const rename = useRenameProject();
+  const projects = useProjects();
   const { mutate, reset } = rename;
   const [target, setTarget] = useState<RenameTarget | null>(null);
   const [name, setName] = useState("");
@@ -58,7 +60,7 @@ export function useProjectRename() {
       visible: target !== null,
       name,
       setName: change,
-      hint: target ? projectRenameHint(target.id) : "",
+      hint: target ? projectRenameHint(projects.data?.find(({ id }) => id === target.id)?.path ?? target.id) : "",
       error,
       saving: rename.isPending,
       save,

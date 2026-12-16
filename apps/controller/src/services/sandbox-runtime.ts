@@ -401,6 +401,7 @@ export class SandboxRuntimeService {
 
   /** Chromium browser processes (not renderers/zygotes) that no managed process, app run or terminal owns. */
   private browserEntries(snapshot: ProcSnapshot): RuntimeEntry[] {
+    if (this.config.runtime === "host") return [];
     const owned = new Set([
       ...this.deps.processes.running().map((info) => info.pid),
       ...this.deps.terminals.running().map((info) => info.pid),
@@ -444,6 +445,7 @@ export class SandboxRuntimeService {
   }
 
   private async xvncEntries(snapshot: ProcSnapshot): Promise<RuntimeEntry[]> {
+    if (this.config.runtime === "host") return [];
     const sample = (snapshot.samples ?? []).find((candidate) => candidate.command === XVNC_COMMAND);
     if (sample) return [this.xvncEntry(sample.pid, "running", this.supervisedBy(snapshot, sample.pid), snapshot)];
     const program = await this.supervisor.status(XVNC_PROGRAM).catch(() => null);

@@ -2,11 +2,10 @@ import { useMemo } from "react";
 import { View } from "react-native";
 import { CheckCircleIcon, CloudSlashIcon, DesktopIcon } from "phosphor-react-native";
 
-import ActionButton from "@/components/action-button";
-import { ListGroup, ListRow } from "@/components/list-group";
-import MotionItem from "@/components/motion-item";
-import Notice from "@/components/notice";
-import Section from "@/components/section";
+import Button from "@/components/ui/button";
+import ListSection from "@/components/ui/list-section";
+import Notice from "@/components/ui/notice";
+import Row from "@/components/ui/row";
 import { useAppTheme } from "@/hooks/use-app-theme";
 
 import type { SyncBackState } from "../../hooks/use-sync-back";
@@ -26,63 +25,56 @@ const SyncSection = ({ sync }: SyncSectionProps) => {
   const styles = useMemo(() => createStyles(theme), [theme]);
 
   return (
-    <Section title="Sync" loading={sync.loading} testID="project-sync">
+    <ListSection variant="plain" loading={sync.loading} testID="project-sync">
       <View style={styles.stack}>
         {sync.loadError ? (
-          <MotionItem>
-            <Notice tone="danger" message={sync.loadError} />
-          </MotionItem>
+          <Notice tone="danger" message={sync.loadError} />
         ) : null}
         {sync.actionError && !sync.sheetOpen ? (
-          <MotionItem>
-            <Notice tone="danger" message={sync.actionError} />
-          </MotionItem>
+          <Notice tone="danger" message={sync.actionError} />
         ) : null}
         {sync.notice ? (
-          <MotionItem>
-            <Notice {...sync.notice} actionLabel="Dismiss" onAction={sync.dismissNotice} />
-          </MotionItem>
+          <Notice {...sync.notice} onDismiss={sync.dismissNotice} />
         ) : null}
 
         {sync.host ? (
-          <MotionItem>
-            <ListGroup>
-              <ListRow icon={DesktopIcon} label="Host" detail={sync.host} />
-            </ListGroup>
-          </MotionItem>
+          <>
+            <ListSection>
+              <Row icon={DesktopIcon} title={SYNC_COPY.host} subtitle={sync.host} />
+            </ListSection>
+          </>
         ) : null}
 
         {sync.empty === "never-pushed" ? (
-          <MotionItem>
-            <ListGroup>
-              <ListRow icon={CloudSlashIcon} label="Not pushed yet" detail={SYNC_COPY.neverPushed} />
-            </ListGroup>
-          </MotionItem>
+          <>
+            <ListSection>
+              <Row icon={CloudSlashIcon} title={SYNC_COPY.notPushed} subtitle={SYNC_COPY.neverPushed} />
+            </ListSection>
+          </>
         ) : null}
 
         {sync.empty === "up-to-date" ? (
-          <MotionItem>
-            <ListGroup>
-              <ListRow icon={CheckCircleIcon} label={SYNC_COPY.upToDate} />
-            </ListGroup>
-          </MotionItem>
+          <>
+            <ListSection>
+              <Row icon={CheckCircleIcon} title={SYNC_COPY.upToDate} />
+            </ListSection>
+          </>
         ) : null}
 
         {sync.files.length > 0 ? (
-          <MotionItem>
-            <ListGroup title={sync.summary} dividerInset="text" testID="sync-files">
+          <>
+            <ListSection title={sync.summary} testID="sync-files">
               {sync.files.map((change) => (
                 <SyncFileRow key={change.path} change={change} />
               ))}
-              {sync.hiddenFilesLabel ? <ListRow label={sync.hiddenFilesLabel} /> : null}
-              {sync.fileToggleLabel ? <ListRow label={sync.fileToggleLabel} onPress={sync.toggleExpanded} /> : null}
-            </ListGroup>
-          </MotionItem>
+              {sync.hiddenFilesLabel ? <Row title={sync.hiddenFilesLabel} /> : null}
+              {sync.fileToggleLabel ? <Row title={sync.fileToggleLabel} onPress={sync.toggleExpanded} /> : null}
+            </ListSection>
+          </>
         ) : null}
 
         {sync.empty === null && !sync.loadError ? (
-          <MotionItem>
-            <ActionButton
+          <Button
               label={SYNC_ACTIONS.pull.label}
               icon={SYNC_ACTIONS.pull.icon}
               onPress={() => sync.openSheet("pull")}
@@ -90,31 +82,30 @@ const SyncSection = ({ sync }: SyncSectionProps) => {
               loading={sync.syncing}
               stretch
             />
-          </MotionItem>
         ) : null}
 
         {!sync.loading && !sync.loadError ? (
-          <MotionItem>
-            <ListGroup testID="sync-actions">
+          <>
+            <ListSection testID="sync-actions">
               {sync.actions.map((action) => (
-                <ListRow
+                <Row
                   key={action.id}
                   icon={action.icon}
-                  label={action.label}
-                  detail={action.detail}
+                  title={action.label}
+                  subtitle={action.detail}
                   destructive={action.tone === "danger"}
                   disabled={action.disabled}
                   onPress={action.onPress}
                   testID={`sync-action-${action.id}`}
                 />
               ))}
-            </ListGroup>
-          </MotionItem>
+            </ListSection>
+          </>
         ) : null}
 
         {sync.requests.length > 0 ? (
-          <MotionItem>
-            <ListGroup title="Recent syncs" dividerInset="text">
+          <>
+            <ListSection title={SYNC_COPY.recent}>
               {sync.requests.map(({ id, view }) => (
                 <SyncRequestRow
                   key={id}
@@ -124,8 +115,8 @@ const SyncSection = ({ sync }: SyncSectionProps) => {
                   testID={`sync-request-${id}`}
                 />
               ))}
-            </ListGroup>
-          </MotionItem>
+            </ListSection>
+          </>
         ) : null}
       </View>
 
@@ -142,7 +133,7 @@ const SyncSection = ({ sync }: SyncSectionProps) => {
         disabled={!sync.canSubmit}
         error={sync.actionError}
       />
-    </Section>
+    </ListSection>
   );
 };
 

@@ -63,7 +63,7 @@ sandbox (see below).
 Run lifecycle → issue:
 
 - run starts: `status → in_progress`, `agentRunId`, `agentState: running`, a
-  `system` comment "Claude started working (run_…)".
+  `system` comment "The agent started working (run_…)".
 - `agent.updated` events keep `agentState` and `sessionId` in sync.
 - run `succeeded`: `status → in_review` (unless the issue was closed or moved by
   the user meanwhile, i.e. it is no longer `in_progress`), a `claude` comment with

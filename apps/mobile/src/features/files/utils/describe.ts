@@ -1,14 +1,14 @@
 import type { Artifact, ArtifactSource, TaildropTarget } from "@tesseract/protocol";
 import { FileArrowDownIcon, HammerIcon, PackageIcon, SparkleIcon, type Icon } from "phosphor-react-native";
 
-import type { StatusBadgeProps } from "@/components/status-badge";
+import type { BadgeProps } from "@/components/ui/badge";
 import { capitalize, formatBytes, formatRelativeTime, pluralize } from "@/features/sandbox/utils/format";
 
 import type { LocalFileStatus } from "../hooks/use-local-downloads";
 
 const join = (parts: (string | null | undefined | false)[]) => parts.filter(Boolean).join(" · ");
 
-const SOURCE_BADGES: Record<ArtifactSource, StatusBadgeProps> = {
+const SOURCE_BADGES: Record<ArtifactSource, BadgeProps> = {
   agent: { label: "Shared", tone: "info", icon: SparkleIcon },
   build: { label: "Build", tone: "neutral", icon: HammerIcon },
 };
@@ -20,7 +20,7 @@ const SOURCE_ICONS: Record<ArtifactSource, Icon> = {
 
 export const fileIcon = (source: ArtifactSource): Icon => SOURCE_ICONS[source];
 
-export const fileSourceBadge = (source: ArtifactSource): StatusBadgeProps => SOURCE_BADGES[source];
+export const fileSourceBadge = (source: ArtifactSource): BadgeProps => SOURCE_BADGES[source];
 
 export function fileSubtitle(artifact: Artifact, project: string | null): string {
   return join([project ?? artifact.projectId, formatBytes(artifact.sizeBytes)]);

@@ -2,7 +2,7 @@ import { useMemo } from "react";
 import { View } from "react-native";
 import type { Upload } from "@tesseract/protocol";
 
-import { ThemedText } from "@/components/themed-text";
+import Text from "@/components/ui/text";
 import { useAppTheme } from "@/hooks/use-app-theme";
 
 import { useVoicePlayback } from "../../hooks/use-voice-playback";
@@ -30,14 +30,14 @@ const VoiceMessage = ({ upload, transcript }: VoiceMessageProps) => {
         onToggle={playback.toggle}
       />
       {playback.error ? (
-        <ThemedText variant="caption" color="danger" style={styles.caption}>
+        <Text variant="caption" color="danger" style={styles.caption}>
           {playback.error}
-        </ThemedText>
+        </Text>
       ) : null}
       {transcript ? (
-        <ThemedText variant="bodySmall" color="textSecondary" style={styles.caption} selectable>
+        <Text variant="bodySmall" color="textSecondary" style={styles.caption} selectable>
           {transcript}
-        </ThemedText>
+        </Text>
       ) : null}
     </View>
   );

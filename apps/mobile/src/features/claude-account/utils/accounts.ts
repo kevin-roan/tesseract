@@ -1,14 +1,14 @@
 import { isApiError } from "@tesseract/client";
 import type { ClaudeAccountList, ClaudeAccountProfile } from "@tesseract/protocol";
 
-import type { MenuOption } from "@/components/menu-sheet";
+import type { ComposerOption } from "@/features/chat/utils/options";
 import { capitalize, pluralize } from "@/features/sandbox/utils/format";
 
 export const DEFAULT_ACCOUNT_CHOICE = "default";
 
 export const CLAUDE_ACCOUNTS_COPY = {
   screenTitle: "Claude accounts",
-  screenSubtitle: "Which Claude Code login the sandbox uses",
+  screenSubtitle: "Which Claude Code login this machine uses",
   accountsTitle: "Accounts",
   accountsFootnote: "Tap an account to make it the default. A project can pick its own account.",
   accountsLoading: "Loading Claude accounts…",
@@ -17,14 +17,17 @@ export const CLAUDE_ACCOUNTS_COPY = {
   statusLoading: "Checking Claude sign-in…",
   statusFailed: "Couldn't check the Claude sign-in",
   retry: "Try again",
-  unsupported: "This sandbox can't switch Claude accounts yet. Update the sandbox to pick an account.",
+  unsupported: "This machine can't switch Claude accounts yet. Update Tesseract on it to pick an account.",
   hostTitle: "Credentials come from the host",
   hostMessage:
     "Each account is a Claude Code config folder on the host machine (~/.claude, ~/.claude-<name>) linked into the sandbox. Log in on the host with claude, claude-work and so on, then pull to refresh. A long-lived token saved in the desktop app's Claude settings shows up as claude-token. Switching here never changes the host's login.",
+  directTitle: "Credentials come from this computer",
+  directMessage:
+    "Each account is a Claude Code config folder on the computer (~/.claude, ~/.claude-<name>). Log in there with claude, then pull to refresh. Switching here never changes the computer's login.",
   defaultValue: "Default",
   switching: "Switching…",
   saving: "Saving…",
-  notLinked: "Not linked into the sandbox",
+  notLinked: "Not available on this machine",
   notSignedIn: "Not signed in",
   signedIn: "Signed in",
   tokenAccount: "Long-lived token",
@@ -34,6 +37,11 @@ export const CLAUDE_ACCOUNTS_COPY = {
   profileTitle: "Claude accounts",
   profileSwitch: "Switch accounts",
 } as const;
+
+export const credentialsNotice = (onHost: boolean) =>
+  onHost
+    ? { title: CLAUDE_ACCOUNTS_COPY.directTitle, message: CLAUDE_ACCOUNTS_COPY.directMessage }
+    : { title: CLAUDE_ACCOUNTS_COPY.hostTitle, message: CLAUDE_ACCOUNTS_COPY.hostMessage };
 
 export type ClaudeAccountRowView = {
   id: string;
@@ -96,7 +104,7 @@ export const accountIdForChoice = (choice: string): string | null =>
 
 const defaultChoiceLabel = (list: ClaudeAccountList) => `${CLAUDE_ACCOUNTS_COPY.defaultValue} (${list.defaultAccountId})`;
 
-export function projectAccountOptions(list: ClaudeAccountList): MenuOption[] {
+export function projectAccountOptions(list: ClaudeAccountList): ComposerOption[] {
   const fallback = findClaudeAccount(list, list.defaultAccountId);
   return [
     {

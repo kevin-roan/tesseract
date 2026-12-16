@@ -34,7 +34,7 @@ export function DetailHeader({ project, title, chips, removing, onCopyPath, onRe
         </span>
         <IconButton icon={PROJECTS_ICONS.copy} label={DETAIL_LABELS.copyPath} size={24} onClick={onCopyPath} />
         <IconButton icon={PROJECTS_ICONS.rename} label={DETAIL_LABELS.rename} size={24} onClick={onRename} />
-        <IconButton icon={PROJECTS_ICONS.delete} label={DETAIL_LABELS.delete} size={24} destructive disabled={removing} onClick={onDelete} />
+        <IconButton icon={PROJECTS_ICONS.delete} label={project.runtime === "host" ? DETAIL_LABELS.unlink : DETAIL_LABELS.delete} size={24} destructive disabled={removing} onClick={onDelete} />
       </div>
       <Text as="h1" variant="h1" selectable className={styles.title}>
         {title}

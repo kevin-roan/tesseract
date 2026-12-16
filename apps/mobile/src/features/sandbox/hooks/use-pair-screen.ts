@@ -9,7 +9,7 @@ import { useSandboxNavigation } from "./use-sandbox-navigation";
 
 export function usePairScreen() {
   const nav = useSandboxNavigation();
-  const params = useLocalSearchParams<{ url?: string; token?: string; name?: string }>();
+  const params = useLocalSearchParams<{ url?: string; token?: string; name?: string; manual?: string }>();
   const [initial] = useState<PairingDraft | null>(() => draftFromSearchParams(params));
   const form = usePairingForm(initial);
   const { applyLink, submit } = form;
@@ -41,6 +41,7 @@ export function usePairScreen() {
     form,
     scanner,
     pair,
+    manualOnly: Boolean(params.manual),
     fromLink: Boolean(initial?.token),
     canRescan: form.status === "error",
   };

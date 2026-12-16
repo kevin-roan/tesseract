@@ -1,8 +1,7 @@
 import type { BarcodeScanningResult } from "expo-camera";
 
-import DataCard from "@/components/data-card";
-import TagChip from "@/components/tag-chip";
-import { ThemedText } from "@/components/themed-text";
+import ListSection from "@/components/ui/list-section";
+import Notice from "@/components/ui/notice";
 import PairingForm from "@/features/sandbox/components/pairing-form";
 import QrScanner from "@/features/sandbox/components/qr-scanner";
 import type { ScannerPermission } from "@/features/sandbox/hooks/use-qr-scanner";
@@ -31,11 +30,7 @@ export type HostSetupProps = {
 const HostSetup = ({ fromLink, scanner, form }: HostSetupProps) => (
   <>
     {fromLink ? (
-      <DataCard index={0} title={HOST_SCREEN.linkTitle} aside={<TagChip label={HOST_SCREEN.linkChip} tone="warning" dot />}>
-        <ThemedText variant="bodySmall" color="textSecondary">
-          {HOST_SCREEN.linkMessage}
-        </ThemedText>
-      </DataCard>
+      <Notice tone="warning" title={HOST_SCREEN.linkTitle} message={HOST_SCREEN.linkMessage} />
     ) : (
       <QrScanner
         title={HOST_QR.title}
@@ -48,11 +43,7 @@ const HostSetup = ({ fromLink, scanner, form }: HostSetupProps) => (
         onRescan={form.status === "error" ? scanner.rescan : undefined}
       />
     )}
-    <DataCard
-      index={1}
-      title={fromLink ? HOST_SCREEN.linkFormTitle : HOST_SCREEN.manualTitle}
-      aside={<TagChip label={fromLink ? HOST_SCREEN.linkFormChip : HOST_SCREEN.manualChip} />}
-    >
+    <ListSection title={fromLink ? HOST_SCREEN.linkFormTitle : HOST_SCREEN.manualTitle} variant="plain">
       <PairingForm
         draft={form.draft}
         errors={form.errors}
@@ -64,7 +55,7 @@ const HostSetup = ({ fromLink, scanner, form }: HostSetupProps) => (
         submitLabel={HOST_PAIRING_SUBMIT}
         validatingMessage={HOST_PAIRING_VALIDATING}
       />
-    </DataCard>
+    </ListSection>
   </>
 );
 

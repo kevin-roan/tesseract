@@ -1,12 +1,11 @@
 import { useMemo, useState, type ReactNode } from "react";
 import { View } from "react-native";
-import Animated, { FadeIn } from "react-native-reanimated";
 
-import PressableScale from "@/components/pressable-scale";
-import { Surface } from "@/components/surface";
-import { ThemedText } from "@/components/themed-text";
+import Pressable from "@/components/ui/pressable";
+import Card from "@/components/ui/card";
+import Text from "@/components/ui/text";
 import { useAppTheme } from "@/hooks/use-app-theme";
-import { Durations, HitSlop, MaxFontSizeMultiplier } from "@/theme";
+import { HitSlop, MaxFontSizeMultiplier } from "@/theme";
 
 import createStyles from "./styles";
 
@@ -19,8 +18,6 @@ export type ChartCardProps = {
   testID?: string;
 };
 
-const crossfade = FadeIn.duration(Durations.normal);
-
 const ChartCard = ({ title, subtitle, children, table, testID }: ChartCardProps) => {
   const theme = useAppTheme();
   const styles = useMemo(() => createStyles(theme), [theme]);
@@ -28,42 +25,40 @@ const ChartCard = ({ title, subtitle, children, table, testID }: ChartCardProps)
   const tableShown = showTable && table !== undefined;
 
   return (
-    <Surface style={styles.card} testID={testID}>
+    <Card padded={false} style={styles.card} testID={testID}>
       <View style={styles.head}>
-        <ThemedText
+        <Text
           variant="h4"
           accessibilityRole="header"
           numberOfLines={2}
           maxFontSizeMultiplier={MaxFontSizeMultiplier.chrome}
         >
           {title}
-        </ThemedText>
+        </Text>
         {subtitle ? (
-          <ThemedText variant="bodySmall" color="textSecondary">
+          <Text variant="bodySmall" color="textSecondary">
             {subtitle}
-          </ThemedText>
+          </Text>
         ) : null}
       </View>
-      <Animated.View key={tableShown ? "table" : "chart"} entering={table ? crossfade : undefined}>
-        {tableShown ? table : children}
-      </Animated.View>
+      <View>{tableShown ? table : children}</View>
       {table ? (
         <View style={styles.footer}>
-          <PressableScale
-            depth="control"
+          <Pressable
+              feedback="control"
             accessibilityRole="button"
             accessibilityLabel={showTable ? `Show ${title} as a chart` : `Show ${title} as a table`}
             hitSlop={HitSlop.md}
             onPress={() => setShowTable((value) => !value)}
             style={styles.toggle}
           >
-            <ThemedText variant="label" maxFontSizeMultiplier={MaxFontSizeMultiplier.chrome}>
+            <Text variant="label" maxFontSizeMultiplier={MaxFontSizeMultiplier.chrome}>
               {showTable ? "Show chart" : "Show table"}
-            </ThemedText>
-          </PressableScale>
+            </Text>
+          </Pressable>
         </View>
       ) : null}
-    </Surface>
+    </Card>
   );
 };
 

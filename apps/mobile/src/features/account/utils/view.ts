@@ -1,8 +1,8 @@
 import { CubeIcon, DesktopIcon, DeviceMobileIcon, HardDrivesIcon, QuestionIcon, type Icon } from "phosphor-react-native";
 import type { Account, AccountDevice, AccountDeviceKind, TailnetStatus } from "@tesseract/protocol";
 
-import type { KeyValueItem } from "@/components/key-value-list";
 import { formatRelativeTime } from "@/features/sandbox/utils/format";
+import type { DetailItem } from "@/features/settings/types";
 
 import { ACCOUNT_COPY, DEVICE_COPY, DEVICE_KIND_LABELS, PROVIDER_LABELS, TAILNET_STATE_VIEW } from "./content";
 
@@ -14,8 +14,8 @@ export function formatDate(iso: string): string {
   return new Date(iso).toLocaleDateString(undefined, { year: "numeric", month: "short", day: "numeric" });
 }
 
-export function accountRows(account: Account): KeyValueItem[] {
-  const rows: KeyValueItem[] = [];
+export function accountRows(account: Account): DetailItem[] {
+  const rows: DetailItem[] = [];
   if (account.email) rows.push({ id: "email", label: ACCOUNT_COPY.emailLabel, value: account.email });
   if (account.displayName) rows.push({ id: "name", label: ACCOUNT_COPY.nameLabel, value: account.displayName });
   rows.push(
@@ -29,9 +29,9 @@ export function tailnetStateView(status: TailnetStatus | null) {
   return TAILNET_STATE_VIEW[status?.state ?? "unavailable"];
 }
 
-export function tailnetRows(status: TailnetStatus | null): KeyValueItem[] {
+export function tailnetRows(status: TailnetStatus | null): DetailItem[] {
   const state = tailnetStateView(status);
-  const rows: KeyValueItem[] = [{ id: "status", label: ACCOUNT_COPY.statusLabel, value: state.label, tone: state.tone }];
+  const rows: DetailItem[] = [{ id: "status", label: ACCOUNT_COPY.statusLabel, value: state.label, tone: state.tone }];
   if (!status || status.state !== "running") return rows;
   const name = status.dnsName ?? status.hostName;
   if (name) rows.push({ id: "device", label: ACCOUNT_COPY.deviceLabel, value: name.replace(/\.$/, ""), monospace: true });

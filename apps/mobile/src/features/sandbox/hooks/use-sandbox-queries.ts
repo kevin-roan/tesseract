@@ -60,11 +60,11 @@ export const useProjectStorage = (projectId: string) =>
     { enabled: projectId.length > 0 },
   );
 
-export const useSyncChanges = (projectId: string, refetchInterval?: number) =>
+export const useSyncChanges = (projectId: string) =>
   useSandboxQuery(
     (sandboxId) => sandboxKeys.syncChanges(sandboxId, projectId),
     (client, signal) => client.syncChanges(projectId, { signal }),
-    { enabled: projectId.length > 0, refetchInterval },
+    { enabled: projectId.length > 0 },
   );
 
 export const useSyncRequests = (projectId: string) =>
@@ -139,3 +139,10 @@ export function useSandboxActivity(): StatusEvent[] {
   });
   return data ?? [];
 }
+
+/** Folders of the computer (direct access only); an empty path is the home. */
+export const useHostFolders = (path: string) =>
+  useSandboxQuery(
+    (id) => sandboxKeys.hostFolders(id, path),
+    (client, signal) => client.hostFolders(path || undefined, { signal }),
+  );

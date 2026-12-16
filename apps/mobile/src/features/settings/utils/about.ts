@@ -1,8 +1,7 @@
 import type { ExternalPathString } from "expo-router";
 import { GithubLogoIcon, GlobeIcon, UserIcon, type Icon } from "phosphor-react-native";
 
-import type { KeyValueItem } from "@/components/key-value-list";
-
+import type { DetailItem } from "../types";
 import { ABOUT_COPY, DEVELOPER, UPDATE_PROMPT_HIDDEN_ROUTES } from "./constants";
 
 export type AboutInfo = {
@@ -35,7 +34,7 @@ export function channelLabel(channel: string | null): string {
   return channel || ABOUT_COPY.noChannel;
 }
 
-export function appRows(info: AboutInfo): KeyValueItem[] {
+export function appRows(info: AboutInfo): DetailItem[] {
   return [
     { id: "version", label: ABOUT_COPY.version, value: info.version ?? ABOUT_COPY.unknown },
     { id: "build", label: ABOUT_COPY.build, value: info.build ?? ABOUT_COPY.unknown },
@@ -48,8 +47,8 @@ export function appRows(info: AboutInfo): KeyValueItem[] {
   ];
 }
 
-export function updateRows(info: AboutInfo): KeyValueItem[] {
-  const rows: KeyValueItem[] = [
+export function updateRows(info: AboutInfo): DetailItem[] {
+  const rows: DetailItem[] = [
     { id: "channel", label: ABOUT_COPY.channel, value: channelLabel(info.channel) },
     { id: "runtime", label: ABOUT_COPY.runtime, value: info.runtimeVersion ?? ABOUT_COPY.unknown, monospace: true },
     {

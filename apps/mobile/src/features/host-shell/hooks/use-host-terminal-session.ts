@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo } from "react";
 
-import type { HeaderAction } from "@/components/screen-header";
+import type { HeaderAction } from "@/components/ui/header";
 import { useWebPageSession } from "@/features/sandbox/hooks/use-web-page-session";
 import { PAGE_ACTIONS } from "@/features/sandbox/utils/actions";
 import { terminalKindLabel } from "@/features/sandbox/utils/labels";

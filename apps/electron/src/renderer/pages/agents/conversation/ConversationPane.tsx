@@ -1,5 +1,6 @@
 import type { AgentRun } from "@tesseract/protocol";
 import { useCallback, useMemo, useState } from "react";
+import { useHostRuntime } from "../../../app/connection";
 import { useAgentDetails, useRefreshDetails } from "../../../features/agents/hooks/use-agent-details";
 import { useAgentProjects, useAgentRuns, useArchivedRuns } from "../../../features/agents/hooks/use-agent-runs";
 import { useAttentionActions } from "../../../features/agents/hooks/use-attention-actions";
@@ -25,6 +26,7 @@ export function ConversationPane({ runId, compact }: ConversationPaneProps) {
 
   const known = useMemo(() => [...(runs ?? []), ...(archived ?? [])], [runs, archived]);
   const run = useMemo(() => known.find((candidate) => candidate.id === runId) ?? null, [known, runId]);
+  const hostRuntime = useHostRuntime();
   const [syncReport, setSyncReport] = useState<SyncReport | null>(null);
   const [discard, setDiscard] = useState<(() => void) | null>(null);
   const onDiscard = useCallback((next: (() => void) | null) => setDiscard(() => next), []);
@@ -61,7 +63,7 @@ export function ConversationPane({ runId, compact }: ConversationPaneProps) {
       renderSync={(context) => (
         <>
           <ConversationDevices projectId={context.projectId} compact={context.compact} />
-          <ConversationSyncSlot context={context} onDiscard={onDiscard} />
+          {hostRuntime ? null : <ConversationSyncSlot context={context} onDiscard={onDiscard} />}
         </>
       )}
       onSelectRun={select}

@@ -1,4 +1,4 @@
-import { HOST_SHELL_PORT, HOST_WORKSPACE_PORT } from "@tesseract/protocol";
+import { HOST_SHELL_PORT, HOST_WORKSPACE_PORT, TAILDROP_DIR_NAME, TAILNET_ENV } from "@tesseract/protocol";
 
 export const HOST_TAILNET = {
   binary: "tesseract-tailnet",
@@ -8,6 +8,15 @@ export const HOST_TAILNET = {
   devDir: ["apps", "electron", "resources", "bin"],
   stateDir: "tailnet",
   metaFile: "tailnet.json",
+  /** ADR 0017: the CLI's LocalAPI-compatible whois socket (`--whois-socket`), under userData; not on Windows. */
+  whoisSocket: "tailnet-whois.sock",
+  /** Under the Downloads folder: where Taildrop files sent to this computer land (`--taildrop-dir`). */
+  taildropDir: TAILDROP_DIR_NAME,
+  receivedLimit: 5,
+  /** How long Sign in with Tailscale waits for the node to report a login URL. */
+  authUrlWaitMs: 15_000,
+  /** How long sign-out waits for `logout` to remove the node from the control server. */
+  logoutWaitMs: 10_000,
   hostSuffix: "-host",
   fallbackHost: "tesseract",
   maxHostnameLength: 63,
@@ -29,6 +38,16 @@ export const HOST_TAILNET_ENV = {
   shellPublicUrl: "TESSERACT_HOST_SHELL_PUBLIC_URL",
   workspaceBind: "TESSERACT_HOST_WORKSPACE_BIND",
   workspacePublicUrl: "TESSERACT_HOST_WORKSPACE_PUBLIC_URL",
+  /** The node's own name: the claim `aud` (ADR 0016) and the name phones show (ADR 0017). */
+  tailnetHostname: TAILNET_ENV.hostname,
+  /** ADR 0017: `tesseract-tailnet --whois-socket`, so the daemons can pair phones of the same Tailscale user. */
+  whoisSocket: TAILNET_ENV.whoisSocket,
+  accountId: "TESSERACT_ACCOUNT_ID",
+  accountUrl: "TESSERACT_ACCOUNT_URL",
+  accountKeys: "TESSERACT_ACCOUNT_KEYS",
 } as const;
 
 export const HOST_TAILNET_ENV_KEYS = Object.values(HOST_TAILNET_ENV);
+
+export const HOST_TAILNET_STDIN = { login: "login\n", logout: "logout\n" } as const;
+export const TAILDROP_RECEIVED = /^taildrop: received (?<path>.+)$/;

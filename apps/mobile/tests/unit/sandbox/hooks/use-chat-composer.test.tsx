@@ -1,7 +1,7 @@
 import { act, renderHook, waitFor } from "@testing-library/react-native";
 import { ApiError, TesseractClient } from "@tesseract/client";
 import { LIMITS, type AgentRun } from "@tesseract/protocol";
-import { sampleAgentRun, sampleProject, sampleTranscription, sampleUpload } from "@tesseract/protocol/fixtures";
+import { sampleAgentRun, sampleGitDetails, sampleProject, sampleStatus, sampleTranscription, sampleUpload } from "@tesseract/protocol/fixtures";
 import * as ImagePicker from "expo-image-picker";
 
 import { useChatComposer } from "@/features/chat/hooks/use-chat-composer";
@@ -45,6 +45,8 @@ const fake = {
   createUpload: jest.fn(),
   transcribe: jest.fn(),
   listAgentRuns: jest.fn(),
+  status: jest.fn(),
+  getProjectGit: jest.fn(),
 };
 const mockLibrary = ImagePicker.launchImageLibraryAsync as jest.Mock;
 const started: AgentRun = { ...sampleAgentRun, id: "run_next" };
@@ -64,6 +66,8 @@ beforeEach(() => {
   fake.createUpload.mockReset().mockResolvedValue(sampleUpload);
   fake.transcribe.mockReset().mockResolvedValue(sampleTranscription);
   fake.listAgentRuns.mockReset().mockResolvedValue([]);
+  fake.status.mockReset().mockResolvedValue(sampleStatus);
+  fake.getProjectGit.mockReset().mockResolvedValue(sampleGitDetails);
   useQueueStore.setState({ queues: {} });
   mockLibrary.mockReset().mockResolvedValue({ canceled: true, assets: null });
   resetAudio();
@@ -257,7 +261,7 @@ describe("useChatComposer", () => {
 
     await act(async () => result.current.newProject.setName("site"));
     await act(async () => result.current.newProject.create());
-    await waitFor(() => expect(result.current.newProject.error).toBe("/workspace/projects/site already exists."));
+    await waitFor(() => expect(result.current.newProject.error).toBe("site already exists."));
     expect(result.current.newProject.visible).toBe(true);
     expect(result.current.error).toBeNull();
     expect(fake.startAgentRun).not.toHaveBeenCalled();
@@ -484,7 +488,7 @@ describe("useAgentRunScreen", () => {
     expect(result.current.canContinue).toBe(false);
     expect(result.current.badge).toEqual({ label: "Running", tone: "info" });
     expect(result.current.brief).toBeNull();
-    expect(result.current.headerActions).toHaveLength(2);
+    await waitFor(() => expect(result.current.headerActions).toHaveLength(2));
     expect(result.current.headerActions[0]).toMatchObject({ id: "cancel", label: "Stop run" });
     expect(result.current.headerActions[1]).toMatchObject({ id: "sync", label: "Sync" });
 
@@ -495,6 +499,14 @@ describe("useAgentRunScreen", () => {
     await act(async () => result.current.headerActions[0].onPress());
     await waitFor(() => expect(fake.cancelAgentRun).toHaveBeenCalledWith(sampleAgentRun.id));
     expect(mockConfirm).toHaveBeenLastCalledWith(expect.objectContaining({ destructive: true, confirmLabel: "Stop run" }));
+  });
+
+  it("lists git's uncommitted files and offers no sync on a host machine", async () => {
+    fake.status.mockResolvedValue({ ...sampleStatus, runtime: "host" });
+    const { result } = await render();
+    await waitFor(() => expect(result.current.changes).toHaveLength(sampleGitDetails.files.length));
+    expect(result.current.changes[0]!.path).toBe(sampleGitDetails.files[0]!.path);
+    expect(result.current.headerActions.map(({ id }) => id)).toEqual(["cancel"]);
   });
 
   it("reports a failed cancel", async () => {

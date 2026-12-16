@@ -40,16 +40,16 @@ describe("PairDialog", () => {
   it("refreshes the host shell when opened and shows the sandbox panel", () => {
     const props = setup();
     expect(props.onRefreshHost).toHaveBeenCalledTimes(1);
-    expect(screen.getByTestId("dialog-context").textContent).toBe("Sandbox");
+    expect(screen.getByTestId("dialog-context").textContent).toBe("Active machine");
     expect(screen.getByTestId("pair-qr")).toBeTruthy();
-    expect(screen.getByText("Sandbox tesseract-sandbox · https://tesseract-sandbox.tail511d9d.ts.net")).toBeTruthy();
-    expect(screen.getByRole("radio", { name: "Sandbox" }).getAttribute("aria-checked")).toBe("true");
+    expect(screen.getByText("tesseract-sandbox · https://tesseract-sandbox.tail511d9d.ts.net")).toBeTruthy();
+    expect(screen.getByRole("radio", { name: "Active machine" }).getAttribute("aria-checked")).toBe("true");
   });
 
   it("switches to the host panel and updates the breadcrumb", () => {
     setup();
-    fireEvent.click(screen.getByRole("radio", { name: "This computer" }));
-    expect(screen.getByTestId("dialog-context").textContent).toBe("This computer");
+    fireEvent.click(screen.getByRole("radio", { name: "Host shell" }));
+    expect(screen.getByTestId("dialog-context").textContent).toBe("Host shell");
     expect(screen.getByText("Host workstation · http://100.88.12.4:7701")).toBeTruthy();
     expect(screen.getByText("No PIN is set yet. Phones need it to unlock the shell.")).toBeTruthy();
   });
@@ -102,7 +102,7 @@ describe("PairDialog", () => {
   it("hides the Master host tab when this computer runs the sandbox", () => {
     setup({ master: PAIR_SAMPLES.masterLocal, initialTarget: "master" });
     expect(screen.queryByRole("radio", { name: "Master host" })).toBeNull();
-    expect(screen.getByRole("radio", { name: "This computer" }).getAttribute("aria-checked")).toBe("true");
+    expect(screen.getByRole("radio", { name: "Host shell" }).getAttribute("aria-checked")).toBe("true");
   });
 
   it("links a pasted host link", async () => {

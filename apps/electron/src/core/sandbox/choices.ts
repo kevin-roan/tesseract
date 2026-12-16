@@ -59,6 +59,25 @@ export interface EnvSecrets {
   /** tesseract-net: what the last sandbox key said (DeviceKey.loginServer / magicDnsSuffix), kept across saves. */
   loginServer?: string;
   netDomain?: string;
+  /** tesseract-net: owner account, issuer and pinned keys JSON for the controller's claim route (ADR 0016). */
+  account?: AccountEnv;
+}
+
+export interface AccountEnv {
+  accountId: string;
+  accountUrl: string;
+  keys: string;
+}
+
+/** The env values for a claim: the keys as compact JSON, or empty so the controller fetches them from the issuer. */
+export function accountEnv(claim: { accountId: string; accountUrl: string; keys: unknown }): AccountEnv {
+  return { accountId: claim.accountId, accountUrl: claim.accountUrl, keys: claim.keys ? JSON.stringify(claim.keys) : "" };
+}
+
+/** The claim settings saved in an env file, or null when it has no owner. */
+export function accountEnvFromValues(values: EnvValues | null): AccountEnv | null {
+  if (!values?.TESSERACT_ACCOUNT_ID) return null;
+  return { accountId: values.TESSERACT_ACCOUNT_ID, accountUrl: values.TESSERACT_ACCOUNT_URL ?? "", keys: values.TESSERACT_ACCOUNT_KEYS ?? "" };
 }
 
 function limits(host: HostResources, docker: DockerReport | null) {
@@ -69,6 +88,14 @@ function limits(host: HostResources, docker: DockerReport | null) {
 
 export function maxMemoryGb(memBytes: number): number {
   return Math.max(MIN_MEMORY_GB, Math.floor(memBytes / GIB));
+}
+
+/**
+ * ADR 0017: without Tailscale on this computer the sandbox's own Tailscale sidecar (signed in in the browser) is the
+ * default, so the phone finds it under the same login.
+ */
+export function defaultMode(tailscaleIp: string): ReachabilityMode {
+  return tailscaleIp ? DEFAULT_MODE : "tailscale";
 }
 
 export function defaultChoices(host: HostResources, docker: DockerReport | null): SetupChoices {
@@ -112,12 +139,9 @@ export function validateChoices(choices: SetupChoices, context: ValidationContex
   else if (choices.vncPort === choices.controllerPort) add("vncPort", labels.portsClash);
 
   if (choices.mode === "tailscale") {
-    if (!choices.tailnetDomain.trim()) add("tailnetDomain", labels.tailnetDomainRequired);
-    else if (!PATTERNS.tailnetDomain.test(choices.tailnetDomain)) add("tailnetDomain", labels.tailnetDomain);
+    // ADR 0017: without an auth key the sidecar asks for a Tailscale login, and the domain is read after it.
+    if (choices.tailnetDomain.trim() && !PATTERNS.tailnetDomain.test(choices.tailnetDomain)) add("tailnetDomain", labels.tailnetDomain);
     if (!PATTERNS.hostname.test(choices.hostname)) add("hostname", labels.hostname);
-    if (!choices.tsAuthKey.trim() && !context.tailscaleVolumeExists && !context.savedAuthKey) {
-      add("tsAuthKey", labels.authKeyRequired);
-    }
   }
   if (choices.mode === "tesseract-net") {
     if (!PATTERNS.hostname.test(choices.hostname)) add("hostname", labels.hostname);
@@ -174,8 +198,14 @@ export function choicesToEnv(
     TESSERACT_IMAGE: choices.image,
     TS_AUTHKEY: sidecar ? ((tailscale ? choices.tsAuthKey.trim() : "") || secrets.tsAuthKey || "") : "",
     TS_TAILNET_DOMAIN: tailscale ? choices.tailnetDomain.trim() : "",
+    // The controller asks the sidecar who calls (auto-pairing) and the desktop reaches it on 127.0.0.1 (ADR 0017).
+    TESSERACT_TAILSCALE_LOCALAPI: tailscale ? "1" : undefined,
+    TESSERACT_TAILSCALE_PUBLISH: tailscale ? "1" : undefined,
     TESSERACT_LOGIN_SERVER: tesseractNet ? (secrets.loginServer ?? "") : undefined,
     TESSERACT_NET_DOMAIN: tesseractNet ? secrets.netDomain || TESSERACT_NET_DEFAULT_DOMAIN : undefined,
+    TESSERACT_ACCOUNT_ID: tesseractNet ? (secrets.account?.accountId ?? "") : undefined,
+    TESSERACT_ACCOUNT_URL: tesseractNet ? (secrets.account?.accountUrl ?? "") : undefined,
+    TESSERACT_ACCOUNT_KEYS: tesseractNet ? (secrets.account?.keys ?? "") : undefined,
     TESSERACT_HOSTNAME: choices.hostname || DEFAULT_HOSTNAME,
     TESSERACT_BIND_ADDR: bindAddr,
     TESSERACT_CONTROLLER_HOST_PORT: String(choices.controllerPort),

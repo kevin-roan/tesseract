@@ -2,7 +2,7 @@ import { memo, useId, useMemo } from "react";
 import { View } from "react-native";
 import Svg, { Circle, ClipPath, Defs, G, Line, LinearGradient, Path, Rect, Stop } from "react-native-svg";
 
-import { ThemedText } from "@/components/themed-text";
+import Text from "@/components/ui/text";
 import { useAppTheme } from "@/hooks/use-app-theme";
 import { useMeasuredWidth } from "@/hooks/use-measured-width";
 import { percentLabel } from "@/lib/progress";
@@ -164,35 +164,35 @@ const TimeSeriesChart = ({
           </Svg>
 
           {valueTicks(scale.max).map((tick) => (
-            <ThemedText key={tick} {...labelProps} style={[styles.yLabel, { top: yOf(scale, tick) - labelOffset }]}>
+            <Text key={tick} {...labelProps} style={[styles.yLabel, { top: yOf(scale, tick) - labelOffset }]}>
               {formatValue(tick)}
-            </ThemedText>
+            </Text>
           ))}
           {timeTicks(start, end).map((tick) => (
-            <ThemedText key={tick} {...labelProps} style={[styles.xLabel, { top: bottom + theme.spacing.xs, left: xOf(scale, tick) }]}>
+            <Text key={tick} {...labelProps} style={[styles.xLabel, { top: bottom + theme.spacing.xs, left: xOf(scale, tick) }]}>
               {formatTime(tick)}
-            </ThemedText>
+            </Text>
           ))}
           {endLabel ? (
-            <ThemedText {...labelProps} style={[styles.endLabel, { top: bottom + theme.spacing.xs }]}>
+            <Text {...labelProps} style={[styles.endLabel, { top: bottom + theme.spacing.xs }]}>
               {endLabel}
-            </ThemedText>
+            </Text>
           ) : null}
           {threshold ? (
-            <ThemedText
+            <Text
               {...labelProps}
               style={[styles.thresholdLabel, { top: yOf(scale, threshold.value) - theme.spacing.lg }]}
             >
               {threshold.label}
-            </ThemedText>
+            </Text>
           ) : null}
         </>
       ) : null}
       {empty && emptyLabel ? (
         <View style={styles.empty} pointerEvents="none">
-          <ThemedText variant="bodySmall" color="textSecondary">
+          <Text variant="bodySmall" color="textSecondary">
             {emptyLabel}
-          </ThemedText>
+          </Text>
         </View>
       ) : null}
     </View>

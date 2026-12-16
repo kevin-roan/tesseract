@@ -1,21 +1,20 @@
-import { useMemo } from "react";
-import { ScrollView } from "react-native";
+import { ScrollView, StyleSheet } from "react-native";
 
-import { useAppTheme } from "@/hooks/use-app-theme";
+import Chip from "@/components/ui/chip";
+import { useThemeStyles } from "@/hooks/use-theme-styles";
+import type { Theme } from "@/theme";
 
 import type { PromptSuggestion } from "../../utils/suggestions";
-import SuggestionCard from "../suggestion-card";
-import createStyles from "./styles";
 
 export type PromptSuggestionsProps = {
   suggestions: PromptSuggestion[];
   onSelect: (suggestion: PromptSuggestion) => void;
 };
 
-const PromptSuggestions = ({ suggestions, onSelect }: PromptSuggestionsProps) => {
-  const theme = useAppTheme();
-  const styles = useMemo(() => createStyles(theme), [theme]);
+const createStyles = ({ spacing }: Theme) => StyleSheet.create({ scroll: { flexGrow: 0 }, content: { gap: spacing.sm, paddingBottom: spacing.sm } });
 
+const PromptSuggestions = ({ suggestions, onSelect }: PromptSuggestionsProps) => {
+  const { styles } = useThemeStyles(createStyles);
   return (
     <ScrollView
       horizontal
@@ -24,8 +23,8 @@ const PromptSuggestions = ({ suggestions, onSelect }: PromptSuggestionsProps) =>
       style={styles.scroll}
       contentContainerStyle={styles.content}
     >
-      {suggestions.map((suggestion, index) => (
-        <SuggestionCard key={suggestion.id} label={suggestion.label} index={index} onPress={() => onSelect(suggestion)} />
+      {suggestions.map((suggestion) => (
+        <Chip key={suggestion.id} label={suggestion.label} onPress={() => onSelect(suggestion)} />
       ))}
     </ScrollView>
   );

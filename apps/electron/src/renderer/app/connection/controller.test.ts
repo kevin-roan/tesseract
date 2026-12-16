@@ -62,6 +62,7 @@ function setup(options: { config?: ConnectionConfig | null; discover?: Discovery
       machines: [REMOTE_MACHINE],
     })),
     setHostLink: vi.fn(async () => ({ config: FILE_CONFIG, configFile: CONFIG_FILE, machines: [{ ...REMOTE_MACHINE, host: { url: "http://10.0.0.2:7701", name: "mac" } }] })),
+    dismissDirectNotice: vi.fn(async () => ({ config: FILE_CONFIG, configFile: CONFIG_FILE, machines: [] })),
     refreshStatus: vi.fn(async () => ({ config: FILE_CONFIG, configFile: CONFIG_FILE, machines: [{ ...REMOTE_MACHINE, status: "online" as const }] })),
     onChanged: (listener) => {
       changed.add(listener);
@@ -159,7 +160,7 @@ describe("ConnectionController", () => {
     await flush();
     expect(controller.state.status).toBe("offline");
     expect(controller.state.events).toBe("idle");
-    expect(controller.state.errorMessage).toContain("Can't reach the sandbox");
+    expect(controller.state.errorMessage).toContain("Can't reach the machine");
     fake.failures.status = null;
     fake.failures.health = new ApiError(401, "unauthorized", "bad token");
     clock.fire();

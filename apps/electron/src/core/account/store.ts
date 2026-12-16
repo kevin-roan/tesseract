@@ -1,6 +1,6 @@
 import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
 import { dirname } from "node:path";
-import { AccountSchema, type Account } from "@tesseract/protocol";
+import { AccountKeysSchema, AccountSchema, type Account, type AccountKeys } from "@tesseract/protocol";
 import type { TokenCipher } from "../connection/token-vault";
 import { ACCOUNT } from "./constants";
 
@@ -8,6 +8,8 @@ export interface StoredSession {
   token: string;
   expiresAt: string;
   account: Account;
+  /** `GET /v1/keys` of the account service, fetched at sign-in; null until it answered. */
+  keys?: AccountKeys | null;
 }
 
 export interface StoredAccount {
@@ -17,7 +19,7 @@ export interface StoredAccount {
 
 interface FileShape {
   serverUrl?: unknown;
-  session?: { sealed?: unknown; expiresAt?: unknown; account?: unknown } | null;
+  session?: { sealed?: unknown; expiresAt?: unknown; account?: unknown; keys?: unknown } | null;
 }
 
 /**
@@ -50,7 +52,12 @@ export class AccountStore {
     this.memory = next.session && !this.canPersist() ? next.session : null;
     const session =
       next.session && this.canPersist() && this.cipher
-        ? { sealed: this.cipher.seal(next.session.token), expiresAt: next.session.expiresAt, account: next.session.account }
+        ? {
+            sealed: this.cipher.seal(next.session.token),
+            expiresAt: next.session.expiresAt,
+            account: next.session.account,
+            keys: next.session.keys ?? null,
+          }
         : null;
     await mkdir(dirname(this.file), { recursive: true });
     const temp = `${this.file}.${process.pid}.tmp`;
@@ -71,9 +78,10 @@ export class AccountStore {
     if (!raw || typeof raw.sealed !== "string" || typeof raw.expiresAt !== "string" || !this.cipher || !this.canPersist()) return null;
     const account = AccountSchema.safeParse(raw.account);
     if (!account.success) return null;
+    const keys = AccountKeysSchema.safeParse(raw.keys);
     try {
       const token = this.cipher.unseal(raw.sealed).trim();
-      return token ? { token, expiresAt: raw.expiresAt, account: account.data } : null;
+      return token ? { token, expiresAt: raw.expiresAt, account: account.data, keys: keys.success ? keys.data : null } : null;
     } catch {
       return null;
     }

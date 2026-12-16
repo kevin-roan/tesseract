@@ -48,7 +48,7 @@ describe("ConnectionBanner", () => {
     withScenario(SCENARIOS.offline);
     renderRoutes(routes, "/overview");
     const banner = await screen.findByRole("alert");
-    expect(banner.textContent).toContain("Can't reach the sandbox:");
+    expect(banner.textContent).toContain("Can't reach the machine:");
     expect(banner.getAttribute("data-tone")).toBe("danger");
     fireEvent.click(screen.getByRole("button", { name: "Retry" }));
     expect(await screen.findByRole("alert")).toBeTruthy();
@@ -57,7 +57,7 @@ describe("ConnectionBanner", () => {
   it("opens the connection settings from the unauthorized banner", async () => {
     withScenario(SCENARIOS.unauthorized);
     renderRoutes(routes, "/overview");
-    expect((await screen.findByRole("alert")).textContent).toContain("The sandbox rejected the saved token.");
+    expect((await screen.findByRole("alert")).textContent).toContain("The machine rejected the saved token.");
     fireEvent.click(screen.getByRole("button", { name: "Fix Connection" }));
     expect(screen.getByTestId("location").textContent).toBe("/overview?preferences=connection");
   });
@@ -72,7 +72,7 @@ describe("ConnectionBanner", () => {
   it("offers Set Up when nothing is configured", async () => {
     withScenario(SCENARIOS.unconfigured);
     renderRoutes(routes, "/overview");
-    expect((await screen.findByRole("status")).textContent).toContain("No sandbox is configured on this machine yet.");
+    expect((await screen.findByRole("status")).textContent).toContain("Tesseract isn't connected to a machine yet.");
     fireEvent.click(screen.getByRole("button", { name: "Set Up" }));
     expect(screen.getByTestId("location").textContent).toBe("/overview?preferences=connection");
   });
@@ -80,7 +80,7 @@ describe("ConnectionBanner", () => {
   it("shows discovery progress without a button", async () => {
     withScenario(SCENARIOS.discovering);
     renderRoutes(routes, "/overview");
-    expect((await screen.findByRole("status")).textContent).toContain("Looking for the sandbox on this machine…");
+    expect((await screen.findByRole("status")).textContent).toContain("Connecting to this computer…");
     expect(screen.queryByRole("button")).toBeNull();
   });
 });

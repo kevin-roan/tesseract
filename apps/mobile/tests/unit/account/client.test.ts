@@ -1,6 +1,9 @@
+import { DEFAULT_ACCOUNT_URL } from "@tesseract/protocol";
+
 import { createAccountApi } from "@/features/account/api/client";
 import { AccountApiError, describeAccountError, isUnauthorized } from "@/features/account/api/errors";
 import { ACCOUNT_ERRORS } from "@/features/account/utils/content";
+import { TailnetUnavailableError } from "@/features/tailnet/utils/errors";
 
 import { jsonResponse, sampleDeviceKey, sampleDevices, sampleSession } from "./fixtures";
 
@@ -88,6 +91,26 @@ describe("account api client", () => {
     const unconfigured = createAccountApi({ baseUrl: null, fetch: jest.fn() as unknown as typeof fetch });
     const missing = await unconfigured.me("tok").catch((e: unknown) => e);
     expect(describeAccountError(missing)).toBe(ACCOUNT_ERRORS.notConfigured);
+
+    const placeholder = createAccountApi({ baseUrl: DEFAULT_ACCOUNT_URL, fetch: jest.fn() as unknown as typeof fetch });
+    const fetchless = await placeholder.me("tok").catch((e: unknown) => e);
+    expect(fetchless).toMatchObject({ code: "not_configured" });
+  });
+
+  it("requests claim assertions and sets passwords", async () => {
+    const assertion = { assertion: "a.b.c", expiresAt: "2099-01-01T00:00:00.000Z" };
+    const { fetch, api } = setup(jsonResponse(200, assertion), jsonResponse(204));
+    await expect(api.deviceAssertion("tok", { deviceId: "1", service: "sandbox", clientName: "Phone" })).resolves.toEqual(assertion);
+    await api.setPassword("tok", { newPassword: "0123456789" });
+    expect(request(fetch, 0)).toMatchObject({ url: `${BASE}/v1/devices/assertion`, headers: { Authorization: "Bearer tok" } });
+    expect(JSON.parse(request(fetch, 0).init.body as string)).toEqual({ deviceId: "1", service: "sandbox", clientName: "Phone" });
+    expect(request(fetch, 1).url).toBe(`${BASE}/v1/me/password`);
+    expect(request(fetch, 1).init.method).toBe("POST");
+  });
+
+  it("describes a missing network library and rate limits", () => {
+    expect(describeAccountError(new TailnetUnavailableError())).toBe(ACCOUNT_ERRORS.tailnetUnavailable);
+    expect(describeAccountError(new AccountApiError(429, "rate_limited", "slow down"))).toBe(ACCOUNT_ERRORS.rateLimited);
   });
 
   it("tells expired sessions apart from wrong passwords", () => {

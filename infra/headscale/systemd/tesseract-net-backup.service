@@ -1,0 +1,10 @@
+# Installed by infra/headscale/deploy (@DIR@ is replaced with the stack directory, @KEEP@ with --backup-keep).
+[Unit]
+Description=Tesseract Network backup (Headscale + account service)
+Wants=docker.service
+After=docker.service
+
+[Service]
+Type=oneshot
+WorkingDirectory=@DIR@
+ExecStart=@DIR@/backup --keep @KEEP@

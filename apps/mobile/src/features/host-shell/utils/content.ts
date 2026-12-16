@@ -17,11 +17,11 @@ import {
   SlidersHorizontalIcon,
   SparkleIcon,
   StopIcon,
-  TerminalWindowIcon,
+  TerminalIcon,
   TrashIcon,
 } from "phosphor-react-native";
 
-import type { HeaderAction } from "@/components/screen-header";
+import type { HeaderAction } from "@/components/ui/header";
 import type { PairingFieldsContent } from "@/features/sandbox/utils/pair-content";
 
 type ActionTemplate = Omit<HeaderAction, "onPress">;
@@ -79,7 +79,7 @@ export const HOST_PAIRING_VALIDATING = "Checking the host…";
 export const HOST_ACTIONS = {
   lock: { id: "lock", icon: LockSimpleIcon, label: "Lock the host shell" },
   newShell: { id: "new-shell", icon: PlusIcon, label: "New shell" },
-  unpair: { id: "unpair", icon: TrashIcon, label: "Forget this host", tone: "danger" },
+  unpair: { id: "unpair", icon: TrashIcon, label: "Forget this host" },
 } satisfies Record<string, ActionTemplate>;
 
 export const UNPAIR_CONFIRM = {
@@ -282,8 +282,8 @@ export const IOS_ICONS = {
 
 export const HOST_PROJECT_COPY = {
   title: "This computer",
-  accountTitle: "Claude on this computer",
-  claude: "Claude",
+  accountTitle: "Agent on this computer",
+  claude: "Agent",
   shell: "Shell",
   git: "Git",
   gitTitle: "Git on this computer",
@@ -299,7 +299,7 @@ export const HOST_PROJECT_COPY = {
   connect: "Unlock the host shell once to reach this project's copy on your computer.",
   connectAction: "Unlock",
   missing: "No copy on this computer yet. Sync the project from a folder there in the desktop app.",
-  warning: "Claude and the shell run on your computer, outside the sandbox.",
+  warning: "The agent and the shell run on your computer, outside the sandbox.",
   done: {
     pull: (summary: string) => `Pulled: ${summary}`,
     push: (summary: string) => `Pushed: ${summary}`,
@@ -314,4 +314,4 @@ export const HOST_PROJECT_COPY = {
   dismiss: "Dismiss",
 } as const;
 
-export const HOST_PROJECT_ICONS = { claude: SparkleIcon, shell: TerminalWindowIcon, git: GitBranchIcon, commit: CheckIcon };
+export const HOST_PROJECT_ICONS = { claude: SparkleIcon, shell: TerminalIcon, git: GitBranchIcon, commit: CheckIcon };

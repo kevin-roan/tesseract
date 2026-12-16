@@ -1,20 +1,20 @@
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useState } from "react";
 import { View, type LayoutChangeEvent } from "react-native";
 import { Image } from "expo-image";
 import { GestureDetector } from "react-native-gesture-handler";
-import Animated, { FadeIn, type SharedValue } from "react-native-reanimated";
+import Animated, { type SharedValue } from "react-native-reanimated";
 import { ImageIcon, TextAaIcon } from "phosphor-react-native";
 
-import ActionButton from "@/components/action-button";
-import { ThemedText } from "@/components/themed-text";
-import { useAppTheme } from "@/hooks/use-app-theme";
-import { Durations } from "@/theme";
+import Button from "@/components/ui/button";
+import Text from "@/components/ui/text";
+import { useThemeStyles } from "@/hooks/use-theme-styles";
 
 import type { CropRect } from "@/modules/tesseract-island";
 
 import { useCropBox } from "../../hooks/use-crop-box";
 import { useCropHandle } from "../../hooks/use-crop-handle";
 import type { CaptureImage, Corner, Size } from "../../types";
+import { CAPTURE_COPY } from "../../utils/constants";
 import createStyles, { ARMS } from "./styles";
 
 type CropHandleProps = {
@@ -40,8 +40,7 @@ type CropBoxProps = {
 };
 
 const CropBox = ({ image, container, onReady }: CropBoxProps) => {
-  const theme = useAppTheme();
-  const styles = useMemo(() => createStyles(theme), [theme]);
+  const { styles } = useThemeStyles(createStyles);
   const crop = useCropBox(image, container);
   onReady(crop.readRect);
 
@@ -54,7 +53,6 @@ const CropBox = ({ image, container, onReady }: CropBoxProps) => {
       <Animated.View pointerEvents="none" style={[styles.dim, crop.dims.right]} />
       <GestureDetector gesture={crop.move}>
         <Animated.View
-          entering={FadeIn.duration(Durations.normal)}
           style={[styles.box, crop.boxStyle]}
           accessibilityLabel="Crop area"
           accessibilityHint="Drag to move"
@@ -80,8 +78,7 @@ export type CropStepProps = {
 };
 
 const CropStep = ({ image, busy, allowSkip, onUseImage, onGrabText, onSkip }: CropStepProps) => {
-  const theme = useAppTheme();
-  const styles = useMemo(() => createStyles(theme), [theme]);
+  const { styles } = useThemeStyles(createStyles);
   const [container, setContainer] = useState<Size | null>(null);
   const [read, setRead] = useState<(() => CropRect) | null>(null);
   const onLayout = useCallback((event: LayoutChangeEvent) => {
@@ -92,19 +89,19 @@ const CropStep = ({ image, busy, allowSkip, onUseImage, onGrabText, onSkip }: Cr
 
   return (
     <View style={styles.step}>
-      <ThemedText variant="caption" color="textSecondary" style={styles.hint}>
-        Drag the box or its corners to choose the part to keep.
-      </ThemedText>
+      <Text variant="caption" color="textSecondary" style={styles.hint}>
+        {CAPTURE_COPY.cropHint}
+      </Text>
       <View style={styles.canvas} onLayout={onLayout} testID="crop-canvas">
         {container ? <CropBox image={image} container={container} onReady={onReady} /> : null}
       </View>
       <View style={styles.actions}>
         <View style={styles.action}>
-          <ActionButton label="Use image" icon={ImageIcon} loading={busy} disabled={!read} onPress={() => read && onUseImage(read())} stretch />
+          <Button label={CAPTURE_COPY.useImage} icon={ImageIcon} loading={busy} disabled={!read} onPress={() => read && onUseImage(read())} stretch />
         </View>
         <View style={styles.action}>
-          <ActionButton
-            label="Grab text"
+          <Button
+            label={CAPTURE_COPY.grabText}
             icon={TextAaIcon}
             variant="secondary"
             disabled={busy || !read}
@@ -113,7 +110,7 @@ const CropStep = ({ image, busy, allowSkip, onUseImage, onGrabText, onSkip }: Cr
           />
         </View>
       </View>
-      {allowSkip ? <ActionButton label="Skip crop" variant="secondary" disabled={busy} onPress={onSkip} stretch /> : null}
+      {allowSkip ? <Button label={CAPTURE_COPY.skip} variant="ghost" disabled={busy} onPress={onSkip} stretch /> : null}
     </View>
   );
 };

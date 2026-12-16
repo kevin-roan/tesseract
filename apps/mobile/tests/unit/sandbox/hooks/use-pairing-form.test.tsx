@@ -44,7 +44,7 @@ describe("usePairingForm", () => {
     });
 
     expect(paired).toBeNull();
-    expect(result.current.errors).toEqual({ url: "Enter the controller URL.", token: "Enter the pairing token." });
+    expect(result.current.errors).toEqual({ url: "Enter the computer's address.", token: "Enter the pairing token." });
     expect(MockClient).not.toHaveBeenCalled();
   });
 
@@ -91,7 +91,7 @@ describe("usePairingForm", () => {
     });
 
     expect(result.current.status).toBe("error");
-    expect(result.current.message).toMatch(/rejected this token/);
+    expect(result.current.message).toMatch(/rejected the token/);
     expect(useSandboxStore.getState().sandboxes).toEqual([]);
     expect(dumpSecure()).toEqual({});
   });

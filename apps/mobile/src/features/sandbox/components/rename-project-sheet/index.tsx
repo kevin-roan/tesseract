@@ -2,9 +2,9 @@ import { useMemo } from "react";
 import { View } from "react-native";
 import { CheckIcon } from "phosphor-react-native";
 
-import ActionButton from "@/components/action-button";
-import BottomSheet from "@/components/bottom-sheet";
-import TextField from "@/components/text-field";
+import Button from "@/components/ui/button";
+import Sheet from "@/components/ui/sheet";
+import TextField from "@/components/ui/text-field";
 import { useAppTheme } from "@/hooks/use-app-theme";
 
 import type { RenameSheetState } from "../../types";
@@ -22,7 +22,7 @@ const RenameProjectSheet = ({ state, title = "Rename project", label = "Project 
   const styles = useMemo(() => createStyles(theme), [theme]);
 
   return (
-    <BottomSheet visible={state.visible} onClose={state.close} title={title} avoidKeyboard testID={`${testID}-sheet`}>
+    <Sheet visible={state.visible} onClose={state.close} title={title} avoidKeyboard testID={`${testID}-sheet`}>
       <TextField
         label={label}
         value={state.name}
@@ -38,9 +38,9 @@ const RenameProjectSheet = ({ state, title = "Rename project", label = "Project 
         testID={`${testID}-name`}
       />
       <View style={styles.actions}>
-        <ActionButton label="Save" icon={CheckIcon} onPress={state.save} loading={state.saving} stretch testID={`${testID}-save`} />
+        <Button label="Save" icon={CheckIcon} onPress={state.save} loading={state.saving} stretch testID={`${testID}-save`} />
       </View>
-    </BottomSheet>
+    </Sheet>
   );
 };
 

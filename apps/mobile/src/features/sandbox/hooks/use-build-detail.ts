@@ -1,7 +1,7 @@
 import { useCallback, useMemo } from "react";
 import { isFinalBuildState } from "@tesseract/protocol";
 
-import type { HeaderAction } from "@/components/screen-header";
+import type { HeaderAction } from "@/components/ui/header";
 import { confirm } from "@/lib/confirm";
 
 import { PAGE_ACTIONS } from "../utils/actions";

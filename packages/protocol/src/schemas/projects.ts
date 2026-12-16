@@ -44,7 +44,7 @@ export const ProjectSchema = z.object({
   confidential: z.boolean().default(false),
   /** Claude account pinned to the project; null follows the default. Older controllers omit it. */
   claudeAccountId: z.string().nullable().default(null),
-  /** `host`: a `tesseract --unsafe-repo` project; the agent edits the host repository at `path` directly. Older controllers omit it. */
+  /** `host`: a direct access project; the agent edits the host repository at `path` directly. Older controllers omit it. */
   runtime: ProjectRuntimeSchema.default("sandbox"),
 });
 export type Project = z.infer<typeof ProjectSchema>;
@@ -86,12 +86,20 @@ export type RunProjectGit = z.infer<typeof RunProjectGitSchema>;
 export const ProjectGitResultSchema = z.object({ action: ProjectGitActionSchema, output: z.string() });
 export type ProjectGitResult = z.infer<typeof ProjectGitResultSchema>;
 
+/** Absolute path on the host; containment in the home is checked by the controller. */
+export const AbsoluteHostPathSchema = z.string().max(4096).regex(/^\/[^\0]*$/, "The path must be absolute");
+
 /** `name` becomes the project directory via `projectIdFromName`; the schema rejects names that yield no valid id. */
 export const CreateProjectSchema = z.object({
   name: NameSchema.refine((name) => projectIdFromName(name) !== null, "Name must contain letters or digits"),
   gitUrl: z.string().trim().max(2048).regex(GIT_URL_PATTERN, "Unsupported git URL").optional(),
   branch: z.string().trim().regex(GIT_REF_PATTERN, "Invalid branch name").optional(),
   confidential: z.boolean().optional(),
+  /** `host` runtime only: an existing directory inside the user's home, linked in place instead of created or cloned. */
+  path: AbsoluteHostPathSchema.optional(),
+}).refine((body) => body.path === undefined || (body.gitUrl === undefined && body.branch === undefined), {
+  message: "Pass either path or gitUrl, not both",
+  path: ["path"],
 });
 export type CreateProject = z.infer<typeof CreateProjectSchema>;
 
@@ -105,7 +113,7 @@ export const CreateProjectResponseSchema = z.object({
 });
 export type CreateProjectResponse = z.infer<typeof CreateProjectResponseSchema>;
 
-/** `trashPath`: where the sandbox copy was moved (`DELETE /v1/projects/:id`). */
+/** `trashPath`: where the sandbox copy was moved (`DELETE /v1/projects/:id`); on the `host` runtime, the repository whose link was removed. */
 export const DeletedProjectSchema = z.object({
   id: ProjectIdSchema,
   trashPath: z.string(),

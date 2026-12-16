@@ -1,8 +1,8 @@
 import { CheckIcon } from "phosphor-react-native";
 
-import ActionButton from "@/components/action-button";
-import BottomSheet from "@/components/bottom-sheet";
-import TextField from "@/components/text-field";
+import Button from "@/components/ui/button";
+import Sheet from "@/components/ui/sheet";
+import TextField from "@/components/ui/text-field";
 
 import type { IssueLabelsState } from "../../hooks/use-issue-labels";
 import { ISSUE_DETAIL_COPY } from "../../utils/content";
@@ -12,7 +12,7 @@ export type IssueLabelsSheetProps = {
 };
 
 const IssueLabelsSheet = ({ state }: IssueLabelsSheetProps) => (
-  <BottomSheet visible={state.visible} onClose={state.close} title={ISSUE_DETAIL_COPY.labelsSheet} avoidKeyboard testID="issue-labels-sheet">
+  <Sheet visible={state.visible} onClose={state.close} title={ISSUE_DETAIL_COPY.labelsSheet} avoidKeyboard testID="issue-labels-sheet">
     <TextField
       label={ISSUE_DETAIL_COPY.labelsField}
       hint={ISSUE_DETAIL_COPY.labelsHint}
@@ -23,8 +23,8 @@ const IssueLabelsSheet = ({ state }: IssueLabelsSheetProps) => (
       onSubmitEditing={state.submit}
       testID="issue-labels-input"
     />
-    <ActionButton label={ISSUE_DETAIL_COPY.save} icon={CheckIcon} onPress={state.submit} stretch testID="issue-labels-save" />
-  </BottomSheet>
+    <Button label={ISSUE_DETAIL_COPY.save} icon={CheckIcon} onPress={state.submit} stretch testID="issue-labels-save" />
+  </Sheet>
 );
 
 export default IssueLabelsSheet;

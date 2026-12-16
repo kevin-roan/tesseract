@@ -1,10 +1,9 @@
 import { AppWindowIcon, WarningIcon } from "phosphor-react-native";
 
-import EmptyState from "@/components/empty-state";
-import GlassSheet from "@/components/glass-sheet";
-import MotionItem from "@/components/motion-item";
-import Notice from "@/components/notice";
-import { Surface } from "@/components/surface";
+import EmptyState from "@/components/ui/empty-state";
+import ListSection from "@/components/ui/list-section";
+import Notice from "@/components/ui/notice";
+import Sheet from "@/components/ui/sheet";
 
 import { useWindowsSheet } from "../../hooks/use-windows-sheet";
 import { WINDOWS_COPY } from "../../utils/windows";
@@ -20,9 +19,10 @@ const WindowsSheet = ({ visible, onClose }: WindowsSheetProps) => {
   const { windows } = sheet;
 
   return (
-    <GlassSheet visible={visible} onClose={onClose} title={WINDOWS_COPY.title} subtitle={WINDOWS_COPY.subtitle}>
+    <Sheet visible={visible} onClose={onClose} title={WINDOWS_COPY.title} testID="windows-sheet">
       {sheet.error && !windows ? (
         <EmptyState
+          compact
           icon={WarningIcon}
           title={WINDOWS_COPY.errorTitle}
           message={sheet.error}
@@ -30,9 +30,10 @@ const WindowsSheet = ({ visible, onClose }: WindowsSheetProps) => {
           onAction={sheet.refresh}
         />
       ) : !windows ? (
-        <EmptyState loading title={WINDOWS_COPY.loading} />
+        <EmptyState compact loading title={WINDOWS_COPY.loading} />
       ) : windows.length === 0 ? (
         <EmptyState
+          compact
           icon={AppWindowIcon}
           loading={sheet.refreshing}
           title={WINDOWS_COPY.emptyTitle}
@@ -43,27 +44,23 @@ const WindowsSheet = ({ visible, onClose }: WindowsSheetProps) => {
       ) : (
         <>
           {sheet.actionError ? (
-            <MotionItem>
-              <Notice tone="danger" message={sheet.actionError} />
-            </MotionItem>
+            <Notice tone="danger" message={sheet.actionError} />
           ) : null}
-          <MotionItem index={0}>
-            <Surface>
-              {windows.map((window) => (
-                <DisplayWindowRow
-                  key={window.id}
-                  window={window}
-                  busy={sheet.busyId === window.id}
-                  onActivate={sheet.activate}
-                  onClose={sheet.close}
-                  onForceQuit={sheet.forceQuit}
-                />
-              ))}
-            </Surface>
-          </MotionItem>
+          <ListSection footnote={WINDOWS_COPY.subtitle}>
+            {windows.map((window) => (
+              <DisplayWindowRow
+                key={window.id}
+                window={window}
+                busy={sheet.busyId === window.id}
+                onActivate={sheet.activate}
+                onClose={sheet.close}
+                onForceQuit={sheet.forceQuit}
+              />
+            ))}
+          </ListSection>
         </>
       )}
-    </GlassSheet>
+    </Sheet>
   );
 };
 

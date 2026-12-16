@@ -77,7 +77,7 @@ export class BuildService {
       display: this.config.display,
     });
     for (const tool of recipe.requires) {
-      if (!(await this.tools.has(tool))) throw unavailable(`${tool} is not installed in this sandbox; ${input.target} builds need it`);
+      if (!(await this.tools.has(tool))) throw unavailable(`${tool} is not installed ${this.config.runtime === "host" ? "on this computer" : "in this sandbox"}; ${input.target} builds need it`);
     }
 
     let resolveDone: () => void = () => {};

@@ -1,9 +1,8 @@
-import { useMemo } from "react";
 import { View } from "react-native";
 import { AppleAuthenticationButton } from "expo-apple-authentication";
 
-import { ThemedText } from "@/components/themed-text";
-import { useAppTheme } from "@/hooks/use-app-theme";
+import Text from "@/components/ui/text";
+import { useThemeStyles } from "@/hooks/use-theme-styles";
 
 import { APPLE_BUTTON_RADIUS, APPLE_BUTTON_STYLE, APPLE_BUTTON_TYPE } from "../../utils/apple";
 import type { AuthMode } from "../../utils/form";
@@ -17,8 +16,7 @@ export type AppleSignInProps = {
 };
 
 const AppleSignIn = ({ mode, dividerLabel, onPress, testID }: AppleSignInProps) => {
-  const theme = useAppTheme();
-  const styles = useMemo(() => createStyles(theme), [theme]);
+  const { theme, styles } = useThemeStyles(createStyles);
 
   return (
     <View style={styles.container}>
@@ -32,9 +30,9 @@ const AppleSignIn = ({ mode, dividerLabel, onPress, testID }: AppleSignInProps) 
       />
       <View style={styles.divider} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
         <View style={styles.rule} />
-        <ThemedText variant="caption" color="textTertiary">
+        <Text variant="caption" color="textTertiary">
           {dividerLabel}
-        </ThemedText>
+        </Text>
         <View style={styles.rule} />
       </View>
     </View>

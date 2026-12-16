@@ -103,7 +103,7 @@ export const PANEL_LABELS = {
 
 export const PLACEHOLDER_LABELS = {
   title: "No session selected",
-  message: "Start a shell or a Claude Code session in the sandbox, or pick one from the list.",
+  message: "Start a shell or a Claude Code session, or pick one from the list.",
   shell: "New shell",
   claude: "New Claude session",
 } as const;
@@ -115,10 +115,10 @@ export interface ConnectionEmptyLabel {
 }
 
 export const CONNECTION_EMPTY_LABELS: Record<Exclude<ConnectionStatus, "online">, ConnectionEmptyLabel> = {
-  unconfigured: { title: "Connect to your sandbox", message: "Terminals run inside the sandbox. Connect to it first.", action: "preferences" },
-  discovering: { title: "Looking for the sandbox…", message: null, action: null },
+  unconfigured: { title: "Connect to a machine", message: "Set up the connection first.", action: "preferences" },
+  discovering: { title: "Connecting…", message: null, action: null },
   connecting: { title: "Connecting…", message: null, action: null },
-  offline: { title: "Sandbox unreachable", message: "{error}", action: "retry" },
+  offline: { title: "Machine unreachable", message: "{error}", action: "retry" },
   unauthorized: { title: "Token rejected", message: "The controller refused the saved token.", action: "preferences" },
   incompatible: { title: "Version mismatch", message: "{error}", action: "preferences" },
 };

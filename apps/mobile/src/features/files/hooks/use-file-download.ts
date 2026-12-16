@@ -24,7 +24,7 @@ async function fileExists(queryClient: QueryClient, client: TesseractClient, san
 function usePairedClient() {
   const { sandbox, client } = useSandboxClient();
   const paired = useCallback(() => {
-    if (!client || !sandbox) throw new Error("No sandbox is paired.");
+    if (!client || !sandbox) throw new Error("No computer is added.");
     return { client, sandbox };
   }, [client, sandbox]);
   return { sandboxId: sandbox?.id ?? null, paired };

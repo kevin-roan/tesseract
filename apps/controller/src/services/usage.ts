@@ -16,8 +16,7 @@ import {
 } from "@tesseract/protocol";
 import type { Config } from "../config";
 import { mapLimit } from "../core/concurrency";
-import { realpathOrNull } from "../core/paths";
-import { projectForCwd } from "./ports";
+import { projectOfPath } from "../core/project-links";
 import { addUsage, emptyUsage, listTranscripts, newTranscript, refreshTranscript, type Transcript, type TranscriptFile } from "./transcripts";
 
 export type SessionSources = {
@@ -153,8 +152,7 @@ export class UsageService {
   }
 
   private projectOf(cwd: string | null): string | null {
-    const real = realpathOrNull(this.config.projectsDir);
-    return (real ? projectForCwd(real, cwd) : null) ?? projectForCwd(this.config.projectsDir, cwd);
+    return projectOfPath(this.config, cwd);
   }
 
   /** Transcripts of every Claude account's config dir. */

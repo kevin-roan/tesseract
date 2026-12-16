@@ -1,13 +1,19 @@
 import { StyleSheet } from "react-native";
 
-import type { Theme } from "@/theme";
+import { BorderWidth, type Theme } from "@/theme";
 
-export default function createStyles(theme: Theme) {
+export default function createStyles({ colors, spacing, radius }: Theme) {
   return StyleSheet.create({
-    attachments: {
-      flexDirection: "row",
-      flexWrap: "wrap",
-      gap: theme.spacing.sm,
+    card: {
+      gap: spacing.sm,
+      padding: spacing.md,
+      borderRadius: radius.lg,
+      borderWidth: BorderWidth.thin,
+      borderColor: colors.border,
+      backgroundColor: colors.bubbleUser,
     },
+    header: { flexDirection: "row", alignItems: "center", gap: spacing.sm },
+    author: { flex: 1 },
+    attachments: { flexDirection: "row", flexWrap: "wrap", gap: spacing.sm },
   });
 }

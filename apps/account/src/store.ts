@@ -9,8 +9,11 @@ export type AccountRow = {
   password_hash: string | null;
   apple_sub: string | null;
   headscale_user_id: string | null;
+  is_demo: number;
   created_at: string;
 };
+
+export type SessionRow = AccountRow & { session_expires_at: number };
 
 export type NewAccount = {
   email: string | null;
@@ -18,9 +21,11 @@ export type NewAccount = {
   provider: AccountProvider;
   passwordHash: string | null;
   appleSub: string | null;
+  isDemo?: boolean;
 };
 
-const SCHEMA = `
+/** Schema version 1, as shipped before `PRAGMA user_version` was tracked (so every statement is idempotent). */
+const SCHEMA_V1 = `
 CREATE TABLE IF NOT EXISTS accounts (
   id TEXT PRIMARY KEY,
   email TEXT UNIQUE,
@@ -48,6 +53,27 @@ CREATE TABLE IF NOT EXISTS device_keys (
 CREATE INDEX IF NOT EXISTS device_keys_account ON device_keys(account_id);
 `;
 
+const SCHEMA_V2 = `
+ALTER TABLE accounts ADD COLUMN is_demo INTEGER NOT NULL DEFAULT 0;
+`;
+
+/** Migrations in order; entry `i` brings the database to `user_version` `i + 1`. Append only. */
+export const MIGRATIONS: readonly string[] = [SCHEMA_V1, SCHEMA_V2];
+export const SCHEMA_VERSION = MIGRATIONS.length;
+
+export function migrate(db: Database): void {
+  const current = db.query<{ user_version: number }, []>("PRAGMA user_version").get()?.user_version ?? 0;
+  if (current > SCHEMA_VERSION) {
+    throw new Error(`account database is at schema version ${current}, newer than this build (${SCHEMA_VERSION})`);
+  }
+  for (let version = current; version < SCHEMA_VERSION; version += 1) {
+    db.transaction(() => {
+      db.exec(MIGRATIONS[version]!);
+      db.exec(`PRAGMA user_version = ${version + 1}`);
+    })();
+  }
+}
+
 export function newAccountId(): string {
   return Buffer.from(crypto.getRandomValues(new Uint8Array(12))).toString("hex");
 }
@@ -70,7 +96,7 @@ export class Store {
     this.db.run("PRAGMA journal_mode = WAL");
     this.db.run("PRAGMA foreign_keys = ON");
     this.db.run("PRAGMA busy_timeout = 5000");
-    this.db.exec(SCHEMA);
+    migrate(this.db);
   }
 
   close(): void {
@@ -86,12 +112,13 @@ export class Store {
       password_hash: input.passwordHash,
       apple_sub: input.appleSub,
       headscale_user_id: null,
+      is_demo: input.isDemo ? 1 : 0,
       created_at: new Date().toISOString(),
     };
     this.db
       .query(
-        `INSERT INTO accounts (id, email, display_name, provider, password_hash, apple_sub, headscale_user_id, created_at)
-         VALUES ($id, $email, $display_name, $provider, $password_hash, $apple_sub, $headscale_user_id, $created_at)`,
+        `INSERT INTO accounts (id, email, display_name, provider, password_hash, apple_sub, headscale_user_id, is_demo, created_at)
+         VALUES ($id, $email, $display_name, $provider, $password_hash, $apple_sub, $headscale_user_id, $is_demo, $created_at)`,
       )
       .run(row);
     return row;
@@ -113,6 +140,10 @@ export class Store {
     this.db.query("UPDATE accounts SET password_hash = ? WHERE id = ?").run(hash, id);
   }
 
+  setDemo(id: string, isDemo: boolean): void {
+    this.db.query("UPDATE accounts SET is_demo = ? WHERE id = ?").run(isDemo ? 1 : 0, id);
+  }
+
   setHeadscaleUserId(id: string, userId: string): void {
     this.db.query("UPDATE accounts SET headscale_user_id = ? WHERE id = ?").run(userId, id);
   }
@@ -127,17 +158,25 @@ export class Store {
       .run(tokenHash, accountId, expiresAt, Date.now());
   }
 
-  sessionAccount(tokenHash: string, now: number): AccountRow | null {
+  sessionAccount(tokenHash: string, now: number): SessionRow | null {
     return this.db
-      .query<AccountRow, [string, number]>(
-        `SELECT accounts.* FROM sessions JOIN accounts ON accounts.id = sessions.account_id
+      .query<SessionRow, [string, number]>(
+        `SELECT accounts.*, sessions.expires_at AS session_expires_at FROM sessions JOIN accounts ON accounts.id = sessions.account_id
          WHERE sessions.token_hash = ? AND sessions.expires_at > ?`,
       )
       .get(tokenHash, now);
   }
 
+  extendSession(tokenHash: string, expiresAt: number): void {
+    this.db.query("UPDATE sessions SET expires_at = ? WHERE token_hash = ?").run(expiresAt, tokenHash);
+  }
+
   deleteSession(tokenHash: string): void {
     this.db.query("DELETE FROM sessions WHERE token_hash = ?").run(tokenHash);
+  }
+
+  deleteOtherSessions(accountId: string, keepTokenHash: string): void {
+    this.db.query("DELETE FROM sessions WHERE account_id = ? AND token_hash != ?").run(accountId, keepTokenHash);
   }
 
   pruneSessions(now: number): void {

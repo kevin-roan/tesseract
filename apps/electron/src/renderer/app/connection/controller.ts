@@ -31,6 +31,7 @@ export interface ConnectionDeps {
   add(input: ConnectionInput, options?: AddMachineOptions): Promise<ConnectionSnapshot>;
   setHostLink(id: string, link: string | null): Promise<ConnectionSnapshot>;
   refreshStatus(): Promise<ConnectionSnapshot>;
+  dismissDirectNotice(): Promise<ConnectionSnapshot>;
   onChanged(listener: (snapshot: ConnectionSnapshot) => void): Unsubscribe;
   createClient(config: ConnectionConfig): TesseractClient | null;
   now?(): number;
@@ -164,6 +165,10 @@ export class ConnectionController {
     return snapshot;
   }
 
+  async dismissDirectNotice(): Promise<void> {
+    this.adopt(await this.quietly(() => this.deps.dismissDirectNotice()));
+  }
+
   async remove(id: string): Promise<ConnectionSnapshot> {
     const snapshot = await this.quietly(() => this.deps.remove(id));
     if (snapshot.config) return this.apply(snapshot);
@@ -233,7 +238,7 @@ export class ConnectionController {
   }
 
   private adopt(snapshot: ConnectionSnapshot): void {
-    this.set({ configFile: snapshot.configFile, machines: snapshot.machines ?? [] });
+    this.set({ configFile: snapshot.configFile, machines: snapshot.machines ?? [], directNotice: snapshot.directNotice ?? null });
   }
 
   private apply(snapshot: ConnectionSnapshot): ConnectionSnapshot {

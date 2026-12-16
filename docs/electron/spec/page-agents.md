@@ -262,6 +262,8 @@ The compose button uses the `square-pen` icon with tooltip **"New conversation"*
 
 ## 4. Detail stack
 
+The sync buttons of the conversation header are hidden on a `host` runtime machine (ADR 0015).
+
 The detail stack (`.to-agents-detail`, transparent) crossfades between its children over 180ms.
 
 ### 4.1 `empty`

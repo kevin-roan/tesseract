@@ -1,3 +1,4 @@
+import { randomBytes } from "node:crypto";
 import { existsSync } from "node:fs";
 import { readFile } from "node:fs/promises";
 import type { ComposeServiceStatus, ExistingSandbox, SandboxStackStatus } from "../../shared/contracts/sandbox";
@@ -14,12 +15,16 @@ import {
   DEFAULT_PROJECT,
   DOCKER_TIMEOUT_MS,
   LABELS,
+  MAX_HOSTNAME_LENGTH,
+  NET_HOSTNAME_SUFFIX,
+  NET_HOSTNAME_SUFFIX_BYTES,
   SCRUBBED_ENV_NAMES,
   SCRUBBED_ENV_PREFIXES,
   SERVICE,
   SIDECAR_MODES,
 } from "./constants";
-import { parseEnvFile, quoteEnvValue } from "./env-file";
+import { accountEnv, accountEnvFromValues, type AccountEnv } from "./choices";
+import { parseEnvFile, quoteEnvValue, type EnvValues } from "./env-file";
 import { SANDBOX_LABELS } from "./labels";
 import { checkUpPreconditions, composeArgs, readEnvValues, resolveStack, tailscaleVolumeExists, type ResolvedStack } from "./stack";
 import { sandboxDeps, type SandboxContext, type SandboxDeps } from "./types";
@@ -132,22 +137,66 @@ function setEnvLines(text: string, values: Record<string, string>): string {
   return `${lines.join("\n")}\n`;
 }
 
+/** Saves the tailnet domain the sidecar reported after its first login (ADR 0017); the sandbox needs `up` again. */
+export async function saveTailnetDomain(envFile: string, domain: string): Promise<void> {
+  const text = await readFile(envFile, "utf8");
+  await writeEnvAtomic(envFile, setEnvLines(text, { TS_TAILNET_DOMAIN: domain }));
+}
+
+/** `hostname` with a random `-<8 hex>` suffix, unless it already has one (see NET_HOSTNAME_SUFFIX). */
+export function uniqueNetHostname(hostname: string, random: () => string = () => randomBytes(NET_HOSTNAME_SUFFIX_BYTES).toString("hex")): string {
+  if (NET_HOSTNAME_SUFFIX.test(hostname)) return hostname;
+  const suffix = `-${random()}`;
+  return `${hostname.slice(0, MAX_HOSTNAME_LENGTH - suffix.length).replace(/-+$/, "")}${suffix}`;
+}
+
 /**
  * tesseract-net: before the first start (no TS_AUTHKEY, no node state in the tailscale volume) fetch a `sandbox`
- * device key from the Tesseract account and write it with the login server and MagicDNS domain it names.
+ * device key from the Tesseract account and write it with the login server and MagicDNS domain it names, plus a
+ * hostname unique on the Headscale server so its given name matches the controller's claim audience.
  */
 export async function ensureTesseractNetKey(context: SandboxContext, callbacks: ComposeCallbacks = {}): Promise<boolean> {
   const values = await readEnvValues(context.envFile);
   if (!values || values.TESSERACT_MODE !== "tesseract-net" || values.TS_AUTHKEY || !context.tesseractNetKey) return false;
   const volumePrefix = values.TESSERACT_VOLUME_PREFIX || values.TESSERACT_COMPOSE_PROJECT || DEFAULT_PROJECT;
   if (values.TESSERACT_LOGIN_SERVER && (await tailscaleVolumeExists(sandboxDeps(context), baseEnv(context), volumePrefix))) return false;
-  const hostname = values.TESSERACT_HOSTNAME || DEFAULT_HOSTNAME;
+  const hostname = uniqueNetHostname(values.TESSERACT_HOSTNAME || DEFAULT_HOSTNAME);
   callbacks.onLog?.(SANDBOX_LABELS.stack.fetchingKey(hostname));
   const key = await context.tesseractNetKey(hostname);
   const text = await readFile(context.envFile, "utf8");
   await writeEnvAtomic(
     context.envFile,
-    setEnvLines(text, { TS_AUTHKEY: key.authKey, TESSERACT_LOGIN_SERVER: key.loginServer, TESSERACT_NET_DOMAIN: key.magicDnsSuffix }),
+    setEnvLines(text, {
+      TESSERACT_HOSTNAME: hostname,
+      TS_AUTHKEY: key.authKey,
+      TESSERACT_LOGIN_SERVER: key.loginServer,
+      TESSERACT_NET_DOMAIN: key.magicDnsSuffix,
+    }),
+  );
+  return true;
+}
+
+/** The claim settings to write: the signed-in account's, else the ones already saved (a signed-out app keeps the owner). */
+export function currentAccountEnv(context: SandboxContext, saved: EnvValues | null): AccountEnv | undefined {
+  const claim = context.accountClaim?.();
+  return claim ? accountEnv(claim) : (accountEnvFromValues(saved) ?? undefined);
+}
+
+/**
+ * tesseract-net: write the signed-in account's owner id, issuer and pinned keys (ADR 0016 §2g) when they differ from
+ * the env file. True when it changed, so a running sandbox needs `up` again to pick them up.
+ */
+export async function syncAccountEnv(context: SandboxContext): Promise<boolean> {
+  const values = await readEnvValues(context.envFile);
+  const claim = context.accountClaim?.();
+  if (!values || values.TESSERACT_MODE !== "tesseract-net" || !claim) return false;
+  const next = accountEnv(claim);
+  const saved = accountEnvFromValues(values);
+  if (saved && saved.accountId === next.accountId && saved.accountUrl === next.accountUrl && saved.keys === next.keys) return false;
+  const text = await readFile(context.envFile, "utf8");
+  await writeEnvAtomic(
+    context.envFile,
+    setEnvLines(text, { TESSERACT_ACCOUNT_ID: next.accountId, TESSERACT_ACCOUNT_URL: next.accountUrl, TESSERACT_ACCOUNT_KEYS: next.keys }),
   );
   return true;
 }
@@ -160,6 +209,7 @@ export async function composeUp(
   const backup = migrateEnvFile(context.envFile);
   if (backup) callbacks.onLog?.(LEGACY_LABELS.envMigrated(context.envFile, backup));
   await ensureTesseractNetKey(context, callbacks);
+  await syncAccountEnv(context);
   const stack = await resolveStack(context, "up");
   stack.warnings.forEach((line) => callbacks.onLog?.(line));
   await migrateLegacyStack(

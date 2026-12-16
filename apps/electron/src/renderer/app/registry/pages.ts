@@ -17,8 +17,12 @@ export function findPage(id: string): PageDefinition | undefined {
   return PAGES.find((page) => page.id === id);
 }
 
-export function pagesBySection(): { section: PageDefinition["section"]; pages: PageDefinition[] }[] {
-  return PAGE_SECTIONS.map((section) => ({ section, pages: PAGES.filter((page) => page.section === section) })).filter(
+export function pagesFor(hostRuntime: boolean): readonly PageDefinition[] {
+  return hostRuntime ? PAGES.filter((page) => !page.sandboxOnly) : PAGES;
+}
+
+export function pagesBySection(hostRuntime = false): { section: PageDefinition["section"]; pages: PageDefinition[] }[] {
+  return PAGE_SECTIONS.map((section) => ({ section, pages: pagesFor(hostRuntime).filter((page) => page.section === section) })).filter(
     (group) => group.pages.length > 0,
   );
 }

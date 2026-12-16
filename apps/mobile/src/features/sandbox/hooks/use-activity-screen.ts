@@ -1,8 +1,6 @@
 import { useCallback, useMemo } from "react";
 
-import type { ActivityItemProps } from "@/components/activity-item";
-
-import type { ActivityRef } from "../types";
+import type { ActivityItemProps, ActivityRef } from "../types";
 import { describeError } from "../utils/errors";
 import { activityActor, activityFeed } from "../utils/profile";
 import { useSandboxClient } from "./use-sandbox-client";

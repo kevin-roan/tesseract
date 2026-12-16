@@ -49,13 +49,13 @@ export interface ConnectionStateLabel {
 
 export const CONNECTION_STATE_LABELS: Record<Exclude<ConnectionStatus, "online">, ConnectionStateLabel> = {
   unconfigured: {
-    title: "Connect to your sandbox",
-    message: "Projects live inside the sandbox. Set up the connection first.",
+    title: "Connect to a machine",
+    message: "Set up the connection first.",
     action: "preferences",
   },
-  discovering: { title: "Looking for the sandbox…", message: null, action: null },
+  discovering: { title: "Connecting…", message: null, action: null },
   connecting: { title: "Connecting…", message: null, action: null },
-  offline: { title: "Sandbox unreachable", message: "{error}", action: "retry" },
+  offline: { title: "Machine unreachable", message: "{error}", action: "retry" },
   unauthorized: { title: "Token rejected", message: "The controller refused the saved token.", action: "preferences" },
   incompatible: { title: "Version mismatch", message: "{error}", action: "preferences" },
 };
@@ -108,6 +108,8 @@ export const DETAIL_LABELS = {
   refresh: "Refresh",
   propertiesGroup: "Properties",
   sandboxGroup: "Sandbox",
+  directGroup: "Direct access",
+  unlink: "Remove from Tesseract",
   askClaude: "Ask Claude",
   claudeTerminal: "Claude terminal",
   shell: "Shell",
@@ -144,7 +146,7 @@ export const STORAGE_LABELS = {
   clearing: "Clearing…",
   hint: "Clearing removes regenerable folders only. Reinstall dependencies or rebuild to run the project again.",
   confirmHeading: (what: string) => `Clear ${what}?`,
-  confirmBody: (paths: string, size: string) => `Deletes ${paths} (${size}) from the sandbox. Source files are kept.`,
+  confirmBody: (paths: string, size: string) => `Deletes ${paths} (${size}) from the project. Source files are kept.`,
   confirmAllWhat: "all regenerable data",
   confirm: "Clear",
   cancel: "Cancel",
@@ -211,6 +213,34 @@ export const CREATE_LABELS = {
   newPseudonym: "New pseudonym",
 } as const;
 
+export const FOLDER_LABELS = {
+  path: "Folder",
+  browse: "Browse…",
+  up: "Up",
+  use: "Use this folder",
+  trail: "Folder path",
+  list: "Folders",
+  empty: "No folders here.",
+  added: "Added",
+  hint: "Opened in place. Claude edits these files directly.",
+  required: "Choose a folder",
+  absolute: "Enter an absolute path",
+  opened: (name: string) => `Opened ${name}`,
+} as const;
+
+export const CREATE_SOURCE_LABELS = {
+  label: "Project source",
+  folder: "Open folder",
+  clone: "Clone",
+  create: "Create",
+  open: "Open",
+  location: (id: string) => `Becomes the folder ${id} in your projects folder.`,
+  locationEmpty: "Becomes a folder in your projects folder.",
+  gitUrl: "Git URL",
+  gitUrlRequired: "Enter a Git URL",
+  nameExists: (id: string) => `A project ${id} already exists`,
+} as const;
+
 export const RENAME_LABELS = {
   title: "Rename project",
   subtitle: (root: string, id: string) => `${root}/${id}`,
@@ -231,6 +261,10 @@ export const REMOVE_LABELS = {
     `${files} in ${name} changed in the sandbox and ${verb} not synced back to ${host}: ${paths}.\n\nSync to host first to keep them there, or force delete: the sandbox copy moves to /tmp and the project on ${host} stays as it was.`,
   deleteHeading: (name: string) => `Delete ${name}?`,
   deleteBody: (host: string) => `It moves to /tmp in the sandbox. The project on ${host} is not touched.`,
+  unlinkHeading: (name: string) => `Remove ${name} from Tesseract?`,
+  unlinkBody: (path: string) => `Only the link is removed. The folder ${path} and everything in it stays where it is.`,
+  unlink: "Remove",
+  unlinked: (name: string) => `Removed ${name}; its folder was kept`,
   delete: "Delete",
   forceDelete: "Force delete",
   cancel: "Cancel",

@@ -96,6 +96,7 @@ describe("AppRunsSection", () => {
 const androidState = (status: HostAndroidStatus, overrides: Partial<HostAndroidState> = {}): HostAndroidState => ({
   status,
   loading: false,
+  linkable: true,
   error: null,
   refresh: jest.fn(),
   avd: status.avds[0] ?? null,

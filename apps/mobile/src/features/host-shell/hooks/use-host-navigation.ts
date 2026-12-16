@@ -1,5 +1,5 @@
 import { useMemo } from "react";
-import { router } from "expo-router";
+import { router, type Href } from "expo-router";
 
 import type { HostDeviceKind, HostScreenTarget } from "../types";
 import { HOST_DEVICES } from "../utils/devices";
@@ -26,7 +26,7 @@ export function useHostNavigation() {
       replaceWithScreen: (target: HostScreenTarget) => showScreen(router.replace, target),
       unlockForScreen: ({ kind, serial }: HostScreenTarget) =>
         router.replace({ pathname: "/host", params: serial ? { next: kind, serial } : { next: kind } }),
-      back: () => (router.canGoBack() ? router.back() : router.replace("/profile")),
+      back: () => (router.canGoBack() ? router.back() : router.replace("/machine" as Href)),
       lockScreen: () => (router.canGoBack() ? router.back() : router.replace("/host")),
     }),
     [],

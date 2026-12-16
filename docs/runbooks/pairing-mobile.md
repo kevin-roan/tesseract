@@ -1,5 +1,9 @@
 # Pairing the mobile app
 
+The desktop app's **Pair a device** opens on **This computer** (direct access, port 7702). Without Tailscale the
+controller only listens on 127.0.0.1 and the dialog says so instead of showing a code; once Tailscale runs, Tesseract
+restarts the idle controller on the tailnet address within five minutes. On a server: `tesseract server pair`.
+
 Pairing gives the phone a sandbox's base URL and bearer token. There are no
 accounts: whoever holds the token (and can reach the URL over the tailnet)
 controls the sandbox.

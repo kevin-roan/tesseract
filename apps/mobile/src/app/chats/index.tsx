@@ -1,11 +1,12 @@
 import { useLocalSearchParams } from "expo-router";
 import { ChatsIcon, PlusIcon } from "phosphor-react-native";
 
-import EmptyState from "@/components/empty-state";
-import ScreenHeader from "@/components/screen-header";
-import ScreenScaffold from "@/components/screen-scaffold";
+import EmptyState from "@/components/ui/empty-state";
+import Header from "@/components/ui/header";
+import Screen from "@/components/ui/screen";
 import ChatList from "@/features/chats/components/chat-list";
 import { useChatsScreen } from "@/features/chats/hooks/use-chats-screen";
+import { CHATS_SCREEN_COPY } from "@/features/chats/utils/content";
 import { firstParam } from "@/features/sandbox/utils/routes";
 
 export default function ChatsScreen() {
@@ -14,24 +15,24 @@ export default function ChatsScreen() {
   const empty = !chats.loading && !chats.error && chats.items.length === 0;
 
   return (
-    <ScreenScaffold
+    <Screen
       refreshing={chats.refreshing}
       onRefresh={chats.refresh}
       header={
-        <ScreenHeader
-          title="Chats"
-          subtitle={chats.project ?? "Claude conversations in this sandbox"}
+        <Header
+          title={CHATS_SCREEN_COPY.title}
+          subtitle={chats.project ?? CHATS_SCREEN_COPY.subtitle}
           onBack={chats.back}
-          actions={[{ id: "new", icon: PlusIcon, label: "New chat", onPress: chats.newChat }]}
+          actions={[{ id: "new", icon: PlusIcon, label: CHATS_SCREEN_COPY.newChat, onPress: chats.newChat }]}
         />
       }
     >
       {empty ? (
         <EmptyState
           icon={ChatsIcon}
-          title="No chats yet"
-          message="Start a chat and Claude works inside the sandbox. Sessions from the terminal show up here too."
-          actionLabel="New chat"
+          title={CHATS_SCREEN_COPY.emptyTitle}
+          message={CHATS_SCREEN_COPY.emptyMessage}
+          actionLabel={CHATS_SCREEN_COPY.newChat}
           onAction={chats.newChat}
         />
       ) : (
@@ -42,9 +43,8 @@ export default function ChatsScreen() {
           onRetry={chats.retry}
           onOpen={chats.open}
           projectName={chats.projectName}
-          skeletonRows={5}
         />
       )}
-    </ScreenScaffold>
+    </Screen>
   );
 }

@@ -1,20 +1,13 @@
-import { useMemo } from "react";
 import { View } from "react-native";
-import { LinkIcon } from "phosphor-react-native";
 
-import ActionButton from "@/components/action-button";
-import StatusLine from "@/components/status-line";
-import TextField from "@/components/text-field";
-import { useAppTheme } from "@/hooks/use-app-theme";
+import Button from "@/components/ui/button";
+import Notice from "@/components/ui/notice";
+import TextField from "@/components/ui/text-field";
+import { useThemeStyles } from "@/hooks/use-theme-styles";
 
 import type { PairingDraft, PairingErrors, PairingField, PairingStatus } from "../../types";
-import {
-  PAIRING_FIELDS,
-  PAIRING_SUBMIT_LABEL,
-  STATUS_PROMPT,
-  pairingStatusLine,
-  type PairingFieldsContent,
-} from "../../utils/pair-content";
+import { PAIR_SCREEN, PAIRING_FIELDS, PAIRING_SUBMIT_LABEL, pairingStatusLine, type PairingFieldsContent } from "../../utils/pair-content";
+import { isLoopbackAddress } from "../../utils/pairing";
 import createStyles from "./styles";
 
 export type PairingFormProps = {
@@ -40,8 +33,7 @@ const PairingForm = ({
   submitLabel = PAIRING_SUBMIT_LABEL,
   validatingMessage,
 }: PairingFormProps) => {
-  const theme = useAppTheme();
-  const styles = useMemo(() => createStyles(theme), [theme]);
+  const { styles } = useThemeStyles(createStyles);
   const busy = status === "validating";
   const line = pairingStatusLine(status, message, validatingMessage);
 
@@ -57,12 +49,15 @@ const PairingForm = ({
         returnKeyType="next"
         editable={!busy}
       />
+      {!message && isLoopbackAddress(draft.url) ? (
+        <Notice tone="warning" title={PAIR_SCREEN.loopbackTitle} message={PAIR_SCREEN.loopback} testID="pairing-loopback" />
+      ) : null}
       <TextField
         {...fields.token}
         value={draft.token}
         onChangeText={(value) => onChange("token", value)}
         error={errors.token}
-        secureTextEntry
+        secret
         textContentType="none"
         autoComplete="off"
         importantForAutofill="no"
@@ -79,8 +74,8 @@ const PairingForm = ({
         onSubmitEditing={onSubmit}
         editable={!busy}
       />
-      {line ? <StatusLine tone={line.tone} message={line.message} prompt={STATUS_PROMPT} /> : null}
-      <ActionButton label={submitLabel} icon={LinkIcon} onPress={onSubmit} loading={busy} stretch />
+      {line ? <Notice tone={line.tone} message={line.message} /> : null}
+      <Button label={submitLabel} onPress={onSubmit} loading={busy} stretch />
     </View>
   );
 };

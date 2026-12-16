@@ -12,7 +12,7 @@ import {
   type Icon,
 } from "phosphor-react-native";
 
-import type { MenuOption } from "@/components/menu-sheet/types";
+import type { ComposerOption } from "@/features/chat/utils/options";
 
 import type { AttachSource, PickerSource } from "../types";
 
@@ -36,7 +36,7 @@ export const SOURCE_ICONS: Record<AttachSource, Icon> = {
   share: ShareNetworkIcon,
 };
 
-export const ATTACH_OPTIONS: MenuOption[] = [
+export const ATTACH_OPTIONS: ComposerOption[] = [
   { id: "library", label: "Photo library", description: "Pick one or more photos", icon: ImagesIcon },
   { id: "camera", label: "Camera", description: "Take a photo", icon: CameraIcon },
   { id: "files", label: "Files", description: "PDFs, documents, logs and more", icon: FileIcon },

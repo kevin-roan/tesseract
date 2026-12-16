@@ -1,9 +1,8 @@
 import { useMemo } from "react";
 import { ActivityIndicator, View } from "react-native";
 
-import ActionButton from "@/components/action-button";
-import MotionItem from "@/components/motion-item";
-import { ThemedText } from "@/components/themed-text";
+import Button from "@/components/ui/button";
+import Text from "@/components/ui/text";
 import { useAppTheme } from "@/hooks/use-app-theme";
 import { ToneColors } from "@/lib/tone";
 
@@ -22,7 +21,7 @@ const SyncRequestRow = ({ view, onCancel, cancelling = false, testID }: SyncRequ
   const styles = useMemo(() => createStyles(theme), [theme]);
 
   return (
-    <MotionItem style={styles.row} testID={testID}>
+    <View style={styles.row} testID={testID}>
       <View style={styles.header}>
         <View
           style={[styles.dot, { backgroundColor: theme.colors[ToneColors[view.tone].foreground] }]}
@@ -30,16 +29,16 @@ const SyncRequestRow = ({ view, onCancel, cancelling = false, testID }: SyncRequ
           importantForAccessibility="no-hide-descendants"
         />
         <View style={styles.body}>
-          <ThemedText variant="body" numberOfLines={1}>
+          <Text variant="body" numberOfLines={1}>
             {view.title}
-          </ThemedText>
-          <ThemedText variant="caption" color="textSecondary">
+          </Text>
+          <Text variant="caption" color="textSecondary">
             {view.status}
-          </ThemedText>
+          </Text>
         </View>
         {view.active && !view.cancellable ? <ActivityIndicator color={theme.colors.textSecondary} /> : null}
         {view.cancellable && onCancel ? (
-          <ActionButton
+          <Button
             label="Cancel"
             variant="secondary"
             size="sm"
@@ -50,23 +49,23 @@ const SyncRequestRow = ({ view, onCancel, cancelling = false, testID }: SyncRequ
         ) : null}
       </View>
       {view.conflicts.length > 0 ? (
-        <MotionItem style={styles.conflicts}>
-          <ThemedText variant="caption" color="textSecondary">
+        <View style={styles.conflicts}>
+          <Text variant="caption" color="textSecondary">
             {view.conflictsLabel}
-          </ThemedText>
+          </Text>
           <View style={styles.tree}>
             {view.conflicts.map((path) => (
               <View key={path} style={styles.leaf}>
                 <View style={styles.branch} />
-                <ThemedText variant="code" color="danger" numberOfLines={1} ellipsizeMode="head" style={styles.path}>
+                <Text variant="code" color="danger" numberOfLines={1} ellipsizeMode="head" style={styles.path}>
                   {path}
-                </ThemedText>
+                </Text>
               </View>
             ))}
           </View>
-        </MotionItem>
+        </View>
       ) : null}
-    </MotionItem>
+    </View>
   );
 };
 

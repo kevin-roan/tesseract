@@ -9,7 +9,7 @@ import {
   type TerminalKind,
 } from "@tesseract/protocol";
 
-import type { ChoiceOption } from "@/components/choice-group";
+import type { ChoiceOption } from "../components/choice-tabs";
 
 import type { BuildTargetMeta, BuildTargetOption } from "../types";
 
@@ -36,7 +36,7 @@ const FRAMEWORKS: Record<Framework, string> = {
 
 const TERMINAL_KINDS: Record<TerminalKind, string> = {
   shell: "Shell",
-  claude: "Claude Code",
+  claude: "Agent session",
 };
 
 const PROFILES: Record<BuildProfile, string> = {
@@ -53,10 +53,10 @@ const BUILD_VERBS: Record<BuildState, string> = {
 };
 
 const RUN_VERBS: Record<AgentRunState, string> = {
-  running: "is running Claude in",
-  succeeded: "ran Claude in",
-  failed: "had a failed Claude run in",
-  cancelled: "cancelled a Claude run in",
+  running: "is running an agent in",
+  succeeded: "ran an agent in",
+  failed: "had a failed run in",
+  cancelled: "cancelled a run in",
 };
 
 const PROCESS_VERBS: Record<ProcessState, string> = {

@@ -146,10 +146,8 @@ const MESSAGES = {
   project: "Use lowercase letters, digits, '-' and '_'",
   port: "Use a port between 1 and 65535",
   portsClash: "The VNC port must differ from the controller port",
-  tailnetDomainRequired: "TS_TAILNET_DOMAIN is required in tailscale mode (e.g. tail1234.ts.net, see infra/compose/.env.example)",
   tailnetDomain: "Use a tailnet domain like tail1234.ts.net",
   hostname: "Use lowercase letters, digits and '-' (up to 63)",
-  authKey: "TS_AUTHKEY is required for the first start in tailscale mode (see infra/compose/.env.example)",
   bindAddrWildcard: (value: string) =>
     `TESSERACT_BIND_ADDR=${value} would publish the sandbox on every host interface; use the host's tailscale IPv4`,
   bindAddr: (value: string) => `TESSERACT_BIND_ADDR=${value} is not an IPv4 address of this host; use the host's tailscale IPv4`,
@@ -170,10 +168,8 @@ export function validateFixtureChoices(choices: SetupChoices): ValidationIssue[]
   if (!validPort(choices.vncPort)) add("vncPort", MESSAGES.port);
   else if (choices.vncPort === choices.controllerPort) add("vncPort", MESSAGES.portsClash);
   if (choices.mode === "tailscale") {
-    if (!choices.tailnetDomain) add("tailnetDomain", MESSAGES.tailnetDomainRequired);
-    else if (!DOMAIN.test(choices.tailnetDomain)) add("tailnetDomain", MESSAGES.tailnetDomain);
+    if (choices.tailnetDomain && !DOMAIN.test(choices.tailnetDomain)) add("tailnetDomain", MESSAGES.tailnetDomain);
     if (!HOSTNAME.test(choices.hostname)) add("hostname", MESSAGES.hostname);
-    if (!choices.tsAuthKey) add("tsAuthKey", MESSAGES.authKey);
   }
   if (choices.mode === "tesseract-net" && !HOSTNAME.test(choices.hostname)) add("hostname", MESSAGES.hostname);
   if (choices.mode === "host-tailscale") {

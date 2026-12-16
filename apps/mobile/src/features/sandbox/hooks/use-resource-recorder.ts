@@ -18,7 +18,7 @@ export function useResourceRecorder(): void {
   const status = useQuery({
     queryKey: sandboxId ? sandboxKeys.status(sandboxId) : sandboxKeys.root,
     queryFn: ({ signal }) => {
-      if (!client) throw new Error("No sandbox is paired.");
+      if (!client) throw new Error("No computer is added.");
       return client.status({ signal });
     },
     enabled: client !== null,

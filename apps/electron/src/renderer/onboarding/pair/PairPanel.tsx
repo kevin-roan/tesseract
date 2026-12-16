@@ -9,21 +9,22 @@ import styles from "./PairStep.module.css";
 export interface PairPanelProps {
   link: string;
   local: boolean;
+  direct: boolean;
   caption: string;
   onCopy(link: string): void;
   onChangeReachability(): void;
 }
 
-export function PairPanel({ link, local, caption, onCopy, onChangeReachability }: PairPanelProps) {
+export function PairPanel({ link, local, direct, caption, onCopy, onChangeReachability }: PairPanelProps) {
   return (
     <div className={styles.panel}>
       {local ? (
         <Notice
           tone="warning"
-          title={PAIR_STEP_LABELS.localTitle}
-          message={PAIR_STEP_LABELS.localMessage}
-          actionLabel={PAIR_STEP_LABELS.changeReachability}
-          onAction={onChangeReachability}
+          title={direct ? PAIR_STEP_LABELS.directLocalTitle : PAIR_STEP_LABELS.localTitle}
+          message={direct ? PAIR_STEP_LABELS.directLocalMessage : PAIR_STEP_LABELS.localMessage}
+          actionLabel={direct ? undefined : PAIR_STEP_LABELS.changeReachability}
+          onAction={direct ? undefined : onChangeReachability}
         />
       ) : (
         <>

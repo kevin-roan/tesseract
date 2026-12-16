@@ -24,6 +24,7 @@ function respond(...outputs: unknown[]): void {
 
 beforeEach(() => {
   sandbox = tempSandbox({ TESSERACT_CONTROLLER_COMMAND: "tesseract-controller" });
+  mocks.runCommand.mockResolvedValue({ code: 1, stdout: "", stderr: "", timedOut: false });
   mocks.spawn.mockReturnValue({ on: vi.fn(), unref: vi.fn() });
 });
 
@@ -48,11 +49,23 @@ describe("tesseract --unsafe-repo", () => {
 
   it("starts the host workspace when it does not answer", async () => {
     respond(LINKED, PAIRING);
-    vi.stubGlobal("fetch", vi.fn().mockRejectedValueOnce(new Error("down")).mockResolvedValue({ ok: true }));
+    mocks.runCommand.mockResolvedValueOnce({ code: 1, stdout: "", stderr: "", timedOut: false });
+    respond({ ...PAIRING, running: null });
+    mocks.runCommand.mockResolvedValueOnce({ code: 1, stdout: "", stderr: "", timedOut: false });
+    vi.stubGlobal("fetch", vi.fn().mockRejectedValueOnce(new Error("down")).mockRejectedValueOnce(new Error("down")).mockRejectedValueOnce(new Error("down")).mockResolvedValue({ ok: true }));
     const result = await runCli(sandbox, ["--unsafe-repo", "--json"]);
     expect(result.code).toBe(0);
     expect(mocks.spawn).toHaveBeenCalledWith("tesseract-controller", ["host", "workspace", "serve"], expect.objectContaining({ detached: true }));
     expect(JSON.parse(result.out.join("\n"))).toMatchObject({ ...LINKED, started: true, pairing: PAIRING });
+  });
+
+  it("adds a given folder with tesseract add", async () => {
+    respond(LINKED, PAIRING);
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue({ ok: true }));
+    const result = await runCli(sandbox, ["add", "/home/me/app"]);
+    expect(result.code).toBe(0);
+    expect(mocks.runCommand.mock.calls[0]?.[1]).toEqual(["host", "workspace", "add", "/home/me/app", "--json"]);
+    expect((await runCli(sandbox, ["add", "a", "b"])).code).toBe(64);
   });
 
   it("reports a failing controller command", async () => {

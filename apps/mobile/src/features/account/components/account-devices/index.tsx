@@ -1,31 +1,34 @@
-import { ListGroup, ListRow } from "@/components/list-group";
+import ListSection from "@/components/ui/list-section";
+import Row from "@/components/ui/row";
 
-import type { DeviceRow } from "../../utils/view";
+import type { useAccountScreen } from "../../hooks/use-account-screen";
+import { ACCOUNT_COPY } from "../../utils/content";
 
-export type AccountDevicesProps = {
-  rows: readonly DeviceRow[];
-  removing: string | null;
-  removeLabel: string;
-  onRemove: (row: DeviceRow) => void;
-  testID?: string;
-};
+export type AccountDevicesProps = { devices: ReturnType<typeof useAccountScreen>["devices"] };
 
-const AccountDevices = ({ rows, removing, removeLabel, onRemove, testID }: AccountDevicesProps) => (
-  <ListGroup testID={testID}>
-    {rows.map((row) => (
-      <ListRow
+const AccountDevices = ({ devices }: AccountDevicesProps) => (
+  <ListSection
+    title={ACCOUNT_COPY.devicesTitle}
+    actionLabel={ACCOUNT_COPY.refresh}
+    onAction={devices.retry}
+    loading={devices.loading}
+    empty={devices.error ? undefined : ACCOUNT_COPY.devicesEmpty}
+    testID="account-devices"
+  >
+    {devices.rows.map((row) => (
+      <Row
         key={row.id}
         icon={row.icon}
-        label={row.label}
-        detail={row.detail}
-        value={removeLabel}
-        disabled={removing === row.id}
-        onPress={() => onRemove(row)}
-        accessibilityLabel={`${removeLabel} ${row.label}, ${row.detail}`}
-        testID={testID ? `${testID}-${row.id}` : undefined}
+        title={row.label}
+        subtitle={row.detail}
+        value={ACCOUNT_COPY.removeDevice}
+        loading={devices.removing === row.id}
+        onPress={() => void devices.remove(row)}
+        accessibilityLabel={`${ACCOUNT_COPY.removeDevice} ${row.label}, ${row.detail}`}
+        testID={`account-device-${row.id}`}
       />
     ))}
-  </ListGroup>
+  </ListSection>
 );
 
 export default AccountDevices;

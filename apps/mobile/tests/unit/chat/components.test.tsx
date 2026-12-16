@@ -1,18 +1,18 @@
+import { Text } from "react-native";
 import { fireEvent, render, screen } from "@testing-library/react-native";
-import { SparkleIcon } from "phosphor-react-native";
 import { sampleAgentRun, sampleUpload } from "@tesseract/protocol/fixtures";
 
-import MenuSheet from "@/components/menu-sheet";
-import Waveform from "@/components/waveform";
 import AttachmentChip from "@/features/attachments/components/attachment-chip";
 import AttachmentTray from "@/features/attachments/components/attachment-tray";
 import ChatComposer from "@/features/chat/components/chat-composer";
+import ChoiceSheet from "@/features/chat/components/choice-sheet";
 import ComposerBar from "@/features/chat/components/composer-bar";
+import { AGENT_MODE_OPTIONS, AGENT_MODE_SHEET } from "@/features/chat/utils/modes";
 import { greetingTitle } from "@/features/chat/utils/suggestions";
-import MessageBubble from "@/features/chat/components/message-bubble";
 import RunMessage from "@/features/chat/components/run-message";
 import RecordingBar from "@/features/voice/components/recording-bar";
 import VoiceBubble from "@/features/voice/components/voice-bubble";
+import Waveform from "@/features/voice/components/waveform";
 
 import { chatComposerState } from "./fixtures";
 
@@ -50,7 +50,7 @@ describe("<ComposerBar />", () => {
   it("disables send until allowed and swaps the row for a replacement", async () => {
     await render(<ComposerBar {...base} primary="send" primaryDisabled />);
     expect(isDisabled("Send")).toBe(true);
-    await render(<ComposerBar {...base} primary="send" replacement={<MessageBubble role="user" text="recording" />} />);
+    await render(<ComposerBar {...base} primary="send" replacement={<Text>recording</Text>} />);
     expect(screen.queryByLabelText("Message")).toBeNull();
     expect(screen.getByText("recording")).toBeOnTheScreen();
   });
@@ -168,18 +168,6 @@ describe("<VoiceBubble /> and <Waveform />", () => {
   });
 });
 
-describe("<MessageBubble />", () => {
-  it("renders user text and an assistant header", async () => {
-    await render(<MessageBubble role="user" text="Fix the build" timeLabel="11:28am" />);
-    expect(screen.getByText("Fix the build")).toBeOnTheScreen();
-    await render(<MessageBubble role="assistant" author="Claude" timeLabel="11:29am" text="On it." />);
-    expect(screen.getByText("Claude")).toBeOnTheScreen();
-    expect(screen.getByText("11:29am")).toBeOnTheScreen();
-    await render(<MessageBubble role="assistant" author="Claude" showHeader={false} text="More." />);
-    expect(screen.queryByText("Claude")).toBeNull();
-  });
-});
-
 describe("<RunMessage />", () => {
   it("shows a text prompt with its attachments", async () => {
     await render(<RunMessage run={sampleAgentRun} />);
@@ -207,26 +195,52 @@ describe("<AttachmentTray /> and <AttachmentChip />", () => {
   });
 });
 
-describe("<MenuSheet />", () => {
-  it("lists options, marks the selected one and reports choices", async () => {
+describe("<ChoiceSheet />", () => {
+  it("lists options with badges and a footnote, marks the selected one and reports choices", async () => {
     const onSelect = jest.fn();
     await render(
-      <MenuSheet
+      <ChoiceSheet
         visible
-        title="Permission mode"
-        options={[
-          { id: "plan", label: "Plan", description: "Read-only", icon: SparkleIcon },
-          { id: "bypassPermissions", label: "Auto" },
-        ]}
+        title={AGENT_MODE_SHEET.title}
+        footnote={AGENT_MODE_SHEET.footnote}
+        options={AGENT_MODE_OPTIONS}
         selectedId="plan"
         onSelect={onSelect}
         onClose={jest.fn()}
       />,
     );
-    expect(screen.getByText("Permission mode")).toBeOnTheScreen();
+    expect(screen.getByText("Select mode")).toBeOnTheScreen();
+    expect(screen.getByText("Default")).toBeOnTheScreen();
+    expect(screen.getByText(AGENT_MODE_SHEET.footnote)).toBeOnTheScreen();
     expect(screen.getByLabelText("Plan").props.accessibilityState.selected).toBe(true);
-    await fireEvent.press(screen.getByLabelText("Auto"));
-    expect(onSelect).toHaveBeenCalledWith("bypassPermissions");
+    await fireEvent.press(screen.getByLabelText("Edit"));
+    expect(onSelect).toHaveBeenCalledWith("acceptEdits");
+  });
+});
+
+describe("<ChatComposer /> while Claude works", () => {
+  it("offers Stop for an empty draft and Send once there is one", async () => {
+    const onStop = jest.fn();
+    await render(<ChatComposer composer={chatComposerState()} placeholder="Message" onStop={onStop} />);
+    await fireEvent.press(screen.getByLabelText("Stop"));
+    expect(onStop).toHaveBeenCalled();
+    await render(<ChatComposer composer={chatComposerState({ text: "next", primary: "send", canSend: true })} placeholder="Message" onStop={onStop} />);
+    expect(screen.queryByLabelText("Stop")).toBeNull();
+    expect(screen.getByLabelText("Send")).toBeOnTheScreen();
+  });
+
+  it("lists queued messages and drops one", async () => {
+    const onRemove = jest.fn();
+    await render(
+      <ChatComposer
+        composer={chatComposerState()}
+        placeholder="Message"
+        queued={{ messages: [{ id: "q1", prompt: "then deploy", attachmentIds: [] }], onRemove }}
+      />,
+    );
+    expect(screen.getByText("then deploy")).toBeOnTheScreen();
+    await fireEvent.press(screen.getByLabelText("Remove queued message"));
+    expect(onRemove).toHaveBeenCalledWith("q1");
   });
 });
 

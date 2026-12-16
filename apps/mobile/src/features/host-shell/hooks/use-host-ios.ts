@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import type { HostIosStatus, SimDevice, StopSignal } from "@tesseract/protocol";
 
-import type { MenuOption } from "@/components/menu-sheet/types";
+import type { MenuOption } from "../utils/menu";
 import { confirm } from "@/lib/confirm";
 import { resetSettled } from "@/lib/mutations";
 

@@ -1,7 +1,7 @@
 import type { AgentRun } from "@tesseract/protocol";
 import { sampleAgentRun } from "@tesseract/protocol/fixtures";
 
-import { earlierTurns, latestTurnOf, latestTurns, parentRun } from "@/features/chat/utils/messages";
+import { earlierTurns, externalOrigin, latestTurnOf, latestTurns, parentRun } from "@/features/chat/utils/messages";
 
 const at = (minute: number) => `2026-10-08T10:${String(minute).padStart(2, "0")}:00.000Z`;
 const run = (id: string, minute: number, sessionId: string | null, resumedSessionId: string | null = null): AgentRun => ({
@@ -41,5 +41,12 @@ describe("run chains", () => {
 
   it("lists each chat once", () => {
     expect(latestTurns(runs).map((item) => item.id)).toEqual(["run_c", "run_x"]);
+  });
+
+  it("names the outside session a chat continues, and nothing when a run began it", () => {
+    const terminal = run("run_t", 2, "cli-1", "cli-1");
+    expect(externalOrigin([terminal, other], terminal)).toBe("cli-1");
+    expect(externalOrigin(runs, root)).toBeNull();
+    expect(externalOrigin(runs, second)).toBeNull();
   });
 });

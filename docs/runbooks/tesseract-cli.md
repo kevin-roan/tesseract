@@ -367,25 +367,35 @@ tesseract config set myKey '{"a":1}' --force # unknown key: value parsed as JSON
 
 Other keys need `--force`.
 
+### add
+
+`tesseract add [path] [--name NAME] [--qr]` opens a folder (default: the current directory) as a direct access project,
+starts the controller when it is not running and prints its pairing link. `tesseract --unsafe-repo` is the same for the
+current directory. Nothing isolates Claude from your files there.
+
 ### server
 
-Runs the sandbox stack and the host shell daemon on a machine without the desktop app, for
+Runs direct access (port 7702, HTTPS 8444) and the host shell daemon, plus the sandbox stack with `--sandbox`, on a machine without the desktop app, for
 example a Mac that is the production sandbox host. Full walkthrough, including deploying
 from a Linux machine with `bun run deploy:mac`: [mac-server.md](mac-server.md). Contract:
 [blueprint §7.2](../architecture/00-blueprint.md#72-headless-server-tesseract-server-macos-and-linux).
 
 ```bash
-tesseract server install --mode tailscale --hostname tesseract-sandbox \
+tesseract server install                    # direct access + host shell, no Docker
+tesseract server install --sandbox --mode tailscale --hostname tesseract-sandbox \
   --tailnet-domain tail1234.ts.net          # TS_AUTHKEY and CLAUDE_CODE_OAUTH_TOKEN from the environment
 tesseract server install --dry-run          # print what it would write and run
 tesseract server status                     # stack, controller health, host shell service, tailscale serve
 tesseract server pair                       # sandbox + host shell links and QR codes
-tesseract server uninstall                  # stop the stack and remove the host shell service
+tesseract server uninstall                  # stop the stack, remove direct access and the host shell service; refuses while busy (--force)
 tesseract server uninstall --volumes        # also delete the workspace and home volumes
 ```
 
 | Option (`install`) | Meaning |
 |---|---|
+| `--sandbox` | also set up or update the Docker sandbox; implied by the sandbox options below. Without it an installed sandbox is left as it is |
+| `--force` | replace the direct access controller even while it has active Claude runs, builds, processes or terminals; without it `install` refuses |
+| `--direct-https-port` | HTTPS port `tailscale serve` uses for direct access (default `8444`) |
 | `--mode` | `tailscale` (sidecar joins the tailnet, HTTPS via `tailscale serve`), `host-tailscale` or `local` |
 | `--hostname`, `--tailnet-domain`, `--authkey` | sandbox tailnet name, `<tailnet>.ts.net`, auth key (first start only); env `TS_TAILNET_DOMAIN`, `TS_AUTHKEY` |
 | `--image <ref>` / `--build [--with ...]` | pull a prebuilt image, or build one here with the given components |

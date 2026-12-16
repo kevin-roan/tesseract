@@ -1,6 +1,6 @@
 import type { Server } from "bun";
 import { errorBody, IosLinkStreamQuerySchema, isIdOfKind, routePatterns, TICKET_PARAM, VNC_WS_SUBPROTOCOL, type ErrorCode, type IdKind } from "@tesseract/protocol";
-import { HttpError } from "../core/errors";
+import { HttpError, unavailable } from "../core/errors";
 import type { Services } from "../services";
 import { VncBridge } from "../services/vnc-bridge";
 import type { WsData, WsRouteKind } from "./types";
@@ -102,6 +102,7 @@ export async function upgradeWebSocket(
   try {
     assertTarget(services, match);
     if (match.kind === "vnc") {
+      if (services.config.runtime === "host") throw unavailable("Direct access has no virtual display");
       const bridge = await VncBridge.open(services.config.vncHost, services.config.vncPort);
       services.vncSessions.track(bridge, server.requestIP?.(request)?.address ?? null);
       data = { kind: "vnc", bridge, cleanup: null };

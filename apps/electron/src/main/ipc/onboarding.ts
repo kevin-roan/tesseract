@@ -31,7 +31,7 @@ export default defineService(
     androidUseExisting: (_context, sdkRoot, avd) => onboarding.androidUseExisting(String(sdkRoot), String(avd)),
     pairLoad: () => onboarding.pairLoad(),
     connectRemote: (_context, input) => onboarding.connectRemote(input),
-    finish: (_context, sandboxAutostart) => onboarding.finish(Boolean(sandboxAutostart)),
+    finish: (_context, sandboxAutostart) => onboarding.finish(typeof sandboxAutostart === "boolean" ? sandboxAutostart : null),
     openExternal: async (_context, key) => {
       if (!isUrlKey(key)) throw new IpcError("invalid_argument", "Unknown link");
       await shell.openExternal(ONBOARDING_URLS[key]);

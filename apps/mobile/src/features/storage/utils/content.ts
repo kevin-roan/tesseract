@@ -69,7 +69,7 @@ export function clearConfirmation(storage: ProjectStorage, category: StorageCate
   if (category === null) {
     return {
       title: `Clear ${formatBytes(clearableBytes(storage))}?`,
-      message: "Deletes dependencies, build outputs and caches in the sandbox. Source files and git history stay.",
+      message: "Deletes dependencies, build outputs and caches in this project. Source files and git history stay.",
       confirmLabel: STORAGE_COPY.clearAll,
       destructive: true,
     };

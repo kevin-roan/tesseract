@@ -3,9 +3,8 @@ import { View } from "react-native";
 import { GitBranchIcon } from "phosphor-react-native";
 import type { GitDetails, GitSummary } from "@tesseract/protocol";
 
-import MotionItem from "@/components/motion-item";
-import ResourceCard from "@/components/resource-card";
-import { ThemedText } from "@/components/themed-text";
+import Text from "@/components/ui/text";
+import ResourceItem from "@/features/sandbox/components/resource-item";
 import { useAppTheme } from "@/hooks/use-app-theme";
 import { ToneColors } from "@/lib/tone";
 import { MaxFontSizeMultiplier } from "@/theme";
@@ -29,7 +28,7 @@ const GitCard = ({ summary, details, fileLimit, commitLimit }: GitCardProps) => 
   const hidden = Math.max(0, files.length - fileLimit);
 
   return (
-    <ResourceCard
+    <ResourceItem
       icon={GitBranchIcon}
       title={summary?.branch ?? details?.branch ?? "No branch"}
       subtitle={gitSummaryLabel(summary)}
@@ -38,9 +37,9 @@ const GitCard = ({ summary, details, fileLimit, commitLimit }: GitCardProps) => 
       {files.length > 0 ? (
         <View style={styles.tree}>
           {files.slice(0, fileLimit).map((file) => (
-            <MotionItem key={file.path} style={styles.row}>
+            <View key={file.path} style={styles.row}>
               <View style={styles.branch} />
-              <ThemedText
+              <Text
                 variant="code"
                 color={ToneColors[gitFileTone(file)].foreground}
                 numberOfLines={1}
@@ -48,18 +47,18 @@ const GitCard = ({ summary, details, fileLimit, commitLimit }: GitCardProps) => 
                 style={styles.code}
               >
                 {gitFileCode(file)}
-              </ThemedText>
-              <ThemedText variant="code" color="textSecondary" numberOfLines={1} style={styles.grow}>
+              </Text>
+              <Text variant="code" color="textSecondary" numberOfLines={1} style={styles.grow}>
                 {file.path}
-              </ThemedText>
-            </MotionItem>
+              </Text>
+            </View>
           ))}
           {hidden > 0 ? (
             <View style={styles.row}>
               <View style={styles.branch} />
-              <ThemedText variant="caption" color="textTertiary">
+              <Text variant="caption" color="textTertiary">
                 {`+ ${pluralize(hidden, "more file")}`}
-              </ThemedText>
+              </Text>
             </View>
           ) : null}
         </View>
@@ -67,22 +66,22 @@ const GitCard = ({ summary, details, fileLimit, commitLimit }: GitCardProps) => 
       {commits.length > 0 ? (
         <View style={styles.tree}>
           {commits.map((commit) => (
-            <MotionItem key={commit.sha} style={styles.row}>
+            <View key={commit.sha} style={styles.row}>
               <View style={styles.branch} />
-              <ThemedText variant="code" color="textTertiary" style={styles.figure}>
+              <Text variant="code" color="textTertiary" style={styles.figure}>
                 {shortSha(commit.sha)}
-              </ThemedText>
-              <ThemedText variant="bodySmall" numberOfLines={1} style={styles.grow}>
+              </Text>
+              <Text variant="bodySmall" numberOfLines={1} style={styles.grow}>
                 {commit.subject}
-              </ThemedText>
-              <ThemedText variant="caption" color="textTertiary" numberOfLines={1} style={styles.figure}>
+              </Text>
+              <Text variant="caption" color="textTertiary" numberOfLines={1} style={styles.figure}>
                 {formatRelativeTime(commit.date)}
-              </ThemedText>
-            </MotionItem>
+              </Text>
+            </View>
           ))}
         </View>
       ) : null}
-    </ResourceCard>
+    </ResourceItem>
   );
 };
 

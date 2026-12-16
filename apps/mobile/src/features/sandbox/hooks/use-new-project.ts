@@ -7,6 +7,11 @@ import {
   EMPTY_PROJECT_DRAFT,
   cloneBadge,
   cloneFailureMessage,
+  draftForMode,
+  missingGitUrl,
+  NEW_PROJECT_COPY,
+  newProjectModes,
+  type NewProjectMode,
   createProjectLabel,
   projectLocationHint,
   validateProjectDraft,
@@ -15,6 +20,7 @@ import { useLogStream } from "./use-log-stream";
 import { useCreateProject } from "./use-sandbox-mutations";
 import { useSandboxNavigation } from "./use-sandbox-navigation";
 import { useProcesses, useProjects } from "./use-sandbox-queries";
+import { useSandboxRuntime } from "./use-sandbox-runtime";
 
 type FormState = { draft: ProjectDraft; errors: ProjectDraftErrors };
 
@@ -28,6 +34,10 @@ export function useNewProject() {
   const projects = useProjects();
   const processes = useProcesses();
   const create = useCreateProject();
+  const { onHost } = useSandboxRuntime();
+  const [chosenMode, setChosenMode] = useState<NewProjectMode | null>(null);
+  const modes = useMemo(() => newProjectModes(onHost), [onHost]);
+  const mode = chosenMode ?? (onHost ? "folder" : "create");
   const [form, setForm] = useState<FormState>({ draft: EMPTY_PROJECT_DRAFT, errors: {} });
   const [job, setJob] = useState<CloneJob | null>(null);
   const logs = useLogStream(job ? { kind: "process", id: job.processId } : null);
@@ -49,7 +59,11 @@ export function useNewProject() {
 
   const submit = useCallback(() => {
     if (isPending) return;
-    const validation = validateProjectDraft(form.draft, existingIds);
+    if (mode === "clone" && !form.draft.gitUrl.trim()) {
+      setForm((current) => ({ ...current, errors: { ...current.errors, gitUrl: missingGitUrl } }));
+      return;
+    }
+    const validation = validateProjectDraft(draftForMode(form.draft, mode), existingIds);
     if (!validation.ok) {
       setForm((current) => ({ ...current, errors: validation.errors }));
       return;
@@ -61,7 +75,7 @@ export function useNewProject() {
         else replaceWithProject(project.id);
       },
     });
-  }, [isPending, form.draft, existingIds, reset, mutate, replaceWithProject]);
+  }, [isPending, mode, form.draft, existingIds, reset, mutate, replaceWithProject]);
 
   const process = job ? processes.data?.find((entry) => entry.id === job.processId) : undefined;
   const processExit = process && isFinalProcessState(process.state) ? process.exitCode : undefined;
@@ -71,20 +85,41 @@ export function useNewProject() {
     if (job && exitCode === 0) replaceWithProject(job.projectId);
   }, [job, exitCode, replaceWithProject]);
 
+  const selectMode = useCallback(
+    (next: NewProjectMode) => {
+      reset();
+      setForm((current) => ({ ...current, errors: {} }));
+      setChosenMode(next);
+    },
+    [reset],
+  );
+
+  const startOver = useCallback(() => {
+    reset();
+    setJob(null);
+  }, [reset]);
+
+  /** A failed clone that left nothing behind takes its project with it. */
+  const removed = job !== null && onHost && projects.data !== undefined && !existingIds.includes(job.projectId);
+
   const openProject = useCallback(() => {
     if (job) replaceWithProject(job.projectId);
   }, [job, replaceWithProject]);
 
   return {
     nav,
+    onHost,
+    mode,
+    modes,
+    selectMode,
     form: {
       draft: form.draft,
       errors: form.errors,
       setField,
       submit,
       submitting: isPending,
-      submitLabel: createProjectLabel(form.draft),
-      locationHint: projectLocationHint(form.draft.name),
+      submitLabel: createProjectLabel(draftForMode(form.draft, mode)),
+      locationHint: projectLocationHint(draftForMode(form.draft, mode).name, onHost),
       error: create.error ? describeError(create.error) : null,
     },
     clone: job
@@ -93,10 +128,14 @@ export function useNewProject() {
           lines: logs.lines,
           exitCode,
           badge: cloneBadge(exitCode),
-          failure: exitCode !== undefined && exitCode !== 0 ? cloneFailureMessage(exitCode) : null,
-          emptyLabel: logs.error ?? "Waiting for git…",
+          failure: exitCode !== undefined && exitCode !== 0 ? cloneFailureMessage(exitCode, removed) : null,
+          emptyLabel: logs.error ?? NEW_PROJECT_COPY.waiting,
+          removed,
           openProject,
+          startOver,
         }
       : null,
   };
 }
+
+export type NewProjectState = ReturnType<typeof useNewProject>;

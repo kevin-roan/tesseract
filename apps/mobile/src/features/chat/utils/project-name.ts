@@ -1,7 +1,5 @@
 import { LIMITS, PROJECT_ID_MAX_LENGTH, projectIdFromName } from "@tesseract/protocol";
 
-import { PROJECTS_ROOT } from "@/features/sandbox/utils/constants";
-
 const WORDS = 6;
 const FALLBACK = "chat";
 
@@ -18,7 +16,7 @@ export function projectNameError(name: string, existingIds: readonly string[] = 
   if (trimmed.length > LIMITS.maxNameLength) return `Keep the name under ${LIMITS.maxNameLength} characters.`;
   const projectId = projectIdFromName(trimmed);
   if (!projectId) return "Use at least one letter or digit.";
-  if (existingIds.includes(projectId)) return `${PROJECTS_ROOT}/${projectId} already exists.`;
+  if (existingIds.includes(projectId)) return `A project named ${projectId} already exists.`;
   return null;
 }
 

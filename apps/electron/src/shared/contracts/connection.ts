@@ -20,6 +20,14 @@ export interface ConnectionInput {
 
 export type MachineStatus = "online" | "offline" | "unknown";
 
+export interface DirectPairingInfo {
+  link: string;
+  url: string;
+  name: string;
+  local: boolean;
+  active: boolean;
+}
+
 export interface MachineHost {
   url: string;
   name: string | null;
@@ -31,6 +39,7 @@ export interface SavedMachine {
   name: string | null;
   active: boolean;
   local: boolean;
+  direct?: boolean;
   status: MachineStatus;
   host: MachineHost | null;
 }
@@ -44,6 +53,8 @@ export interface ConnectionSnapshot {
   config: ConnectionConfig | null;
   configFile: string;
   machines: SavedMachine[];
+  /** Id of the local sandbox direct access took over from; shown until answered. */
+  directNotice?: string | null;
 }
 
 export type ProbeOutcome = "ok" | "unreachable";
@@ -64,6 +75,8 @@ export type ConnectionContract = DefineContract<{
     add(input: ConnectionInput, options?: AddMachineOptions): ConnectionSnapshot;
     setHostLink(id: string, link: string | null): ConnectionSnapshot;
     refreshStatus(): ConnectionSnapshot;
+    dismissDirectNotice(): ConnectionSnapshot;
+    directPairing(): DirectPairingInfo | null;
   };
   events: {
     changed: ConnectionSnapshot;

@@ -53,7 +53,7 @@ describe("machine dialogs", () => {
     type("Pairing link or address", "https://mac.ts.net:7700");
     type("Host link", "tesseract://pair?url=x");
     fireEvent.click(screen.getByRole("button", { name: "Add" }));
-    expect(await screen.findByText("Enter the sandbox token.")).toBeTruthy();
+    expect(await screen.findByText("Enter the token.")).toBeTruthy();
     expect(screen.getByText("Paste a tesseract://host link, or leave the field empty.")).toBeTruthy();
     expect(actions.add).not.toHaveBeenCalled();
   });

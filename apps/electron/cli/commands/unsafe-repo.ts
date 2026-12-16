@@ -1,15 +1,16 @@
-import { join } from "node:path";
+import { join, resolve } from "node:path";
 import { resolveControllerCommand } from "../../src/core/host";
 import {
-  ensureWorkspaceRunning,
+  ensureWorkspace,
   HOST_WORKSPACE,
   linkRepo,
   readPairing,
+  serviceManaged,
   type LinkedRepo,
   type WorkspacePairing,
   type WorkspaceRunner,
 } from "../../src/core/host-workspace";
-import { emit, guarded } from "../io";
+import { emit, guarded, usageError } from "../io";
 import { CLI_LABELS } from "../labels";
 import { renderQr } from "../qr";
 import { defineCommand, EXIT, type CliContext } from "../types";
@@ -47,18 +48,18 @@ export function workspaceLogFile(context: CliContext): string {
   return join(context.runtime.userDataDir, ...HOST_WORKSPACE.logFile);
 }
 
-export async function runUnsafeRepo(context: CliContext): Promise<UnsafeRepoResult> {
+export async function runUnsafeRepo(context: CliContext, path = context.cwd): Promise<UnsafeRepoResult> {
   const runner: WorkspaceRunner = {
     command: controllerCommand(context),
     env: context.env,
     cwd: context.cwd,
     logFile: workspaceLogFile(context),
     signal: context.signal,
+    managed: () => serviceManaged(context.env, context.runtime.platform),
   };
   const name = context.values.get("name");
-  const linked = await linkRepo(runner, context.cwd, { name });
-  const pairing = await readPairing(runner);
-  const started = await ensureWorkspaceRunning(runner, pairing.localUrl);
+  const linked = await linkRepo(runner, path, { name });
+  const { pairing, started } = await ensureWorkspace(runner, await readPairing(runner));
   return { ...linked, started, logFile: runner.logFile, pairing };
 }
 
@@ -74,6 +75,26 @@ export function unsafeRepoLines(result: UnsafeRepoResult, options: { qr: boolean
   ];
 }
 
+async function addProject(context: CliContext, path?: string): Promise<number> {
+  const result = await runUnsafeRepo(context, path);
+  emit(context, result, (value) => unsafeRepoLines(value, { qr: context.flags.has("qr"), color: Boolean(context.io.color) }));
+  return EXIT.ok;
+}
+
+export const add = defineCommand({
+  name: "add",
+  trigger: { subcommand: "add" },
+  summary: CLI_LABELS.summary.add,
+  usage: CLI_LABELS.usageLines.add,
+  flags: ["qr"],
+  valueFlags: ["name"],
+  run: (context) =>
+    guarded(context, () => {
+      if (context.args.length > 1) usageError(LABELS.onePath);
+      return addProject(context, resolve(context.cwd, context.args[0] ?? "."));
+    }),
+});
+
 export default defineCommand({
   name: "--unsafe-repo",
   trigger: { flag: "unsafe-repo" },
@@ -81,9 +102,5 @@ export default defineCommand({
   flags: ["qr"],
   valueFlags: ["name"],
   run: (context) =>
-    guarded(context, async () => {
-      const result = await runUnsafeRepo(context);
-      emit(context, result, (value) => unsafeRepoLines(value, { qr: context.flags.has("qr"), color: Boolean(context.io.color) }));
-      return EXIT.ok;
-    }),
+    guarded(context, () => addProject(context)),
 });

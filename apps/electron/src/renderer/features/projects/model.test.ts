@@ -16,6 +16,7 @@ import {
   inTab,
   isConflict,
   locationHint,
+  folderCrumbs,
   logStatus,
   matches,
   processFailurePrompt,
@@ -73,6 +74,17 @@ function process(id: string, projectId: string, state: ProcessInfo["state"] = "r
 const run = (id: string, projectId: string, state: AgentRun["state"] = "running") => ({ id, projectId, state, startedAt: "2026-09-28T10:00:00Z", endedAt: null }) as unknown as AgentRun;
 const build = (id: string, projectId: string, state: BuildJob["state"]) => ({ id, projectId, state, createdAt: "2026-09-28T10:00:00Z", endedAt: null }) as unknown as BuildJob;
 const draft = (name: string, gitUrl = "", branch = "") => ({ name, gitUrl, branch, confidential: false });
+
+describe("folderCrumbs", () => {
+  it("starts at the allowed root", () => {
+    expect(folderCrumbs("/srv/code/app/web", "/srv/code")).toEqual([
+      { id: "/srv/code", label: "code" },
+      { id: "/srv/code/app", label: "app" },
+      { id: "/srv/code/app/web", label: "web" },
+    ]);
+    expect(folderCrumbs("/srv/codex", "/srv/code")).toEqual([{ id: "/srv/codex", label: "codex" }]);
+  });
+});
 
 describe("projectIdFromName", () => {
   it.each([

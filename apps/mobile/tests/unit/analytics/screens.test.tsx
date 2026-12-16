@@ -17,10 +17,7 @@ let mockParams: Record<string, string> = {};
 jest.mock("expo-router", () => ({ useLocalSearchParams: () => mockParams, useIsFocused: () => true }));
 jest.mock("@/features/analytics/hooks/use-analytics-screen", () => ({ useAnalyticsScreen: () => mockAnalytics() }));
 jest.mock("@/features/analytics/hooks/use-analytics-overview", () => ({
-  useAnalyticsOverview: () => ({
-    stats: [],
-    usage: { range: 7, ranges: [7, 30], setRange: jest.fn(), data: null, loading: true, error: null, retry: jest.fn() },
-  }),
+  useAnalyticsOverview: () => [{ id: "agents", label: "Running agents", value: "3", caption: "On this computer" }],
 }));
 jest.mock("@/features/analytics/hooks/use-project-analytics", () => ({
   useProjectAnalytics: (id: string, days?: string) => mockProject(id, days),
@@ -102,6 +99,7 @@ describe("AnalyticsScreen", () => {
     await render(<AnalyticsScreen />);
 
     expect(screen.getByText("Analytics")).toBeOnTheScreen();
+    expect(screen.getByLabelText("Running agents, 3. On this computer")).toBeOnTheScreen();
     expect(screen.getByText("Tokens, last 7 days")).toBeOnTheScreen();
     expect(within(screen.getByTestId("analytics-headline")).getByText("11.6K")).toBeOnTheScreen();
     expect(screen.getByText("Output tokens")).toBeOnTheScreen();
@@ -123,7 +121,7 @@ describe("AnalyticsScreen", () => {
     expect(terminal).toHaveBeenCalledWith("trm_1");
     expect(screen.getByText("Working")).toBeOnTheScreen();
 
-    await fireEvent.press(screen.getByLabelText("Go back"));
+    await fireEvent.press(screen.getByLabelText("Back"));
     expect(nav.back).toHaveBeenCalled();
   });
 
@@ -159,7 +157,7 @@ describe("AnalyticsScreen", () => {
     mockAnalytics.mockReturnValue(state);
     await render(<AnalyticsScreen />);
     expect(screen.getByText("No usage yet")).toBeOnTheScreen();
-    await fireEvent.press(screen.getByLabelText("Start an agent run"));
+    await fireEvent.press(screen.getByLabelText("Start a chat"));
     expect(nav.newAgentRun).toHaveBeenCalled();
   });
 
@@ -193,7 +191,7 @@ describe("AnalyticsScreen", () => {
   it("waits for the sandbox list", async () => {
     mockAnalytics.mockReturnValue(analytics({ sandbox: null }));
     await render(<AnalyticsScreen />);
-    expect(screen.getByLabelText("Loading sandboxes…")).toBeOnTheScreen();
+    expect(screen.getByText("Loading computers…")).toBeOnTheScreen();
   });
 });
 

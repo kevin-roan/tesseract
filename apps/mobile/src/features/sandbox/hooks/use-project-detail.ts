@@ -1,8 +1,7 @@
 import { useCallback, useMemo, useState } from "react";
 import type { BuildProfile, BuildTarget, ProcessInfo } from "@tesseract/protocol";
 
-import type { ChipRowItem } from "@/components/chip-row";
-import type { HeaderAction } from "@/components/screen-header";
+import type { HeaderAction } from "@/components/ui/header";
 import { useAppRuns } from "@/features/app-runs/hooks/use-app-runs";
 import { useProjectChats } from "@/features/chats/hooks/use-project-chats";
 import { useProjectClaudeAccount } from "@/features/claude-account/hooks/use-project-claude-account";
@@ -15,11 +14,13 @@ import { describeError } from "../utils/errors";
 import { buildTargetOptions, frameworkLabel } from "../utils/labels";
 import { gitSummaryLabel, prefersDisplay, runScriptCommand, scriptCommand } from "../utils/projects";
 import { HOST_RUNTIME_COPY, isHostRuntime, runtimeBadge } from "../utils/runtime";
+import { isHostViewer } from "@/features/app-runs/utils/runs";
 import { processSite, projectSites } from "../utils/sites";
 import { useArtifactDownload } from "./use-artifact-download";
 import { useLogStream } from "./use-log-stream";
 import { useOpenSite } from "./use-open-site";
 import { useProjectActionsMenu } from "./use-project-actions-menu";
+import { useProjectGitActions } from "./use-project-git-actions";
 import { useProjectRename } from "./use-project-rename";
 import { useConfirmedStop } from "./use-confirmed-stop";
 import { useFixWithAi } from "./use-fix-with-ai";
@@ -45,12 +46,13 @@ export function useProjectDetail(projectId: string, initialProcessId: string | n
   const stopProcess = useConfirmedStop();
   const startBuild = useStartBuild();
   const downloads = useArtifactDownload();
-  const sync = useSyncBack(projectId);
+  const sync = useSyncBack(project.data && !isHostRuntime(project.data.runtime) ? projectId : "");
   const bookmarks = useScriptBookmarks(projectId);
   const appRuns = useAppRuns(projectId);
   const chats = useProjectChats(projectId);
   const fix = useFixWithAi();
   const storage = useProjectStorage(projectId);
+  const gitActions = useProjectGitActions(projectId);
   const [openLogs, setOpenLogs] = useState<{ id: string; in: LogsHost } | null>(
     initialProcessId ? { id: initialProcessId, in: "process" } : null,
   );
@@ -102,7 +104,7 @@ export function useProjectDetail(projectId: string, initialProcessId: string | n
   const headerActions = useMemo<HeaderAction[]>(() => [actionsMenu.action], [actionsMenu.action]);
 
   const showStorage = storage.show;
-  const chips = useMemo<ChipRowItem[]>(
+  const chips = useMemo(
     () => [
       { ...PROJECT_CHIPS.storage, label: storage.chipLabel, onPress: showStorage },
       { ...PROJECT_CHIPS.files, onPress: () => nav.projectFiles(projectId) },
@@ -172,7 +174,8 @@ export function useProjectDetail(projectId: string, initialProcessId: string | n
     sync,
     claudeAccount,
     renameSheet: rename.sheet,
-    appRuns,
+    appRuns: onHost ? { ...appRuns, entries: appRuns.entries.filter(({ viewer }) => isHostViewer(viewer)) } : appRuns,
+    gitActions,
     chats,
     fixProcess: fix.fixProcess,
     fixAppRun: fix.fixAppRun,
@@ -182,3 +185,5 @@ export function useProjectDetail(projectId: string, initialProcessId: string | n
     refresh,
   };
 }
+
+export type ProjectDetailState = ReturnType<typeof useProjectDetail>;

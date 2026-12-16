@@ -1,44 +1,22 @@
 import { StyleSheet } from "react-native";
 
-import { Shadows, type Theme } from "@/theme";
+import { BorderWidth, type Theme } from "@/theme";
 
-import { ISLAND_PANEL_MAX_WIDTH, ISLAND_PANEL_RADIUS } from "../../utils/constants";
+import { ISLAND_PANEL_MAX_WIDTH } from "../../utils/constants";
 
-export default function createStyles(theme: Theme) {
+export default function createStyles({ colors, spacing, radius }: Theme) {
   return StyleSheet.create({
-    root: {
-      flex: 1,
-      alignItems: "center",
-      paddingHorizontal: theme.spacing.sm,
-    },
-    scrim: {
-      ...StyleSheet.absoluteFill,
-    },
+    root: { flex: 1, alignItems: "center", justifyContent: "flex-end", paddingHorizontal: spacing.sm },
+    scrim: { ...StyleSheet.absoluteFill, backgroundColor: colors.overlay },
     card: {
       width: "100%",
       maxWidth: ISLAND_PANEL_MAX_WIDTH,
-      paddingTop: theme.spacing.sm,
-      borderRadius: ISLAND_PANEL_RADIUS,
-      borderCurve: "continuous",
-      backgroundColor: theme.colors.surfaceSunken,
-      borderWidth: StyleSheet.hairlineWidth,
-      borderColor: theme.colors.borderStrong,
-      transformOrigin: "top",
-      ...Shadows.level3,
+      borderRadius: radius.sheet,
+      borderWidth: BorderWidth.thin,
+      borderColor: colors.border,
+      backgroundColor: colors.surfaceElevated,
     },
-    header: {
-      paddingTop: theme.spacing.sm,
-      paddingLeft: theme.spacing.xl,
-      paddingRight: theme.spacing.base,
-      paddingBottom: theme.spacing.base,
-    },
-    expanded: {
-      flex: 1,
-    },
-    content: {
-      gap: theme.spacing.base,
-      paddingHorizontal: theme.spacing.base,
-      paddingBottom: theme.spacing.base,
-    },
+    expanded: { flex: 1 },
+    content: { gap: spacing.base, padding: spacing.base },
   });
 }

@@ -8,25 +8,25 @@ describe("describeError", () => {
   it("maps client errors to the GTK messages", () => {
     expect(describeError(null)).toBe("");
     expect(describeError(new ApiError(401, "unauthorized", "nope"))).toBe(
-      "The sandbox rejected this token. Update it in Preferences or rediscover the sandbox.",
+      "The machine rejected this token. Update it in Preferences.",
     );
     expect(describeError(new ApiError(403, "forbidden", "Forbidden here"))).toBe("Forbidden here");
     expect(describeError(new ApiError(502, "internal", "Bad Gateway"))).toBe(
       "HTTP 502 from the proxy in front of the controller: the controller is not answering behind it.",
     );
     expect(describeError(new ApiError(503, "unavailable", "busy upgrading"))).toBe("busy upgrading");
-    expect(describeError(new TimeoutError("/v1/status", 15_000))).toBe("The sandbox took too long to answer.");
+    expect(describeError(new TimeoutError("/v1/status", 15_000))).toBe("The machine took too long to answer.");
     expect(describeError(new NetworkError("x"))).toBe(
-      "Can't reach the sandbox. Check that the stack is running and the URL is reachable from this machine.",
+      "Can't reach the machine. Check that Tesseract is running there and the URL is reachable from here.",
     );
     expect(describeError(new ProtocolVersionError("/v1/health", 2, 1))).toBe(
-      "The sandbox speaks protocol v2 and this app speaks v1. Update the app or the sandbox so they match.",
+      "The machine speaks protocol v2 and this app speaks v1. Update the app on both so they match.",
     );
     expect(describeError(new ProtocolError("/v1/status", "bad"))).toBe(
-      "The controller answered in an unexpected format. Update the app or the sandbox so their versions match.",
+      "The controller answered in an unexpected format. Update the app on both so their versions match.",
     );
     expect(describeError(new NotConfiguredError())).toBe(
-      "No sandbox is configured yet. Open Preferences to discover it or enter its URL and token.",
+      "No machine is connected yet. Open Preferences to enter its URL and token.",
     );
     expect(describeError(new Error(""))).toBe("Something went wrong.");
   });
@@ -67,7 +67,7 @@ describe("connection view", () => {
       banner: null,
     });
     expect(statusTitle({ status: "offline", config, health: null })).toBe("rig · Offline");
-    expect(connectionView(INITIAL_CONNECTION_STATE).title).toBe("Sandbox");
+    expect(connectionView(INITIAL_CONNECTION_STATE).title).toBe("Tesseract");
     expect(connectionView({ ...INITIAL_CONNECTION_STATE, status: "offline", errorMessage: "down" })).toMatchObject({
       detail: "Offline",
       dotTone: "danger",
@@ -77,14 +77,14 @@ describe("connection view", () => {
 
   it("produces the banner for each status", () => {
     expect(connectionBanner({ status: "unconfigured", errorMessage: null })).toMatchObject({
-      title: "No sandbox is configured on this machine yet.",
+      title: "Tesseract isn't connected to a machine yet.",
       action: "setup",
       actionLabel: "Set Up",
       tone: "neutral",
     });
     expect(connectionBanner({ status: "discovering", errorMessage: null })).toMatchObject({ action: null, tone: "info" });
     expect(connectionBanner({ status: "offline", errorMessage: "boom" })).toMatchObject({
-      title: "Can't reach the sandbox: boom",
+      title: "Can't reach the machine: boom",
       actionLabel: "Retry",
       tone: "danger",
     });

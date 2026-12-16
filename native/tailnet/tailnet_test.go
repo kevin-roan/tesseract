@@ -21,7 +21,7 @@ func status(t *testing.T) map[string]any {
 }
 
 func TestSingletonLifecycle(t *testing.T) {
-	if got := StatusJSON(); got != `{"state":"stopped","hostName":null,"dnsName":null,"ips":[],"magicDnsSuffix":null,"loginServer":null,"error":null,"peers":[]}` {
+	if got := StatusJSON(); got != `{"state":"stopped","hostName":null,"dnsName":null,"ips":[],"magicDnsSuffix":null,"loginServer":null,"error":null,"authUrl":null,"nodeId":null,"selfUser":null,"keyExpiry":null,"peers":[]}` {
 		t.Fatalf("initial status = %s", got)
 	}
 	if _, err := Forward("100.64.0.1", 80); err == nil {
@@ -31,6 +31,27 @@ func TestSingletonLifecycle(t *testing.T) {
 		t.Fatal("Serve without a node succeeded")
 	}
 	CloseForward("100.64.0.1", 80) // no-op
+	if err := Login(); err == nil {
+		t.Fatal("Login without a node succeeded")
+	}
+	if got := WhoIs("100.64.0.1:1234"); got != `{"user":null,"node":null}` {
+		t.Fatalf("WhoIs without a node = %s", got)
+	}
+	if _, err := FileTargets(); err == nil {
+		t.Fatal("FileTargets without a node succeeded")
+	}
+	if _, err := WaitingFiles(); err == nil {
+		t.Fatal("WaitingFiles without a node succeeded")
+	}
+	if err := SendFile("n1", "a.txt", "/nonexistent"); err == nil {
+		t.Fatal("SendFile without a node succeeded")
+	}
+	if _, err := ReceiveFile("a.txt", t.TempDir()); err == nil {
+		t.Fatal("ReceiveFile without a node succeeded")
+	}
+	if err := DeleteWaitingFile("a.txt"); err == nil {
+		t.Fatal("DeleteWaitingFile without a node succeeded")
+	}
 	if err := Stop(); err != nil {
 		t.Fatal(err)
 	}

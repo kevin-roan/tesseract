@@ -100,8 +100,8 @@ describe("processes model", () => {
   it("describes the connection when offline", () => {
     expect(connectionEmpty("online", null)).toBeNull();
     const offline = connectionEmpty("offline", "ECONNREFUSED");
-    expect(offline).toMatchObject({ title: "Sandbox unreachable", message: "ECONNREFUSED", action: "retry", loading: false });
-    expect(connectionNotice(offline)).toMatchObject({ title: "Sandbox unreachable", message: "ECONNREFUSED" });
+    expect(offline).toMatchObject({ title: "Machine unreachable", message: "ECONNREFUSED", action: "retry", loading: false });
+    expect(connectionNotice(offline)).toMatchObject({ title: "Machine unreachable", message: "ECONNREFUSED" });
     expect(connectionNotice(connectionEmpty("connecting", null))).toMatchObject({ title: undefined, message: "Connecting…" });
   });
 });

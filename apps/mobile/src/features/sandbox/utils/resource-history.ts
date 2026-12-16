@@ -1,5 +1,5 @@
 import type { ChartLegendItem } from "@/components/chart-legend";
-import type { SegmentedOption } from "@/components/segmented-pills";
+import type { PillTab } from "@/components/ui/pill-tabs";
 import type { ChartDash, ChartSeries, ChartThreshold } from "@/components/time-series-chart";
 import { percentLabel } from "@/lib/progress";
 import type { ChartPalette, ChartSeriesName } from "@/theme";
@@ -17,10 +17,10 @@ type HistorySeriesSpec = {
   hidden?: boolean;
 };
 
-export const HISTORY_RANGES: readonly (SegmentedOption<HistoryRange> & { ms: number })[] = [
-  { value: "5m", label: "5 min", accessibilityLabel: "Last 5 minutes", ms: 5 * 60_000 },
-  { value: "15m", label: "15 min", accessibilityLabel: "Last 15 minutes", ms: 15 * 60_000 },
-  { value: "1h", label: "1 h", accessibilityLabel: "Last hour", ms: 60 * 60_000 },
+export const HISTORY_RANGES: readonly (PillTab<HistoryRange> & { ms: number })[] = [
+  { value: "5m", label: "5 min", ms: 5 * 60_000 },
+  { value: "15m", label: "15 min", ms: 15 * 60_000 },
+  { value: "1h", label: "1 h", ms: 60 * 60_000 },
 ];
 
 export const DEFAULT_HISTORY_RANGE: HistoryRange = "15m";

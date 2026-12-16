@@ -1,8 +1,8 @@
 import { DownloadSimpleIcon, PackageIcon } from "phosphor-react-native";
 import type { Artifact } from "@tesseract/protocol";
 
-import ActionButton from "@/components/action-button";
-import ResourceCard from "@/components/resource-card";
+import Button from "@/components/ui/button";
+import ResourceItem from "@/features/sandbox/components/resource-item";
 
 import { artifactMeta, artifactSubtitle } from "../../utils/describe";
 
@@ -13,13 +13,13 @@ export type ArtifactCardProps = {
 };
 
 const ArtifactCard = ({ artifact, onDownload, downloading = false }: ArtifactCardProps) => (
-  <ResourceCard
+  <ResourceItem
     icon={PackageIcon}
     title={artifact.fileName}
     subtitle={artifactSubtitle(artifact)}
     meta={artifactMeta(artifact)}
     footer={
-      <ActionButton
+      <Button
         label="Download"
         icon={DownloadSimpleIcon}
         variant="secondary"

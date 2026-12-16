@@ -1,55 +1,35 @@
-import ScreenHeader from "@/components/screen-header";
-import ScreenScaffold from "@/components/screen-scaffold";
-import StatusBadge from "@/components/status-badge";
+import Badge from "@/components/ui/badge";
+import Header from "@/components/ui/header";
+import Screen from "@/components/ui/screen";
 
 import { useNewProject } from "../../hooks/use-new-project";
-import { PROJECTS_ROOT } from "../../utils/constants";
+import { NEW_PROJECT_COPY } from "../../utils/new-project";
 import CloneProgress from "../clone-progress";
-import ProjectForm from "../project-form";
+import NewProjectFolder from "../new-project-folder";
+import NewProjectForm from "../new-project-form";
 
 const NewProjectView = () => {
-  const { nav, form, clone } = useNewProject();
+  const project = useNewProject();
+  const { nav, clone } = project;
 
   if (clone) {
     return (
-      <ScreenScaffold
+      <Screen
         scroll={false}
-        header={
-          <ScreenHeader
-            title={clone.projectId}
-            subtitle={clone.gitUrl}
-            onBack={nav.back}
-            accessory={<StatusBadge {...clone.badge} />}
-          />
-        }
+        header={<Header title={clone.projectId} subtitle={clone.gitUrl} onBack={nav.back} accessory={<Badge {...clone.badge} inline />} />}
       >
         <CloneProgress
           lines={clone.lines}
           emptyLabel={clone.emptyLabel}
           failure={clone.failure}
-          onOpenProject={clone.openProject}
+          actionLabel={clone.removed ? NEW_PROJECT_COPY.startOver : NEW_PROJECT_COPY.openProject}
+          onAction={clone.removed ? clone.startOver : clone.openProject}
         />
-      </ScreenScaffold>
+      </Screen>
     );
   }
 
-  return (
-    <ScreenScaffold
-      avoidKeyboard
-      header={<ScreenHeader title="New project" subtitle={`In ${PROJECTS_ROOT}`} onBack={nav.back} />}
-    >
-      <ProjectForm
-        draft={form.draft}
-        errors={form.errors}
-        locationHint={form.locationHint}
-        submitLabel={form.submitLabel}
-        submitting={form.submitting}
-        error={form.error}
-        onChange={form.setField}
-        onSubmit={form.submit}
-      />
-    </ScreenScaffold>
-  );
+  return project.mode === "folder" ? <NewProjectFolder project={project} /> : <NewProjectForm project={project} />;
 };
 
 export default NewProjectView;

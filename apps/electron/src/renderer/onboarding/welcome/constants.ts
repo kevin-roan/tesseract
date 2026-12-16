@@ -9,10 +9,12 @@ export const BYTES_PER_TB = 1024 * GIB;
 
 export const NO_EMULATOR_HOSTS: readonly string[] = ["linux/arm64", "win32/arm64"];
 
-export const WHAT_HAPPENS_ROWS: readonly { id: "docker" | "claude" | "sandbox" | "android" | "phone"; icon: IconName }[] = [
-  { id: "docker", icon: "docker" },
+export const WHAT_HAPPENS_ROWS: readonly { id: "direct" | "account" | "docker" | "claude" | "sandbox" | "android" | "phone"; icon: IconName; track?: "direct" | "sandbox" }[] = [
+  { id: "direct", icon: "host", track: "direct" },
+  { id: "account", icon: "assignee" },
+  { id: "docker", icon: "docker", track: "sandbox" },
   { id: "claude", icon: "agents" },
-  { id: "sandbox", icon: "sandbox" },
+  { id: "sandbox", icon: "sandbox", track: "sandbox" },
   { id: "android", icon: "smartphone" },
   { id: "phone", icon: "pair" },
 ];

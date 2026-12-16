@@ -1,5 +1,5 @@
 import { statfs } from "node:fs/promises";
-import type { DeviceKey } from "@tesseract/protocol";
+import type { AccountKeys, DeviceKey } from "@tesseract/protocol";
 import { homedir } from "node:os";
 import type { ConnectionInput, DiscoveryResult } from "../../shared/contracts/connection";
 import type { DockerReport } from "../../shared/contracts/docker";
@@ -23,6 +23,13 @@ export interface SandboxDeps {
   sleep(ms: number, signal?: AbortSignal): Promise<void>;
 }
 
+/** The signed-in account a tesseract-net sandbox accepts claims from (ADR 0016 §2g). */
+export interface SandboxAccountClaim {
+  accountId: string;
+  accountUrl: string;
+  keys: AccountKeys | null;
+}
+
 export interface SandboxContext {
   contextDir: string;
   envFile: string;
@@ -32,6 +39,8 @@ export interface SandboxContext {
   saveConnection?(connection: ConnectionInput): Promise<void>;
   /** tesseract-net: a `sandbox` device key for `hostname` from the signed-in Tesseract account. */
   tesseractNetKey?(hostname: string): Promise<DeviceKey>;
+  /** tesseract-net: the signed-in account's claim settings; null while signed out (the saved ones are kept). */
+  accountClaim?(): SandboxAccountClaim | null;
 }
 
 export interface SandboxCallbacks {

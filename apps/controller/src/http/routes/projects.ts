@@ -1,10 +1,10 @@
 import type { Hono } from "hono";
-import { CreateProjectSchema, RenameProjectSchema, routePatterns, RunProjectGitSchema, SetProjectClaudeAccountSchema } from "@tesseract/protocol";
+import { CreateProjectSchema, HostFoldersQuerySchema, RenameProjectSchema, routePatterns, RunProjectGitSchema, SetProjectClaudeAccountSchema } from "@tesseract/protocol";
 import type { Services } from "../../services";
 import { badRequest } from "../../core/errors";
 import { isSyncFormat } from "../../services/projects";
 import { disableIdleTimeout } from "../idle-timeout";
-import { jsonBody } from "../validation";
+import { jsonBody, parseWith } from "../validation";
 
 export function registerProjectRoutes(app: Hono, services: Services): void {
   const { rest } = routePatterns;
@@ -15,6 +15,8 @@ export function registerProjectRoutes(app: Hono, services: Services): void {
     const input = await jsonBody(c, CreateProjectSchema);
     return c.json(await services.projects.create(input), 201);
   });
+
+  app.get(rest.hostFolders, async (c) => c.json(await services.hostFolders.list(parseWith(HostFoldersQuerySchema, c.req.query(), "query").path)));
 
   app.get(rest.project, async (c) => c.json(await services.projects.get(c.req.param("id") ?? "")));
 

@@ -19,6 +19,15 @@ export const BROWSER_COPY = {
     "This page is served on the sandbox's localhost, and the sandbox has no Tailscale address to rewrite it to, so your phone can't reach it. Connect the sandbox to your tailnet and try again.",
   errorTitle: "Couldn't read the browser",
   loading: "Reading Chromium's tabs…",
+  retry: "Try again",
+  refresh: "Refresh",
+  inSandbox: "In the sandbox",
+  onPhone: "On your phone",
+  open: "Open",
+  share: "Share",
+  others: "Other tabs",
+  openTab: (title: string) => `Open ${title}`,
+  shareTab: (title: string) => `Share ${title}`,
 } as const;
 
 export function browserSummary(status: BrowserStatus): BrowserSummary {

@@ -1,9 +1,10 @@
 import { act, renderHook, waitFor } from "@testing-library/react-native";
 import { ApiError, TesseractClient } from "@tesseract/client";
 import type { LogLine, ProcessInfo, Project } from "@tesseract/protocol";
-import { sampleProcess, sampleProject } from "@tesseract/protocol/fixtures";
+import { sampleProcess, sampleProject, sampleStatus } from "@tesseract/protocol/fixtures";
 
 import { sandboxKeys } from "@/features/sandbox/api/query-keys";
+import { useFolderBrowser } from "@/features/sandbox/hooks/use-folder-browser";
 import { useNewProject } from "@/features/sandbox/hooks/use-new-project";
 
 import {
@@ -44,6 +45,8 @@ const fake = {
   listProjects: jest.fn(),
   listProcesses: jest.fn(),
   createProject: jest.fn(),
+  status: jest.fn(),
+  hostFolders: jest.fn(),
   openProcessLogs: jest.fn((_id: string, next: StreamHandlers) => {
     logHandlers = next;
     const connection = createFakeConnection();
@@ -74,6 +77,7 @@ beforeEach(() => {
   fake.listProjects.mockReset().mockResolvedValue([sampleProject]);
   fake.listProcesses.mockReset().mockResolvedValue([]);
   fake.createProject.mockReset();
+  fake.status.mockReset().mockResolvedValue({ ...sampleStatus, runtime: "sandbox" });
   fake.openProcessLogs.mockClear();
   MockClient.mockReset().mockImplementation(() => fake);
 });
@@ -86,12 +90,16 @@ describe("useNewProject", () => {
     await act(async () => result.current.form.submit());
     expect(result.current.form.errors.name).toBe("Enter a project name.");
 
-    await fill(result, { name: "Electron Hello", branch: "main" });
+    await act(async () => result.current.selectMode("clone"));
+    await act(async () => result.current.form.submit());
+    expect(result.current.form.errors.gitUrl).toBe("Enter the repository's git URL.");
+
+    await fill(result, { name: "Electron Hello", gitUrl: "https://x.dev/r.git", branch: "..bad" });
     await waitFor(() => expect(result.current.form.errors.name).toBeUndefined());
     await act(async () => result.current.form.submit());
 
-    expect(result.current.form.errors.name).toBe("/workspace/projects/electron-hello already exists.");
-    expect(result.current.form.errors.branch).toMatch(/Add a git URL/);
+    expect(result.current.form.errors.name).toBe("A project named electron-hello already exists.");
+    expect(result.current.form.errors.branch).toBe("That is not a valid branch name.");
     expect(fake.createProject).not.toHaveBeenCalled();
 
     await fill(result, { branch: "" });
@@ -121,6 +129,7 @@ describe("useNewProject", () => {
     fake.createProject.mockResolvedValue({ project: NOTES, processId: CLONE_ID });
     const { result } = await renderNewProject();
 
+    await act(async () => result.current.selectMode("clone"));
     await fill(result, { name: "notes", gitUrl: " https://github.com/me/notes.git ", branch: "dev" });
     expect(result.current.form.submitLabel).toBe("Clone project");
     await act(async () => result.current.form.submit());
@@ -144,6 +153,7 @@ describe("useNewProject", () => {
     fake.createProject.mockResolvedValue({ project: NOTES, processId: CLONE_ID });
     const { result } = await renderNewProject();
 
+    await act(async () => result.current.selectMode("clone"));
     await fill(result, { name: "notes", gitUrl: "git@github.com:me/private.git" });
     await act(async () => result.current.form.submit());
     await waitFor(() => expect(result.current.clone).not.toBeNull());
@@ -163,6 +173,7 @@ describe("useNewProject", () => {
     const { result, queryClient } = await renderNewProject();
     await waitFor(() => expect(fake.listProcesses).toHaveBeenCalled());
 
+    await act(async () => result.current.selectMode("clone"));
     await fill(result, { name: "notes", gitUrl: "https://github.com/me/notes.git" });
     await act(async () => result.current.form.submit());
     await waitFor(() => expect(result.current.clone).not.toBeNull());
@@ -187,5 +198,91 @@ describe("useNewProject", () => {
 
     await fill(result, { name: "notes-2" });
     expect(result.current.form.error).toBeNull();
+  });
+
+  it("names a clone after its URL when the name is empty", async () => {
+    fake.createProject.mockResolvedValue({ project: NOTES, processId: CLONE_ID });
+    const { result } = await renderNewProject();
+    await act(async () => result.current.selectMode("clone"));
+    await fill(result, { gitUrl: "git@github.com:me/notes.git" });
+    await act(async () => result.current.form.submit());
+    expect(fake.createProject).toHaveBeenCalledWith({ name: "notes", gitUrl: "git@github.com:me/notes.git" });
+  });
+
+  it("offers folders only on direct access, and starts there", async () => {
+    const sandbox = await renderNewProject();
+    expect(sandbox.result.current.modes.map(({ value }) => value)).toEqual(["clone", "create"]);
+    fake.status.mockResolvedValue({ ...sampleStatus, runtime: "host" });
+    const host = await renderNewProject();
+    await waitFor(() => expect(host.result.current.mode).toBe("folder"));
+    expect(host.result.current.modes.map(({ value }) => value)).toEqual(["folder", "clone", "create"]);
+  });
+
+  it("offers another try when a failed clone left no project behind", async () => {
+    fake.status.mockResolvedValue({ ...sampleStatus, runtime: "host" });
+    fake.createProject.mockResolvedValue({ project: NOTES, processId: CLONE_ID });
+    const { result, queryClient } = await renderNewProject();
+    await waitFor(() => expect(result.current.onHost).toBe(true));
+    await act(async () => result.current.selectMode("clone"));
+    await fill(result, { gitUrl: "https://x.dev/notes.git" });
+    await act(async () => result.current.form.submit());
+    await waitFor(() => expect(result.current.clone).not.toBeNull());
+    await act(async () => queryClient.setQueryData(sandboxKeys.projects(SID), [sampleProject]));
+    await act(async () => logHandlers.onExit?.(128));
+    expect(result.current.clone).toMatchObject({ removed: true, failure: "git exited with code 128. Nothing was left behind." });
+    await act(async () => result.current.clone?.startOver());
+    expect(result.current.clone).toBeNull();
+  });
+});
+
+describe("useFolderBrowser", () => {
+  const HOME = {
+    path: "/home/me",
+    parent: null,
+    home: "/home/me",
+    entries: [{ name: "app", path: "/home/me/app", git: true, projectId: null }],
+  };
+  const APP = { path: "/home/me/app", parent: "/home/me", home: "/home/me", entries: [] };
+  const renderBrowser = () => renderHook(() => useFolderBrowser(), { wrapper: createWrapper(createTestQueryClient()) });
+
+  beforeEach(() => {
+    fake.hostFolders.mockReset().mockImplementation(async (path?: string) => (path ? APP : HOME));
+  });
+
+  it("walks into a folder and opens it in place", async () => {
+    fake.createProject.mockResolvedValue({ project: { ...NOTES, id: "app-2" } });
+    const { result } = await renderBrowser();
+    await waitFor(() => expect(result.current.entries).toHaveLength(1));
+    expect(result.current.choosable).toBe(false);
+
+    await act(async () => result.current.open("/home/me/app"));
+    await waitFor(() => expect(result.current.chooseLabel).toBe("Open app"));
+    expect(result.current.crumbs.map(({ label }) => label)).toEqual(["Home", "app"]);
+    await act(async () => result.current.choose());
+    expect(fake.createProject).toHaveBeenCalledWith({ name: "app", path: "/home/me/app" });
+    await waitFor(() => expect(mockRouter.replace).toHaveBeenCalledWith(projectRoute("app-2")));
+  });
+
+  it("goes to the project of a folder that is already added", async () => {
+    fake.listProjects.mockResolvedValue([{ ...NOTES, path: "/home/me/app" }]);
+    const { result } = await renderBrowser();
+    await act(async () => result.current.open("/home/me/app"));
+    await waitFor(() => expect(result.current.chooseLabel).toBe("Go to app"));
+    await act(async () => result.current.choose());
+    expect(fake.createProject).not.toHaveBeenCalled();
+    expect(mockRouter.replace).toHaveBeenCalledWith(projectRoute("notes"));
+  });
+
+  it("describes an unreadable folder and a refused one", async () => {
+    fake.createProject.mockRejectedValue(new ApiError(409, "conflict", "Taken"));
+    const { result } = await renderBrowser();
+    await act(async () => result.current.open("/home/me/app"));
+    await waitFor(() => expect(result.current.choosable).toBe(true));
+    await act(async () => result.current.choose());
+    await waitFor(() => expect(result.current.chooseError).toBe("Taken"));
+
+    fake.hostFolders.mockRejectedValue(new ApiError(403, "forbidden", "Folder is not readable"));
+    const second = await renderBrowser();
+    await waitFor(() => expect(second.result.current.error).not.toBeNull());
   });
 });

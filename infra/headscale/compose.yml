@@ -1,9 +1,24 @@
-# Tesseract Network control plane (ADR 0014): Headscale plus the account service.
-#   cp .env.example .env   # fill in the values
-#   ./bootstrap            # starts Headscale, creates the account service's API key, starts everything
+# Tesseract Network control plane (ADR 0014, ADR 0016): Headscale plus the account service.
+#   cp .env.example .env   # set TESSERACT_DOMAIN (and ACME_EMAIL for --tls)
+#   ./bootstrap --tls      # preflight, signing key, Headscale API key, starts everything
+# or from a workstation: infra/headscale/deploy --host user@vps --domain example.com --email you@example.com
 # Both HTTP services bind to 127.0.0.1 only; put TLS in front of them (the `tls` profile runs Caddy for that,
 # see docs/runbooks/tesseract-network.md). STUN for the embedded DERP relay needs UDP 3478 open to the internet.
+#
+# Public names derive from TESSERACT_DOMAIN (lib.sh derive_settings does the same); explicit values win:
+#   HEADSCALE_HOST         = ${NET_SUBDOMAIN:-net}.${TESSERACT_DOMAIN}
+#   ACCOUNT_HOST           = ${ACCOUNT_SUBDOMAIN:-account}.${TESSERACT_DOMAIN}
+#   TESSERACT_LOGIN_SERVER = https://${HEADSCALE_HOST}
+#   ACCOUNT_PUBLIC_URL     = https://${ACCOUNT_HOST}
 name: ${TESSERACT_NET_COMPOSE_PROJECT:-tesseract-net}
+
+x-logging: &logging
+  driver: json-file
+  options:
+    max-size: ${LOG_MAX_SIZE:-10m}
+    max-file: ${LOG_MAX_FILE:-5}
+
+x-login-server: &login-server ${TESSERACT_LOGIN_SERVER:-https://${HEADSCALE_HOST:-${NET_SUBDOMAIN:-net}.${TESSERACT_DOMAIN:?set TESSERACT_DOMAIN (or TESSERACT_LOGIN_SERVER) in .env}}}
 
 services:
   headscale:
@@ -11,10 +26,11 @@ services:
     restart: unless-stopped
     command: serve
     read_only: true
+    logging: *logging
     tmpfs:
       - /var/run/headscale
     environment:
-      HEADSCALE_SERVER_URL: ${TESSERACT_LOGIN_SERVER:?set TESSERACT_LOGIN_SERVER in .env}
+      HEADSCALE_SERVER_URL: *login-server
       HEADSCALE_DNS_BASE_DOMAIN: ${TESSERACT_NET_DOMAIN:-tesseract.internal}
     volumes:
       - ./config.yaml:/etc/headscale/config.yaml:ro
@@ -36,6 +52,7 @@ services:
       dockerfile: infra/docker/account/Dockerfile
     image: ${ACCOUNT_IMAGE:-tesseract/account:latest}
     restart: unless-stopped
+    logging: *logging
     depends_on:
       headscale:
         condition: service_healthy
@@ -44,7 +61,9 @@ services:
       ACCOUNT_DATA_DIR: /var/lib/tesseract-account
       ACCOUNT_HEADSCALE_URL: http://headscale:8080
       ACCOUNT_HEADSCALE_API_KEY: ${ACCOUNT_HEADSCALE_API_KEY:-}
-      ACCOUNT_LOGIN_SERVER: ${TESSERACT_LOGIN_SERVER}
+      ACCOUNT_LOGIN_SERVER: *login-server
+      ACCOUNT_PUBLIC_URL: ${ACCOUNT_PUBLIC_URL:-https://${ACCOUNT_HOST:-${ACCOUNT_SUBDOMAIN:-account}.${TESSERACT_DOMAIN:?set TESSERACT_DOMAIN (or ACCOUNT_PUBLIC_URL) in .env}}}
+      ACCOUNT_SIGNING_KEY: ${ACCOUNT_SIGNING_KEY:-}
       ACCOUNT_NET_DOMAIN: ${TESSERACT_NET_DOMAIN:-tesseract.internal}
       ACCOUNT_APPLE_AUDIENCES: ${ACCOUNT_APPLE_AUDIENCES:-}
       ACCOUNT_DEMO_EMAIL: ${ACCOUNT_DEMO_EMAIL:-}
@@ -57,15 +76,17 @@ services:
 
   caddy:
     profiles: ["tls"]
-    image: docker.io/library/caddy:2
+    image: docker.io/library/caddy:${CADDY_VERSION:-2}
     restart: unless-stopped
+    logging: *logging
     depends_on:
       - headscale
       - account
     environment:
-      HEADSCALE_HOST: ${HEADSCALE_HOST:-}
-      ACCOUNT_HOST: ${ACCOUNT_HOST:-}
-      ACME_EMAIL: ${ACME_EMAIL:-}
+      HEADSCALE_HOST: ${HEADSCALE_HOST:-${NET_SUBDOMAIN:-net}.${TESSERACT_DOMAIN:-}}
+      ACCOUNT_HOST: ${ACCOUNT_HOST:-${ACCOUNT_SUBDOMAIN:-account}.${TESSERACT_DOMAIN:-}}
+      # The whole global option, so an empty ACME_EMAIL leaves a blank line instead of a bare `email`.
+      ACME_EMAIL_OPTION: ${ACME_EMAIL:+email ${ACME_EMAIL}}
     volumes:
       - ./Caddyfile:/etc/caddy/Caddyfile:ro
       - caddy-data:/data

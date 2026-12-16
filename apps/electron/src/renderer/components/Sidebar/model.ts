@@ -14,7 +14,8 @@ export interface SidebarRunItem {
 export interface SidebarProjectItem {
   id: string | null;
   name: string;
-  tint: number | null;
+  /** Framework logo slug (`theme/logos`); null shows the generic project glyph. */
+  logo: string | null;
   confidential?: boolean;
   running: number;
   runs: readonly SidebarRunItem[];

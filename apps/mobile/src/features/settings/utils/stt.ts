@@ -1,7 +1,6 @@
 import { STT_PROFILES, STT_PROVIDERS, type SttProfile, type SttProvider, type SttStatus } from "@tesseract/protocol";
 
-import type { ChoiceRow } from "@/components/choice-list";
-
+import type { ChoiceRow } from "../types";
 import { SETTINGS_COPY, STT_PROFILE_LABELS, STT_PROVIDER_ICONS } from "./constants";
 
 export const isSttProvider = (value: unknown): value is SttProvider =>

@@ -14,7 +14,7 @@ import {
   rememberMasterHost,
   type SavedMasterHost,
 } from "../master-host/model";
-import { LOCAL_MACHINE_KEY, MACHINE_STATUS, MACHINES_KEY, SEALED_TOKEN_KEY, TOKEN_KEY } from "./constants";
+import { DIRECT_MACHINE_KEY, LOCAL_MACHINE_KEY, MACHINE_STATUS, MACHINES_KEY, SEALED_TOKEN_KEY, TOKEN_KEY } from "./constants";
 import { probeHealth, type HealthProber } from "./health";
 import { storeConnection, unsealedToken, type TokenCipher } from "./token-vault";
 
@@ -62,6 +62,7 @@ function storedEntry(input: ConnectionInput, sealWith: TokenCipher | null, previ
   if (name) entry.name = name;
   if (input.pairingUrl) entry.pairingUrl = input.pairingUrl;
   if (local) entry[LOCAL_MACHINE_KEY] = true;
+  if (previous?.[DIRECT_MACHINE_KEY] === true) entry[DIRECT_MACHINE_KEY] = true;
   if (sealWith) entry[SEALED_TOKEN_KEY] = sealWith.seal(input.token);
   else entry[TOKEN_KEY] = input.token;
   return entry;
@@ -171,8 +172,10 @@ export function listMachines(data: ConfigData, active: ConnectionConfig | null, 
   const localUrl = context.local?.apiUrl ?? null;
   const saved = storedMachines(data).map((item) => {
     const id = item.url as string;
-    const local = item[LOCAL_MACHINE_KEY] === true || id === localUrl || isLoopbackUrl(id);
-    return machine(id, storedName(item), local, id === active?.apiUrl, data, context);
+    const direct = item[DIRECT_MACHINE_KEY] === true;
+    const local = direct || item[LOCAL_MACHINE_KEY] === true || id === localUrl || isLoopbackUrl(id);
+    const entry = machine(id, storedName(item), local, id === active?.apiUrl, data, context);
+    return direct ? { ...entry, direct } : entry;
   });
   const known = new Set(saved.map((item) => item.id));
   const extra: SavedMachine[] = [];
@@ -182,7 +185,7 @@ export function listMachines(data: ConfigData, active: ConnectionConfig | null, 
     known.add(active.apiUrl);
   }
   if (context.local && localUrl && !known.has(localUrl)) extra.push(machine(localUrl, null, true, false, data, context));
-  return [...extra, ...saved].sort((a, b) => Number(b.local) - Number(a.local));
+  return [...extra, ...saved].sort((a, b) => Number(b.direct ?? false) - Number(a.direct ?? false) || Number(b.local) - Number(a.local));
 }
 
 export async function probeMachineStatuses(

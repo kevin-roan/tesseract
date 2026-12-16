@@ -1,11 +1,13 @@
 import { dirname, join } from "node:path";
-import { HOST_SHELL_PORT } from "@tesseract/protocol";
+import { HOST_SHELL_PORT, HOST_WORKSPACE_PORT } from "@tesseract/protocol";
 import { CONTROLLER_BINARY, executableName, findExecutable, nodeFileProbe, splitCommand, type FileProbe } from "../../src/core/host";
 import type { BuildMode, ReachabilityMode, SandboxComponent, SetupChoices } from "../../src/shared/contracts/sandbox";
 import { ENV } from "../../src/shared/runtime";
 import { SERVER } from "../constants";
 
 export interface ServerOptions {
+  /** Also set up the sandbox stack; direct access and the host shell need no Docker. */
+  sandbox: boolean;
   mode: ReachabilityMode;
   hostname: string | null;
   tailnetDomain: string | null;
@@ -17,7 +19,9 @@ export interface ServerOptions {
   hostShell: boolean;
   ios: boolean;
   httpsPort: number;
+  directHttpsPort: number;
   resetTailscale: boolean;
+  force: boolean;
   dryRun: boolean;
 }
 
@@ -28,7 +32,10 @@ export interface ServiceCommand {
   retries?: number;
 }
 
+export type HostServiceId = "host-shell" | "direct";
+
 export interface HostServiceInput {
+  service?: HostServiceId;
   platform: NodeJS.Platform;
   home: string;
   uid: number;
@@ -46,13 +53,22 @@ export interface HostServicePlan {
   text: string;
   logDir: string | null;
   install: ServiceCommand[];
+  /** Direct access only: run after the previous controller was stopped. */
+  takeover: ServiceCommand[];
   uninstall: ServiceCommand[];
   status: ServiceCommand;
   /** Whether the service turns on iOS Simulator support; null where there is none (not macOS). */
   ios: boolean | null;
 }
 
+export interface DirectServiceState {
+  httpsPort: number;
+  bind: string;
+  serviceFile: string;
+}
+
 export interface ServerState {
+  direct: DirectServiceState | null;
   httpsPort: number | null;
   bind: string | null;
   serviceFile: string | null;
@@ -108,15 +124,16 @@ export function iosEnabled(env: Record<string, string>): boolean {
   return (SERVER.switchOn as readonly string[]).includes(value);
 }
 
-export function serveArgs(input: Pick<HostServiceInput, "command" | "bind" | "port">): string[] {
-  return [...input.command, "host", "serve", "--bind", input.bind, ...(input.port ? ["--port", String(input.port)] : [])];
+export function serveArgs(input: Pick<HostServiceInput, "command" | "bind" | "port" | "service">): string[] {
+  const target = input.service === "direct" ? ["host", "workspace", "serve"] : ["host", "serve"];
+  return [...input.command, ...target, "--bind", input.bind, ...(input.port ? ["--port", String(input.port)] : [])];
 }
 
 function xml(value: string): string {
   return value.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 }
 
-export function launchdPlist(label: string, args: readonly string[], env: Record<string, string>, logDir: string): string {
+export function launchdPlist(label: string, args: readonly string[], env: Record<string, string>, logDir: string, logs: { out: string; err: string } = SERVER.logFiles): string {
   const strings = (values: readonly string[], indent: string) => values.map((value) => `${indent}<string>${xml(value)}</string>`);
   const envLines = Object.entries(env).flatMap(([key, value]) => [`    <key>${xml(key)}</key>`, `    <string>${xml(value)}</string>`]);
   return [
@@ -143,9 +160,9 @@ export function launchdPlist(label: string, args: readonly string[], env: Record
     "  <key>ProcessType</key>",
     "  <string>Interactive</string>",
     "  <key>StandardOutPath</key>",
-    `  <string>${xml(join(logDir, SERVER.logFiles.out))}</string>`,
+    `  <string>${xml(join(logDir, logs.out))}</string>`,
     "  <key>StandardErrorPath</key>",
-    `  <string>${xml(join(logDir, SERVER.logFiles.err))}</string>`,
+    `  <string>${xml(join(logDir, logs.err))}</string>`,
     "</dict>",
     "</plist>",
     "",
@@ -157,10 +174,10 @@ function systemdQuote(value: string): string {
   return `"${value.replace(/\\/g, "\\\\").replace(/"/g, '\\"')}"`;
 }
 
-export function systemdUnit(args: readonly string[], env: Record<string, string>): string {
+export function systemdUnit(args: readonly string[], env: Record<string, string>, description = "Tesseract host shell (tesseract-controller host serve)"): string {
   return [
     "[Unit]",
-    "Description=Tesseract host shell (tesseract-controller host serve)",
+    `Description=${description}`,
     "After=network-online.target tailscaled.service",
     "Wants=network-online.target",
     "",
@@ -178,39 +195,43 @@ export function systemdUnit(args: readonly string[], env: Record<string, string>
 }
 
 export function planHostService(input: HostServiceInput): HostServicePlan {
+  const direct = input.service === "direct";
   const args = serveArgs(input);
   const env = serviceEnv(input);
   if (input.platform === "darwin") {
-    const label = SERVER.serviceLabel;
+    const label = direct ? SERVER.directLabel : SERVER.serviceLabel;
     const file = join(input.home, ...SERVER.launchAgentDir, `${label}.plist`);
     const logDir = join(input.home, ...SERVER.logDir);
     const domain = `gui/${input.uid}`;
     return {
       kind: "launchd",
       file,
-      text: launchdPlist(label, args, env, logDir),
+      text: launchdPlist(label, args, env, logDir, direct ? SERVER.directLogFiles : SERVER.logFiles),
       logDir,
       install: [
         { file: "launchctl", args: ["bootout", `${domain}/${label}`], optional: true },
         { file: "launchctl", args: ["bootstrap", domain, file], retries: SERVER.bootstrapRetries },
         { file: "launchctl", args: ["enable", `${domain}/${label}`], optional: true },
       ],
+      takeover: direct ? [{ file: "launchctl", args: ["kickstart", `${domain}/${label}`], retries: SERVER.bootstrapRetries }] : [],
       uninstall: [{ file: "launchctl", args: ["bootout", `${domain}/${label}`], optional: true }],
       status: { file: "launchctl", args: ["print", `${domain}/${label}`] },
       ios: iosEnabled(env),
     };
   }
-  const unit = SERVER.systemdUnit;
+  const unit = direct ? SERVER.directUnit : SERVER.systemdUnit;
+  const restart: ServiceCommand = { file: "systemctl", args: ["--user", "restart", unit] };
   return {
     kind: "systemd",
     file: join(input.home, ...SERVER.systemdUserDir, unit),
-    text: systemdUnit(args, env),
+    text: systemdUnit(args, env, direct ? "Tesseract direct access (tesseract-controller host workspace serve)" : undefined),
     logDir: null,
     install: [
       { file: "systemctl", args: ["--user", "daemon-reload"] },
       { file: "systemctl", args: ["--user", "enable", unit] },
-      { file: "systemctl", args: ["--user", "restart", unit] },
+      ...(direct ? [] : [restart]),
     ],
+    takeover: direct ? [restart] : [],
     uninstall: [
       { file: "systemctl", args: ["--user", "disable", "--now", unit], optional: true },
       { file: "systemctl", args: ["--user", "daemon-reload"], optional: true },
@@ -231,6 +252,10 @@ export function hostShellBind(platform: NodeJS.Platform, tailscaleIp: string): s
 
 export function tailscaleServeArgs(httpsPort: number, bind: string, port: number = HOST_SHELL_PORT): string[] {
   return ["serve", "--bg", `--https=${httpsPort}`, `http://${bind}:${port}`];
+}
+
+export function directServeArgs(httpsPort: number, bind: string): string[] {
+  return tailscaleServeArgs(httpsPort, bind, HOST_WORKSPACE_PORT);
 }
 
 export function tailscaleServeOffArgs(httpsPort: number): string[] {
@@ -269,12 +294,22 @@ export function imageMode(options: Pick<ServerOptions, "build" | "image">, image
   return imagePresent && !options.image ? "existing" : "pull";
 }
 
+/** The state after an install: a service this install skips keeps its record. */
+export function nextServerState(previous: ServerState, next: { tailscale: string | null; direct: DirectServiceState | null; shell: Pick<ServerState, "httpsPort" | "bind" | "serviceFile" | "ios"> | null }): ServerState {
+  return { ...previous, ...next.shell, direct: next.direct ?? previous.direct, tailscale: next.tailscale ?? previous.tailscale };
+}
+
 export function parseServerState(text: string | null): ServerState {
-  const empty: ServerState = { httpsPort: null, bind: null, serviceFile: null, tailscale: null, ios: null };
+  const empty: ServerState = { direct: null, httpsPort: null, bind: null, serviceFile: null, tailscale: null, ios: null };
   if (!text) return empty;
   try {
     const data = JSON.parse(text) as Partial<ServerState>;
+    const direct = data.direct;
     return {
+      direct:
+        typeof direct?.httpsPort === "number" && typeof direct.bind === "string" && typeof direct.serviceFile === "string"
+          ? { httpsPort: direct.httpsPort, bind: direct.bind, serviceFile: direct.serviceFile }
+          : null,
       httpsPort: typeof data.httpsPort === "number" ? data.httpsPort : null,
       bind: typeof data.bind === "string" ? data.bind : null,
       serviceFile: typeof data.serviceFile === "string" ? data.serviceFile : null,

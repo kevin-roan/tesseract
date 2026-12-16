@@ -78,6 +78,7 @@ export function fixtureOnboardingState(step: OnboardingStepId = "welcome"): Onbo
     android: { kind: "idle" },
     androidSupport: null,
     pair: null,
+    accountSignedIn: false,
     log: { docker: [], build: [], android: [] },
     completedAt: null,
   };

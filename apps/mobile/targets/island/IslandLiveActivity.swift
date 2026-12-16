@@ -27,7 +27,7 @@ struct IslandLiveActivity: Widget {
           .padding(.top, 4)
         }
       } compactLeading: {
-        IslandAppIcon(size: 22)
+        IslandGlyph(size: 22)
       } compactTrailing: {
         IslandCompactTrailing(state: context.state)
       } minimal: {
@@ -97,17 +97,15 @@ extension IslandAttributes.ContentState {
   }
 }
 
-struct IslandAppIcon: View {
+/** The Projects tab's cube, so the island reads as Tesseract's work rather than a second app icon. */
+struct IslandGlyph: View {
   let size: CGFloat
 
   var body: some View {
-    let shape = RoundedRectangle(cornerRadius: size * 0.24, style: .continuous)
-    Image(IslandTheme.appIcon)
-      .resizable()
-      .scaledToFill()
+    Image(systemName: IslandTheme.glyph)
+      .font(.system(size: size * 0.72, weight: .semibold))
+      .foregroundStyle(IslandTheme.text)
       .frame(width: size, height: size)
-      .clipShape(shape)
-      .overlay(shape.strokeBorder(IslandTheme.hairline, lineWidth: 0.5))
   }
 }
 
@@ -116,7 +114,7 @@ struct IslandHeader: View {
 
   var body: some View {
     HStack(spacing: 6) {
-      IslandAppIcon(size: 18)
+      IslandGlyph(size: 18)
       Text(name)
         .font(IslandFont.medium(12))
         .foregroundStyle(IslandTheme.secondary)
@@ -340,7 +338,7 @@ struct IslandMinimal: View {
         .foregroundStyle(IslandTheme.text)
         .symbolEffect(.pulse)
     } else {
-      IslandAppIcon(size: 22)
+      IslandGlyph(size: 22)
     }
   }
 }

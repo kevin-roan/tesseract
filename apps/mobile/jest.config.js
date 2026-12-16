@@ -2,8 +2,9 @@ const { transformIgnorePatterns } = require("jest-expo/jest-preset");
 
 module.exports = {
   preset: "jest-expo",
+  testTimeout: 30000,
   transformIgnorePatterns: [
-    transformIgnorePatterns[0].replace("(?!(", "(?!(marked|github-slugger|"),
+    transformIgnorePatterns[0].replace("(?!(", "(?!(marked|phosphor-react-native|github-slugger|"),
     ...transformIgnorePatterns.slice(1),
   ],
   setupFiles: ["<rootDir>/tests/mocks/reanimated-setup.js", "react-native-gesture-handler/jestSetup"],

@@ -188,3 +188,11 @@ Token rotation and PIN changes apply to the running daemon at once; no restart n
   dev server to your LAN address).
 - Android emulator `failed` with "did not boot": see `emulator.log` in the runtime dir; an
   adopted emulator that never booted stays `failed` until you stop it (Delete) or it exits.
+
+## Direct access
+
+The host workspace controller (`host workspace serve`, port 7702) is the default machine
+([ADR 0015](../adr/0015-direct-access-by-default.md)); it needs no PIN, so treat its pairing link like an SSH key. It
+listens on the Tailscale IPv4, or on `127.0.0.1` when Tailscale is missing or down; restart it once Tailscale is up
+so phones can reach it. Projects are added with `host workspace add <path>` or from any client; new ones are
+created in `TESSERACT_PROJECTS_ROOT`.

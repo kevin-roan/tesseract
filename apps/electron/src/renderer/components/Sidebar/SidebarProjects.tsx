@@ -40,7 +40,7 @@ export function SidebarProjects({ state, items, labels, onOpenProject, onNewConv
               <AnimatedListItem key={projectKey(id)}>
                 <SidebarProjectRow
                   name={item.name}
-                  tint={item.tint}
+                  logo={item.logo}
                   unassigned={id === null}
                   confidential={item.confidential}
                   running={item.running}

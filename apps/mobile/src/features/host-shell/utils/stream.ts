@@ -9,7 +9,7 @@ import {
   type IosStreamSettings,
 } from "@tesseract/protocol";
 
-import type { MenuOption } from "@/components/menu-sheet/types";
+import type { MenuOption } from "./menu";
 
 import type { HostDeviceKind } from "../types";
 import { STREAM_BITS_PER_MBIT, STREAM_HOST_EMULATOR, STREAM_MAX_SIZES, STREAM_VIEWER_SIZE } from "./constants";
@@ -81,4 +81,10 @@ export function streamDeviceLabel(devices: AndroidDevice[], device: string | nul
   if (device === null) return STREAM_COPY.deviceHost;
   const match = devices.find((item) => item.serial === device);
   return match ? (match.model ?? match.serial) : device;
+}
+
+/** Moves `value` by `delta` within [min, max], rounded to the step's decimals so 0.1 + 0.2 stays 0.3. */
+export function stepValue(value: number, delta: number, min: number, max: number): number {
+  const decimals = (String(Math.abs(delta)).split(".")[1] ?? "").length;
+  return Math.min(max, Math.max(min, Number((value + delta).toFixed(decimals))));
 }

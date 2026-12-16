@@ -1,9 +1,9 @@
 import { useLocalSearchParams } from "expo-router";
 import { GlobeIcon } from "phosphor-react-native";
 
-import EmptyState from "@/components/empty-state";
-import ScreenHeader from "@/components/screen-header";
-import ScreenScaffold from "@/components/screen-scaffold";
+import EmptyState from "@/components/ui/empty-state";
+import Header from "@/components/ui/header";
+import Screen from "@/components/ui/screen";
 import WebSurface from "@/components/web-surface";
 import { usePreviewScreen } from "@/features/app-runs/hooks/use-preview-screen";
 import { PREVIEW_COPY } from "@/features/app-runs/utils/content";
@@ -18,10 +18,10 @@ export default function PreviewScreen() {
   );
 
   return (
-    <ScreenScaffold
+    <Screen
       scroll={false}
       header={
-        <ScreenHeader title={preview.title} subtitle={preview.subtitle} onBack={preview.nav.back} actions={preview.headerActions} />
+        <Header title={preview.title} subtitle={preview.subtitle} onBack={preview.nav.back} actions={preview.headerActions} />
       }
     >
       {preview.loading ? (
@@ -47,6 +47,6 @@ export default function PreviewScreen() {
           onError={preview.onError}
         />
       )}
-    </ScreenScaffold>
+    </Screen>
   );
 }

@@ -25,7 +25,7 @@ import { cacheHitRate, comparisonDays, computeDelta, hasUsage, previousPeriod, s
 import { projectItems } from "@/features/analytics/utils/view-model";
 import { buildProjectView } from "@/features/analytics/utils/project-view";
 import { DEFAULT_RANGE, parseRange } from "@/features/analytics/utils/range";
-import { usageHeroData } from "@/features/analytics/utils/overview";
+import { todayKpis } from "@/features/analytics/utils/overview";
 import {
   axisLabelIndexes,
   bucketDays,
@@ -296,15 +296,14 @@ describe("tables and view models", () => {
   });
 });
 
-describe("usageHeroData", () => {
-  it("is null without a report", () => {
-    expect(usageHeroData(undefined)).toBeNull();
-  });
-
-  it("summarises the report for the usage card", () => {
-    const data = usageHeroData(weekReport);
-    expect(data?.totalTokens).toBe(weekReport.totals.totalTokens);
-    expect(data?.daily).toHaveLength(weekReport.daily.length);
-    expect(data?.empty).toBe(false);
+describe("todayKpis", () => {
+  it("keeps the live counts and their units", () => {
+    const items = todayKpis({ activeProjects: 1, totalProjects: 4, runningAgents: 2, sessionsToday: 3, tokensToday: 1200, messagesToday: 5 });
+    expect(items.map(({ value, caption }) => [value, caption])).toEqual([
+      ["1", "/ 4"],
+      ["2", "On this computer"],
+      ["3", "On this computer"],
+      [expect.any(String), "5 msgs"],
+    ]);
   });
 });

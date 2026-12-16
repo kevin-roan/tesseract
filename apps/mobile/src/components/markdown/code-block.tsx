@@ -1,8 +1,8 @@
 import { memo } from "react";
-import { Pressable, ScrollView, Text, View } from "react-native";
+import { Pressable, ScrollView, View } from "react-native";
 import { CheckIcon, CopyIcon } from "phosphor-react-native";
 
-import { ThemedText } from "@/components/themed-text";
+import Text from "@/components/ui/text";
 import { useAppTheme } from "@/hooks/use-app-theme";
 import { useCopyText } from "@/hooks/use-copy-text";
 import { HitSlop, IconSize } from "@/theme";
@@ -24,9 +24,9 @@ const CodeBlock = ({ code, language, styles }: CodeBlockProps) => {
   return (
     <View style={styles.code}>
       <View style={styles.codeHeader}>
-        <ThemedText variant="caption" color="textTertiary" numberOfLines={1} style={styles.codeLanguage}>
+        <Text variant="caption" color="textTertiary" numberOfLines={1} style={styles.codeLanguage}>
           {language || "code"}
-        </ThemedText>
+        </Text>
         {canCopy ? (
           <Pressable
             accessibilityRole="button"

@@ -16,5 +16,6 @@ export async function pairSandbox(
     name: fallbackSandboxName(pairing.name, health.sandboxId, status.hostname),
     baseUrl: client.baseUrl,
     token: pairing.token,
+    machineKey: `${health.runtime}:${health.sandboxId}`,
   });
 }

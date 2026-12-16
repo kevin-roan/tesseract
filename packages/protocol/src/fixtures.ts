@@ -426,7 +426,7 @@ export const sampleClaudeSession: ClaudeSession = {
 export const sampleInboxItem: InboxItem = {
   id: "inb_4k2m9q7x1a",
   kind: "permission",
-  title: "Claude needs permission",
+  title: "Needs your permission",
   body: "Claude needs your permission to use Bash",
   projectId: "electron-hello",
   sessionId: "5b0f6a3e-2c1d-4e8f-9a7b-1c2d3e4f5a6b",
@@ -445,7 +445,7 @@ export const sampleInbox: Inbox = {
       ...sampleInboxItem,
       id: "inb_7h3n5p2r8s",
       kind: "completed",
-      title: "Claude finished",
+      title: "Completed",
       body: "All tests pass.",
       agentRunId: "run_2b8d4f6h0j",
       terminalId: null,

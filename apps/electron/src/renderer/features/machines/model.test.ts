@@ -24,7 +24,7 @@ describe("machines model", () => {
   it("labels a machine by name, then this computer, then host", () => {
     expect(machineLabel({ apiUrl: "https://office.ts.net", name: "office" })).toBe("office");
     expect(machineLabel({ apiUrl: "https://office.ts.net:7700", name: null })).toBe("office.ts.net:7700");
-    expect(machineLabel({ apiUrl: "http://127.0.0.1:7700", name: null, local: true })).toBe(MACHINE_LABELS.thisComputer);
+    expect(machineLabel({ apiUrl: "http://127.0.0.1:7700", name: null, local: true })).toBe(MACHINE_LABELS.localSandbox);
   });
 
   it("builds menu rows with status, host link and removability", () => {

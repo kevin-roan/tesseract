@@ -1,11 +1,11 @@
-import { memo, useMemo } from "react";
-import { Pressable, View } from "react-native";
+import { memo } from "react";
+import { View } from "react-native";
 import { CaretRightIcon } from "phosphor-react-native";
 
-import Reveal from "@/components/reveal";
-import { ThemedText } from "@/components/themed-text";
-import { useAppTheme } from "@/hooks/use-app-theme";
-import type { TranscriptActivity } from "@/features/chat/utils/transcript";
+import Pressable from "@/components/ui/pressable";
+import Text from "@/components/ui/text";
+import { sameActivity, type TranscriptActivity } from "@/features/chat/utils/transcript";
+import { useThemeStyles } from "@/hooks/use-theme-styles";
 import { HitSlop, IconSize } from "@/theme";
 
 import { useActivityGroup } from "../../hooks/use-activity-group";
@@ -18,8 +18,7 @@ export type ActivityGroupProps = {
 
 /** Claude's tool calls between two replies: "Working 00:04" while live, "Worked for 6m" once done; tap to unfold. */
 const ActivityGroup = ({ activity }: ActivityGroupProps) => {
-  const theme = useAppTheme();
-  const styles = useMemo(() => createStyles(theme), [theme]);
+  const { theme, styles } = useThemeStyles(createStyles);
   const group = useActivityGroup(activity);
 
   return (
@@ -28,44 +27,41 @@ const ActivityGroup = ({ activity }: ActivityGroupProps) => {
         accessibilityRole="button"
         accessibilityState={{ expanded: group.expanded, disabled: !group.toggle }}
         accessibilityLabel={[group.title, group.value].filter(Boolean).join(" ")}
-        hitSlop={HitSlop.sm}
+        hitSlop={HitSlop.md}
         disabled={!group.toggle}
         onPress={group.toggle}
         style={styles.summary}
       >
-        <ThemedText variant="bodySmall" color="textTertiary">
+        <Text variant="bodySmall" color="textTertiary">
           {group.title}
-        </ThemedText>
+        </Text>
         {group.value ? (
-          <ThemedText variant="bodySmall" color={group.active ? "text" : "textTertiary"} style={styles.value}>
+          <Text variant="bodySmall" color={group.active ? "text" : "textTertiary"} tabular>
             {group.value}
-          </ThemedText>
+          </Text>
         ) : null}
         {group.toggle ? (
-          <CaretRightIcon
-            size={IconSize.xs}
-            color={theme.colors.textTertiary}
-            weight="bold"
-            style={group.expanded ? styles.caretOpen : undefined}
-          />
+          <View style={group.expanded ? styles.caretOpen : undefined}>
+            <CaretRightIcon size={IconSize.xs} color={theme.colors.textTertiary} />
+          </View>
         ) : null}
       </Pressable>
       {group.line && !group.expanded ? (
-        <Reveal key={group.line} style={styles.rail}>
-          <ThemedText variant="body" numberOfLines={2} testID="activity-line">
+        <View style={styles.rail}>
+          <Text variant="bodySmall" color="textSecondary" numberOfLines={2} testID="activity-line">
             {group.line}
-          </ThemedText>
-        </Reveal>
+          </Text>
+        </View>
       ) : null}
       {group.expanded ? (
-        <Reveal style={[styles.rail, styles.steps]}>
+        <View style={styles.rail}>
           {activity.events.map((event) => (
             <AgentEvent key={event.seq} event={event} />
           ))}
-        </Reveal>
+        </View>
       ) : null}
     </View>
   );
 };
 
-export default memo(ActivityGroup);
+export default memo(ActivityGroup, (previous, next) => sameActivity(previous.activity, next.activity));

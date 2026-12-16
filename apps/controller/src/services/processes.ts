@@ -131,6 +131,7 @@ export class ProcessService {
   }
 
   spawn(spec: SpawnSpec): ProcessInfo {
+    const display = spec.display === true && this.config.runtime === "sandbox";
     const info: ProcessInfo = {
       id: createId("process"),
       projectId: spec.projectId,
@@ -139,7 +140,7 @@ export class ProcessService {
       cwd: spec.cwd,
       pid: null,
       port: spec.port ?? null,
-      display: spec.display === true,
+      display,
       state: "starting",
       exitCode: null,
       startedAt: nowIso(),
@@ -154,9 +155,9 @@ export class ProcessService {
         cwd: spec.cwd,
         env: {
           ...childEnv(),
-          ...(spec.display ? DISPLAY_ENV : {}),
+          ...(display ? DISPLAY_ENV : {}),
           ...spec.env,
-          ...(spec.display ? { DISPLAY: this.config.display } : {}),
+          ...(display ? { DISPLAY: this.config.display } : {}),
           TESSERACT_PROCESS_ID: info.id,
         },
         stdin: spec.stdin ?? "ignore",

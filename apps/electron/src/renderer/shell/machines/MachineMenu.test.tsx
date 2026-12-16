@@ -38,7 +38,7 @@ describe("MachineMenu", () => {
     renderMenu();
     const items = screen.getAllByRole("menuitemradio");
     expect(items).toHaveLength(2);
-    expect(items[0]?.textContent).toContain("This computer");
+    expect(items[0]?.textContent).toContain("Sandbox on this computer");
     expect(items[0]?.getAttribute("aria-checked")).toBe("true");
     expect(items[1]?.textContent).toContain("mac");
     expect(items[1]?.textContent).toContain("mac.ts.net:7700");

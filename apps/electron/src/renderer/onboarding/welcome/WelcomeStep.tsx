@@ -1,10 +1,11 @@
 import { useState } from "react";
 import { ActionButton } from "../../components/ActionButton";
 import { Icon } from "../../components/Icon";
+import { Notice } from "../../components/Notice";
 import { PreferenceRow, SettingsGroup } from "../../components/PreferenceRows";
 import { OnboardingFooter } from "../shared/OnboardingFooter";
 import { StepHero } from "../shared/StepHero";
-import { CheckRow, useOnboardingNavigation, useOnboardingStateQuery, useStatusOverrides } from "../shell";
+import { CheckRow, useOnboardingNavigation, useOnboardingStateQuery, useSandboxTrack, useSandboxTrackStore, useStatusOverrides } from "../shell";
 import { ConnectRemoteDialog } from "./ConnectRemoteDialog";
 import { WHAT_HAPPENS_ROWS } from "./constants";
 import { WELCOME_LABELS } from "./labels";
@@ -14,17 +15,25 @@ export default function WelcomeStep() {
   const navigation = useOnboardingNavigation();
   const query = useOnboardingStateQuery();
   const setStatus = useStatusOverrides((store) => store.set);
+  const chooseSandbox = useSandboxTrackStore((store) => store.choose);
+  const sandbox = useSandboxTrack("welcome");
+  const track = sandbox ? "sandbox" : "direct";
   const checks = requirementChecks(query.data?.host ?? null, query.isError);
   const [remoteOpen, setRemoteOpen] = useState(false);
   const start = () => {
     setStatus("welcome", "done");
     navigation.next();
   };
+  const addSandbox = () => {
+    setStatus("welcome", "done");
+    chooseSandbox();
+    navigation.goTo("account");
+  };
   return (
     <>
       <StepHero icon="whats-new" title={WELCOME_LABELS.title} description={WELCOME_LABELS.description} />
       <SettingsGroup title={WELCOME_LABELS.whatHappens}>
-        {WHAT_HAPPENS_ROWS.map((row) => (
+        {WHAT_HAPPENS_ROWS.filter((row) => !row.track || row.track === track).map((row) => (
           <PreferenceRow
             key={row.id}
             title={WELCOME_LABELS.rows[row.id].title}
@@ -33,11 +42,25 @@ export default function WelcomeStep() {
           />
         ))}
       </SettingsGroup>
-      <SettingsGroup title={WELCOME_LABELS.requirements}>
-        {checks.map((check, index) => (
-          <CheckRow key={check.id} index={index} title={check.title} subtitle={check.subtitle} status={check.status} />
-        ))}
-      </SettingsGroup>
+      {sandbox ? (
+        <SettingsGroup title={WELCOME_LABELS.requirements}>
+          {checks.map((check, index) => (
+            <CheckRow key={check.id} index={index} title={check.title} subtitle={check.subtitle} status={check.status} />
+          ))}
+        </SettingsGroup>
+      ) : (
+        <>
+          <Notice tone="warning" title={WELCOME_LABELS.isolationTitle} message={WELCOME_LABELS.isolation} />
+          <SettingsGroup title={WELCOME_LABELS.sandboxGroup}>
+            <PreferenceRow
+              title={WELCOME_LABELS.sandboxTitle}
+              subtitle={WELCOME_LABELS.sandboxSubtitle}
+              prefix={<Icon name="sandbox" color="text-secondary" />}
+              suffix={<ActionButton variant="secondary" size="sm" label={WELCOME_LABELS.sandboxAction} onClick={addSandbox} />}
+            />
+          </SettingsGroup>
+        </>
+      )}
       <OnboardingFooter
         start={<ActionButton variant="flat" size="dialog" icon="sandbox" label={WELCOME_LABELS.connectExisting} onClick={() => setRemoteOpen(true)} />}
         end={<ActionButton variant="primary" size="dialog" label={WELCOME_LABELS.getStarted} onClick={start} />}

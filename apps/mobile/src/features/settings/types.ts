@@ -1,1 +1,11 @@
+import type { Icon } from "phosphor-react-native";
+
+import type { Tone } from "@/lib/tone";
+
 export type AppearancePreference = "system" | "light" | "dark";
+
+export type ChoiceOption = { id: string; label: string; icon?: Icon };
+
+export type ChoiceRow = { id: string; label: string; detail?: string; value?: string; icon?: Icon; selected: boolean; disabled?: boolean };
+
+export type DetailItem = { id: string; label: string; value: string; monospace?: boolean; tone?: Tone };

@@ -65,6 +65,7 @@ export interface ConnectionActions {
   add(input: ConnectionInput, options?: AddMachineOptions): Promise<ConnectionSnapshot>;
   setHostLink(id: string, link: string | null): Promise<ConnectionSnapshot>;
   refreshStatus(): Promise<ConnectionSnapshot>;
+  dismissDirectNotice(): Promise<void>;
 }
 
 export function useConnectionActions(): ConnectionActions {
@@ -80,6 +81,7 @@ export function useConnectionActions(): ConnectionActions {
       remove: (id) => controller.remove(id),
       add: (input, options) => controller.add(input, options),
       setHostLink: (id, link) => controller.setHostLink(id, link),
+      dismissDirectNotice: () => controller.dismissDirectNotice(),
       refreshStatus: () => controller.refreshStatus(),
     }),
     [controller],

@@ -11,7 +11,6 @@ export interface SidebarItemRowProps {
   badges?: ReactNode;
   trailing?: ReactNode;
   actions?: ReactNode;
-  tint?: number | null;
   selected?: boolean;
   onActivate?: () => void;
   className?: string;
@@ -25,16 +24,13 @@ export function SidebarItemRow({
   badges,
   trailing,
   actions,
-  tint = null,
   selected = false,
   onActivate,
   className,
 }: SidebarItemRowProps) {
-  const tinted = tint !== null;
   return (
     <div
-      className={cx(styles.sideRow, tinted && styles.tinted, selected && styles.sideRowSelected, className)}
-      style={tinted ? { ["--side-tint" as string]: `var(--to-tint-${tint})` } : undefined}
+      className={cx(styles.sideRow, selected && styles.sideRowSelected, className)}
     >
       <button
         type="button"

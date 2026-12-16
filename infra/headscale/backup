@@ -1,0 +1,96 @@
+#!/usr/bin/env bash
+# Backs up the Tesseract Network: consistent SQLite copies (sqlite3 .backup) of Headscale and the account
+# service, Headscale's noise and DERP private keys, the account data files, .env, config.yaml and policy.hujson.
+# A throwaway sidecar reads the volumes with --volumes-from, so the stack keeps running.
+#   ./backup [--dir DIR] [--keep N]
+#   --dir   where archives go (default: ./backups, or BACKUP_DIR)
+#   --keep  how many archives to keep, oldest removed first (default: 14, or BACKUP_KEEP)
+# Output: DIR/tesseract-net-<UTC timestamp>.tar.gz (mode 0600). Restore with ./restore <archive>.
+set -euo pipefail
+
+cd "$(dirname "$0")"
+# shellcheck disable=SC2034 # read by lib.sh
+LOG_PREFIX=backup ENV_FILE=.env
+# shellcheck source=lib.sh
+source ./lib.sh
+
+readonly ARCHIVE_PREFIX=tesseract-net-
+
+backup_dir="$(env_get BACKUP_DIR)"
+backup_dir="${backup_dir:-backups}"
+keep="$(env_get BACKUP_KEEP)"
+keep="${keep:-14}"
+while (($# > 0)); do
+  case "$1" in
+    --dir)
+      backup_dir=${2:?--dir needs a value}
+      shift
+      ;;
+    --keep)
+      keep=${2:?--keep needs a value}
+      shift
+      ;;
+    -h | --help)
+      sed -n '2,9s/^# \{0,1\}//p' "$0"
+      exit 0
+      ;;
+    *) die "unknown option: $1" ;;
+  esac
+  shift
+done
+[[ "$keep" =~ ^[1-9][0-9]*$ ]] || die "--keep must be a positive number: $keep"
+
+container_of() {
+  local id
+  id="$(docker compose ps -a -q "$1" 2> /dev/null | head -n 1)"
+  [[ -n "$id" ]] || die "no $1 container (start the stack with ./bootstrap first)"
+  printf '%s' "$id"
+}
+
+rotate_archives() {
+  local old
+  while IFS= read -r old; do
+    [[ -n "$old" ]] || continue
+    rm -f -- "$old"
+    log "removed old backup $old"
+  done < <(find "$backup_dir" -maxdepth 1 -type f -name "${ARCHIVE_PREFIX}*.tar.gz" | sort -r | tail -n "+$((keep + 1))")
+}
+
+umask 077
+mkdir -p "$backup_dir"
+backup_dir="$(cd "$backup_dir" && pwd -P)"
+stamp="$(date -u +%Y%m%dT%H%M%SZ)"
+archive="$backup_dir/${ARCHIVE_PREFIX}${stamp}.tar.gz"
+work="$(mktemp -d "$backup_dir/.work.XXXXXX")"
+trap 'rm -rf -- "$work"' EXIT
+mkdir -p "$work/headscale" "$work/account" "$work/config"
+
+ensure_tools_image
+headscale="$(container_of headscale)"
+account="$(container_of account)"
+
+docker run --rm --network none --volumes-from "$headscale" --volumes-from "$account" \
+  -v "$work:/backup" "$BACKUP_TOOLS_IMAGE" sh -euc '
+    sqlite3 /var/lib/headscale/db.sqlite ".backup /backup/headscale/db.sqlite"
+    for key in noise_private.key derp_server_private.key; do
+      [ ! -f "/var/lib/headscale/$key" ] || cp -p "/var/lib/headscale/$key" /backup/headscale/
+    done
+    cd /var/lib/tesseract-account
+    for file in *; do
+      case "$file" in
+        account.sqlite) sqlite3 account.sqlite ".backup /backup/account/account.sqlite" ;;
+        account.sqlite-wal | account.sqlite-shm | "*") ;;
+        *) [ ! -f "$file" ] || cp -p "$file" /backup/account/ ;;
+      esac
+    done
+    [ -f /backup/account/account.sqlite ] || { echo "account.sqlite missing" >&2; exit 1; }
+    chown -R "$1" /backup' _ "$(id -u):$(id -g)"
+
+cp -p .env config.yaml policy.hujson "$work/config/"
+derive_settings
+printf 'created=%s\nhost=%s\nproject=%s\n' "$stamp" "$(hostname)" "$COMPOSE_PROJECT" > "$work/MANIFEST"
+tar -czf "$archive.partial" -C "$work" .
+chmod 600 "$archive.partial"
+mv -f "$archive.partial" "$archive"
+log "wrote $archive ($(du -h "$archive" | cut -f1))"
+rotate_archives

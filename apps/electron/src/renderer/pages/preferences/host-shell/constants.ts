@@ -7,3 +7,5 @@ export const SERVE_ON_STATUSES: readonly HostShellStatus[] = ["running", "extern
 export const SERVE_LOCKED_STATUSES: readonly HostShellStatus[] = ["stopping", "external"];
 
 export const LOG_MAX_HEIGHT_PX = 240;
+
+export const DIRECT_PAIRING_KEY = ["connection", "direct-pairing"] as const;

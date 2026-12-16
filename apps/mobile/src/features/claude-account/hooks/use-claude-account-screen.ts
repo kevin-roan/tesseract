@@ -1,10 +1,11 @@
 import { useCallback, useMemo } from "react";
 
 import { useSandboxNavigation } from "@/features/sandbox/hooks/use-sandbox-navigation";
+import { useSandboxRuntime } from "@/features/sandbox/hooks/use-sandbox-runtime";
 import { useSandboxRefresh } from "@/features/sandbox/hooks/use-sandbox-refresh";
 import { describeError } from "@/features/sandbox/utils/errors";
 
-import { claudeAccountRows, isClaudeAccountsUnsupported } from "../utils/accounts";
+import { claudeAccountRows, credentialsNotice, isClaudeAccountsUnsupported } from "../utils/accounts";
 import { claudeStatusView } from "../utils/status";
 import { useClaudeAccounts, useSetDefaultClaudeAccount } from "./use-claude-accounts";
 import { useClaudeAuth } from "./use-claude-auth";
@@ -13,6 +14,7 @@ export function useClaudeAccountScreen() {
   const nav = useSandboxNavigation();
   const auth = useClaudeAuth();
   const accounts = useClaudeAccounts();
+  const { onHost } = useSandboxRuntime();
   const setDefault = useSetDefaultClaudeAccount();
   const { refreshing, refresh } = useSandboxRefresh();
 
@@ -34,6 +36,7 @@ export function useClaudeAccountScreen() {
 
   return {
     back: nav.back,
+    hostNotice: credentialsNotice(onHost),
     view,
     error: auth.error ? describeError(auth.error) : null,
     retry: () => void auth.refetch(),

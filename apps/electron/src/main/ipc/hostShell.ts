@@ -12,26 +12,23 @@ import {
   HOST_IOS_ENV_KEYS,
   hostDaemonEnv,
   hostTerminalKind,
-  isServing,
-  resolveControllerCommand,
   simcapPath,
   type HostEnv,
 } from "../../core/host";
 import { HOST_TAILNET_ENV_KEYS } from "../../core/host-tailnet";
-import { HOST_WORKSPACE, HostWorkspaceService, workspaceAccounts } from "../../core/host-workspace";
-import { readEnvValues } from "../../core/sandbox";
 import { createLogger } from "../../core/log";
 import { HostRouter } from "../../core/master-host";
-import { defaultAndroidSdkRoot, stateDir } from "../../core/paths";
-import { requireLink, syncState } from "../../core/syncback";
+import { defaultAndroidSdkRoot } from "../../core/paths";
+import { requireLink } from "../../core/syncback";
 import { CONFIG_POLL_MS } from "../../core/syncback/constants";
 import type { EmulatorStopSignal, EmulatorViewerRequest, HostShellState, HostTerminalRequest, HostWorkspaceTarget } from "../../shared/contracts/hostShell";
 import type { ConnectionSnapshot } from "../../shared/contracts/connection";
 import type { HttpProxyRequest } from "../../shared/contracts/http";
 import { mainContext } from "../context";
+import { controllerCommand, hostWorkspace, restartDirectAccess, startDirectAccess, syncDirectLinks, syncLinks } from "../services/direct-access";
 import { publishLocalHost } from "../services/local-host";
 import { isPlainProjectId } from "../services/project-id";
-import { repoRoot, sandboxContext } from "../services/resources";
+import { repoRoot } from "../services/resources";
 import { hostTailnetDaemonEnv, onHostTailnetUrlsChanged } from "../services/host-tailnet";
 import { currentSettings, onSettingsChanged, updateSettings } from "../services/settings";
 import { createHostTerminalWindow } from "../windows/manager";
@@ -47,8 +44,6 @@ const log = createLogger("host-shell");
 let service: HostShellService | null = null;
 let router: HostRouter | null = null;
 let viewer: EmulatorViewer | null = null;
-let workspace: HostWorkspaceService | null = null;
-let serving = false;
 let exiting = false;
 const inflight = new Map<string, AbortController>();
 
@@ -72,16 +67,6 @@ async function daemonEnv(): Promise<HostEnv> {
   });
 }
 
-function controllerCommand(): string[] {
-  return resolveControllerCommand({
-    env: process.env,
-    resourcesPath: app.isPackaged ? process.resourcesPath : null,
-    packaged: app.isPackaged,
-    repoRoot: repoRoot(),
-    platform: process.platform,
-  });
-}
-
 function host(): HostShellService {
   service ??= new HostShellService({
     command: controllerCommand,
@@ -94,35 +79,9 @@ function host(): HostShellService {
     onChange: (state) => {
       publishLocalHost(state);
       router?.localChanged(state);
-      const wasServing = serving;
-      serving = isServing(state);
-      if (serving && !wasServing) void hostWorkspace().syncAll();
     },
   });
   return service;
-}
-
-function links() {
-  return syncState({ stateDir: stateDir(mainContext().paths) });
-}
-
-function hostWorkspace(): HostWorkspaceService {
-  workspace ??= new HostWorkspaceService({
-    runner: async () => ({ command: controllerCommand(), env: await workspaceEnv(), logFile: join(app.getPath("userData"), ...HOST_WORKSPACE.logFile) }),
-    links: async () => [...(await links().links()).values()].map(({ projectId, hostPath }) => ({ projectId, hostPath })),
-    warn: (message) => log.warn(message),
-  });
-  return workspace;
-}
-
-async function workspaceEnv(): Promise<NodeJS.ProcessEnv> {
-  const values = await readEnvValues(sandboxContext().envFile).catch(() => null);
-  const accounts = workspaceAccounts(values?.TESSERACT_HOST_CLAUDE_ACCOUNTS, process.env.HOME || app.getPath("home"));
-  return { ...process.env, ...hostTailnetDaemonEnv(), [HOST_WORKSPACE.accountsEnv]: accounts };
-}
-
-function syncWorkspaceLinks(): void {
-  if (serving) void hostWorkspace().syncAll();
 }
 
 function routed(): HostRouter {
@@ -248,7 +207,7 @@ function abortProxy(id: string): void {
 
 async function hostPathOf(projectId: string): Promise<string> {
   try {
-    return (await requireLink(links(), projectId)).hostPath;
+    return (await requireLink(syncLinks(), projectId)).hostPath;
   } catch (error) {
     throw new HostShellError(error instanceof Error ? error.message : HOST_LABELS.noFolder, "not_found");
   }
@@ -291,7 +250,9 @@ function applyTailnetChange(): void {
       log.warn(`host shell restart failed: ${error instanceof Error ? error.message : String(error)}`);
     });
   }
-  if (workspace) void workspace.restart();
+  void restartDirectAccess().catch((error: unknown) => {
+    log.warn(`direct access restart failed: ${error instanceof Error ? error.message : String(error)}`);
+  });
 }
 
 function applyIosChange(): void {
@@ -363,11 +324,13 @@ export default defineService(
       });
       const stopTailnet = onHostTailnetUrlsChanged(applyTailnetChange);
       follow();
-      const linksPath = links().linksPath;
-      watchFile(linksPath, { interval: CONFIG_POLL_MS }, syncWorkspaceLinks);
+      const stopDirect = startDirectAccess();
+      const linksPath = syncLinks().linksPath;
+      watchFile(linksPath, { interval: CONFIG_POLL_MS }, syncDirectLinks);
       return () => {
-        unwatchFile(linksPath, syncWorkspaceLinks);
+        unwatchFile(linksPath, syncDirectLinks);
         stopFollowing();
+        stopDirect();
         stopSettings();
         stopTailnet();
         for (const controller of inflight.values()) controller.abort();

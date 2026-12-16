@@ -27,9 +27,5 @@ export default function createStyles(theme: Theme) {
     text: {
       flex: 1,
     },
-    remove: {
-      padding: theme.spacing.xs,
-      borderRadius: theme.radius.pill,
-    },
   });
 }

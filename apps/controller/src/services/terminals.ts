@@ -102,7 +102,7 @@ export class TerminalService {
     let env = childEnv();
     if (input.kind === "claude") {
       const claude = resolveExecutable(this.config.claudeBin);
-      if (!claude) throw unavailable(`Claude Code (${this.config.claudeBin}) is not installed in this sandbox`);
+      if (!claude) throw unavailable(`Claude Code (${this.config.claudeBin}) is not installed ${this.config.runtime === "host" ? "on this computer" : "in this sandbox"}`);
       const confidential = projectId !== null && this.projects.isConfidential(projectId) ? ["--append-system-prompt", confidentialPrompt(projectId)] : [];
       argv = [claude, ...confidential, ...claudeResumeArgs(input)];
       env = claudeAccountEnv(this.accounts.resolve(projectId, input.resumeSessionId), env);

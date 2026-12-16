@@ -1,12 +1,13 @@
 import { PackageIcon, WarningIcon } from "phosphor-react-native";
 
-import ChoiceGroup from "@/components/choice-group";
-import EmptyState from "@/components/empty-state";
-import Notice from "@/components/notice";
-import Section from "@/components/section";
-import { SkeletonList } from "@/components/skeleton";
+import ChoiceTabs from "@/features/sandbox/components/choice-tabs";
+import EmptyState from "@/components/ui/empty-state";
+import ListSection from "@/components/ui/list-section";
+import Notice from "@/components/ui/notice";
+import { SkeletonRows } from "@/components/ui/skeleton";
 
 import type { useBuildOutputs } from "../../hooks/use-build-outputs";
+import { FILES_COPY } from "../../utils/content";
 import { buildOutputKey } from "../../utils/build-outputs";
 import BuildOutputCard from "../build-output-card";
 
@@ -16,16 +17,16 @@ export type BuildOutputsSectionProps = {
 };
 
 const BuildOutputsSection = ({ builds, projectName }: BuildOutputsSectionProps) => {
-  if (builds.loading) return <SkeletonList count={3} height={120} radius="card" />;
+  if (builds.loading) return <SkeletonRows count={3} />;
   if (builds.error) {
-    return <Notice tone="danger" icon={WarningIcon} title="Builds are unavailable" message={builds.error} actionLabel="Retry" onAction={builds.retry} />;
+    return <Notice tone="danger" icon={WarningIcon} title={FILES_COPY.outputsFailed} message={builds.error} actionLabel={FILES_COPY.retry} onAction={builds.retry} />;
   }
   if (builds.total === 0) {
     return (
       <EmptyState
         icon={PackageIcon}
-        title="No builds found"
-        message="APKs, AABs, installers and AppImages in your projects' build, dist, release and out folders show up here."
+        title={FILES_COPY.outputsEmptyTitle}
+        message={FILES_COPY.outputsEmptyMessage}
       />
     );
   }
@@ -34,26 +35,20 @@ const BuildOutputsSection = ({ builds, projectName }: BuildOutputsSectionProps) 
     <>
       {builds.downloadError ? <Notice tone="danger" icon={WarningIcon} message={builds.downloadError} /> : null}
       {builds.projectOptions.length > 0 ? (
-        <ChoiceGroup
+        <ChoiceTabs
           options={builds.projectOptions}
           selectedId={builds.projectId}
           onSelect={builds.selectProject}
-          scrollable
-          label="Filter by project"
         />
       ) : null}
-      <Section
-        title="Project builds"
+      <ListSection variant="plain"
+        title={FILES_COPY.outputsTitle}
         testID="build-outputs-list"
-        isEmpty={builds.outputs.length === 0}
-        emptyLabel="No builds match this project."
-        emptyActionLabel="Show all builds"
-        onEmptyAction={builds.clearFilters}
+        empty={<EmptyState compact title={FILES_COPY.outputsNoMatches} actionLabel={FILES_COPY.outputsShowAll} onAction={builds.clearFilters} />}
       >
-        {builds.outputs.map((output, index) => (
+        {builds.outputs.map((output) => (
           <BuildOutputCard
             key={buildOutputKey(output)}
-            index={index}
             output={output}
             project={projectName(output.projectId)}
             local={builds.localStatus(output)}
@@ -61,7 +56,7 @@ const BuildOutputsSection = ({ builds, projectName }: BuildOutputsSectionProps) 
             onShare={() => builds.share(output)}
           />
         ))}
-      </Section>
+      </ListSection>
     </>
   );
 };

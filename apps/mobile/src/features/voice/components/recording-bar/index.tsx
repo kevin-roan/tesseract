@@ -1,9 +1,10 @@
 import { useMemo } from "react";
-import { ActivityIndicator, View } from "react-native";
+import { View } from "react-native";
 import { ArrowClockwiseIcon, CheckIcon, TrashIcon } from "phosphor-react-native";
 
-import { ThemedText } from "@/components/themed-text";
-import PressableScale from "@/components/pressable-scale";
+import Spinner from "@/components/ui/spinner";
+import Text from "@/components/ui/text";
+import Pressable from "@/components/ui/pressable";
 import { useAppTheme } from "@/hooks/use-app-theme";
 import { HitSlop, IconSize } from "@/theme";
 
@@ -41,8 +42,8 @@ const RecordingBar = ({
   return (
     <View style={styles.container}>
       <View style={styles.row}>
-        <PressableScale
-          depth="control"
+        <Pressable
+          feedback="control"
           accessibilityRole="button"
           accessibilityLabel={recording ? "Cancel recording" : "Discard recording"}
           hitSlop={HitSlop.sm}
@@ -50,20 +51,20 @@ const RecordingBar = ({
           disabled={phase === "transcribing"}
           style={[styles.cancel, phase === "transcribing" && styles.disabled]}
         >
-          <TrashIcon size={IconSize.md} color={theme.colors.danger} weight="light" />
-        </PressableScale>
+          <TrashIcon size={IconSize.md} color={theme.colors.danger} />
+        </Pressable>
         {recording ? <View style={styles.dot} accessibilityElementsHidden importantForAccessibility="no-hide-descendants" /> : null}
         <LiveWaveform levels={levels} live={recording} />
-        <ThemedText variant="label" color="textSecondary" style={styles.elapsed}>
+        <Text variant="label" color="textSecondary" style={styles.elapsed}>
           {elapsedLabel}
-        </ThemedText>
+        </Text>
         {phase === "transcribing" ? (
           <View style={styles.action} accessibilityLabel={statusLabel} accessibilityRole="progressbar">
-            <ActivityIndicator size="small" color={theme.colors.textOnAccent} />
+            <Spinner color="textOnAccent" />
           </View>
         ) : (
-          <PressableScale
-            depth="control"
+          <Pressable
+            feedback="control"
             accessibilityRole="button"
             accessibilityLabel={failed ? "Retry voice message" : "Finish recording"}
             hitSlop={HitSlop.sm}
@@ -75,18 +76,18 @@ const RecordingBar = ({
             ) : (
               <CheckIcon size={IconSize.md} color={theme.colors.textOnAccent} weight="regular" />
             )}
-          </PressableScale>
+          </Pressable>
         )}
       </View>
       {phase === "transcribing" && statusLabel ? (
-        <ThemedText variant="caption" color="textSecondary" style={styles.status}>
+        <Text variant="caption" color="textSecondary" style={styles.status}>
           {statusLabel}
-        </ThemedText>
+        </Text>
       ) : null}
       {failed && error ? (
-        <ThemedText variant="caption" color="danger" style={styles.status} accessibilityLiveRegion="polite">
+        <Text variant="caption" color="danger" style={styles.status} accessibilityLiveRegion="polite">
           {error}
-        </ThemedText>
+        </Text>
       ) : null}
     </View>
   );

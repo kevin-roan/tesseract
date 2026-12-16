@@ -85,7 +85,39 @@ Related: [overview → trust boundaries](overview.md#trust-boundaries),
 
 ### Authentication (A2, A5, A6)
 
-- A bearer token on every REST call except `/v1/health`, compared in constant time.
+- A bearer token on every REST call except `/v1/health` and `POST /v1/auth/claim`, compared in constant time.
+  The bearer is the main token or a **device token** issued by the claim flow
+  ([ADR 0016](../adr/0016-zero-setup-tesseract-network.md)).
+- **Claim.** A claim needs an Ed25519 assertion signed by the account service's key (pinned via
+  `TESSERACT_ACCOUNT_KEYS` or fetched from `TESSERACT_ACCOUNT_URL`), for this account
+  (`sub` = `TESSERACT_ACCOUNT_ID`), this node (`aud` = own tailnet hostname) and this service
+  (`svc`), valid at most 300 s and used once (`jti` stored until expiry). The route is rate limited
+  to 10/min per remote address and disabled (404) unless the account is configured. So the trust
+  root for claims is the account service: whoever controls its signing key, or the user's account
+  password, can mint a device token for every computer of that account that it can reach on the
+  tailnet. The assertion is not bound to the calling node (whois binding is a follow-up in the ADR).
+- **Tailnet claim** ([ADR 0017](../adr/0017-sign-in-with-tailscale.md), the default): an empty
+  claim body. The controller asks its LocalAPI (sidecar socket, the embedded node's
+  `--whois-socket`, or the system tailscaled: socket on Linux, its CLI on macOS/Windows) who the TCP peer is, and issues a device token only
+  when the caller's Tailscale login equals the login that owns the controller's own node, the caller
+  is not tagged and is not the controller's node. The trust root is the Tailscale identity
+  provider and control plane: anyone who can sign in as the user (their Google/Apple/Microsoft/GitHub
+  account) can add a node to that tailnet and pair with every Tesseract machine of the user it can
+  reach. Host terminals still need the PIN.
+  Serve headers are never used for claims, since a tailnet peer reaching the port directly can
+  forge them from loopback. A local process that connects to the daemon on 127.0.0.1 is unknown to
+  whois and refused; behind `tesseract-tailnet --serve`, a process on the computer that could reuse
+  a just-closed proxied source port might be mistaken for that phone, which gives it nothing it
+  could not read from the host's token files anyway. On the phone, other apps can open the embedded node's
+  loopback forwards and would be seen as the phone; the forwards are HTTP-aware and refuse
+  `/v1/auth/claim` (403 `claim_forbidden`), and the app posts its claim from the node itself
+  (`Claim`, no local socket). Rate limit as above; `TESSERACT_TAILNET_AUTOPAIR=0`
+  turns it off.
+- **Device tokens** are per phone, stored as SHA-256 only, listed with `GET /v1/auth/devices` and
+  revoked one by one with `DELETE /v1/auth/devices/:id` (main token only). They stop working while
+  another account (or none) is configured on the computer; tailnet tokens stop once another
+  Tailscale user owns the node (they keep working while the owner cannot be read). A device token grants exactly what the
+  main token grants on the REST and WebSocket API, except managing device tokens.
 - One-time, 60 s tickets for WebSockets and downloads. Secrets for `/ui` pages
   travel in the URL fragment and never reach server logs.
 - The token is stored in `expo-secure-store` (Keychain / Android Keystore) and never in zustand persistence or logs.
@@ -94,9 +126,9 @@ Related: [overview → trust boundaries](overview.md#trust-boundaries),
   travel in a URL handed to the OS browser and can remain in its history until
   they expire.
 - Rotation: `tesseract-controller token --rotate`, restart the controller, then
-  pair again ([operations](../runbooks/operations.md#rotate-the-token)). There
-  are no per-device tokens or revocation list. The app shows "Pairing no longer
-  valid" on 401 and offers **Pair again**.
+  pair again ([operations](../runbooks/operations.md#rotate-the-token)). Rotating the
+  main token does not revoke device tokens; forget those with `DELETE /v1/auth/devices/:id`.
+  The app shows "Pairing no longer valid" on 401 and offers **Pair again**.
 - **Blast radius of a leaked token:** anyone who has it *and* network reach
   (the tailnet, subject to ACLs) can do everything the app can: run commands
   as `dev`, read and modify all projects, read the Claude login and project
@@ -121,7 +153,9 @@ built so that nothing in the sandbox can use it:
 - **Two factors.** Every call except `/v1/health` needs the host token (32 random
   bytes, constant-time compare). A shell additionally needs a session, which only
   `POST /v1/host/unlock` with the correct PIN issues. A leaked token alone (A6) or
-  a PIN alone opens nothing.
+  a PIN alone opens nothing. A device token from the claim flow stands in for the host
+  token (stored as SHA-256 in `state.json`) and still needs the PIN; revoking it ends its
+  sessions. Only the host token lists or forgets device tokens.
 - **PIN brute force.** The PIN is stored as an argon2id hash. Attempts are
   serialized; 5 wrong PINs lock unlocking for 5 min, doubling on every further
   lockout up to 24 h. Counters persist in `state.json`, so restarting the daemon
@@ -251,9 +285,19 @@ tailscaled, and only for a caller holding the token.
 Mitigations: keep it off unless the Profile tab or Taildrop needs it; build with `ENABLE_SUDO=false`
 and a `DEV_UID` that is not the host's operator uid, which leaves read access only; do not
 grant `tag:tesseract` the `funnel` attribute. The serve headers need no socket and give the
-viewer in `tailscale` mode. Identity data is informational: nothing in the controller
-authorises on it, and a caller that already holds the token can fake serve headers from
-loopback.
+viewer in `tailscale` mode. Identity data from serve headers is informational: nothing in the
+controller authorises on it, and a caller that already holds the token can fake serve headers from
+loopback. The tailnet claim (above) is the one decision taken on LocalAPI `whois`/`status`, never
+on serve headers; with this opt-in off the sandbox has no LocalAPI and answers claims with 404.
+
+**Default in the desktop app's `tailscale` mode (ADR 0017).** Auto-pairing needs the LocalAPI, so
+the desktop app writes `TESSERACT_TAILSCALE_LOCALAPI=1` for every sandbox in the (now default)
+`tailscale` mode; it is no longer opt-in there. The sidecar node is then usually **owned by the
+user** who approved it in the browser, not tagged: code in the sandbox sees that user's whole
+device list, and with root (or the operator uid) it can send Taildrop files to the user's own
+devices, reconfigure the sidecar's serve or log the node out. It cannot reach the host's or the
+phone's tailscaled. Users who need the stricter setup can use a tagged `TS_AUTHKEY` (pairing then
+falls back to the QR code) or build with `ENABLE_SUDO=false`.
 
 ### Host Android SDK and Gradle cache (opt-in)
 
@@ -349,8 +393,10 @@ sandbox, so a compromise is revocable on its own.
 ### Lost phone (A5)
 
 The token is in the platform keystore. If the device is lost: rotate the
-controller token, and remove the device from the tailnet in the Tailscale admin
-console. Either step alone cuts access, and doing both is best.
+controller token (QR pairing) or forget its device token (claim flow, `DELETE /v1/auth/devices/:id`
+from the desktop), and remove the device from the tailnet (Tailscale admin console or, on the
+Tesseract Network, the account's device list). Either step alone cuts access, and doing both is best.
+Change the account password too: a signed-in account can claim again.
 
 ### Controller hardening against its own workload
 
@@ -412,7 +458,7 @@ Regression tests: `apps/controller/tests/hardening.test.ts` and
 
 ## Known gaps (tracked in the [roadmap](../roadmap.md))
 
-- A single token without scopes or per-device identity, and no audit log of API calls.
+- Tokens have no scopes: the main token and every device token (claim flow) grant the full API, and there is no audit log of API calls. QR pairing still shares the main token, which has no per-device identity.
 - Tickets are not bound to a purpose or target.
 - `--tailscale-api` hands the raw LocalAPI socket to the sandbox; a filtering proxy that
   only forwards `status` and `whois` would remove the write access.
@@ -431,3 +477,23 @@ Regression tests: `apps/controller/tests/hardening.test.ts` and
 - Scanning a QR code pairs immediately, without the confirmation step deep
   links get; `tesseract://sandbox/terminal/new?kind=…` links create a terminal
   without a prompt (they cannot type into it).
+
+## Direct access (default, not isolated)
+
+With direct access ([ADR 0015](../adr/0015-direct-access-by-default.md)) Claude, processes, builds and terminals run as
+the host user. Nothing isolates them from that user's files, credentials or network.
+
+- **Anyone with the controller token has that user's shell**, without a PIN. The boundary is the token (dir 0700), the
+  bind rules (loopback or `100.64.0.0/10`, never every interface) and the tailnet's ACLs.
+- The default permission mode stays `bypassPermissions` (headless runs cannot answer prompts); a malicious repository or
+  prompt injection acts with the user's rights. `TESSERACT_CLAUDE_PERMISSION_MODE` changes it.
+- `GET /v1/host/folders` and `CreateProject.path` are limited to the home and the projects root by realpath. That prevents mistakes, it is not
+  a boundary: a token holder can open a terminal.
+- Deleting a project only removes its link. Creating never overwrites a non-empty folder.
+- The user's display and browser are not exposed, and `POST /v1/claude/import` is refused.
+- The desktop app starts it at launch (loopback without Tailscale) and moves a user of this computer's sandbox to it once;
+  a notice stays until dismissed, says that nothing isolates Claude and switches back in one click. The setup wizard says
+  the same before the first use.
+- `tesseract server install` exposes it on the tailnet over HTTPS port 8444 (`tailscale serve`), and refuses to replace a
+  controller with active work unless `--force`.
+- Use a sandbox for untrusted code.

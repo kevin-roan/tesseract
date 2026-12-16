@@ -6,20 +6,20 @@ import type { ChartSeries } from "../types";
 import { TOKEN_KEYS, TOKEN_LABELS } from "../utils/series";
 
 export function useChartColors() {
-  const { chart, colors, look } = useAppTheme();
-  return useMemo(() => {
-    const graphite = look === "graphite";
-    return {
+  const { chart, colors } = useAppTheme();
+  return useMemo(
+    () => ({
       categorical: chart.categorical,
       sequential: chart.sequential,
       heat: chart.sequential,
-      single: graphite ? chart.bar : chart.categorical[0],
+      single: chart.bar,
       empty: colors.backgroundSelected,
       grid: chart.grid,
       baseline: chart.axis,
       axis: chart.label,
-    };
-  }, [chart, colors, look]);
+    }),
+    [chart, colors],
+  );
 }
 
 export type ChartColors = ReturnType<typeof useChartColors>;

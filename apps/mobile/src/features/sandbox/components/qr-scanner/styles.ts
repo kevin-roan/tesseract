@@ -2,30 +2,21 @@ import { StyleSheet } from "react-native";
 
 import { BorderWidth, type Theme } from "@/theme";
 
-export default function createStyles(theme: Theme) {
+export default function createStyles({ colors, spacing, radius }: Theme) {
   return StyleSheet.create({
     viewport: {
       width: "100%",
-      maxWidth: theme.maxContentWidth,
       aspectRatio: 1,
-      alignSelf: "center",
       alignItems: "center",
       justifyContent: "center",
       overflow: "hidden",
-      borderRadius: theme.radius.md,
-      borderCurve: "continuous",
+      borderRadius: radius.lg,
       borderWidth: BorderWidth.thin,
-      borderColor: theme.colors.border,
-      backgroundColor: theme.colors.surfaceSunken,
+      borderColor: colors.border,
+      backgroundColor: colors.surface,
     },
-    camera: {
-      ...StyleSheet.absoluteFill,
-    },
-    prompt: {
-      gap: theme.spacing.md,
-    },
-    footerText: {
-      flexShrink: 1,
-    },
+    camera: { ...StyleSheet.absoluteFill },
+    prompt: { alignItems: "center", gap: spacing.md, padding: spacing.xl },
+    center: { textAlign: "center" },
   });
 }

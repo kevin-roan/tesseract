@@ -18,6 +18,13 @@ describe("stackEndpoint", () => {
     expect(tailnet).toMatchObject({ candidates: ["https://box.t.ts.net"], pairingUrl: "https://box.t.ts.net", container: "tesseract-sandbox-1" });
     expect(tailnet.env.TESSERACT_TOKEN).toBeUndefined();
   });
+
+  it("checks the loopback port first for a tailscale sandbox that publishes it, also before its first login", () => {
+    const fresh = stackEndpoint({ TESSERACT_MODE: "tailscale", TESSERACT_TAILSCALE_PUBLISH: "1", TS_TAILNET_DOMAIN: "" }, {});
+    expect(fresh).toMatchObject({ candidates: ["http://127.0.0.1:7700"], pairingUrl: null });
+    const joined = stackEndpoint({ TESSERACT_MODE: "tailscale", TESSERACT_TAILSCALE_PUBLISH: "1", TESSERACT_HOSTNAME: "box", TS_TAILNET_DOMAIN: "t.ts.net" }, {});
+    expect(joined.candidates).toEqual(["http://127.0.0.1:7700", "https://box.t.ts.net"]);
+  });
 });
 
 describe("pairing", () => {

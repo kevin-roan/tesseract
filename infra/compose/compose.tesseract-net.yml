@@ -45,6 +45,12 @@ services:
     environment:
       TESSERACT_PUBLIC_URL: http://${TESSERACT_HOSTNAME:-tesseract-sandbox}.${TESSERACT_NET_DOMAIN:-tesseract.internal}:7700
       TESSERACT_NET_DOMAIN: ${TESSERACT_NET_DOMAIN:-tesseract.internal}
+      # ADR 0016 claim flow: phones signed in to the owner account trade an account-signed assertion
+      # (aud = TESSERACT_HOSTNAME) for a device token at POST /v1/auth/claim. Empty = claim disabled.
+      TESSERACT_HOSTNAME: ${TESSERACT_HOSTNAME:-tesseract-sandbox}
+      TESSERACT_ACCOUNT_ID: ${TESSERACT_ACCOUNT_ID:-}
+      TESSERACT_ACCOUNT_URL: ${TESSERACT_ACCOUNT_URL:-}
+      TESSERACT_ACCOUNT_KEYS: ${TESSERACT_ACCOUNT_KEYS:-}
 
 volumes:
   tesseract-tailscale:

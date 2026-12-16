@@ -3,6 +3,7 @@ import { HOST_PIN_PATTERN, HOST_SHELL_SERVICE, PROTOCOL_VERSION } from "../const
 import { TimestampSchema } from "./primitives";
 import { DeployContainerNameSchema } from "./deploys";
 import { CreateTerminalSchema } from "./processes";
+import { AbsoluteHostPathSchema } from "./projects";
 
 /** `GET /v1/health` of the host shell daemon (`tesseract-controller host serve`). */
 export const HostHealthSchema = z.object({
@@ -11,6 +12,8 @@ export const HostHealthSchema = z.object({
   version: z.string(),
   protocolVersion: z.literal(PROTOCOL_VERSION),
   hostId: z.string(),
+  /** Display name of the machine. Older hosts omit it. */
+  name: z.string().optional(),
 });
 export type HostHealth = z.infer<typeof HostHealthSchema>;
 
@@ -55,6 +58,30 @@ export const HostWorkspaceAccessSchema = z.object({
   projects: z.array(z.object({ id: z.string().min(1), path: z.string().min(1) })),
 });
 export type HostWorkspaceAccess = z.infer<typeof HostWorkspaceAccessSchema>;
+
+/** A directory on the host; `projectId` is set when it is already linked as a project. */
+export const HostFolderSchema = z.object({
+  name: z.string().min(1),
+  path: z.string().min(1),
+  git: z.boolean(),
+  projectId: z.string().nullable(),
+});
+export type HostFolder = z.infer<typeof HostFolderSchema>;
+
+/** `GET /v1/host/folders?path=`; defaults to the home folder. */
+export const HostFoldersQuerySchema = z.object({ path: AbsoluteHostPathSchema.optional() });
+export type HostFoldersQuery = z.infer<typeof HostFoldersQuerySchema>;
+
+/** `GET /v1/host/folders` of a `host` runtime controller; `parent` is null at the home folder. */
+export const HostFoldersSchema = z.object({
+  path: z.string().min(1),
+  parent: z.string().nullable(),
+  home: z.string().min(1),
+  /** The allowed root (the home or the projects root) that contains `path`; breadcrumbs start here. */
+  root: z.string().min(1).optional(),
+  entries: z.array(HostFolderSchema),
+});
+export type HostFolders = z.infer<typeof HostFoldersSchema>;
 
 /** Header of `POST /v1/host/docker` carrying the JSON `HostDockerSpec`; the request body is the command's stdin. */
 export const HOST_DOCKER_SPEC_HEADER = "x-tesseract-docker";

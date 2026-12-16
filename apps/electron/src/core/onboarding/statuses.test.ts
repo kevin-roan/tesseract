@@ -39,8 +39,16 @@ describe("onboarding statuses", () => {
     expect(statuses.pair).toBe("skipped");
   });
 
+  it("marks the account step done once the desktop is signed in", () => {
+    expect(resolveStatuses(state({ step: "claude" }), new Set(["account"]), "linux").account).toBe("skipped");
+    expect(resolveStatuses(state({ step: "claude", accountSignedIn: true }), new Set(["account"]), "linux").account).toBe("done");
+  });
+
   it("folds the build step into the sandbox step", () => {
     expect(canonicalStep("build")).toBe("sandbox");
+    expect(nextStep("welcome")).toBe("account");
+    expect(nextStep("account")).toBe("claude");
+    expect(nextStep("claude")).toBe("android");
     expect(nextStep("sandbox")).toBe("android");
     expect(nextStep("pair")).toBe("finish");
     expect(nextStep("finish")).toBe("finish");

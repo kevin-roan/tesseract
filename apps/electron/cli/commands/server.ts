@@ -1,10 +1,12 @@
 import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import { userInfo } from "node:os";
 import { dirname, join } from "node:path";
-import { HOST_SHELL_PORT } from "@tesseract/protocol";
+import { HOST_SHELL_PORT, HOST_WORKSPACE_PORT } from "@tesseract/protocol";
 import { isDockerReady, phaseFromReport, probeDocker } from "../../src/core/docker";
 import { CONTROLLER_BINARY } from "../../src/core/host";
 import { LEGACY_LABELS, migrateEnvFile, migrateLegacyStack } from "../../src/core/legacy";
+import { pairingToken, readPairing, workspaceBusy, workspaceHealthy, type WorkspaceRunner } from "../../src/core/host-workspace";
+import { isLoopbackUrl } from "../../src/core/master-host";
 import { runCommand, commandError, type CommandResult } from "../../src/core/process";
 import {
   composeDown,
@@ -33,8 +35,10 @@ import { CLI_LABELS } from "../labels";
 import { renderQr } from "../qr";
 import {
   controllerCommand,
+  directServeArgs,
   hostShellBind,
   imageMode,
+  nextServerState,
   installChoices,
   parseServerState,
   planHostService,
@@ -43,17 +47,22 @@ import {
   servicePath,
   tailscaleServeArgs,
   tailscaleServeOffArgs,
+  type HostServiceId,
   type HostServicePlan,
   type ServerOptions,
   type ServerState,
   type ServiceCommand,
 } from "../server/plan";
 import { defineCommand, EXIT, type CliContext } from "../types";
-import { describePairing, resolvePairingInfo } from "./pair";
+import { describePairing, resolveSandboxPairing } from "./pair";
+import { workspaceLogFile } from "./unsafe-repo";
 import { describeServices, hostResources, parseComponents, runStackBuild } from "./sandbox";
 
 const LABELS = CLI_LABELS.server;
 const MAX_PORT = 65535;
+/** Options that only mean something for the sandbox stack, so they ask for it. */
+const SANDBOX_FLAGS = ["build", "reset-tailscale"] as const;
+const SANDBOX_VALUES = ["mode", "hostname", "tailnet-domain", "authkey", "with", "image", "claude-token"] as const;
 
 export interface HostPairing {
   link: string;
@@ -74,12 +83,16 @@ export function serverOptions(context: CliContext): ServerOptions {
   const rawPort = context.values.get("host-https-port") ?? String(SERVER.defaultHttpsPort);
   const httpsPort = positiveInt(rawPort);
   if (httpsPort === null || httpsPort > MAX_PORT) usageError(LABELS.invalidPort(rawPort));
+  const rawDirectPort = context.values.get("direct-https-port") ?? String(SERVER.defaultDirectHttpsPort);
+  const directHttpsPort = positiveInt(rawDirectPort);
+  if (directHttpsPort === null || directHttpsPort > MAX_PORT || directHttpsPort === httpsPort) usageError(LABELS.invalidDirectPort(rawDirectPort));
   const withValue = context.values.get("with");
   const selection = withValue === undefined ? null : parseComponents(withValue);
   selection?.notes.forEach((note) => log(context, note));
   const ios = context.flags.has("ios");
   if (ios && context.runtime.platform !== "darwin") usageError(LABELS.iosOnlyMac);
   return {
+    sandbox: context.flags.has("sandbox") || SANDBOX_FLAGS.some((flag) => context.flags.has(flag)) || SANDBOX_VALUES.some((flag) => context.values.has(flag)),
     mode,
     hostname: optionValue(context, "hostname"),
     tailnetDomain: optionValue(context, "tailnet-domain", SERVER_ENV.tailnetDomain),
@@ -91,7 +104,9 @@ export function serverOptions(context: CliContext): ServerOptions {
     hostShell: !context.flags.has("no-host-shell"),
     ios,
     httpsPort,
+    directHttpsPort,
     resetTailscale: context.flags.has("reset-tailscale"),
+    force: context.flags.has("force"),
     dryRun: context.flags.has("dry-run"),
   };
 }
@@ -133,8 +148,9 @@ function currentUid(): number {
   return process.getuid?.() ?? 0;
 }
 
-function servicePlan(context: CliContext, command: readonly string[], bind: string, tailscale: string | null, ios = false): HostServicePlan {
+function servicePlan(context: CliContext, command: readonly string[], bind: string, tailscale: string | null, ios = false, service: HostServiceId = "host-shell"): HostServicePlan {
   return planHostService({
+    service,
     platform: context.runtime.platform,
     home: context.runtime.paths.home,
     uid: currentUid(),
@@ -164,7 +180,7 @@ async function probeUrl(url: string, signal: AbortSignal): Promise<boolean> {
   }
 }
 
-async function waitHostShell(context: CliContext, url: string): Promise<boolean> {
+async function waitService(context: CliContext, url: string): Promise<boolean> {
   const deadline = Date.now() + SERVER.hostShellReadyMs;
   while (Date.now() < deadline && !context.signal.aborted) {
     if (await probeUrl(url, context.signal)) return true;
@@ -221,10 +237,127 @@ function requireController(context: CliContext): string[] {
   return command;
 }
 
+interface TailscaleAccess {
+  bin: string | null;
+  ip: string | null;
+}
+
+interface ServicePlans {
+  shell: HostServicePlan | null;
+  direct: HostServicePlan | null;
+}
+
+async function tailscaleAccess(context: CliContext, options: ServerOptions): Promise<TailscaleAccess> {
+  const required = !options.sandbox || options.hostShell || options.mode === "host-tailscale";
+  const bin = resolveTailscale(context.env, context.runtime.platform);
+  if (required && !bin && !options.dryRun) throw new IpcError("not_found", LABELS.noTailscale);
+  const ip = bin ? await tailscaleIp(context, bin) : null;
+  if (required && !ip && !options.dryRun) throw new IpcError("unavailable", LABELS.noTailscaleIp);
+  return { bin, ip };
+}
+
+function planServices(context: CliContext, options: ServerOptions, access: TailscaleAccess): ServicePlans {
+  const { platform, execPath } = context.runtime;
+  const command = controllerCommand(execPath, context.env, platform) ?? [join(dirname(execPath), CONTROLLER_BINARY)];
+  const bind = hostShellBind(platform, access.ip ?? "<tailscale-ip>");
+  return {
+    shell: options.hostShell ? servicePlan(context, command, bind, access.bin, options.ios) : null,
+    direct: options.sandbox && !access.ip ? null : servicePlan(context, command, bind, access.bin, false, "direct"),
+  };
+}
+
+function describeService(context: CliContext, plan: HostServicePlan, name: string, serve: readonly string[], access: TailscaleAccess): string[] {
+  return [
+    LABELS.plannedService(name, plan.kind, plan.file),
+    ...plan.text.trimEnd().split("\n").map((line) => `    ${line}`),
+    ...[...plan.install, ...plan.takeover].map((step) => LABELS.plannedCommand(commandLine(step))),
+    LABELS.plannedCommand(commandLine({ file: access.bin ?? SERVER.tailscaleBinary, args: [...serve] })),
+  ];
+}
+
+function describeServicePlans(context: CliContext, options: ServerOptions, plans: ServicePlans, access: TailscaleAccess): string[] {
+  const { platform, execPath } = context.runtime;
+  const bind = hostShellBind(platform, access.ip ?? "<tailscale-ip>");
+  return [
+    ...(plans.direct ? describeService(context, plans.direct, LABELS.directHeading, directServeArgs(options.directHttpsPort, bind), access) : [LABELS.skippedDirect]),
+    ...(plans.shell ? describeService(context, plans.shell, LABELS.hostHeading, tailscaleServeArgs(options.httpsPort, bind), access) : [LABELS.skippedHostShell]),
+    ...(controllerCommand(execPath, context.env, platform) ? [] : [LABELS.noController(dirname(execPath), ENV.controllerCommand)]),
+    ...(access.bin ? [] : [LABELS.noTailscale]),
+  ];
+}
+
+async function startService(context: CliContext, plan: HostServicePlan, name: string, serve: readonly string[], tailscale: string, url: string, beforeTakeover?: () => Promise<void>): Promise<void> {
+  log(context, LABELS.writing(plan.file));
+  await mkdir(dirname(plan.file), { recursive: true });
+  if (plan.logDir) await mkdir(plan.logDir, { recursive: true });
+  await writeFile(plan.file, plan.text, { mode: 0o644 });
+  for (const step of plan.install) await runRequired(context, step);
+  await beforeTakeover?.();
+  for (const step of plan.takeover) await runRequired(context, step);
+  log(context, LABELS.serviceStarted(name, plan.kind));
+  await runRequired(context, { file: tailscale, args: [...serve] });
+  log(context, LABELS.serveAdded(name, serve.find((arg) => arg.startsWith("--https="))?.slice("--https=".length) ?? ""));
+  if (await waitService(context, url)) log(context, LABELS.serviceReady(name, url));
+  else log(context, LABELS.serviceNotReady(name, url, plan.logDir ?? "journalctl --user"));
+}
+
 async function install(context: CliContext): Promise<number> {
   const options = serverOptions(context);
   const { platform } = context.runtime;
   const sandbox = await context.runtime.sandboxContext();
+  const access = await tailscaleAccess(context, options);
+  const plans = planServices(context, options, access);
+  if (plans.direct && !options.dryRun) await assertDirectIdle(context, options.force, requireController(context), access.bin);
+  const kept = !options.sandbox && (await readEnvValues(sandbox.envFile)) !== null;
+
+  const stack = options.sandbox ? await installSandbox(context, options, sandbox, access) : { code: EXIT.ok, lines: [kept ? LABELS.sandboxKept : LABELS.sandboxSkipped] };
+  if (options.dryRun) {
+    const lines = [LABELS.dryRun, ...stack.lines, ...describeServicePlans(context, options, plans, access)];
+    emit(context, { dryRun: true, sandbox: options.sandbox, mode: options.mode, envFile: sandbox.envFile, service: plans.shell, direct: plans.direct }, () => lines);
+    return EXIT.ok;
+  }
+  if (stack.code !== EXIT.ok) return stack.code;
+  for (const line of options.sandbox ? [] : stack.lines) log(context, line);
+
+  const previous = await readState(context);
+  if ((!plans.shell && !plans.direct) || !access.bin || !access.ip) {
+    await writeState(context, nextServerState(previous, { tailscale: access.bin, direct: null, shell: null }));
+    return printPairing(context, null, null);
+  }
+  const controller = requireController(context);
+  const bind = hostShellBind(platform, access.ip);
+  if (plans.direct) await assertDirectIdle(context, options.force, controller, access.bin);
+  await writeState(
+    context,
+    nextServerState(previous, {
+      tailscale: access.bin,
+      direct: plans.direct ? { httpsPort: options.directHttpsPort, bind, serviceFile: plans.direct.file } : null,
+      shell: plans.shell ? { httpsPort: options.httpsPort, bind, serviceFile: plans.shell.file, ios: plans.shell.ios } : null,
+    }),
+  );
+  if (plans.direct) {
+    const [file = "", ...args] = controller;
+    // The service already owns the controller here, so the app does not start another one in between.
+    const stop = async () => {
+      await runRequired(context, { file, args: [...args, "host", "workspace", "stop"], optional: true });
+    };
+    await startService(context, plans.direct, LABELS.directHeading, directServeArgs(options.directHttpsPort, bind), access.bin, `http://${bind}:${HOST_WORKSPACE_PORT}`, stop);
+  }
+  if (plans.shell) {
+    await startService(context, plans.shell, LABELS.hostHeading, tailscaleServeArgs(options.httpsPort, bind), access.bin, `http://${bind}:${HOST_SHELL_PORT}`);
+  }
+  log(context, LABELS.noIsolation);
+  log(context, platform === "darwin" ? LABELS.autoLogin : LABELS.linger(context.env.USER || userInfo().username));
+  return printPairing(context, controller, access.bin, plans.shell !== null);
+}
+
+interface SandboxInstall {
+  code: number;
+  lines: string[];
+}
+
+async function installSandbox(context: CliContext, options: ServerOptions, sandbox: SandboxContext, access: TailscaleAccess): Promise<SandboxInstall> {
+  const { platform } = context.runtime;
   if (!options.dryRun) {
     const backup = migrateEnvFile(sandbox.envFile);
     if (backup) log(context, LEGACY_LABELS.envMigrated(sandbox.envFile, backup));
@@ -233,14 +366,8 @@ async function install(context: CliContext): Promise<number> {
   const problem = dockerProblem(report, platform);
   if (problem && !options.dryRun) throw new IpcError("unavailable", LABELS.dockerNotReady(problem));
 
-  const needsTailscale = options.hostShell || options.mode === "host-tailscale";
-  const tailscale = needsTailscale ? resolveTailscale(context.env, platform) : null;
-  if (needsTailscale && !tailscale && !options.dryRun) throw new IpcError("not_found", LABELS.noTailscale);
-  const ip = tailscale ? await tailscaleIp(context, tailscale) : null;
-  if (needsTailscale && !ip && !options.dryRun) throw new IpcError("unavailable", LABELS.noTailscaleIp);
-
   const base = await savedChoices(sandbox, defaultChoices(hostResources(), report));
-  const choices = installChoices(base, options, ip);
+  const choices = installChoices(base, options, access.ip);
   const existing = await readEnvValues(sandbox.envFile);
   const volumePrefix = existing?.TESSERACT_VOLUME_PREFIX || choices.project;
   if (!options.dryRun) {
@@ -256,35 +383,22 @@ async function install(context: CliContext): Promise<number> {
   const issues = validateChoices(choices, { savedAuthKey: Boolean(existing?.TS_AUTHKEY), tailscaleVolumeExists: volumeExists });
   if (issues.length > 0) usageError(issues.map((issue) => `${issue.field}: ${issue.message}`).join("\n"));
 
-  const command = options.hostShell ? controllerCommand(context.runtime.execPath, context.env, platform) : null;
-  const bind = hostShellBind(platform, ip ?? "<tailscale-ip>");
-  const plan = options.hostShell ? servicePlan(context, command ?? [join(dirname(context.runtime.execPath), CONTROLLER_BINARY)], bind, tailscale, options.ios) : null;
   const present = await imagePresent(context, choices.image);
   const mode = imageMode(options, present);
 
   if (options.dryRun) {
     const redacted = { ...choices, tsAuthKey: choices.tsAuthKey ? REDACTED_VALUE : "" };
     const envText = renderEnvFile(redacted, { uid: 0, gid: 0 }, { token: REDACTED_VALUE, claudeOAuthToken: options.claudeToken ? REDACTED_VALUE : undefined });
-    const lines = [
-      LABELS.dryRun,
-      ...(problem ? [LABELS.dockerNotReady(problem)] : []),
-      LABELS.plannedEnv(sandbox.envFile),
-      ...previewEnv(envText),
-      LABELS.plannedImage(mode, choices.image),
-      ...(resetVolume ? [LABELS.resettingTailscale(tailscaleVolume)] : []),
-      ...(plan
-        ? [
-            LABELS.plannedService(plan.kind, plan.file),
-            ...plan.text.trimEnd().split("\n").map((line) => `    ${line}`),
-            ...plan.install.map((step) => LABELS.plannedCommand(commandLine(step))),
-            LABELS.plannedCommand(commandLine({ file: tailscale ?? SERVER.tailscaleBinary, args: tailscaleServeArgs(options.httpsPort, bind) })),
-            ...(command ? [] : [LABELS.noController(dirname(context.runtime.execPath), ENV.controllerCommand)]),
-            ...(tailscale ? [] : [LABELS.noTailscale]),
-          ]
-        : [LABELS.skippedHostShell]),
-    ];
-    emit(context, { dryRun: true, mode: options.mode, image: choices.image, imageMode: mode, envFile: sandbox.envFile, service: plan }, () => lines);
-    return EXIT.ok;
+    return {
+      code: EXIT.ok,
+      lines: [
+        ...(problem ? [LABELS.dockerNotReady(problem)] : []),
+        LABELS.plannedEnv(sandbox.envFile),
+        ...previewEnv(envText),
+        LABELS.plannedImage(mode, choices.image),
+        ...(resetVolume ? [LABELS.resettingTailscale(tailscaleVolume)] : []),
+      ],
+    };
   }
 
   if (resetVolume) {
@@ -301,43 +415,39 @@ async function install(context: CliContext): Promise<number> {
   };
   await writeStack(sandbox, choices, validation, { claudeOAuthToken: options.claudeToken ?? undefined });
   log(context, CLI_LABELS.sandbox.configured(sandbox.envFile));
-  const built = await runStackBuild(context, sandbox, mode);
-  if (built !== EXIT.ok) return built;
-
-  if (!plan || !tailscale || !ip) {
-    await writeState(context, { httpsPort: null, bind: null, serviceFile: null, tailscale, ios: null });
-    return printPairing(context, null, null);
-  }
-  const controller = command ?? requireController(context);
-  const hostBind = hostShellBind(platform, ip);
-  const finalPlan = servicePlan(context, controller, hostBind, tailscale, options.ios);
-  log(context, LABELS.writing(finalPlan.file));
-  await mkdir(dirname(finalPlan.file), { recursive: true });
-  if (finalPlan.logDir) await mkdir(finalPlan.logDir, { recursive: true });
-  await writeFile(finalPlan.file, finalPlan.text, { mode: 0o644 });
-  for (const step of finalPlan.install) await runRequired(context, step);
-  log(context, LABELS.serviceStarted(finalPlan.kind));
-  await runRequired(context, { file: tailscale, args: tailscaleServeArgs(options.httpsPort, hostBind) });
-  log(context, LABELS.serveAdded(options.httpsPort));
-  await writeState(context, { httpsPort: options.httpsPort, bind: hostBind, serviceFile: finalPlan.file, tailscale, ios: finalPlan.ios });
-
-  const hostUrl = `http://${hostBind}:${HOST_SHELL_PORT}`;
-  if (await waitHostShell(context, hostUrl)) log(context, LABELS.hostShellReady(hostUrl));
-  else log(context, LABELS.hostShellNotReady(hostUrl, finalPlan.logDir ?? `journalctl --user -u ${SERVER.systemdUnit}`));
-  log(context, platform === "darwin" ? LABELS.autoLogin : LABELS.linger(context.env.USER || userInfo().username));
-  return printPairing(context, controller, tailscale);
+  return { code: await runStackBuild(context, sandbox, mode), lines: [] };
 }
 
-async function printPairing(context: CliContext, controller: readonly string[] | null, tailscale: string | null): Promise<number> {
+async function sandboxInstalled(context: CliContext): Promise<boolean> {
+  return (await readEnvValues((await context.runtime.sandboxContext()).envFile)) !== null;
+}
+
+function directRunner(context: CliContext, command: readonly string[], tailscale: string | null): WorkspaceRunner {
+  return { command, env: toolEnv(context, tailscale), logFile: workspaceLogFile(context), signal: context.signal };
+}
+
+/** Replacing the direct controller ends its Claude runs, builds, processes and terminals. */
+async function assertDirectIdle(context: CliContext, force: boolean, command: readonly string[], tailscale: string | null): Promise<void> {
+  if (force) return;
+  const pairing = await readPairing(directRunner(context, command, tailscale));
+  if (!(await workspaceHealthy(pairing.localUrl))) return;
+  if (await workspaceBusy(pairing.localUrl, pairingToken(pairing))) throw new IpcError("unavailable", LABELS.directBusy(pairing.localUrl));
+}
+
+async function directPairing(context: CliContext, command: readonly string[], tailscale: string | null): Promise<PairingInfo> {
+  const { link, url, name } = await readPairing(directRunner(context, command, tailscale));
+  return { link, url, name, local: isLoopbackUrl(url), direct: true };
+}
+
+async function printPairing(context: CliContext, controller: readonly string[] | null, tailscale: string | null, shell = true): Promise<number> {
   let sandbox: PairingInfo | null = null;
+  let direct: PairingInfo | null = null;
   let host: HostPairing | null = null;
   const errors: string[] = [];
-  try {
-    sandbox = await resolvePairingInfo(context);
-  } catch (error) {
-    errors.push(error instanceof Error ? error.message : String(error));
-  }
-  if (controller) {
+  const failed = (error: unknown) => errors.push(error instanceof Error ? error.message : String(error));
+  if (controller) direct = await directPairing(context, controller, tailscale).catch((error: unknown) => (failed(error), null));
+  if (await sandboxInstalled(context)) sandbox = await resolveSandboxPairing(context).catch((error: unknown) => (failed(error), null));
+  if (controller && shell) {
     try {
       host = await hostPairing(context, controller, tailscale);
     } catch (error) {
@@ -347,15 +457,14 @@ async function printPairing(context: CliContext, controller: readonly string[] |
   const qr = !context.flags.has("no-qr");
   const color = Boolean(context.io.color);
   const controllerName = controller ? controller.join(" ") : "tesseract-controller";
-  emit(context, { sandbox, host, errors }, () => [
+  emit(context, { direct, sandbox, host, errors }, () => [
     ...(host && !host.pinSet ? [LABELS.nextSteps, LABELS.setPin(controllerName), ""] : []),
-    `${LABELS.sandboxHeading}:`,
-    ...(sandbox ? describePairing(sandbox, { qr, color }) : []),
-    "",
+    ...(direct ? [`${LABELS.directHeading}:`, ...describePairing(direct, { qr, color }), ""] : []),
+    ...(sandbox ? [`${LABELS.sandboxHeading}:`, ...describePairing(sandbox, { qr, color }), ""] : []),
     ...(host ? describeHost(host, qr, color, controllerName) : []),
     ...errors,
   ]);
-  return errors.length > 0 && !sandbox && !host ? EXIT.error : EXIT.ok;
+  return errors.length > 0 && !direct && !sandbox && !host ? EXIT.error : EXIT.ok;
 }
 
 async function pair(context: CliContext): Promise<number> {
@@ -376,6 +485,10 @@ async function status(context: CliContext): Promise<number> {
   const tailscale = state.tailscale ?? resolveTailscale(context.env, context.runtime.platform);
   const plan = servicePlan(context, [], state.bind ?? "", tailscale);
   const service = state.serviceFile ? (await run(context, plan.status.file, plan.status.args)).code === 0 : null;
+  const directPlan = servicePlan(context, [], state.direct?.bind ?? "", tailscale, false, "direct");
+  const directRunning = state.direct ? (await run(context, directPlan.status.file, directPlan.status.args)).code === 0 : null;
+  const directUrl = state.direct ? `http://${state.direct.bind}:${HOST_WORKSPACE_PORT}` : null;
+  const directHealthy = directUrl ? await probeUrl(directUrl, context.signal) : null;
   const httpsPort = state.httpsPort ?? SERVER.defaultHttpsPort;
   const serveJson = tailscale ? await run(context, tailscale, ["serve", "status", "--json"]) : null;
   const serve = serveJson && serveJson.code === 0 ? serveEntry(serveJson.stdout, httpsPort) : null;
@@ -390,10 +503,13 @@ async function status(context: CliContext): Promise<number> {
     serve,
     sandbox: { url: sandboxUrl ?? endpoint?.candidates[0] ?? null, healthy: sandboxUrl !== null },
     host: { url: hostUrl, healthy: hostHealthy },
+    direct: { url: directUrl, healthy: directHealthy, running: directRunning, file: state.direct?.serviceFile ?? null },
   };
   const rows = LABELS.statusRows;
   emit(context, value, () => [
     ...table([
+      [`${rows.direct}:`, directRunning === null ? LABELS.notInstalled : directRunning ? LABELS.running : LABELS.stopped],
+      [`${rows.directHealth}:`, directUrl ? (directHealthy ? LABELS.healthy(directUrl) : LABELS.unhealthy(directUrl)) : LABELS.notInstalled],
       [`${rows.stack}:`, stack ? `${stack.project} · ${stack.services.length} container(s)` : LABELS.notInstalled],
       [`${rows.service}:`, service === null ? LABELS.notInstalled : service ? LABELS.running : LABELS.stopped],
       ...(state.ios === null ? [] : [[`${rows.ios}:`, state.ios ? LABELS.iosOn : LABELS.iosOff]]),
@@ -406,9 +522,18 @@ async function status(context: CliContext): Promise<number> {
   return EXIT.ok;
 }
 
+async function assertUninstallable(context: CliContext, state: ServerState, tailscale: string | null): Promise<void> {
+  const force = context.flags.has("force");
+  const controller = controllerCommand(context.runtime.execPath, context.env, context.runtime.platform);
+  if (controller) return assertDirectIdle(context, force, controller, tailscale);
+  const url = state.direct ? `http://${state.direct.bind}:${HOST_WORKSPACE_PORT}` : null;
+  if (!force && url && (await workspaceHealthy(url))) throw new IpcError("unavailable", LABELS.directBusy(url));
+}
+
 async function uninstall(context: CliContext): Promise<number> {
   const state = await readState(context);
   const tailscale = state.tailscale ?? resolveTailscale(context.env, context.runtime.platform);
+  await assertUninstallable(context, state, tailscale);
   const plan = servicePlan(context, [], state.bind ?? "", tailscale);
   for (const step of plan.uninstall) await runRequired(context, step);
   const serviceFile = state.serviceFile ?? plan.file;
@@ -419,6 +544,12 @@ async function uninstall(context: CliContext): Promise<number> {
     const off = await run(context, tailscale, tailscaleServeOffArgs(port));
     if (off.code === 0) log(context, LABELS.serveRemoved(port));
   }
+  const direct = servicePlan(context, [], state.direct?.bind ?? "", tailscale, false, "direct");
+  for (const step of direct.uninstall) await runRequired(context, step);
+  const directFile = state.direct?.serviceFile ?? direct.file;
+  await rm(directFile, { force: true });
+  log(context, LABELS.serviceRemoved(directFile));
+  if (tailscale && state.direct && (await run(context, tailscale, tailscaleServeOffArgs(state.direct.httpsPort))).code === 0) log(context, LABELS.serveRemoved(state.direct.httpsPort));
   const sandbox = await context.runtime.sandboxContext();
   log(context, CLI_LABELS.sandbox.down);
   const stack = (await readEnvValues(sandbox.envFile))
@@ -438,8 +569,8 @@ export default defineCommand({
   trigger: { subcommand: "server" },
   summary: CLI_LABELS.summary.server,
   usage: CLI_LABELS.usageLines.server,
-  flags: ["build", "no-host-shell", "ios", "dry-run", "volumes", "no-qr", "reset-tailscale"],
-  valueFlags: ["mode", "hostname", "tailnet-domain", "authkey", "with", "image", "claude-token", "host-https-port"],
+  flags: ["sandbox", "force", "build", "no-host-shell", "ios", "dry-run", "volumes", "no-qr", "reset-tailscale"],
+  valueFlags: ["mode", "hostname", "tailnet-domain", "authkey", "with", "image", "claude-token", "host-https-port", "direct-https-port"],
   run: (context) =>
     guarded(context, async () => {
       const name = context.args[0] ?? "status";

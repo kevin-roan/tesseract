@@ -1,19 +1,19 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
-import type { MenuOption } from "@/components/menu-sheet";
-import type { HeaderAction } from "@/components/screen-header";
+import type { HeaderAction } from "@/components/ui/header";
 
+import type { OptionMenuItem } from "../components/option-menu";
 import { PAGE_ACTIONS, SYNC_ACTIONS } from "../utils/actions";
-import { SYNC_CHANGES_REFRESH_INTERVAL_MS } from "../utils/constants";
 import { isSyncActionId, SYNC_ACTION_IDS, syncActionDetail, syncHostChanges, syncWaiting, type SyncActionId } from "../utils/sync";
 import { useSyncActions } from "./use-sync-actions";
 
 /**
  * A "Sync" header action for a screen showing a project's work, opening a menu of the four sync actions.
- * To/from host queue at once; Revert and Discard ask first. `active` keeps the changed files fresh.
+ * To/from host queue at once; Revert and Discard ask first. The controller's `sync.changed` events keep the changed files
+ * fresh; `active` going false refetches once, in case the last event was missed.
  */
 export function useSyncMenu(projectId: string | null, active = false) {
-  const sync = useSyncActions(projectId, active ? SYNC_CHANGES_REFRESH_INTERVAL_MS : undefined);
+  const sync = useSyncActions(projectId);
   const [open, setOpen] = useState(false);
   const queued = useRef<SyncActionId | null>(null);
   const { refetch } = sync.changesQuery;
@@ -27,7 +27,7 @@ export function useSyncMenu(projectId: string | null, active = false) {
 
   const data = sync.changesQuery.data;
   const hostChanges = syncHostChanges(data);
-  const options = useMemo<MenuOption[]>(
+  const options = useMemo<OptionMenuItem[]>(
     () =>
       SYNC_ACTION_IDS.map((id) => ({
         id,
@@ -63,7 +63,7 @@ export function useSyncMenu(projectId: string | null, active = false) {
   // Like the desktop's Sync buttons, the header action stands out while either side has changes waiting.
   const waiting = syncWaiting(data);
   const pending = waiting.pull || waiting.get;
-  const action = useMemo<HeaderAction | null>(
+  const action = useMemo<(HeaderAction & { tone?: "info" }) | null>(
     () =>
       projectId
         ? { ...PAGE_ACTIONS.sync, onPress: () => setOpen(true), disabled: !sync.loaded, ...(pending ? { tone: "info" as const } : {}) }

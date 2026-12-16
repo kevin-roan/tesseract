@@ -1,40 +1,34 @@
 import type { Framework } from "@tesseract/protocol";
 import {
-  AndroidLogoIcon,
-  AppWindowIcon,
-  AtomIcon,
   CircleDashedIcon,
   ClockIcon,
   PlayCircleIcon,
   WarningCircleIcon,
   CpuIcon,
   CubeIcon,
-  DeviceMobileIcon,
-  FileJsIcon,
-  FilePyIcon,
-  GlobeIcon,
   HammerIcon,
   HardDrivesIcon,
-  LightningIcon,
   MemoryIcon,
   MonitorIcon,
   SparkleIcon,
-  TerminalWindowIcon,
   type Icon,
 } from "phosphor-react-native";
 
-import type { HubAction, ProjectActivity } from "../types";
+import { brandLogo } from "@/components/ui/brand-logo";
 
+import type { ProjectActivity } from "../types";
+
+/** The desktop app's framework logos (`FRAMEWORK_LOGOS`). */
 const FRAMEWORK_ICONS: Record<Framework, Icon> = {
-  expo: AtomIcon,
-  "react-native": AtomIcon,
-  electron: AppWindowIcon,
-  vite: LightningIcon,
-  next: GlobeIcon,
-  node: FileJsIcon,
-  android: AndroidLogoIcon,
-  python: FilePyIcon,
-  flutter: DeviceMobileIcon,
+  expo: brandLogo("react"),
+  "react-native": brandLogo("react"),
+  electron: brandLogo("electron"),
+  vite: brandLogo("vite"),
+  next: brandLogo("nextdotjs"),
+  node: brandLogo("javascript"),
+  android: brandLogo("android"),
+  python: brandLogo("python"),
+  flutter: brandLogo("flutter"),
   unknown: CubeIcon,
 };
 
@@ -49,19 +43,6 @@ const PROJECT_ACTIVITY_ICONS: Record<ProjectActivity, Icon> = {
 export const projectActivityIcon = (activity: ProjectActivity): Icon => PROJECT_ACTIVITY_ICONS[activity];
 
 export const frameworkIcon = (framework: Framework): Icon => FRAMEWORK_ICONS[framework];
-
-export const HUB_ACTIONS: readonly HubAction[] = [
-  { id: "display", label: "Display", icon: MonitorIcon, tone: "yellow" },
-  { id: "terminal", label: "Terminal", icon: TerminalWindowIcon },
-  { id: "claude", label: "Claude", icon: SparkleIcon },
-  {
-    id: "build",
-    label: "Build",
-    icon: HammerIcon,
-    hint: "Opens a project that has build targets.",
-    unavailableHint: "Unavailable until a project has build targets.",
-  },
-];
 
 export const ResourceIcons = {
   cpu: CpuIcon,

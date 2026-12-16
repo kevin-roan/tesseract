@@ -1,3 +1,4 @@
+export { DirectAccessNotice } from "./DirectAccessNotice";
 export { ConnectionBanner, type ConnectionBannerProps } from "./ConnectionBanner";
 export { GlobalLayer } from "./GlobalLayer";
 export { PageOutlet, type PageOutletProps } from "./PageOutlet";

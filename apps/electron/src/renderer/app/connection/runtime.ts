@@ -20,6 +20,7 @@ export function connectionController(): ConnectionController {
     add: (input, options) => ipc.connection.add(input, options),
     setHostLink: (id, link) => ipc.connection.setHostLink(id, link),
     refreshStatus: () => ipc.connection.refreshStatus(),
+    dismissDirectNotice: () => ipc.connection.dismissDirectNotice(),
     onChanged: (listener) => ipc.connection.on("changed", listener),
     createClient: (config) => createApiClient(config),
   });

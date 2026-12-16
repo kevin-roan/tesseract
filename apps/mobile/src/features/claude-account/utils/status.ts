@@ -1,6 +1,6 @@
 import type { ClaudeAuthMethod, ClaudeAuthStatus } from "@tesseract/protocol";
 
-import type { StatusBadgeProps } from "@/components/status-badge";
+import type { BadgeProps } from "@/components/ui/badge";
 import { capitalize, formatRelativeTime } from "@/features/sandbox/utils/format";
 
 export type ClaudeStatusRow = { id: string; label: string; value: string };
@@ -8,7 +8,7 @@ export type ClaudeStatusRow = { id: string; label: string; value: string };
 export type ClaudeStatusView = {
   title: string;
   subtitle?: string;
-  badge: StatusBadgeProps;
+  badge: BadgeProps;
   rows: ClaudeStatusRow[];
 };
 
@@ -47,7 +47,7 @@ export function claudeStatusView(status: ClaudeAuthStatus, now: number = Date.no
   if (status.method === "credentials" && status.credentialsExpiresAt) {
     rows.push({ id: "expires", label: "Login expires", value: formatExpiry(status.credentialsExpiresAt, now) });
   }
-  if (status.oauthTokenFromEnv) rows.push({ id: "env", label: "Token source", value: "Sandbox environment" });
+  if (status.oauthTokenFromEnv) rows.push({ id: "env", label: "Token source", value: "Controller environment" });
   rows.push({
     id: "imported",
     label: "Settings imported",
@@ -57,7 +57,7 @@ export function claudeStatusView(status: ClaudeAuthStatus, now: number = Date.no
   if (!status.available) {
     return {
       title: "Claude Code not installed",
-      subtitle: "The sandbox has no claude executable.",
+      subtitle: "There is no claude executable on this machine.",
       badge: { label: "Unavailable", tone: "danger" },
       rows,
     };
@@ -65,7 +65,7 @@ export function claudeStatusView(status: ClaudeAuthStatus, now: number = Date.no
   if (!status.loggedIn) {
     return {
       title: NOT_SIGNED_IN,
-      subtitle: "Sign in with claude on the host machine; its ~/.claude folder is linked into the sandbox.",
+      subtitle: "Sign in with claude on the computer; its ~/.claude folder is used here.",
       badge: { label: "Signed out", tone: "warning" },
       rows,
     };

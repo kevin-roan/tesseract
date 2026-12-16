@@ -6,6 +6,7 @@ import {
   peekTailnetUrl,
   resolveTailnetUrl,
   resumeTailnet,
+  tailnetClaimFetch,
   tailnetTransport,
 } from "@/features/tailnet";
 import { useTailnetStore } from "@/features/tailnet/store/tailnet-store";
@@ -15,6 +16,7 @@ const mockForward = jest.fn<Promise<number>, [string, number]>();
 const mockStatus = jest.fn<Promise<TailnetStatus | null>, []>();
 const mockStart = jest.fn<Promise<void>, [unknown]>();
 const mockStop = jest.fn<Promise<void>, []>();
+const mockClaim = jest.fn<Promise<{ status: number; body: string }>, [string, number]>();
 
 jest.mock("@/modules/tesseract-tailnet", () => ({
   isTailnetAvailable: () => true,
@@ -24,6 +26,7 @@ jest.mock("@/modules/tesseract-tailnet", () => ({
   status: () => mockStatus(),
   forward: (host: string, port: number) => mockForward(host, port),
   closeForward: () => Promise.resolve(),
+  claim: (host: string, port: number) => mockClaim(host, port),
   addStatusListener: () => ({ remove: () => undefined }),
 }));
 
@@ -182,5 +185,43 @@ describe("tailnetTransport", () => {
     await new Promise((resolve) => setTimeout(resolve, 0));
     expect(opened).toEqual(["wss://box.example.ts.net/v1/ws", "ws://127.0.0.1:45000/v1/ws?ticket=t"]);
     expect(deferred).not.toBeInstanceOf(FakeSocket);
+  });
+});
+
+describe("tailnetClaimFetch", () => {
+  const init = () => ({ method: "POST", headers: {}, body: "{}", signal: new AbortController().signal });
+
+  beforeEach(async () => {
+    mockForward.mockReset().mockResolvedValue(46000);
+    mockClaim.mockReset();
+    mockStatus.mockReset().mockResolvedValue(status("running"));
+    mockStart.mockReset().mockResolvedValue(undefined);
+    useTailnetStore.setState({ status: null, config: null });
+    await connectTailnet(key);
+  });
+
+  it("claims through the node, not a loopback forward, and maps the reply to a response", async () => {
+    mockClaim.mockResolvedValue({ status: 200, body: '{"token":"dt"}' });
+    const response = await tailnetClaimFetch(`http://box.${SUFFIX}:7700/v1/auth/claim`, init());
+    expect(mockClaim).toHaveBeenCalledWith(`box.${SUFFIX}`, 7700);
+    expect(mockForward).not.toHaveBeenCalled();
+    expect(response.ok).toBe(true);
+    await expect(response.text()).resolves.toBe('{"token":"dt"}');
+
+    mockClaim.mockResolvedValue({ status: 403, body: "{}" });
+    expect((await tailnetClaimFetch("http://100.100.1.2:7701/v1/auth/claim", init())).status).toBe(403);
+  });
+
+  it("refuses URLs outside the tailnet instead of posting them elsewhere", async () => {
+    await expect(tailnetClaimFetch("http://192.168.1.4:7700/v1/auth/claim", init())).rejects.toThrow(/not on the Tesseract Network/);
+    expect(mockClaim).not.toHaveBeenCalled();
+  });
+
+  it("rejects on abort", async () => {
+    mockClaim.mockReturnValue(new Promise(() => undefined));
+    const controller = new AbortController();
+    const pending = tailnetClaimFetch(`http://box.${SUFFIX}:7700/v1/auth/claim`, { ...init(), signal: controller.signal });
+    controller.abort();
+    await expect(pending).rejects.toMatchObject({ name: "AbortError" });
   });
 });

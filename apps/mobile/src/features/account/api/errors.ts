@@ -1,3 +1,5 @@
+import { isTailnetUnavailableError } from "@/features/tailnet/utils/errors";
+
 import { ACCOUNT_ERRORS } from "../utils/content";
 
 export const NETWORK_ERROR_CODE = "network_error";
@@ -22,11 +24,13 @@ export function isUnauthorized(error: unknown): boolean {
 const MESSAGES: Record<string, string> = {
   invalid_credentials: ACCOUNT_ERRORS.invalidCredentials,
   email_taken: ACCOUNT_ERRORS.emailTaken,
+  rate_limited: ACCOUNT_ERRORS.rateLimited,
   [NETWORK_ERROR_CODE]: ACCOUNT_ERRORS.network,
   [NOT_CONFIGURED_CODE]: ACCOUNT_ERRORS.notConfigured,
 };
 
 export function describeAccountError(error: unknown): string {
+  if (isTailnetUnavailableError(error)) return ACCOUNT_ERRORS.tailnetUnavailable;
   if (error instanceof AccountApiError) {
     if (isUnauthorized(error)) return ACCOUNT_ERRORS.unauthorized;
     return MESSAGES[error.code] ?? (error.message || ACCOUNT_ERRORS.unknown);

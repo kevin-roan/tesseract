@@ -1,9 +1,10 @@
 import { CheckCircleIcon, DownloadSimpleIcon, PaperPlaneTiltIcon, ShareNetworkIcon } from "phosphor-react-native";
 
-import ActionButton from "@/components/action-button";
-import ProgressBar from "@/components/progress-bar";
+import Button from "@/components/ui/button";
+import JobProgress from "@/features/sandbox/components/job-progress";
 
 import type { LocalFileStatus } from "../../hooks/use-local-downloads";
+import { FILES_COPY } from "../../utils/content";
 import { downloadLabel } from "../../utils/describe";
 
 export type LocalFileActionsProps = {
@@ -18,7 +19,7 @@ const LocalFileActions = ({ fileName, status, onDownload, onShare, onTaildrop }:
   const downloading = status.progress !== undefined;
   return (
     <>
-      <ActionButton
+      <Button
         label={downloadLabel(status)}
         icon={status.downloaded ? CheckCircleIcon : DownloadSimpleIcon}
         variant="secondary"
@@ -27,8 +28,8 @@ const LocalFileActions = ({ fileName, status, onDownload, onShare, onTaildrop }:
         onPress={onDownload}
         accessibilityLabel={status.downloaded ? `${fileName} is saved on this device` : `Download ${fileName}`}
       />
-      <ActionButton
-        label="Share"
+      <Button
+        label={FILES_COPY.share}
         icon={ShareNetworkIcon}
         variant="secondary"
         size="sm"
@@ -37,8 +38,8 @@ const LocalFileActions = ({ fileName, status, onDownload, onShare, onTaildrop }:
         accessibilityLabel={`Share ${fileName}`}
       />
       {onTaildrop ? (
-        <ActionButton
-          label="Taildrop"
+        <Button
+          label={FILES_COPY.taildrop}
           icon={PaperPlaneTiltIcon}
           variant="secondary"
           size="sm"
@@ -51,6 +52,6 @@ const LocalFileActions = ({ fileName, status, onDownload, onShare, onTaildrop }:
 };
 
 export const LocalFileProgress = ({ fileName, status }: Pick<LocalFileActionsProps, "fileName" | "status">) =>
-  status.progress === undefined ? null : <ProgressBar progress={status.progress} label={`Downloading ${fileName}`} />;
+  status.progress === undefined ? null : <JobProgress value={status.progress} label={`Downloading ${fileName}`} />;
 
 export default LocalFileActions;

@@ -38,6 +38,13 @@ export const ERROR_CODES = [
   "conflict",
   "unavailable",
   "internal",
+  "claim_disabled",
+  "invalid_assertion",
+  "assertion_replayed",
+  "wrong_audience",
+  "wrong_account",
+  "rate_limited",
+  "not_configured",
 ] as const;
 export type ErrorCode = (typeof ERROR_CODES)[number];
 
@@ -49,6 +56,13 @@ export const ERROR_STATUS = {
   conflict: 409,
   unavailable: 503,
   internal: 500,
+  claim_disabled: 404,
+  invalid_assertion: 401,
+  assertion_replayed: 401,
+  wrong_audience: 403,
+  wrong_account: 403,
+  rate_limited: 429,
+  not_configured: 503,
 } as const satisfies Record<ErrorCode, number>;
 
 export const ID_PREFIXES = {
@@ -147,7 +161,28 @@ export const IDENTITY_SOURCES = ["serve", "localapi", "none"] as const;
 export const ACCOUNT_PROVIDERS = ["password", "apple"] as const;
 export const ACCOUNT_DEVICE_KINDS = ["mobile", "desktop", "sandbox", "server"] as const;
 export const TAILNET_STATES = ["stopped", "starting", "needs_login", "running", "error"] as const;
+/** Control URL of the embedded tailnet node by default (ADR 0017): empty means Tailscale's hosted control plane. */
+export const TAILNET_DEFAULT_CONTROL_URL = "" as const;
+/** What an empty control URL resolves to; `TailnetStatus.loginServer` reports it. */
+export const TAILSCALE_CONTROL_URL = "https://controlplane.tailscale.com" as const;
+/** Environment of the host daemons (shell, workspace) when the desktop's embedded tailnet node runs. */
+export const TAILNET_ENV = {
+  /** Unix socket of `tesseract-tailnet up --whois-socket`: tailscaled-compatible `GET /localapi/v0/{status,whois}`. */
+  whoisSocket: "TESSERACT_TAILNET_WHOIS_SOCKET",
+  /** The embedded node's tailnet hostname. */
+  hostname: "TESSERACT_TAILNET_HOSTNAME",
+  /** `0` turns off tailnet auto-pairing (`POST /v1/auth/claim` without an assertion); on by default when an identity source exists. */
+  autopair: "TESSERACT_TAILNET_AUTOPAIR",
+} as const;
+/** Folder under the user's Downloads where the desktop host saves received Taildrop files. */
+export const TAILDROP_DIR_NAME = "Tesseract";
 export const ACCOUNT_DEFAULT_PORT = 7800;
+/**
+ * Built-in account service URL, used when neither a user override nor a build/env value is set.
+ * The single place to change once the hosted domain exists. `.invalid` hosts are placeholders (RFC 2606).
+ */
+export const DEFAULT_ACCOUNT_URL = "https://account.tesseract.invalid";
+export const PLACEHOLDER_ACCOUNT_HOST_SUFFIX = ".invalid";
 export const TESSERACT_NET_DEFAULT_DOMAIN = "tesseract.internal";
 export const TESSERACT_NET_TAG_PREFIX = "tag:tesseract-";
 export const ACCOUNT_ROUTES = {
@@ -159,7 +194,29 @@ export const ACCOUNT_ROUTES = {
   me: "/v1/me",
   deviceKeys: "/v1/devices/keys",
   devices: "/v1/devices",
+  deviceAssertion: "/v1/devices/assertion",
+  keys: "/v1/keys",
+  password: "/v1/me/password",
 } as const;
+
+/** Controller roles a claim assertion can target (`svc`): the sandbox controller, the host shell, the host workspace. */
+export const CLAIM_SERVICES = ["sandbox", "host-shell", "host-workspace"] as const;
+/** Port each controller role listens on; the phone probes these on same-owner tailnet peers. */
+export const CLAIM_SERVICE_PORTS = {
+  sandbox: DEFAULT_PORT,
+  "host-shell": HOST_SHELL_PORT,
+  "host-workspace": HOST_WORKSPACE_PORT,
+} as const satisfies Record<(typeof CLAIM_SERVICES)[number], number>;
+/** `assertion`: an account-service claim assertion (ADR 0016); `tailnet`: the caller's tailnet identity (ADR 0017). */
+export const CLAIM_MODES = ["assertion", "tailnet"] as const;
+export const CLAIM_ASSERTION_ALG = "EdDSA" as const;
+export const CLAIM_ASSERTION_TYP = "tesseract-claim+jwt" as const;
+/** Lifetime the account service gives an assertion (`exp - iat`). */
+export const CLAIM_ASSERTION_TTL_SECONDS = 120;
+/** Longest lifetime a controller accepts (`exp - iat`). */
+export const CLAIM_ASSERTION_MAX_LIFETIME_SECONDS = 300;
+/** Clock skew a controller tolerates on `iat` and `exp`. */
+export const CLAIM_CLOCK_SKEW_SECONDS = 30;
 
 export const RUN_TARGETS = [
   "web-dev",
@@ -428,6 +485,8 @@ export const LIMITS = {
   minAccountPasswordLength: 10,
   maxAccountPasswordLength: 256,
   maxPairingNameLength: 64,
+  maxClaimClientNameLength: 64,
+  maxClaimAssertionLength: 4_096,
   defaultUsageDays: 30,
   maxUsageDays: 90,
   defaultSessionsList: 20,

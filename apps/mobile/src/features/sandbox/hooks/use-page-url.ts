@@ -38,7 +38,7 @@ export function usePageUrl(
   const query = useQuery({
     queryKey: pageKey ?? sandboxKeys.root,
     queryFn: async () => {
-      if (!client) throw new Error("No sandbox is paired.");
+      if (!client) throw new Error("No computer is added.");
       return resolveTailnetUrl(await build(client));
     },
     enabled: enabled && client !== null,

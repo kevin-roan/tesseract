@@ -1,9 +1,9 @@
 import { useCallback, useMemo, useRef, useState } from "react";
 
-import type { MenuOption } from "@/components/menu-sheet";
-import type { HeaderAction } from "@/components/screen-header";
+import type { HeaderAction } from "@/components/ui/header";
 import { VIEWER_ICONS } from "@/features/app-runs/utils/content";
 
+import type { OptionMenuItem } from "../components/option-menu";
 import { PROJECT_ACTIONS, PROJECT_MORE_ACTION } from "../utils/actions";
 
 const EMULATOR_ID = "emulator";
@@ -22,7 +22,7 @@ export function useProjectActionsMenu(emulator: Emulator | null, handlers: Handl
   const [open, setOpen] = useState(false);
   const queued = useRef<string | null>(null);
 
-  const options = useMemo<MenuOption[]>(
+  const options = useMemo<OptionMenuItem[]>(
     () => [
       ...(emulator
         ? [{ id: EMULATOR_ID, icon: VIEWER_ICONS.android, label: emulator.label, description: emulator.hint, disabled: emulator.busy }]

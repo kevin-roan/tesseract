@@ -6,6 +6,7 @@ import {
   imageMode,
   installChoices,
   launchdPlist,
+  nextServerState,
   parseServerState,
   planHostService,
   resolveTailscale,
@@ -23,6 +24,7 @@ function files(executables: string[]): FileProbe {
 }
 
 const OPTIONS: ServerOptions = {
+  sandbox: true,
   mode: "tailscale",
   hostname: null,
   tailnetDomain: "example.ts.net",
@@ -34,7 +36,9 @@ const OPTIONS: ServerOptions = {
   hostShell: true,
   ios: false,
   httpsPort: 8443,
+  directHttpsPort: 8444,
   resetTailscale: false,
+  force: false,
   dryRun: false,
 };
 
@@ -234,9 +238,12 @@ describe("install choices", () => {
   });
 
   it("parses the saved server state", () => {
-    const empty = { httpsPort: null, bind: null, serviceFile: null, tailscale: null, ios: null };
+    const direct = { httpsPort: 8444, bind: "100.64.0.1", serviceFile: "/x/tesseract-direct.service" };
+    expect(parseServerState(JSON.stringify({ direct })).direct).toEqual(direct);
+    const empty = { direct: null, httpsPort: null, bind: null, serviceFile: null, tailscale: null, ios: null };
     expect(parseServerState(null)).toEqual(empty);
     expect(parseServerState('{"httpsPort":8443,"bind":"100.64.0.7","serviceFile":"/f","tailscale":"/t"}')).toEqual({
+      direct: null,
       httpsPort: 8443,
       bind: "100.64.0.7",
       serviceFile: "/f",
@@ -245,5 +252,27 @@ describe("install choices", () => {
     });
     expect(parseServerState('{"ios":true}')).toMatchObject({ ios: true });
     expect(parseServerState("{")).toEqual(empty);
+  });
+
+  it("gives the services the variables direct access depends on", () => {
+    const env = { XDG_DATA_HOME: "/d", TESSERACT_HOST_WORKSPACE: "/w", TESSERACT_PROJECTS_ROOT: "/p", TESSERACT_CLAUDE_ACCOUNTS: "a=/x" };
+    expect(serviceEnv({ env, home: "/h", tailscale: null, platform: "linux" })).toMatchObject(env);
+  });
+
+  it("registers the direct service before the old controller is stopped", () => {
+    const base = { home: "/h", uid: 501, command: ["c"], bind: "127.0.0.1", tailscale: null, env: {}, service: "direct" as const };
+    const lines = (steps: { args: string[] }[]) => steps.map((step) => step.args.join(" "));
+    const linux = planHostService({ ...base, platform: "linux" });
+    expect(lines(linux.install)).toEqual(["--user daemon-reload", "--user enable tesseract-direct.service"]);
+    expect(lines(linux.takeover)).toEqual(["--user restart tesseract-direct.service"]);
+    const mac = planHostService({ ...base, platform: "darwin" });
+    expect(lines(mac.install).join()).toContain("bootstrap");
+    expect(lines(mac.takeover)).toEqual(["kickstart gui/501/dev.tesseract.direct"]);
+  });
+
+  it("keeps the record of a service an install skips", () => {
+    const direct = { httpsPort: 8444, bind: "100.64.0.9", serviceFile: "/d" };
+    const previous = { direct, httpsPort: 8443, bind: "100.64.0.9", serviceFile: "/s", tailscale: "/t", ios: null };
+    expect(nextServerState(previous, { tailscale: null, direct: null, shell: null })).toEqual(previous);
   });
 });

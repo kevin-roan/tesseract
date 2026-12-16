@@ -283,6 +283,24 @@ const MIGRATIONS: readonly string[] = [
     last_number INTEGER NOT NULL
   );
   `,
+  `
+  CREATE TABLE IF NOT EXISTS device_tokens (
+    id TEXT PRIMARY KEY,
+    hash TEXT NOT NULL UNIQUE,
+    account_id TEXT NOT NULL,
+    name TEXT NOT NULL,
+    service TEXT NOT NULL,
+    created_at TEXT NOT NULL,
+    last_used_at TEXT
+  );
+  CREATE UNIQUE INDEX IF NOT EXISTS device_tokens_by_client ON device_tokens (account_id, name, service);
+
+  CREATE TABLE IF NOT EXISTS used_claim_jtis (
+    jti TEXT PRIMARY KEY,
+    expires_at INTEGER NOT NULL
+  );
+  CREATE INDEX IF NOT EXISTS used_claim_jtis_by_expiry ON used_claim_jtis (expires_at);
+  `,
 ];
 
 export const SCHEMA_VERSION = MIGRATIONS.length;

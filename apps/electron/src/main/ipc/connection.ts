@@ -1,12 +1,22 @@
+import { hostname } from "node:os";
 import { join } from "node:path";
+import { buildPairingLink } from "@tesseract/protocol";
 import { BrowserWindow } from "electron";
 import { readConfig, updateConfig } from "../../core/config";
 import {
+  adoptDirect,
   CONNECTION_MESSAGES,
+  directMachineUrl,
+  directNotice,
+  dismissDirectNotice,
+  DISCOVERY_MESSAGES,
   discoverDocker,
   discoveryDisabled,
   dropMachine,
   findMachine,
+  isDirectConnection,
+  isKnownLocal,
+  savedLocalConnection,
   isLocalMachine,
   listMachines,
   MACHINE_STATUS,
@@ -27,7 +37,7 @@ import {
   type TokenCipher,
 } from "../../core/connection";
 import { effectiveEnv } from "../../core/docker";
-import { dropMasterHost, parseMasterHostLink, type SavedMasterHost } from "../../core/master-host";
+import { dropMasterHost, isLoopbackUrl, parseMasterHostLink, type SavedMasterHost } from "../../core/master-host";
 import { createLogger } from "../../core/log";
 import { CONFIG_FILE_NAME } from "../../core/paths";
 import type {
@@ -35,6 +45,7 @@ import type {
   ConnectionConfig,
   ConnectionInput,
   ConnectionSnapshot,
+  DirectPairingInfo,
   DiscoveryResult,
   SavedMachine,
 } from "../../shared/contracts/connection";
@@ -51,9 +62,12 @@ let discovered: ConnectionConfig | null = null;
 let localSandbox: ConnectionConfig | null = null;
 let discovery: AbortController | null = null;
 let localDiscovery: AbortController | null = null;
+let localDiscoveryDone: Promise<void> = Promise.resolve();
 let statuses: MachineStatuses = {};
 let probing: Promise<void> | null = null;
 let lastProbe = 0;
+let directAccess: (() => Promise<void>) | null = null;
+let directStarted: Promise<void> | null = null;
 const listeners = new Set<(snapshot: ConnectionSnapshot) => void>();
 
 export function onConnectionChanged(listener: (snapshot: ConnectionSnapshot) => void): () => void {
@@ -80,12 +94,44 @@ function configFile(): string {
   return mainContext().configFile;
 }
 
+/** Starts the direct access controller and saves it as the local machine. */
+export function provideDirectAccess(start: (() => Promise<void>) | null): void {
+  directAccess = start;
+}
+
+export async function adoptDirectMachine(input: ConnectionInput): Promise<void> {
+  const before = await connectionSnapshot();
+  const active = before.machines.find((item) => item.active);
+  if (before.config && !active?.direct) await localDiscoveryDone;
+  const sealWith = sealer();
+  await updateConfig(configFile(), (data) =>
+    adoptDirect(data, input, { active: discovered ?? storedConnection(data), localSandbox, cipher: tokenCipher, sealWith }),
+  );
+  const stored = storedConnection(await readConfig(configFile()));
+  if (stored?.apiUrl === input.apiUrl) {
+    cancelDiscovery();
+    discovered = null;
+  }
+  await changed();
+  void probeOne(input.apiUrl).then(changed, () => undefined);
+}
+
+async function directConnection(): Promise<ConnectionConfig | null> {
+  if (!directAccess || storedConnection(await readConfig(configFile()))) return null;
+  directStarted ??= directAccess().finally(() => {
+    directStarted = null;
+  });
+  await directStarted;
+  return storedConnection(await readConfig(configFile()));
+}
+
 export async function connectionSnapshot(): Promise<ConnectionSnapshot> {
   const file = configFile();
   const data = await readConfig(file);
   const config = discovered ?? storedConnection(data);
   const machines = listMachines(data, config, { local: localSandbox, statuses, localHost: localHost() });
-  return { config, configFile: file, machines };
+  const direct = machines.some((item) => item.active && item.direct);
+  return { config, configFile: file, machines, directNotice: direct ? directNotice(data) : null };
 }
 
 export async function activeConnection(): Promise<ConnectionConfig | null> {
@@ -181,6 +227,8 @@ async function runDiscovery(signal: AbortSignal): Promise<DiscoveryResult> {
 }
 
 async function discover(): Promise<DiscoveryResult> {
+  const direct = await directConnection();
+  if (direct) return { ok: true, config: direct, message: DISCOVERY_MESSAGES.found(direct.name ?? direct.apiUrl, direct.apiUrl), tried: [] };
   cancelDiscovery();
   const controller = new AbortController();
   discovery = controller;
@@ -210,9 +258,10 @@ async function discoverLocalInBackground(): Promise<void> {
 
 async function persist(value: ConnectionInput, activate: boolean, host: SavedMasterHost | null = null): Promise<void> {
   const sealWith = sealer();
-  await updateConfig(configFile(), (data) =>
-    storeMachine(data, value, { activate, local: isLocalMachine(value, data, localSandbox), host, sealWith }),
-  );
+  await updateConfig(configFile(), (data) => {
+    const next = storeMachine(data, value, { activate, local: isKnownLocal(data, value.apiUrl, localSandbox), host, sealWith });
+    return activate && !isDirectConnection(next, value) ? dismissDirectNotice(next) : next;
+  });
   if (!activate) return;
   cancelDiscovery();
   discovered = null;
@@ -223,6 +272,15 @@ export async function saveConnection(input: ConnectionInput): Promise<Connection
   if (!value) throw new IpcError("invalid_argument", CONNECTION_MESSAGES.invalidInput);
   await persist(value, true);
   return changed();
+}
+
+/** A sandbox found on first run: saved, and only the connection when nothing else is. */
+export async function rememberDiscovered(input: ConnectionInput): Promise<void> {
+  const value = normalizeConnectionInput(input);
+  if (!value) throw new IpcError("invalid_argument", CONNECTION_MESSAGES.invalidInput);
+  await persist(value, (await activeConnection()) === null);
+  await updateConfig(configFile(), (data) => markLocalMachine(data, value.apiUrl));
+  await changed();
 }
 
 async function add(input: ConnectionInput, options: AddMachineOptions | undefined): Promise<ConnectionSnapshot> {
@@ -260,12 +318,12 @@ async function forgetActive(): Promise<ConnectionSnapshot> {
 }
 
 async function localConnection(id: string): Promise<ConnectionConfig> {
-  if (localSandbox) return localSandbox;
-  const saved = findMachine(await readConfig(configFile()), id, tokenCipher);
+  const saved = savedLocalConnection(await readConfig(configFile()), id, localSandbox, tokenCipher);
   if (saved) return saved;
   const controller = new AbortController();
   const result = await runDiscovery(controller.signal);
   if (!result.ok) throw new IpcError("unavailable", CONNECTION_MESSAGES.localUnavailable(result.error));
+  if (result.config.apiUrl !== id) throw new IpcError("unavailable", CONNECTION_MESSAGES.localUnavailable(result.config.apiUrl));
   return result.config;
 }
 
@@ -273,7 +331,7 @@ async function switchTo(id: string): Promise<ConnectionSnapshot> {
   const current = await connectionSnapshot();
   if (current.config?.apiUrl === id) return current;
   const listed = machineById(current, id);
-  if (listed?.local) return saveConnection(inputOf(await localConnection(id)));
+  if (listed?.local && !listed.direct) return saveConnection(inputOf(await localConnection(id)));
   const machine = typeof id === "string" ? findMachine(await readConfig(configFile()), id, tokenCipher) : null;
   if (!machine) throw new IpcError("not_found", CONNECTION_MESSAGES.unknownMachine);
   return saveConnection(inputOf(machine));
@@ -306,6 +364,17 @@ async function forget(): Promise<ConnectionSnapshot> {
   return forgetActive();
 }
 
+async function directPairing(): Promise<DirectPairingInfo | null> {
+  const data = await readConfig(configFile());
+  const id = directMachineUrl(data);
+  const direct = id ? findMachine(data, id, tokenCipher) : null;
+  if (!direct) return null;
+  const url = direct.pairingUrl ?? direct.apiUrl;
+  const name = direct.name ?? hostname();
+  const link = buildPairingLink({ url, token: direct.token, name });
+  return { link, url, name, local: isLoopbackUrl(url), active: (await activeConnection())?.apiUrl === direct.apiUrl };
+}
+
 async function refreshStatus(): Promise<ConnectionSnapshot> {
   await probeStatuses();
   return connectionSnapshot();
@@ -334,6 +403,11 @@ export default defineService(
     add: (_context, input, options) => add(input, options),
     setHostLink: (_context, id, link) => setHostLink(id, link),
     refreshStatus: () => refreshStatus(),
+    dismissDirectNotice: async () => {
+      await updateConfig(configFile(), dismissDirectNotice);
+      return changed();
+    },
+    directPairing: () => directPairing(),
   },
   {
     start: async () => {
@@ -344,7 +418,7 @@ export default defineService(
       const timer = setInterval(() => {
         if (windowsOpen()) void probeStatuses();
       }, MACHINE_STATUS.intervalMs);
-      void discoverLocalInBackground().catch((error: unknown) => log.warn(`local discovery failed: ${String(error)}`));
+      localDiscoveryDone = discoverLocalInBackground().catch((error: unknown) => log.warn(`local discovery failed: ${String(error)}`));
       return () => {
         clearInterval(timer);
         stopLocalHost();

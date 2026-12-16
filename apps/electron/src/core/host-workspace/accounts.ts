@@ -1,5 +1,5 @@
 import { existsSync, statSync } from "node:fs";
-import { parseClaudeAccounts } from "../sandbox/stack";
+import { resolveClaudeAccounts } from "../sandbox/stack";
 
 const PRIMARY_ACCOUNT_ID = "claude";
 
@@ -7,11 +7,12 @@ const isDirectory = (path: string): boolean => existsSync(path) && statSync(path
 
 /**
  * `TESSERACT_CLAUDE_ACCOUNTS` for the host workspace controller: the same extra accounts the sandbox mounts
- * (`TESSERACT_HOST_CLAUDE_ACCOUNTS`), as `name=/abs/path`, skipping missing dirs and invalid entries.
+ * (`TESSERACT_HOST_CLAUDE_ACCOUNTS`, or the signed-in ones when it is empty or `auto`), as `name=/abs/path`, skipping
+ * missing dirs and invalid entries.
  */
 export function workspaceAccounts(raw: string | undefined, home: string, exists: (path: string) => boolean = isDirectory): string {
   try {
-    return parseClaudeAccounts(raw ?? "", home)
+    return resolveClaudeAccounts(raw, home)
       .filter((account) => exists(account.path))
       .map((account) => `${account.name}=${account.path}`)
       .join(",");

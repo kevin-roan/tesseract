@@ -2,6 +2,7 @@ import { useCallback, useMemo } from "react";
 
 import { confirm } from "@/lib/confirm";
 import { resetSettled } from "@/lib/mutations";
+import { useYourComputers } from "@/features/account-devices";
 import { useTailnetStatus } from "@/features/tailnet";
 
 import { describeAccountError } from "../api/errors";
@@ -9,8 +10,10 @@ import { CONFIRM_COPY } from "../utils/content";
 import { accountRows, needsReconnect, tailnetRows, tailnetStateView, type DeviceRow } from "../utils/view";
 import { useAccount } from "./use-account";
 import { useDeleteAccount, useSignOut } from "./use-account-auth";
+import { useAccountAvailability } from "./use-account-availability";
 import { useAccountDevices, useConnectDevice } from "./use-account-devices";
 import { useAccountNavigation } from "./use-account-navigation";
+import { usePasswordForm } from "./use-password-form";
 
 export function useAccountScreen() {
   const nav = useAccountNavigation();
@@ -20,6 +23,9 @@ export function useAccountScreen() {
   const connect = useConnectDevice();
   const signOut = useSignOut();
   const deletion = useDeleteAccount();
+  const availability = useAccountAvailability();
+  const computers = useYourComputers();
+  const password = usePasswordForm();
 
   const { mutate: signOutNow } = signOut;
   const { mutate: deleteNow } = deletion;
@@ -51,6 +57,9 @@ export function useAccountScreen() {
   return {
     hydrated,
     account,
+    notice: availability.notice,
+    computers,
+    password,
     accountRows: useMemo(() => (account ? accountRows(account) : []), [account]),
     network: {
       state: tailnetStateView(status),

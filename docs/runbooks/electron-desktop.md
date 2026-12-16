@@ -4,7 +4,9 @@
 `dev.tesseract.Desktop`) is the Electron rewrite of the GTK desktop companion in
 `apps/desktop`. It has the same pages and looks the same, and adds a setup wizard
 (Docker, sandbox image, Android emulator, Claude, pairing) and a standalone `tesseract`
-CLI. Contract for agents working on it: [docs/electron/conventions.md](../electron/conventions.md);
+CLI. It starts direct access ([ADR 0015](../adr/0015-direct-access-by-default.md)) at launch; set
+`TESSERACT_DISABLE_DISCOVERY=1` (or use fixtures) to keep a development run from starting the controller.
+Contract for agents working on it: [docs/electron/conventions.md](../electron/conventions.md);
 what each screen must look like: [docs/electron/spec/](../electron/spec/); reference
 captures of the GTK app: [docs/electron/reference/](../electron/reference/).
 User-facing setup: [onboarding.md](onboarding.md). CLI reference: [tesseract-cli.md](tesseract-cli.md).
@@ -252,7 +254,9 @@ bun run --cwd apps/electron dist -- --smoke            # Linux: build, then run 
 6. With `--smoke`: `scripts/smoke.ts`.
 
 Other `dist` options: `--publish never|always|onTag|onTagOrDraft` (default `never`),
-`--update-url <url>` / `TESSERACT_UPDATE_URL`, `--channel <name>` / `TESSERACT_UPDATE_CHANNEL`.
+`--update-url <url>` / `TESSERACT_UPDATE_URL`, `--channel <name>` / `TESSERACT_UPDATE_CHANNEL`,
+`--account-url <url>` / `TESSERACT_ACCOUNT_URL` (account service stamped into the build; without it the app uses the
+placeholder `DEFAULT_ACCOUNT_URL` and says the account service isn't configured, ADR 0016 §1).
 
 | OS | Artifacts in `apps/electron/dist/` | Install layout |
 |---|---|---|

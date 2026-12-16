@@ -22,6 +22,7 @@ export const STATUS_GLYPHS: Record<StepStatus, StatusGlyph> = {
 };
 
 export const CLICKABLE_STATUSES: readonly StepStatus[] = ["done", "warning", "skipped", "error"];
+export const SANDBOX_TRACK_STATUSES: readonly StepStatus[] = ["running", "done", "warning", "error"];
 export const FINISHED_STATUSES: readonly StepStatus[] = ["done", "warning", "skipped"];
 
 export const RAIL_HIGHLIGHT_ID = "onboarding-rail-current";

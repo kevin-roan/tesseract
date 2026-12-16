@@ -1,6 +1,8 @@
 # TLS for the Tesseract Network (compose profile `tls`). Caddy obtains certificates for both hosts.
+# compose.yml sets HEADSCALE_HOST / ACCOUNT_HOST (derived from TESSERACT_DOMAIN) and ACME_EMAIL_OPTION
+# ("email <ACME_EMAIL>", or empty so Caddy registers without a contact address).
 {
-	email {$ACME_EMAIL}
+	{$ACME_EMAIL_OPTION}
 }
 
 # Headscale: the control plane (tsnet --login-server), the embedded DERP relay (/derp) and the admin API.
@@ -10,7 +12,7 @@
 	reverse_proxy headscale:8080
 }
 
-# Account service (EXPO_PUBLIC_ACCOUNT_URL).
+# Account service (EXPO_PUBLIC_ACCOUNT_URL / TESSERACT_ACCOUNT_URL).
 {$ACCOUNT_HOST} {
 	reverse_proxy account:7800
 }

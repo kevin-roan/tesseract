@@ -150,6 +150,20 @@ func TestTwoNodes(t *testing.T) {
 		t.Fatalf("GET via IP forward = %q", got)
 	}
 
+	// The forward refuses the claim route; Claim reaches it over the tailnet.
+	res, err := http.Post(fmt.Sprintf("http://127.0.0.1:%d%s", port, ClaimPath), "application/json", strings.NewReader("{}"))
+	if err != nil {
+		t.Fatalf("POST claim via forward: %v", err)
+	}
+	res.Body.Close()
+	if res.StatusCode != http.StatusForbidden {
+		t.Fatalf("claim via forward = %d, want 403", res.StatusCode)
+	}
+	claim, err := a.Claim(ctx, bIP, 8080)
+	if err != nil || claim.Status != 200 || claim.Body != "hello from b "+ClaimPath {
+		t.Fatalf("Claim = %+v, %v", claim, err)
+	}
+
 	// Idempotent per host:port.
 	port2, err := a.Forward(bIP, 8080)
 	if err != nil || port2 != port {
@@ -243,15 +257,18 @@ func checkStatusShape(t *testing.T, js, hostname, controlURL string) {
 		keys = append(keys, k)
 	}
 	sort.Strings(keys)
-	want := []string{"dnsName", "error", "hostName", "ips", "loginServer", "magicDnsSuffix", "peers", "state"}
+	want := []string{"authUrl", "dnsName", "error", "hostName", "ips", "keyExpiry", "loginServer", "magicDnsSuffix", "nodeId", "peers", "selfUser", "state"}
 	if !reflect.DeepEqual(keys, want) {
 		t.Fatalf("status keys = %v, want %v", keys, want)
 	}
 	if m["state"] != StateRunning || m["hostName"] != hostname || m["loginServer"] != controlURL {
 		t.Fatalf("status = %s", js)
 	}
-	if m["error"] != nil {
-		t.Fatalf("error = %v, want null", m["error"])
+	if m["error"] != nil || m["authUrl"] != nil {
+		t.Fatalf("error = %v, authUrl = %v, want null", m["error"], m["authUrl"])
+	}
+	if id, _ := m["nodeId"].(string); id == "" {
+		t.Fatalf("nodeId = %v", m["nodeId"])
 	}
 	if m["magicDnsSuffix"] != nodetest.MagicDNSDomain {
 		t.Fatalf("magicDnsSuffix = %v, want %q", m["magicDnsSuffix"], nodetest.MagicDNSDomain)
@@ -273,7 +290,7 @@ func checkStatusShape(t *testing.T, js, hostname, controlURL string) {
 			pk = append(pk, k)
 		}
 		sort.Strings(pk)
-		if want := []string{"dnsName", "hostName", "ips", "online", "os"}; !reflect.DeepEqual(pk, want) {
+		if want := []string{"dnsName", "hostName", "id", "ips", "online", "os", "tags", "userLoginName"}; !reflect.DeepEqual(pk, want) {
 			t.Fatalf("peer keys = %v, want %v", pk, want)
 		}
 		if dn, _ := pm["dnsName"].(string); strings.HasSuffix(dn, ".") {
@@ -302,12 +319,40 @@ func TestNoAuthKeyNeedsLogin(t *testing.T) {
 	controlURL, control := nodetest.StartOpenControl(t)
 	control.RequireAuth = true // interactive login, like a node with no key and no state
 	n, _ := startNode(t, controlURL, "node-nokey", "")
-	st, err := n.Wait(ctx, func(s Status) bool { return s.State == StateNeedsLogin })
+	st, err := n.Wait(ctx, func(s Status) bool { return s.State == StateNeedsLogin && s.AuthURL != nil })
 	if err != nil {
-		t.Fatalf("never reached needs_login: %s", st.JSON())
+		t.Fatalf("never reached needs_login with an authUrl: %s", st.JSON())
 	}
-	if st.Error != nil {
-		t.Fatalf("needs_login with error: %s", st.JSON())
+	if st.Error != nil || st.SelfUser != nil {
+		t.Fatalf("needs_login with error or user: %s", st.JSON())
+	}
+
+	// Login asks again; the backend keeps handing out a still-valid URL.
+	if err := n.Login(); err != nil {
+		t.Fatalf("Login: %v", err)
+	}
+	st, err = n.Wait(ctx, func(s Status) bool { return s.State == StateNeedsLogin && s.AuthURL != nil })
+	if err != nil {
+		t.Fatalf("no authUrl after Login: %s", st.JSON())
+	}
+
+	// The user completes the login in the browser.
+	if !control.CompleteAuth(*st.AuthURL) {
+		t.Fatalf("CompleteAuth(%s) failed", *st.AuthURL)
+	}
+	st = waitRunning(t, ctx, n)
+	st, err = n.Wait(ctx, func(s Status) bool { return s.SelfUser != nil })
+	if err != nil {
+		t.Fatalf("no selfUser once running: %s", st.JSON())
+	}
+	if st.AuthURL != nil || !strings.Contains(st.SelfUser.LoginName, "@") || st.SelfUser.DisplayName == "" {
+		t.Fatalf("running status = %s", st.JSON())
+	}
+	if err := n.Login(); err != nil {
+		t.Fatalf("Login while running: %v", err)
+	}
+	if got := n.Status().State; got != StateRunning {
+		t.Fatalf("Login while running changed state to %q", got)
 	}
 }
 
@@ -336,7 +381,7 @@ func TestRestartFromState(t *testing.T) {
 }
 
 func TestStoppedStatusJSON(t *testing.T) {
-	const want = `{"state":"stopped","hostName":null,"dnsName":null,"ips":[],"magicDnsSuffix":null,"loginServer":null,"error":null,"peers":[]}`
+	const want = `{"state":"stopped","hostName":null,"dnsName":null,"ips":[],"magicDnsSuffix":null,"loginServer":null,"error":null,"authUrl":null,"nodeId":null,"selfUser":null,"keyExpiry":null,"peers":[]}`
 	if got := StoppedStatus().JSON(); got != want {
 		t.Fatalf("got %s", got)
 	}

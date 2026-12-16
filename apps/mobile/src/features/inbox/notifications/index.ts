@@ -57,7 +57,7 @@ function ensurePermission(): Promise<boolean> {
 async function ensureChannel(): Promise<void> {
   if (Platform.OS !== "android") return;
   await Notifications.setNotificationChannelAsync(INBOX_NOTIFICATION_CHANNEL, {
-    name: "Claude needs you",
+    name: "Tesseract",
     importance: Notifications.AndroidImportance.HIGH,
   });
 }

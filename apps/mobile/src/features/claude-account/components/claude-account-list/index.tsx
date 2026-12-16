@@ -1,31 +1,34 @@
 import { UserCircleIcon } from "phosphor-react-native";
 
-import { ListGroup, ListRow } from "@/components/list-group";
+import ListSection from "@/components/ui/list-section";
+import Row from "@/components/ui/row";
 
 import type { ClaudeAccountRowView } from "../../utils/accounts";
 
 export type ClaudeAccountListProps = {
   rows: ClaudeAccountRowView[];
   onSelect: (id: string) => void;
+  title?: string;
   footnote?: string;
 };
 
-const ClaudeAccountList = ({ rows, onSelect, footnote }: ClaudeAccountListProps) => (
-  <ListGroup footnote={footnote} testID="claude-accounts">
+const ClaudeAccountList = ({ rows, onSelect, title, footnote }: ClaudeAccountListProps) => (
+  <ListSection title={title} footnote={footnote} testID="claude-accounts">
     {rows.map((row) => (
-      <ListRow
+      <Row
         key={row.id}
         icon={UserCircleIcon}
-        label={row.label}
-        detail={row.detail}
+        title={row.label}
+        subtitle={row.detail}
+        subtitleLines={2}
         value={row.value}
-        selected={row.selected}
+        checked={row.selected}
         disabled={row.disabled}
         onPress={() => onSelect(row.id)}
         testID={`claude-account-${row.id}`}
       />
     ))}
-  </ListGroup>
+  </ListSection>
 );
 
 export default ClaudeAccountList;

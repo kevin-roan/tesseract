@@ -1,51 +1,32 @@
-import { useMemo } from "react";
-import { View } from "react-native";
-import { ArrowLeftIcon } from "phosphor-react-native";
-
-import Reveal from "@/components/reveal";
-import ScreenScaffold from "@/components/screen-scaffold";
-import HeaderButton from "@/components/screen-header/header-button";
-import { useAppTheme } from "@/hooks/use-app-theme";
+import Header from "@/components/ui/header";
+import Screen from "@/components/ui/screen";
+import EmptyState from "@/components/ui/empty-state";
 import ChatComposer from "@/features/chat/components/chat-composer";
-import ChatHero from "@/features/chat/components/chat-hero";
 import PromptSuggestions from "@/features/chat/components/prompt-suggestions";
+import { COMPOSER_COPY, NEW_CHAT_COPY } from "@/features/chat/utils/content";
 
 import { useNewAgentRun } from "../../hooks/use-new-agent-run";
-import createStyles from "./styles";
 
 export type NewAgentRunViewProps = {
   projectId: string | null;
 };
 
 const NewAgentRunView = ({ projectId }: NewAgentRunViewProps) => {
-  const theme = useAppTheme();
-  const styles = useMemo(() => createStyles(theme), [theme]);
   const { nav, composer, greeting, suggestions } = useNewAgentRun(projectId);
 
   return (
-    <ScreenScaffold
+    <Screen
       scroll={false}
-      avoidKeyboard
-      header={
-        <View style={styles.header}>
-          <HeaderButton icon={ArrowLeftIcon} label="Go back" onPress={nav.back} size="md" />
-        </View>
-      }
+      header={<Header title={NEW_CHAT_COPY.title} onBack={nav.back} />}
       footer={
-        <View style={styles.footer}>
-          {suggestions.visible ? (
-            <Reveal>
-              <PromptSuggestions suggestions={suggestions.items} onSelect={suggestions.select} />
-            </Reveal>
-          ) : null}
-          <ChatComposer composer={composer} placeholder="How can I help you today?" testID="new-run-composer" />
-        </View>
+        <>
+          {suggestions.visible ? <PromptSuggestions suggestions={suggestions.items} onSelect={suggestions.select} /> : null}
+          <ChatComposer composer={composer} placeholder={COMPOSER_COPY.chatPlaceholder} testID="new-run-composer" />
+        </>
       }
     >
-      <View style={styles.hero}>
-        <ChatHero title={greeting} subtitle="Plan, edit, debug and ship code with Claude in your sandbox." />
-      </View>
-    </ScreenScaffold>
+      <EmptyState title={greeting} message={NEW_CHAT_COPY.subtitle} />
+    </Screen>
   );
 };
 

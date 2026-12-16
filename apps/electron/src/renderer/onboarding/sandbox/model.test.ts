@@ -3,6 +3,7 @@ import type { HostInfo } from "../../../shared/contracts/onboarding";
 import type { SetupChoices } from "../../../shared/contracts/sandbox";
 import { DESKTOP_REPORT, ENGINE_REPORT } from "../../fixtures/onboarding-sandbox/data";
 import {
+  reachabilityModes,
   advanceTrack,
   buildRows,
   choicesForSource,
@@ -229,5 +230,14 @@ describe("formatting", () => {
 
   it("goes past the build step after the sandbox is ready", () => {
     expect(nextStepAfter("build")).toBe("android");
+  });
+});
+
+describe("reachabilityModes", () => {
+  const order = ["tailscale", "local", "host-tailscale", "tesseract-net"] as const;
+  it("shows the self-hosted Tesseract Network only with an account server or when already chosen", () => {
+    expect(reachabilityModes(order, false, "tailscale")).toEqual(["tailscale", "local", "host-tailscale"]);
+    expect(reachabilityModes(order, true, "tailscale")).toEqual([...order]);
+    expect(reachabilityModes(order, false, "tesseract-net")).toEqual([...order]);
   });
 });

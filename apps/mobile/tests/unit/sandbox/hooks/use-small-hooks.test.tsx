@@ -89,13 +89,13 @@ describe("useSandboxNavigation", () => {
     result.current.back();
     result.current.hub();
     expect(mockRouter.back).toHaveBeenCalledTimes(1);
-    expect(mockRouter.dismissTo).toHaveBeenCalledWith("/agents");
+    expect(mockRouter.dismissTo).toHaveBeenCalledWith("/");
 
     mockRouter.canGoBack.mockReturnValue(false);
     result.current.back();
     result.current.hub();
     expect(mockRouter.replace).toHaveBeenCalledTimes(2);
-    expect(mockRouter.replace).toHaveBeenCalledWith("/agents");
+    expect(mockRouter.replace).toHaveBeenCalledWith("/");
   });
 });
 

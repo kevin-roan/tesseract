@@ -4,14 +4,14 @@ import type { Tone } from "@/lib/tone";
 
 export const ACCOUNT_COPY = {
   entryTitle: "Tesseract account",
-  entrySignedOut: "Sign in to reach your sandbox without Tailscale",
+  entrySignedOut: "Sign in to reach your computers",
   signInCta: "Sign in to Tesseract",
   signedInAs: (label: string) => `Signed in as ${label}`,
   screenTitle: "Tesseract account",
   screenSubtitle: "Your account and the Tesseract Network",
   signedOutTitle: "Not signed in",
   signedOutMessage:
-    "Sign in to join the Tesseract Network. This phone then reaches your sandbox with no VPN app installed.",
+    "Install Tesseract on your computer and sign in with the same account. This phone then finds your computers on its own.",
   accountTitle: "Account",
   emailLabel: "Email",
   nameLabel: "Name",
@@ -36,16 +36,16 @@ export const ACCOUNT_COPY = {
 
 export const AUTH_COPY = {
   signInTitle: "Sign in",
-  signInSubtitle: "Connect this phone to your sandbox, no VPN app needed",
+  signInSubtitle: "Use the same account as on your computer",
   signUpTitle: "Create account",
-  signUpSubtitle: "One account for your phone, desktop and sandbox",
+  signUpSubtitle: "One account for your phone and computers",
   submitSignIn: "Sign in",
   submitSignUp: "Create account",
   toSignUp: "New to Tesseract? Create an account",
   toSignIn: "Already have an account? Sign in",
   orDivider: "or",
-  footnote: "Already use Tailscale? You can pair without an account.",
-  pairWithout: "Pair without an account",
+  footnote: "Have a pairing code from your computer instead?",
+  pairWithout: "Pair manually",
 } as const;
 
 export const AUTH_SCREEN_COPY = {
@@ -80,11 +80,38 @@ export const ACCOUNT_ERRORS = {
   invalidCredentials: "That email and password don't match an account.",
   emailTaken: "An account with this email already exists. Sign in instead.",
   unauthorized: "Your session has expired. Sign in again.",
-  notConfigured: "The account service isn't configured in this build (EXPO_PUBLIC_ACCOUNT_URL).",
+  notConfigured: "The account service isn't configured in this build. You can still pair a computer manually.",
+  tailnetUnavailable: "This build can't join the Tesseract Network. Install the App Store or TestFlight build, or pair a computer manually.",
+  rateLimited: "Too many attempts. Wait a minute and try again.",
   network: "Can't reach the Tesseract account service. Check your connection.",
   appleToken: "Sign in with Apple didn't return an identity token.",
+  currentPasswordWrong: "That current password is wrong.",
+  currentPasswordRequired: "Enter your current password.",
   unknown: "Something went wrong. Try again.",
 } as const;
+
+export const PASSWORD_COPY = {
+  title: "Password",
+  set: "Set password",
+  change: "Change password",
+  save: "Save password",
+  cancel: "Cancel",
+  setHint: "Add a password to sign in with your email on the desktop app.",
+  changeHint: "Changing it signs out your other devices.",
+  saved: "Password saved. Your other sessions were signed out.",
+} as const;
+
+export const PASSWORD_FIELDS = {
+  currentPassword: { label: "Current password", placeholder: "Your current password" },
+  newPassword: { label: "New password", placeholder: "At least 10 characters", hint: "At least 10 characters." },
+} as const satisfies Record<string, AccountFieldContent>;
+
+export type AvailabilityNotice = { title: string; message: string };
+
+export const AVAILABILITY_NOTICES = {
+  notConfigured: { title: "Accounts aren't set up in this build", message: ACCOUNT_ERRORS.notConfigured },
+  tailnetUnavailable: { title: "The Tesseract Network isn't in this build", message: ACCOUNT_ERRORS.tailnetUnavailable },
+} as const satisfies Record<string, AvailabilityNotice>;
 
 export const CONFIRM_COPY = {
   signOut: {
@@ -96,7 +123,7 @@ export const CONFIRM_COPY = {
   deleteAccount: {
     title: "Delete your account?",
     message:
-      "Your account, its sessions and every device on your Tesseract Network are removed for good. Paired sandboxes reached over the Tesseract Network stop working.",
+      "Your account, its sessions and every device on your Tesseract Network are removed for good. Paired computers reached over the Tesseract Network stop working.",
     confirmLabel: "Delete account",
     destructive: true,
   },

@@ -50,7 +50,7 @@ describe("useAgentRunStream connection state", () => {
     expect(result.current.state).toBe("connecting");
 
     await act(async () => handlers.onError?.(new NetworkError("dropped")));
-    expect(result.current.error).toMatch(/Can't reach the sandbox/);
+    expect(result.current.error).toMatch(/Can't reach the computer/);
 
     await act(async () => handlers.onStateChange?.("closed"));
     expect(result.current.state).toBe("closed");
@@ -109,7 +109,7 @@ describe("sandbox mutations without a sandbox", () => {
     await act(async () => {
       await result.current.mutateAsync({ kind: "shell", cols: 80, rows: 24 }).catch(() => undefined);
     });
-    await waitFor(() => expect(result.current.error?.message).toBe("No sandbox is paired."));
+    await waitFor(() => expect(result.current.error?.message).toBe("No computer is added."));
     expect(MockClient).not.toHaveBeenCalled();
   });
 });

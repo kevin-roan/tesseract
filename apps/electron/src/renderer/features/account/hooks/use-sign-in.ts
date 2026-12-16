@@ -5,13 +5,20 @@ import { errorMessage } from "../../../components/FormDialog";
 import { ipc } from "../../../lib/ipc";
 import { ACCOUNT_KEYS } from "../constants";
 import { ACCOUNT_FORM_LABELS as L } from "../labels";
-import { canSubmitSignIn } from "../model";
+import { canSubmitSignIn, savedServer, serverConfigured } from "../model";
 
 export interface SignInForm {
   email: string;
   password: string;
   displayName: string;
+  /** The custom server field: the saved override, or empty for the built-in one. */
   server: string;
+  /** The URL sign-in uses right now (shown under Advanced). */
+  serverUrl: string;
+  /** False when the resolved or typed server is a placeholder: this build has no account service. */
+  configured: boolean;
+  /** Open the Advanced disclosure by default (a custom server is saved). */
+  customServer: boolean;
   busy: boolean;
   error: string | null;
   canSubmit: boolean;
@@ -33,7 +40,9 @@ export function useSignIn(state: AccountState | null): SignInForm {
   const [server, setServer] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const serverValue = server ?? state?.serverUrl ?? "";
+  const saved = savedServer(state);
+  const serverValue = server ?? saved;
+  const configured = serverConfigured(state, server);
 
   const run = useCallback(
     async (task: () => Promise<AccountState>, failure: (message: string) => string) => {
@@ -52,18 +61,18 @@ export function useSignIn(state: AccountState | null): SignInForm {
   );
 
   const saveServer = useCallback(async () => {
-    if (server === null || server.trim() === (state?.serverUrl ?? "")) return;
+    if (server === null || server.trim() === saved) return;
     await run(() => ipc.account.setServer(server), L.serverFailed);
     setServer(null);
-  }, [run, server, state?.serverUrl]);
+  }, [run, saved, server]);
 
   const withServer = useCallback(
     async (task: () => Promise<AccountState>) => {
-      if (server !== null && server.trim() !== (state?.serverUrl ?? "")) await ipc.account.setServer(server);
+      if (server !== null && server.trim() !== saved) await ipc.account.setServer(server);
       setServer(null);
       return task();
     },
-    [server, state?.serverUrl],
+    [saved, server],
   );
 
   const signIn = useCallback(() => run(() => withServer(() => ipc.account.signIn(email.trim(), password)), L.failed), [email, password, run, withServer]);
@@ -77,9 +86,12 @@ export function useSignIn(state: AccountState | null): SignInForm {
     password,
     displayName,
     server: serverValue,
+    serverUrl: server?.trim() || state?.serverUrl || "",
+    configured,
+    customServer: state?.serverSource === "saved",
     busy,
     error,
-    canSubmit: !busy && canSubmitSignIn({ email, password }, serverValue.trim() || null),
+    canSubmit: !busy && canSubmitSignIn({ email, password }, configured),
     setEmail,
     setPassword,
     setDisplayName,

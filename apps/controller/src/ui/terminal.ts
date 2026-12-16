@@ -124,6 +124,61 @@ term.onTitleChange((text) => {
   title.textContent = text;
 });
 
+/**
+ * Full-screen programs (Claude Code, vim, less) switch to the alternate screen, which has no scrollback,
+ * and scroll themselves from mouse-wheel input. A finger makes no wheel events, so a vertical swipe is
+ * turned into wheel steps xterm encodes for the program (mouse report, or arrow keys without mouse mode).
+ */
+function takesWheel(): boolean {
+  return term.buffer.active.type === "alternate" || term.modes.mouseTrackingMode !== "none";
+}
+
+let swipeY: number | null = null;
+let swipeCarry = 0;
+
+stage.addEventListener(
+  "touchstart",
+  (event) => {
+    const touch = event.touches[0];
+    swipeY = event.touches.length === 1 && touch && takesWheel() ? touch.clientY : null;
+    swipeCarry = 0;
+  },
+  { capture: true, passive: true },
+);
+
+stage.addEventListener(
+  "touchmove",
+  (event) => {
+    const touch = event.touches[0];
+    if (swipeY === null || event.touches.length !== 1 || !touch) return;
+    event.preventDefault();
+    event.stopPropagation();
+    swipeCarry += swipeY - touch.clientY;
+    swipeY = touch.clientY;
+    const rowHeight = Math.max(1, (term.element?.clientHeight ?? stage.clientHeight) / Math.max(1, term.rows));
+    const steps = Math.trunc(swipeCarry / rowHeight);
+    if (steps === 0) return;
+    swipeCarry -= steps * rowHeight;
+    const target = term.element?.querySelector(".xterm-screen") ?? term.element;
+    for (let step = 0; step < Math.abs(steps); step += 1) {
+      target?.dispatchEvent(
+        new WheelEvent("wheel", {
+          deltaY: Math.sign(steps) * rowHeight,
+          deltaMode: WheelEvent.DOM_DELTA_PIXEL,
+          clientX: touch.clientX,
+          clientY: touch.clientY,
+          bubbles: true,
+          cancelable: true,
+        }),
+      );
+    }
+  },
+  { capture: true, passive: false },
+);
+
+stage.addEventListener("touchend", () => (swipeY = null), { capture: true, passive: true });
+stage.addEventListener("touchcancel", () => (swipeY = null), { capture: true, passive: true });
+
 new ResizeObserver(refit).observe(stage);
 window.addEventListener("orientationchange", () => setTimeout(refit, 150));
 stage.addEventListener("click", () => term.focus());

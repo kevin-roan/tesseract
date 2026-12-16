@@ -16,10 +16,9 @@ import {
   type Icon,
 } from "phosphor-react-native";
 
-import type { ChoiceOption } from "@/components/choice-group";
 import type { IslandPlacement } from "@/features/island/types";
 
-import type { AppearancePreference } from "../types";
+import type { AppearancePreference, ChoiceOption } from "../types";
 
 export const SETTINGS_STORE_NAME = "tesseract.settings";
 export const SETTINGS_STORE_VERSION = 1;
@@ -58,27 +57,30 @@ export const ISLAND_PLACEMENT_OPTIONS: ChoiceOption[] = [
 ] satisfies (ChoiceOption & { id: IslandPlacement })[];
 
 export const SETTINGS_COPY = {
+  screenTitle: "Settings",
+  accountsTitle: "Accounts",
+  preferencesTitle: "Preferences",
   sttTitle: "Speech to text",
   sttSubtitle: "Engine for voice messages",
   sttEngineTitle: "Engine",
   sttProviderLabels: { gemini: "Gemini", native: "Native" } satisfies Record<SttProvider, string>,
   providerFootnote: "Saved on this device. Every voice message you record uses this engine.",
   geminiDetail: (model: string) =>
-    `Cloud transcription via ${model}. Falls back to the sandbox's whisper.cpp if the key is missing, expired or out of quota.`,
+    `Cloud transcription via ${model}. Falls back to the computer's whisper.cpp if the key is missing, expired or out of quota.`,
   geminiNoKey: "No key",
-  nativeDetail: "whisper.cpp on the sandbox. Private, runs on the sandbox CPU.",
+  nativeDetail: "whisper.cpp on the computer. Private, runs on its CPU.",
   geminiMissingTitle: "Gemini isn't set up",
   geminiMissing: "Add a Gemini API key below, otherwise voice messages use Native transcription.",
   geminiKeyLabel: "Gemini API key",
   geminiKeyPlaceholder: "AIza…",
   geminiKeyHint: {
-    settings: "A key is saved on the sandbox. Paste a new one to replace it.",
-    none: "Stored on the sandbox and shared with the desktop app. Get one at aistudio.google.com.",
+    settings: "A key is saved on the computer. Paste a new one to replace it.",
+    none: "Stored on the computer and shared with the desktop app. Get one at aistudio.google.com.",
   },
   geminiKeySave: "Save key",
   geminiKeyRemove: "Remove",
   profileTitle: "Native engine",
-  profileFootnote: "How much of the sandbox CPU whisper.cpp may use.",
+  profileFootnote: "How much of the computer's CPU whisper.cpp may use.",
   profileOff: "Native transcription is turned off",
   profileDetail: (model: string, threads: number) => `${model} model · ${threads} ${threads === 1 ? "thread" : "threads"}`,
   profileMissing: "Not installed",
@@ -89,15 +91,16 @@ export const SETTINGS_COPY = {
   appearanceLabel: "Theme",
   appearanceFootnote: "System follows the light or dark setting of this device.",
   inputModeLabel: "Display input",
-  inputModeFootnote: "How touches drive the sandbox desktop.",
+  inputModeFootnote: "How touches drive a remote screen.",
   islandPlacementLabel: "Work indicator",
-  islandPlacementFootnote: "Where the running-work orb starts in the app. Drag it anywhere and it docks to the nearest edge.",
+  islandPlacementFootnote: "Where the work indicator starts in the app. Drag it anywhere and it docks to the nearest edge.",
   liveActivityLabel: Platform.OS === "ios" ? "Live Activity" : "Ongoing notification",
   liveActivityFootnote: `Shows runs and commands in the ${SYSTEM_ACTIVITY} and on the lock screen.`,
 } as const;
 
 export const ABOUT_COPY = {
   title: "About",
+  appName: "Tesseract",
   entryTitle: "About Tesseract",
   entrySubtitle: (version: string, channel: string) => `Version ${version} · ${channel}`,
   sectionTitle: "About",
@@ -151,4 +154,4 @@ export const UPDATE_SHEET_COPY = {
   failed: "Couldn't install the update",
 } as const;
 
-export const UPDATE_PROMPT_HIDDEN_ROUTES = ["/welcome", "/setup", "/pair", "/host"] as const;
+export const UPDATE_PROMPT_HIDDEN_ROUTES = ["/welcome", "/pair", "/host"] as const;

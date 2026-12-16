@@ -147,8 +147,12 @@ fi
 target="mac-${arch}"
 info "target ${target}"
 
-remote 'command -v docker > /dev/null' || die "docker not found on ${host} (install OrbStack or Docker Desktop)"
-remote 'docker info > /dev/null 2>&1' || die "docker is installed on ${host} but the engine is not running (start OrbStack or Docker Desktop)"
+wants_sandbox=""
+for arg in ${install_args[@]+"${install_args[@]}"}; do
+  case "${arg}" in --sandbox | --mode* | --with* | --build | --image* | --hostname* | --authkey* | --tailnet-domain* | --claude-token* | --reset-tailscale) wants_sandbox=1 ;; esac
+done
+[[ -z "${wants_sandbox}" ]] || remote 'command -v docker > /dev/null' || die "docker not found on ${host} (install OrbStack or Docker Desktop)"
+[[ -z "${wants_sandbox}" ]] || remote 'docker info > /dev/null 2>&1' || die "docker is installed on ${host} but the engine is not running (start OrbStack or Docker Desktop)"
 remote 'command -v tailscale > /dev/null' || die "tailscale not found on ${host} (install the Tailscale app)"
 remote 'tailscale ip -4 > /dev/null 2>&1' || die "tailscale is not connected on ${host} (tailscale up)"
 
@@ -224,7 +228,7 @@ exec "${root}/bin/tesseract" server install "$@"
 '
 command="export PATH=\"${REMOTE_PATH}\"; ${install_script}"
 args=" $(quote "${REMOTE_ROOT}")"
-for arg in "${install_args[@]}"; do args+=" $(quote "${arg}")"; done
+for arg in ${install_args[@]+"${install_args[@]}"}; do args+=" $(quote "${arg}")"; done
 status=0
 ssh -t "${ssh_opts[@]}" "${host}" "/bin/bash -c $(quote "${command}") deploy-mac${args}" || status=$?
 remote 'rm -f "$HOME/$1/secrets.env"' "${REMOTE_ROOT}" || true

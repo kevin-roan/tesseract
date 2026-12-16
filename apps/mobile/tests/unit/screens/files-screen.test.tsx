@@ -98,8 +98,8 @@ describe("FilesScreen", () => {
 
     expect(screen.getByText("notes.apk")).toBeOnTheScreen();
     expect(screen.getByText("Try the new sync screen")).toBeOnTheScreen();
-    expect(screen.getByLabelText("Shared")).toBeOnTheScreen();
-    expect(screen.getByLabelText("Build")).toBeOnTheScreen();
+    expect(screen.getByText("Shared")).toBeOnTheScreen();
+    expect(screen.getByText("Build")).toBeOnTheScreen();
 
     await fireEvent.press(screen.getByLabelText("Download notes.apk"));
     expect(state.download).toHaveBeenCalledWith(shared);
@@ -109,7 +109,7 @@ describe("FilesScreen", () => {
     expect(state.openTaildrop).toHaveBeenCalledWith(shared);
     await fireEvent.press(screen.getByLabelText("Delete notes.apk"));
     expect(state.remove).toHaveBeenCalledWith(shared);
-    await fireEvent.press(screen.getByLabelText("Shared by Claude"));
+    await fireEvent.press(screen.getByLabelText("Shared by the agent"));
     expect(state.selectSource).toHaveBeenCalledWith("agent");
   });
 

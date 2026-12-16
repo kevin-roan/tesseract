@@ -1,21 +1,16 @@
-import { useMemo } from "react";
 import { View } from "react-native";
-import Animated from "react-native-reanimated";
 import { LockKeyIcon } from "phosphor-react-native";
 
-import Notice from "@/components/notice";
-import PinPad, { type PinKey } from "@/components/pin-pad";
-import StatusLine from "@/components/status-line";
-import TagChip from "@/components/tag-chip";
-import { ThemedText } from "@/components/themed-text";
-import { useAppTheme } from "@/hooks/use-app-theme";
-import { useEntrance } from "@/hooks/use-entrance";
-import { usePulse } from "@/hooks/use-pulse";
+import Notice from "@/components/ui/notice";
+import Text from "@/components/ui/text";
+import { useThemeStyles } from "@/hooks/use-theme-styles";
+import { ToneColors } from "@/lib/tone";
 import { IconSize } from "@/theme";
 
 import type { LockLine, PinState } from "../../types";
 import { HOST_SCREEN } from "../../utils/content";
 import { PIN_MIN_LENGTH } from "../../utils/constants";
+import PinPad, { type PinKey } from "../pin-pad";
 import createStyles from "./styles";
 
 export type HostUnlockProps = {
@@ -45,27 +40,20 @@ const HostUnlock = ({
   message,
   onRetry,
 }: HostUnlockProps) => {
-  const theme = useAppTheme();
-  const styles = useMemo(() => createStyles(theme), [theme]);
-  const badgeEntrance = useEntrance(0);
-  const titleEntrance = useEntrance(1);
-  const statusEntrance = useEntrance(0, "tight");
-  const pulse = usePulse(submitting);
+  const { theme, styles } = useThemeStyles(createStyles);
 
   return (
     <View style={styles.screen}>
       {pinMissing ? <Notice tone="warning" icon={LockKeyIcon} message={HOST_SCREEN.pinMissing} actionLabel={HOST_SCREEN.retry} onAction={onRetry} /> : null}
       {message ? <Notice tone="danger" message={message} actionLabel={HOST_SCREEN.retry} onAction={onRetry} /> : null}
       <View style={styles.center}>
-        <Animated.View entering={badgeEntrance}>
-          <Animated.View style={[styles.badge, pin.error && styles.badgeError, pulse]}>
-            <LockKeyIcon size={IconSize.xl} color={pin.error ? theme.colors.danger : theme.colors.text} />
-          </Animated.View>
-        </Animated.View>
-        <Animated.View entering={titleEntrance} style={styles.heading}>
-          <ThemedText variant="title">{HOST_SCREEN.pinTitle}</ThemedText>
-          <TagChip label={hostName} dot />
-        </Animated.View>
+        <LockKeyIcon size={IconSize.xl} color={pin.error ? theme.colors.danger : theme.colors.textSecondary} />
+        <View style={styles.heading}>
+          <Text variant="h2">{HOST_SCREEN.pinTitle}</Text>
+          <Text variant="bodySmall" color="textSecondary">
+            {hostName}
+          </Text>
+        </View>
         <PinPad
           entered={pin.digits.length}
           minLength={PIN_MIN_LENGTH}
@@ -78,14 +66,14 @@ const HostUnlock = ({
         />
         <View style={styles.status}>
           {rejectedMessage ? (
-            <Animated.View entering={statusEntrance}>
-              <StatusLine tone="danger" message={rejectedMessage} />
-            </Animated.View>
+            <Text variant="bodySmall" color="danger" accessibilityLiveRegion="polite" style={styles.line}>
+              {rejectedMessage}
+            </Text>
           ) : null}
           {line ? (
-            <Animated.View entering={statusEntrance}>
-              <StatusLine tone={line.tone} message={line.message} />
-            </Animated.View>
+            <Text variant="bodySmall" color={ToneColors[line.tone].foreground} accessibilityLiveRegion="polite" style={styles.line}>
+              {line.message}
+            </Text>
           ) : null}
         </View>
       </View>

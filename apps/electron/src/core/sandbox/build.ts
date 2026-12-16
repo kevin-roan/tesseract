@@ -21,7 +21,7 @@ import {
   type HostResources,
   type ValidationContext,
 } from "./choices";
-import { composeUp } from "./compose";
+import { composeUp, currentAccountEnv } from "./compose";
 import {
   BUILD_TARGET,
   COMPONENT_BUILD_ARGS,
@@ -108,6 +108,7 @@ export async function writeStack(
       claudeOAuthToken,
       loginServer: existing?.TESSERACT_LOGIN_SERVER,
       netDomain: existing?.TESSERACT_NET_DOMAIN,
+      account: currentAccountEnv(context, existing),
     }),
   );
   const previous = await loadSandboxStack(context);

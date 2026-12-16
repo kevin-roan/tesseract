@@ -54,6 +54,7 @@ export class BrowserService {
   ) {}
 
   async status(): Promise<BrowserStatus> {
+    if (this.config.runtime === "host") return { available: false, tabs: [] };
     const node = this.identity.selfNode().catch(() => null);
     let body: unknown;
     try {

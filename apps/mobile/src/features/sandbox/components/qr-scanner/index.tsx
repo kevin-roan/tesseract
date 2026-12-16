@@ -1,18 +1,16 @@
-import { useMemo } from "react";
-import { ActivityIndicator, Linking, View } from "react-native";
+import { Linking, View } from "react-native";
 import { CameraView, type BarcodeScanningResult } from "expo-camera";
-import { ArrowCounterClockwiseIcon } from "phosphor-react-native";
+import { ArrowCounterClockwiseIcon, QrCodeIcon } from "phosphor-react-native";
 
-import ActionButton from "@/components/action-button";
-import CellMatrix from "@/components/cell-matrix";
-import CornerReticle from "@/components/corner-reticle";
-import DataCard from "@/components/data-card";
-import TagChip from "@/components/tag-chip";
-import { ThemedText } from "@/components/themed-text";
-import { useAppTheme } from "@/hooks/use-app-theme";
+import Button from "@/components/ui/button";
+import ListSection from "@/components/ui/list-section";
+import Spinner from "@/components/ui/spinner";
+import Text from "@/components/ui/text";
+import { useThemeStyles } from "@/hooks/use-theme-styles";
+import { IconSize } from "@/theme";
 
 import type { ScannerPermission } from "../../hooks/use-qr-scanner";
-import { QR_PLACEHOLDER_LEVELS, QR_SCANNER, STATUS_PROMPT, scannerChip } from "../../utils/pair-content";
+import { QR_SCANNER } from "../../utils/pair-content";
 import createStyles from "./styles";
 
 export type QrScannerProps = {
@@ -24,7 +22,6 @@ export type QrScannerProps = {
   title?: string;
   footer?: string;
   promptMessage?: string;
-  index?: number;
 };
 
 const openSettings = () => void Linking.openSettings().catch(() => undefined);
@@ -38,30 +35,13 @@ const QrScanner = ({
   title = QR_SCANNER.title,
   footer = QR_SCANNER.footer,
   promptMessage = QR_SCANNER.promptMessage,
-  index = 0,
 }: QrScannerProps) => {
-  const theme = useAppTheme();
-  const styles = useMemo(() => createStyles(theme), [theme]);
-  const chip = scannerChip(permission, paused);
+  const { theme, styles } = useThemeStyles(createStyles);
   const granted = permission === "granted";
   const blocked = permission === "blocked";
 
   return (
-    <DataCard
-      title={title}
-      index={index}
-      aside={<TagChip label={chip.message} tone={chip.tone} dot />}
-      footer={
-        granted ? (
-          <>
-            <ThemedText variant="caption" color="textTertiary" numberOfLines={1} style={styles.footerText}>
-              {`${STATUS_PROMPT} ${footer}`}
-            </ThemedText>
-            {onRescan ? <TagChip label={QR_SCANNER.rescan} icon={ArrowCounterClockwiseIcon} onPress={onRescan} /> : null}
-          </>
-        ) : undefined
-      }
-    >
+    <ListSection title={title} footnote={granted ? footer : undefined} variant="plain">
       <View style={styles.viewport}>
         {granted ? (
           <CameraView
@@ -71,25 +51,25 @@ const QrScanner = ({
             onBarcodeScanned={paused ? undefined : onScanned}
           />
         ) : permission === "unknown" ? (
-          <ActivityIndicator color={theme.colors.textSecondary} />
+          <Spinner />
         ) : (
-          <CellMatrix levels={QR_PLACEHOLDER_LEVELS} cellSize={theme.spacing.md} />
+          <View style={styles.prompt}>
+            <QrCodeIcon size={IconSize["2xl"]} color={theme.colors.textTertiary} />
+            <Text variant="bodySmall" color="textSecondary" style={styles.center}>
+              {blocked ? QR_SCANNER.blockedMessage : promptMessage}
+            </Text>
+            {blocked ? (
+              <Button label={QR_SCANNER.openSettings} variant="secondary" onPress={openSettings} />
+            ) : (
+              <Button label={QR_SCANNER.allow} onPress={onRequestPermission} />
+            )}
+          </View>
         )}
-        <CornerReticle />
       </View>
-      {granted || permission === "unknown" ? null : (
-        <View style={styles.prompt}>
-          <ThemedText variant="bodySmall" color="textSecondary">
-            {blocked ? QR_SCANNER.blockedMessage : promptMessage}
-          </ThemedText>
-          {blocked ? (
-            <ActionButton label={QR_SCANNER.openSettings} variant="secondary" onPress={openSettings} stretch />
-          ) : (
-            <ActionButton label={QR_SCANNER.allow} onPress={onRequestPermission} stretch />
-          )}
-        </View>
-      )}
-    </DataCard>
+      {granted && onRescan ? (
+        <Button label={QR_SCANNER.rescan} icon={ArrowCounterClockwiseIcon} variant="secondary" size="sm" onPress={onRescan} />
+      ) : null}
+    </ListSection>
   );
 };
 

@@ -67,6 +67,7 @@ export interface TabCountInput {
   artifacts: readonly unknown[] | null;
   sessions: readonly unknown[] | null;
   syncCount: number | null;
+  hostRuntime?: boolean;
 }
 
 export function detailTabs(input: TabCountInput): { id: ProjectTabId; label: string; count: number | null }[] {
@@ -80,5 +81,5 @@ export function detailTabs(input: TabCountInput): { id: ProjectTabId; label: str
     conversations: input.sessions?.length ?? null,
     issues: null,
   };
-  return PROJECT_TABS.map((id) => ({ id, label: TAB_LABELS[id], count: counts[id] }));
+  return PROJECT_TABS.filter((id) => id !== "sync" || !input.hostRuntime).map((id) => ({ id, label: TAB_LABELS[id], count: counts[id] }));
 }

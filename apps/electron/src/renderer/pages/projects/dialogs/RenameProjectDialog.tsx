@@ -23,7 +23,7 @@ export function RenameProjectDialog({ open, project, onRenamed, onClose }: Renam
     <FormDialog
       open={open}
       title={RENAME_LABELS.title}
-      subtitle={RENAME_LABELS.subtitle(PROJECTS_ROOT, project.id)}
+      subtitle={project.runtime === "host" ? project.path : RENAME_LABELS.subtitle(PROJECTS_ROOT, project.id)}
       context={{ label: form.context, icon: PROJECTS_ICONS.project }}
       width={RENAME_DIALOG_WIDTH}
       submitLabel={RENAME_LABELS.save}

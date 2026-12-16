@@ -1,41 +1,259 @@
 #!/usr/bin/env bash
-# Starts Headscale, creates the account service's Headscale API key (once), writes it to .env and starts the stack.
-#   ./bootstrap [--rotate] [--tls]
-#   --rotate  create a new API key even if .env already has one (expire the old one with `headscale apikeys expire`)
-#   --tls     also start the Caddy TLS proxy (compose profile `tls`)
+# Checks the configuration, writes the account signing key and the Headscale API key to .env (once each) and
+# starts the stack.
+#   ./bootstrap [--tls] [--rotate] [--skip-dns-check] [--check]
+#   --tls             also start the Caddy TLS proxy (compose profile `tls`); needs ACME_EMAIL and public DNS
+#   --rotate          create a new Headscale API key even if .env has one (expire the old one with
+#                     `headscale apikeys expire`). The signing key is never rotated by this script.
+#   --skip-dns-check  continue (with a warning) when the hosts do not resolve to this machine's public IP
+#   --check           run the preflight checks only
 set -euo pipefail
 
 cd "$(dirname "$0")"
+# shellcheck disable=SC2034 # read by lib.sh
+LOG_PREFIX=bootstrap ENV_FILE=.env
+# shellcheck source=lib.sh
+source ./lib.sh
+
+readonly ACCOUNT_DOCKERFILE=../../infra/docker/account/Dockerfile
+readonly DEFAULT_ACCOUNT_IMAGE=tesseract/account:latest
+readonly PUBLIC_IP_URLS=(https://api.ipify.org https://ifconfig.me/ip)
+
 rotate=false
-profile=()
+tls=false
+skip_dns=false
+check_only=false
 for arg in "$@"; do
   case "$arg" in
     --rotate) rotate=true ;;
-    --tls) profile=(--profile tls) ;;
-    *) echo "unknown option: $arg" >&2; exit 2 ;;
+    --tls) tls=true ;;
+    --skip-dns-check) skip_dns=true ;;
+    --check) check_only=true ;;
+    -h | --help)
+      sed -n '2,10s/^# \{0,1\}//p' "$0"
+      exit 0
+      ;;
+    *) die "unknown option: $arg" ;;
   esac
 done
 
-[[ -f .env ]] || { echo ".env not found: cp .env.example .env and fill it in" >&2; exit 1; }
-compose=(docker compose "${profile[@]}")
+[[ -f .env ]] || die ".env not found: cp .env.example .env and set TESSERACT_DOMAIN (deploy writes it for you)"
+chmod 600 .env
+derive_settings
 
-current=$(sed -n 's/^ACCOUNT_HEADSCALE_API_KEY=//p' .env | tail -n1)
+compose=(docker compose)
+[[ "$tls" == false ]] || compose+=(--profile tls)
 
+errors=0
+fail() {
+  log "error: $*"
+  errors=$((errors + 1))
+}
+
+is_placeholder_host() {
+  [[ "$1" == example.com || "$1" == *.example.com || "$1" == *.invalid || "$1" == *. ]]
+}
+
+url_host() {
+  local rest=${1#*://}
+  rest=${rest%%/*}
+  printf '%s' "${rest%%:*}"
+}
+
+check_urls() {
+  local login_host
+  if [[ -z "$TESSERACT_LOGIN_SERVER" ]]; then
+    fail "set TESSERACT_DOMAIN (or TESSERACT_LOGIN_SERVER) in .env"
+  elif [[ "$TESSERACT_LOGIN_SERVER" != https://* ]]; then
+    fail "TESSERACT_LOGIN_SERVER must be https:// (the embedded DERP relay needs TLS): $TESSERACT_LOGIN_SERVER"
+  else
+    login_host="$(url_host "$TESSERACT_LOGIN_SERVER")"
+    local net_domain
+    net_domain="$(env_get TESSERACT_NET_DOMAIN)"
+    net_domain="${net_domain:-tesseract.internal}"
+    [[ "$login_host" != *".$net_domain" ]] || fail "the Headscale host $login_host must not sit under TESSERACT_NET_DOMAIN ($net_domain)"
+  fi
+  if [[ -z "$ACCOUNT_PUBLIC_URL" ]]; then
+    fail "set TESSERACT_DOMAIN (or ACCOUNT_PUBLIC_URL) in .env"
+  elif [[ "$tls" == true && "$ACCOUNT_PUBLIC_URL" != https://* ]]; then
+    fail "ACCOUNT_PUBLIC_URL must be https:// with --tls: $ACCOUNT_PUBLIC_URL"
+  fi
+}
+
+check_tls_settings() {
+  local email
+  email="$(env_get ACME_EMAIL)"
+  if [[ -z "$email" ]]; then
+    fail "--tls needs ACME_EMAIL in .env (Let's Encrypt contact)"
+  elif [[ ! "$email" =~ ^[^@[:space:]]+@[^@[:space:]]+\.[^@[:space:]]+$ ]]; then
+    fail "ACME_EMAIL is not an email address: $email"
+  fi
+  local host
+  for host in "$HEADSCALE_HOST" "$ACCOUNT_HOST"; do
+    if [[ -z "$host" ]]; then
+      fail "--tls needs TESSERACT_DOMAIN (or HEADSCALE_HOST and ACCOUNT_HOST) in .env"
+    elif is_placeholder_host "$host"; then
+      fail "$host is a placeholder; set TESSERACT_DOMAIN to your domain"
+    fi
+  done
+  [[ -z "$HEADSCALE_HOST" || "$HEADSCALE_HOST" != "$ACCOUNT_HOST" ]] || fail "HEADSCALE_HOST and ACCOUNT_HOST must differ"
+}
+
+check_demo() {
+  local email password
+  email="$(env_get ACCOUNT_DEMO_EMAIL)"
+  password="$(env_get ACCOUNT_DEMO_PASSWORD)"
+  if [[ -n "$email" && -z "$password" ]] || [[ -z "$email" && -n "$password" ]]; then
+    fail "set both ACCOUNT_DEMO_EMAIL and ACCOUNT_DEMO_PASSWORD, or neither"
+  elif [[ -n "$password" && ${#password} -lt $DEMO_PASSWORD_MIN_LENGTH ]]; then
+    fail "ACCOUNT_DEMO_PASSWORD must have at least $DEMO_PASSWORD_MIN_LENGTH characters"
+  fi
+}
+
+public_ip() {
+  local url ip
+  if [[ -n "${TESSERACT_PUBLIC_IP:-}" ]]; then
+    printf '%s' "$TESSERACT_PUBLIC_IP"
+    return
+  fi
+  command -v curl > /dev/null 2>&1 || return 0
+  for url in "${PUBLIC_IP_URLS[@]}"; do
+    ip="$(curl -4 -fsS --max-time 5 "$url" 2> /dev/null || true)"
+    if [[ "$ip" =~ ^[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+      printf '%s' "$ip"
+      return
+    fi
+  done
+}
+
+resolve_host() {
+  { getent ahostsv4 "$1" 2> /dev/null || true; } | awk '{print $1}' | sort -u
+}
+
+local_addresses() {
+  hostname -I 2> /dev/null | tr ' ' '\n' | sed '/^$/d' || true
+}
+
+check_dns() {
+  local ip host addresses expected problems=0
+  ip="$(public_ip)"
+  expected="$( (
+    [[ -z "$ip" ]] || printf '%s\n' "$ip"
+    local_addresses
+  ) | sort -u)"
+  [[ -n "$ip" ]] || log "warning: could not detect this machine's public IP; comparing with local addresses only"
+  for host in "$HEADSCALE_HOST" "$ACCOUNT_HOST"; do
+    [[ -n "$host" ]] || continue
+    addresses="$(resolve_host "$host")"
+    if [[ -z "$addresses" ]]; then
+      log "dns: $host does not resolve (add an A record pointing at ${ip:-this machine})"
+      problems=$((problems + 1))
+    elif ! grep -qxFf <(printf '%s\n' "$expected") <(printf '%s\n' "$addresses"); then
+      log "dns: $host resolves to $(echo "$addresses" | paste -sd, -), not to ${ip:-this machine}"
+      problems=$((problems + 1))
+    fi
+  done
+  ((problems > 0)) || return 0
+  if [[ "$skip_dns" == true ]]; then
+    log "warning: DNS does not point here yet (--skip-dns-check); Caddy keeps retrying certificates until it does"
+  else
+    fail "DNS does not point at this machine; Let's Encrypt would fail. Fix the records or pass --skip-dns-check"
+  fi
+}
+
+service_running() {
+  [[ -n "$("${compose[@]}" ps --status running -q "$1" 2> /dev/null || true)" ]]
+}
+
+port_busy() {
+  local proto=$1 port=$2 flag=-Hltn
+  [[ "$proto" == tcp ]] || flag=-Hlun
+  [[ -n "$(ss "$flag" "( sport = :$port )" 2> /dev/null)" ]]
+}
+
+check_ports() {
+  if ! command -v ss > /dev/null 2>&1; then
+    log "warning: ss not found; skipping the port checks"
+    return 0
+  fi
+  if ! service_running headscale && port_busy udp 3478; then
+    fail "UDP port 3478 (STUN) is already in use"
+  fi
+  if [[ "$tls" == true ]] && ! service_running caddy; then
+    local port
+    for port in 80 443; do
+      ! port_busy tcp "$port" || fail "TCP port $port is already in use (stop the web server holding it, or bring your own proxy without --tls)"
+    done
+  fi
+}
+
+check_docker() {
+  command -v docker > /dev/null 2>&1 || {
+    fail "docker is not installed"
+    return
+  }
+  docker compose version > /dev/null 2>&1 || fail "the docker compose plugin is not installed"
+}
+
+check_headscale_config() {
+  "${compose[@]}" config --quiet || {
+    fail "docker compose config failed"
+    return
+  }
+  local output
+  if ! output="$("${compose[@]}" run --rm --no-deps -T headscale configtest 2>&1)"; then
+    printf '%s\n' "$output" >&2
+    fail "headscale configtest failed (config.yaml / policy.hujson)"
+  fi
+}
+
+account_image() {
+  local image
+  image="$(env_get ACCOUNT_IMAGE)"
+  printf '%s' "${image:-$DEFAULT_ACCOUNT_IMAGE}"
+}
+
+check_account_image() {
+  [[ ! -f "$ACCOUNT_DOCKERFILE" ]] || return 0
+  docker image inspect "$(account_image)" > /dev/null 2>&1 \
+    || fail "image $(account_image) not found and no repository to build it from; ship it with infra/headscale/deploy"
+}
+
+preflight() {
+  check_urls
+  [[ "$tls" == false ]] || check_tls_settings
+  check_demo
+  check_docker
+  ((errors == 0)) || die "preflight failed ($errors problem(s))"
+  [[ "$tls" == false ]] || check_dns
+  check_ports
+  check_account_image
+  check_headscale_config
+  ((errors == 0)) || die "preflight failed ($errors problem(s))"
+  log "preflight ok: login server $TESSERACT_LOGIN_SERVER, account $ACCOUNT_PUBLIC_URL"
+}
+
+ensure_api_key() {
+  local current key
+  current="$(env_file_get ACCOUNT_HEADSCALE_API_KEY)"
+  if [[ -n "$current" && "$rotate" == false ]]; then
+    log "ACCOUNT_HEADSCALE_API_KEY already set; pass --rotate to replace it"
+    return
+  fi
+  key="$("${compose[@]}" exec -T headscale headscale apikeys create --expiration 3650d | tr -d '\r' | tail -n1)"
+  [[ -n "$key" ]] || die "headscale did not print an API key"
+  env_set ACCOUNT_HEADSCALE_API_KEY "$key"
+  log "wrote ACCOUNT_HEADSCALE_API_KEY to .env (expires in 10 years; see 'headscale apikeys list')"
+}
+
+preflight
+[[ "$check_only" == false ]] || exit 0
+
+ensure_signing_key
 "${compose[@]}" up -d --wait headscale
+ensure_api_key
 
-if [[ -z "$current" || "$rotate" == true ]]; then
-  key=$("${compose[@]}" exec -T headscale headscale apikeys create --expiration 3650d | tr -d '\r' | tail -n1)
-  [[ -n "$key" ]] || { echo "headscale did not print an API key" >&2; exit 1; }
-  tmp=$(mktemp)
-  grep -v '^ACCOUNT_HEADSCALE_API_KEY=' .env > "$tmp" || true
-  printf 'ACCOUNT_HEADSCALE_API_KEY=%s\n' "$key" >> "$tmp"
-  cat "$tmp" > .env
-  rm -f "$tmp"
-  chmod 600 .env
-  echo "wrote ACCOUNT_HEADSCALE_API_KEY to .env (expires in 10 years; see 'headscale apikeys list')"
-else
-  echo "ACCOUNT_HEADSCALE_API_KEY already set; pass --rotate to replace it"
-fi
-
-"${compose[@]}" up -d --build --wait
+build_flag=--no-build
+[[ ! -f "$ACCOUNT_DOCKERFILE" ]] || build_flag=--build
+"${compose[@]}" up -d "$build_flag" --wait
 "${compose[@]}" ps

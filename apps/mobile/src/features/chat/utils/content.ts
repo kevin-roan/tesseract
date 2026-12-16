@@ -1,0 +1,49 @@
+import { pluralize } from "@/features/sandbox/utils/format";
+
+export const COMPOSER_COPY = {
+  noProject: "No project",
+  transcribing: "Transcribing…",
+  dismiss: "Dismiss",
+  attach: "Attach",
+  project: "Project",
+  chatPlaceholder: "Ask anything…",
+  replyPlaceholder: "Reply…",
+  queuePlaceholder: "Working… queue your next message",
+  resumePlaceholder: "What should happen next…",
+  removeQueued: "Remove queued message",
+} as const;
+
+export const NEW_CHAT_COPY = {
+  title: "New chat",
+  message: "Create a project folder for this chat, or chat in the workspace without one.",
+  nameLabel: "Project name",
+  create: "Create project",
+  skip: "Chat without a project",
+  subtitle: "Plan, edit, debug and ship code with AI on this computer.",
+} as const;
+
+export const CONVERSATION_COPY = {
+  loading: "Loading chat…",
+  loadFailed: "Couldn't load this chat",
+  retry: "Retry",
+  tryAgain: "Try again",
+  reconnect: "Reconnect",
+  result: "Result",
+  error: "Error",
+  chatTab: "Chat",
+  changesTab: "Changes",
+  syncTitle: "Sync",
+  jump: "Jump to latest",
+  noChangesTitle: "No changes",
+  noChangesMessage: "Files the agent changes in this project show up here.",
+  changesFailed: "Couldn't load the changes",
+  you: "You",
+  stop: "Stop run",
+  reload: "Reload",
+  originTitle: "Continued chat",
+  originMessage: (title: string | null) =>
+    `${title ? `“${title}” was` : "This chat was"} started outside the app, in a terminal or on the desktop. Its earlier messages aren't shown here.`,
+} as const;
+
+export const queuedLabel = (count: number): string =>
+  count === 1 ? "Queued, sends when the run finishes" : `${pluralize(count, "message")} queued, sent together when the run finishes`;

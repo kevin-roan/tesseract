@@ -3,7 +3,7 @@ import { useMutation, useQuery } from "@tanstack/react-query";
 import { ApiError } from "@tesseract/client";
 import type { ProjectGitAction } from "@tesseract/protocol";
 
-import type { MenuOption } from "@/components/menu-sheet";
+import type { OptionMenuItem } from "@/features/sandbox/components/option-menu";
 import { getSandboxClient } from "@/features/sandbox/api/client";
 import { useSandboxStore } from "@/features/sandbox/store/sandbox-store";
 import { describeError } from "@/features/sandbox/utils/errors";
@@ -19,7 +19,7 @@ export type HostProjectNotice = { tone: "neutral" | "danger"; message: string };
 
 export type HostProjectGit = {
   menuVisible: boolean;
-  options: MenuOption[];
+  options: OptionMenuItem[];
   openMenu: () => void;
   closeMenu: () => void;
   select: (id: string) => void;
@@ -47,7 +47,7 @@ export type HostProjectState =
       dismissNotice: () => void;
     };
 
-const GIT_OPTIONS: MenuOption[] = [
+const GIT_OPTIONS: OptionMenuItem[] = [
   { id: "pull", label: COPY.pull, description: COPY.pullHint },
   { id: "push", label: COPY.push, description: COPY.pushHint },
   { id: "commit", label: COPY.commit, description: COPY.commitHint },

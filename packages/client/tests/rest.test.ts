@@ -356,9 +356,15 @@ describe("error mapping", () => {
   });
 
   test("unknown codes fall back to the status mapping but keep the message", async () => {
-    const { client } = clientWith(() => respond(429, { error: { code: "rate_limited", message: "slow down" } }));
+    const { client } = clientWith(() => respond(429, { error: { code: "slow_down_please", message: "slow down" } }));
     const error = await client.status().catch((e: unknown) => e);
     expect(error).toMatchObject({ status: 429, code: "bad_request", message: "slow down" });
+  });
+
+  test("rate_limited is a known code", async () => {
+    const { client } = clientWith(() => respond(429, { error: { code: "rate_limited", message: "slow down" } }));
+    const error = await client.status().catch((e: unknown) => e);
+    expect(error).toMatchObject({ status: 429, code: "rate_limited", message: "slow down" });
   });
 
   test("non-JSON error bodies", async () => {

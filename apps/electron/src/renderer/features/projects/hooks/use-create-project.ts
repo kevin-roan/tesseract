@@ -1,12 +1,13 @@
 import type { Project } from "@tesseract/protocol";
 import { useCallback, useRef, useState } from "react";
-import { describeError, useConnectionClient } from "../../../app/connection";
+import { describeError, useActiveDirect, useConnectionClient, useHostRuntime } from "../../../app/connection";
+import { ipc } from "../../../lib/ipc";
 import { showToast } from "../../../components/Toast";
 import { PROJECTS_ROOT } from "../constants";
-import { CREATE_LABELS, VALIDATION_LABELS } from "../labels";
-import { cloneOutcome, createLabel, isConflict, locationHint, validateProjectDraft } from "../model";
+import { CREATE_LABELS, CREATE_SOURCE_LABELS, FOLDER_LABELS, VALIDATION_LABELS } from "../labels";
+import { cloneOutcome, createLabel, isConflict, locationHint, folderName, hostLocationHint, validateProjectDraft } from "../model";
 import { pseudonym } from "../pseudonym";
-import type { CloneOutcome, FieldKey } from "../types";
+import type { CloneOutcome, FieldKey, ProjectSource } from "../types";
 import { mapErrors, projectErrorMessage } from "../validation";
 import { useDraftFields } from "./use-draft-fields";
 import { useWorkspaceActions } from "./use-workspace";
@@ -18,10 +19,13 @@ export interface CloneJob {
   logTitle: string;
 }
 
-const EMPTY_DRAFT: Record<FieldKey, string> = { name: "", git_url: "", branch: "" };
+const EMPTY_DRAFT: Record<FieldKey, string> = { name: "", git_url: "", branch: "", path: "" };
 
 export function useCreateProject(onCreated: (project: Project) => void, onClose: () => void) {
   const client = useConnectionClient();
+  const hostRuntime = useHostRuntime();
+  const local = useActiveDirect();
+  const [source, setSource] = useState<ProjectSource>("folder");
   const workspace = useWorkspaceActions();
   const fields = useDraftFields(EMPTY_DRAFT);
   const [confidential, setConfidential] = useState(false);
@@ -48,6 +52,7 @@ export function useCreateProject(onCreated: (project: Project) => void, onClose:
 
   const reset = useCallback(() => {
     resetFields(EMPTY_DRAFT);
+    setSource("folder");
     setConfidential(false);
     typedName.current = "";
     setBusy(false);
@@ -57,10 +62,47 @@ export function useCreateProject(onCreated: (project: Project) => void, onClose:
     setOutcome(cloneOutcome(null, false));
   }, [resetFields]);
 
-  const submit = useCallback(async () => {
+  const setFolder = useCallback(
+    (path: string) => {
+      setValue("path", path);
+      setValue("name", folderName(path));
+    },
+    [setValue],
+  );
+
+  const pickFolder = useCallback(async () => {
+    const path = await ipc.files.pickFolder().catch(() => null);
+    if (path) setFolder(path);
+  }, [setFolder]);
+
+  const openFolder = useCallback(async () => {
     if (busy || !client) return;
+    const path = fields.values.path.trim();
+    const error = !path ? FOLDER_LABELS.required : path.startsWith("/") ? null : FOLDER_LABELS.absolute;
+    setError(null);
+    if (error) return fields.fail({ path: error });
+    setBusy(true);
+    try {
+      const { project } = await client.createProject({ name: fields.values.name.trim() || folderName(path), path });
+      workspace.upsertProject(project);
+      workspace.refresh();
+      showToast(FOLDER_LABELS.opened(project.name || project.id));
+      onClose();
+      onCreated(project);
+    } catch (failure) {
+      setError(describeError(failure));
+    } finally {
+      setBusy(false);
+    }
+  }, [busy, client, fields, onClose, onCreated, workspace]);
+
+  const submit = useCallback(async () => {
+    if (hostRuntime && source === "folder") return openFolder();
+    if (busy || !client) return;
+    if (hostRuntime && source === "clone" && !fields.values.git_url.trim()) return fields.fail({ git_url: CREATE_SOURCE_LABELS.gitUrlRequired });
+    const creating = hostRuntime && source === "create";
     const result = validateProjectDraft(
-      { name: fields.values.name, gitUrl: fields.values.git_url, branch: fields.values.branch, confidential },
+      { name: fields.values.name, gitUrl: creating ? "" : fields.values.git_url, branch: creating ? "" : fields.values.branch, confidential },
       workspace.knownIds(),
     );
     setError(null);
@@ -89,12 +131,13 @@ export function useCreateProject(onCreated: (project: Project) => void, onClose:
         logTitle: [result.gitUrl, result.branch].filter(Boolean).join(" "),
       });
     } catch (failure) {
-      if (isConflict(failure)) fields.fail({ name: VALIDATION_LABELS.nameExists(PROJECTS_ROOT, result.projectId ?? "") });
+      if (hostRuntime) setError(describeError(failure));
+      else if (isConflict(failure)) fields.fail({ name: VALIDATION_LABELS.nameExists(PROJECTS_ROOT, result.projectId ?? "") });
       else setError(describeError(failure));
     } finally {
       setBusy(false);
     }
-  }, [busy, client, confidential, fields, onClose, onCreated, workspace]);
+  }, [busy, client, confidential, fields, hostRuntime, onClose, onCreated, openFolder, source, workspace]);
 
   const cloneExited = useCallback(
     (code: number | null) => {
@@ -131,8 +174,13 @@ export function useCreateProject(onCreated: (project: Project) => void, onClose:
     finished,
     cloneExited,
     openCloned,
-    hint: locationHint(fields.values.name),
-    submitLabel: createLabel(fields.values.git_url),
+    hostRuntime,
+    source,
+    setSource,
+    setFolder,
+    pickFolder: local ? () => void pickFolder() : null,
+    hint: hostRuntime ? hostLocationHint(fields.values.name) : locationHint(fields.values.name),
+    submitLabel: hostRuntime ? CREATE_SOURCE_LABELS[source === "folder" ? "open" : source] : createLabel(fields.values.git_url),
     sourceHint: confidential ? CREATE_LABELS.sourceHintConfidential : CREATE_LABELS.sourceHint,
     openLabel: outcome.tone === "success" ? CREATE_LABELS.openProject : CREATE_LABELS.openAnyway,
   };

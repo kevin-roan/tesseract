@@ -24,6 +24,7 @@ export interface ConnectionState {
   config: ConnectionConfig | null;
   configFile: string | null;
   machines: SavedMachine[];
+  directNotice: string | null;
   health: Health | null;
   sandbox: SandboxStatus | null;
   errorMessage: string | null;

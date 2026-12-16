@@ -45,3 +45,12 @@ export function displayInsets({ barBottom, safeBottom, fullscreen }: DisplayInse
 export function nextInputMode(mode: InputMode): InputMode {
   return INPUT_MODES[(INPUT_MODES.indexOf(mode) + 1) % INPUT_MODES.length];
 }
+
+export const STAGE_COPY = { back: "Go back" } as const;
+
+export const DISPLAY_COPY = {
+  title: "Display",
+  recheck: "Check again",
+  unreachable: "Couldn't reach the display",
+  retry: "Try again",
+} as const;

@@ -1,9 +1,20 @@
 framework = File.join(__dir__, 'Tailnet.xcframework')
 linked = File.directory?(framework)
 
+# The framework is required in EAS builds other than development; TESSERACT_TAILNET_OPTIONAL=1 opts out,
+# TESSERACT_TAILNET_REQUIRED=1 opts in (e.g. local release builds).
+development = ENV['EAS_BUILD_PROFILE'] == 'development' || ENV['APP_VARIANT'] == 'development'
+required = ENV['TESSERACT_TAILNET_OPTIONAL'] != '1' &&
+           (ENV['TESSERACT_TAILNET_REQUIRED'] == '1' || (ENV['EAS_BUILD'] == 'true' && !development))
+
 unless linked
+  if required
+    raise 'TesseractTailnet: ios/Tailnet.xcframework is missing, and this build needs the Tesseract Network. ' \
+          'Run apps/mobile/scripts/eas-build-tailnet.sh ios on macOS (EAS runs it as eas-build-pre-install), ' \
+          'or set TESSERACT_TAILNET_OPTIONAL=1 to build without it.'
+  end
   Pod::UI.warn 'TesseractTailnet: ios/Tailnet.xcframework is missing, so the Tesseract Network is disabled in this build. ' \
-               'Run native/tailnet/scripts/build-ios.sh on macOS, then pod install again.'
+               'Run apps/mobile/scripts/eas-build-tailnet.sh ios on macOS, then pod install again.'
 end
 
 Pod::Spec.new do |s|

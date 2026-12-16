@@ -1,5 +1,9 @@
 # Getting started
 
+> **Direct access is the default** ([ADR 0015](../adr/0015-direct-access-by-default.md)): install the desktop app (or
+> run `tesseract add` in a repository) and pair the phone. No Docker, image or sync; Claude works directly on your
+> files and nothing isolates it. The steps below set up the optional sandbox.
+
 From an empty host to a paired phone that is watching an Electron app built
 in the sandbox. Allow about an hour, most of it spent on the first image build.
 

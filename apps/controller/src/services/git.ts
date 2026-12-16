@@ -1,6 +1,7 @@
+import { dirname } from "node:path";
 import type { GitCommit, GitDetails, GitFileStatus, GitSummary, ProjectGitAction } from "@tesseract/protocol";
 import { conflict } from "../core/errors";
-import { childEnv, run } from "../core/exec";
+import { childEnv, run, type Env } from "../core/exec";
 import { toUtcIso } from "../core/time";
 
 const FIELD = "\x1f";
@@ -70,19 +71,38 @@ const GIT_ACTION_STEPS: Record<ProjectGitAction, (message: string) => string[][]
   push: () => [["push"]],
   commit: (message) => [["add", "--all"], ["commit", "-m", message]],
 };
+/** Only what lies in the project, for a work tree that starts above it. */
+const PROJECT_SCOPE = ["--", "."];
+const REPOSITORY_ENV = ["GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE", "GIT_COMMON_DIR", "GIT_OBJECT_DIRECTORY", "GIT_PREFIX"] as const;
+
+/** Child env in which git finds no repository above `ceiling`, nor one named by the daemon's own env. */
+export function repositoryEnv(ceiling: string): Env {
+  const env = childEnv();
+  for (const name of REPOSITORY_ENV) delete env[name];
+  return { ...env, GIT_CEILING_DIRECTORIES: ceiling };
+}
 
 export class GitService {
   constructor(
-    private readonly ceilingDir: string,
+    /** Null: each project's parent folder (the host runtime, whose projects lie anywhere). */
+    private readonly ceilingDir: string | null,
     private readonly timeoutMs = 3_000,
   ) {}
+
+  private ceilingOf(dir: string): string {
+    return this.ceilingDir ?? dirname(dir);
+  }
+
+  private async nested(dir: string): Promise<boolean> {
+    const result = await this.git(dir, ["rev-parse", "--show-prefix"]);
+    return result.ok && result.stdout.trim() !== "";
+  }
 
   private git(dir: string, args: string[], config: string[] = NEUTRAL_CONFIG, timeoutMs = this.timeoutMs) {
     return run(["git", ...config, "-C", dir, ...args], {
       timeoutMs,
       env: {
-        ...childEnv(),
-        GIT_CEILING_DIRECTORIES: this.ceilingDir,
+        ...repositoryEnv(this.ceilingOf(dir)),
         GIT_OPTIONAL_LOCKS: "0",
         GIT_TERMINAL_PROMPT: "0",
         LC_ALL: "C",
@@ -93,10 +113,12 @@ export class GitService {
   /** Runs a write action with the user's own git config (credentials, signing); throws git's output on failure. */
   async act(dir: string, action: ProjectGitAction, message = ""): Promise<string> {
     const outputs: string[] = [];
-    for (const args of GIT_ACTION_STEPS[action](message)) {
+    const scope = action === "commit" && (await this.nested(dir)) ? PROJECT_SCOPE : [];
+    for (const step of GIT_ACTION_STEPS[action](message)) {
+      const args = [...step, ...scope];
       const result = await run(["git", "-C", dir, ...args], {
         timeoutMs: GIT_ACTION_TIMEOUT_MS,
-        env: { ...childEnv(), GIT_CEILING_DIRECTORIES: this.ceilingDir, GIT_TERMINAL_PROMPT: "0", GIT_MERGE_AUTOEDIT: "no" },
+        env: { ...repositoryEnv(this.ceilingOf(dir)), GIT_TERMINAL_PROMPT: "0", GIT_MERGE_AUTOEDIT: "no" },
       });
       const output = `${result.stdout}\n${result.stderr}`.trim();
       if (!result.ok) throw conflict(result.timedOut ? `git ${args[0]} timed out` : output || result.error || `git ${args[0]} failed`);
@@ -111,7 +133,7 @@ export class GitService {
   }
 
   private async status(dir: string, config: string[]): Promise<StatusInfo | null> {
-    const result = await this.git(dir, ["status", "--porcelain=v2", "--branch", "-z"], config);
+    const result = await this.git(dir, ["status", "--porcelain=v2", "--branch", "-z", ...PROJECT_SCOPE], config);
     return result.ok ? parseStatus(result.stdout) : null;
   }
 

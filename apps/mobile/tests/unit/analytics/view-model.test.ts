@@ -13,7 +13,7 @@ describe("buildAnalyticsView", () => {
       ["cache", "63%"],
       ["output", "350"],
     ]);
-    expect(view.kpis[3]).toMatchObject({ label: "Output tokens", caption: "Written by Claude" });
+    expect(view.kpis[3]).toMatchObject({ label: "Output tokens", caption: "Written by the agent" });
     expect(view.tokenBuckets).toHaveLength(7);
     expect(view.bucketSize).toBe(1);
     expect(view.models.map((model) => model.valueLabel)).toEqual(["9.5K", "2.1K"]);

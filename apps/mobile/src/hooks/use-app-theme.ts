@@ -1,6 +1,7 @@
 import { useWindowDimensions } from 'react-native';
 
 import { useColorScheme } from '@/hooks/use-color-scheme';
+import { useFontStatus } from '@/hooks/use-font-status';
 import { useSchemeOverride } from '@/hooks/use-scheme-override';
 import { useSurfaceTone } from '@/hooks/use-surface-tone';
 import type { SurfaceTone } from '@/theme/colors';
@@ -22,12 +23,14 @@ export function useAppTheme(tone?: SurfaceTone): Theme {
   const scheme = useColorScheme();
   const override = useSchemeOverride();
   const { width, height } = useWindowDimensions();
+  const fonts = useFontStatus();
   const surfaceTone = useSurfaceTone();
 
   return createTheme({
-    scheme: override ?? (scheme === 'dark' ? 'dark' : 'light'),
+    scheme: override ?? (scheme === 'light' ? 'graphiteLight' : 'graphite'),
     width,
     height,
     tone: tone ?? surfaceTone,
+    fonts,
   });
 }

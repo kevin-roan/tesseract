@@ -1,18 +1,13 @@
 import { StyleSheet, type StyleProp, type TextStyle } from "react-native";
-import { fireEvent, render, screen, within } from "@testing-library/react-native";
-import { QrCodeIcon } from "phosphor-react-native";
+import { fireEvent, render, screen } from "@testing-library/react-native";
 
-import EmptyState from "@/components/empty-state";
 import LogView, { type LogViewLine } from "@/components/log-view";
-import ActionButton from "@/components/action-button";
-import ResourceCard from "@/components/resource-card";
 import { cleanLogText } from "@/components/log-view/lines";
-import StatusBadge from "@/components/status-badge";
 import { createTheme } from "@/theme";
 
 import { setStringAsync } from "../../../mocks/expo-clipboard";
 
-const theme = createTheme({ scheme: "light", width: 390, height: 844 });
+const theme = createTheme({ scheme: "graphiteLight", width: 390, height: 844 });
 const colorOf = (node: { props: { style?: unknown } }) =>
   StyleSheet.flatten(node.props.style as StyleProp<TextStyle>)?.color;
 
@@ -84,63 +79,5 @@ describe("cleanLogText", () => {
   it("keeps the last carriage-return frame of progress output", () => {
     expect(cleanLogText("10%\r50%\r100%\r\n")).toBe("100%");
     expect(cleanLogText("\u001b]0;title\u0007plain")).toBe("plain");
-  });
-});
-
-describe("<StatusBadge />", () => {
-  it("renders the label in the tone colour", async () => {
-    await render(<StatusBadge label="Running" tone="success" />);
-    expect(colorOf(screen.getByText("Running"))).toBe(theme.colors.success);
-    expect(screen.getByLabelText("Running")).toBeOnTheScreen();
-  });
-
-  it("defaults to the neutral tone", async () => {
-    await render(<StatusBadge label="Queued" />);
-    expect(colorOf(screen.getByText("Queued"))).toBe(theme.colors.textSecondary);
-  });
-});
-
-describe("<EmptyState />", () => {
-  it("renders copy and fires the primary action", async () => {
-    const onAction = jest.fn();
-    await render(
-      <EmptyState icon={QrCodeIcon} title="Pair a sandbox" message="Scan the code." actionLabel="Pair" onAction={onAction} />,
-    );
-
-    expect(screen.getByText("Pair a sandbox")).toBeOnTheScreen();
-    expect(screen.getByText("Scan the code.")).toBeOnTheScreen();
-    await fireEvent.press(screen.getByRole("button", { name: "Pair" }));
-    expect(onAction).toHaveBeenCalledTimes(1);
-  });
-
-  it("shows a spinner instead of an action while loading", async () => {
-    await render(<EmptyState loading title="Loading sandboxes…" actionLabel="Pair" />);
-    expect(screen.getByText("Loading sandboxes…")).toBeOnTheScreen();
-    expect(screen.queryByRole("button")).toBeNull();
-  });
-});
-
-describe("<ResourceCard />", () => {
-  it("keeps footer actions outside the card's own button so screen readers can reach both", async () => {
-    const onOpen = jest.fn();
-    const onClose = jest.fn();
-    await render(
-      <ResourceCard
-        title="Shell"
-        subtitle="/workspace"
-        onPress={onOpen}
-        footer={<ActionButton label="Close session" onPress={onClose} />}
-      />,
-    );
-
-    const card = screen.getByRole("button", { name: "Shell, /workspace" });
-    expect(within(card).queryByLabelText("Close session")).toBeNull();
-
-    await fireEvent.press(screen.getByRole("button", { name: "Close session" }));
-    expect(onClose).toHaveBeenCalledTimes(1);
-    expect(onOpen).not.toHaveBeenCalled();
-
-    await fireEvent.press(card);
-    expect(onOpen).toHaveBeenCalledTimes(1);
   });
 });

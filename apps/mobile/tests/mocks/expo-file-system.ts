@@ -31,6 +31,10 @@ export class File {
     };
   }
 
+  get name(): string {
+    return decodeURIComponent(this.uri.slice(this.uri.lastIndexOf("/") + 1));
+  }
+
   get parentDirectory() {
     return { uri: this.uri.slice(0, this.uri.lastIndexOf("/") + 1), create: () => undefined };
   }
@@ -59,6 +63,24 @@ export class File {
     const entry = files[this.uri];
     if (!entry) throw new Error(`Missing file ${this.uri}`);
     return entry.base64;
+  }
+}
+
+export class Directory {
+  readonly uri: string;
+
+  constructor(...parts: Part[]) {
+    this.uri = new File(...parts).uri;
+  }
+
+  get exists(): boolean {
+    return Object.keys(files).some((uri) => uri.startsWith(`${this.uri}/`));
+  }
+
+  list(): File[] {
+    return Object.keys(files)
+      .filter((uri) => uri.startsWith(`${this.uri}/`) && !uri.slice(this.uri.length + 1).includes("/"))
+      .map((uri) => new File(uri));
   }
 }
 

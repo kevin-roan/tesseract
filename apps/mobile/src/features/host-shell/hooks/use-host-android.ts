@@ -2,9 +2,10 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import type { HostAndroidStatus, StopSignal } from "@tesseract/protocol";
 
-import type { MenuOption } from "@/components/menu-sheet/types";
+import type { MenuOption } from "../utils/menu";
 import { useActiveSandbox } from "@/features/sandbox/hooks/use-sandbox-client";
 import { selectActiveToken, useSandboxStore } from "@/features/sandbox/store/sandbox-store";
+import { useSandboxStatus } from "@/features/sandbox/hooks/use-sandbox-queries";
 import { confirm } from "@/lib/confirm";
 import { resetSettled } from "@/lib/mutations";
 
@@ -95,6 +96,7 @@ export function useHostAndroid(enabled: boolean) {
     for (const reset of [resetStart, resetStop, resetLink, resetUnlink]) reset();
   }, [hostUrl, resetStart, resetStop, resetLink, resetUnlink]);
 
+  const runtime = useSandboxStatus().data?.runtime;
   const data = status.data;
   const avd = pickAvd(data, selected);
   const avdOptions = useMemo<MenuOption[]>(() => (data?.avds ?? []).map((name) => ({ id: name, label: name })), [data?.avds]);
@@ -166,6 +168,7 @@ export function useHostAndroid(enabled: boolean) {
     },
     openStreamSettings: nav.stream,
     sandboxName: sandbox?.name ?? null,
+    linkable: runtime !== "host",
     canLink: sandbox !== null && sandboxToken !== null,
     linkBlocked: linkBlockedReason(data),
     isolationNotice: data ? isolationNotice(data) : null,

@@ -1,11 +1,11 @@
-import { useMemo, useState } from "react";
+import { useState } from "react";
 import { View } from "react-native";
-import { CheckIcon } from "phosphor-react-native";
 
-import ActionButton from "@/components/action-button";
-import TextField from "@/components/text-field";
-import { useAppTheme } from "@/hooks/use-app-theme";
+import Button from "@/components/ui/button";
+import TextField from "@/components/ui/text-field";
+import { useThemeStyles } from "@/hooks/use-theme-styles";
 
+import { CAPTURE_COPY } from "../../utils/constants";
 import createStyles from "./styles";
 
 export type TextConfirmStepProps = {
@@ -14,15 +14,14 @@ export type TextConfirmStepProps = {
 };
 
 const TextConfirmStep = ({ initialText, onConfirm }: TextConfirmStepProps) => {
-  const theme = useAppTheme();
-  const styles = useMemo(() => createStyles(theme), [theme]);
+  const { styles } = useThemeStyles(createStyles);
   const [text, setText] = useState(initialText);
 
   return (
     <View style={styles.step}>
       <TextField
-        label="Recognized text"
-        hint="Fix anything the recognizer got wrong before attaching it."
+        label={CAPTURE_COPY.textLabel}
+        hint={CAPTURE_COPY.textHint}
         value={text}
         onChangeText={setText}
         multiline
@@ -31,7 +30,7 @@ const TextConfirmStep = ({ initialText, onConfirm }: TextConfirmStepProps) => {
         spellCheck
         testID="recognized-text"
       />
-      <ActionButton label="Use text" icon={CheckIcon} disabled={!text.trim()} onPress={() => onConfirm(text)} stretch />
+      <Button label={CAPTURE_COPY.useText} disabled={!text.trim()} onPress={() => onConfirm(text)} stretch />
     </View>
   );
 };

@@ -3,8 +3,8 @@ import { View } from "react-native";
 import { CheckIcon } from "phosphor-react-native";
 import type { SyncFileChange } from "@tesseract/protocol";
 
-import PressableScale from "@/components/pressable-scale";
-import { ThemedText } from "@/components/themed-text";
+import Pressable from "@/components/ui/pressable";
+import Text from "@/components/ui/text";
 import { useAppTheme } from "@/hooks/use-app-theme";
 import { ToneColors } from "@/lib/tone";
 import { IconSize, MaxFontSizeMultiplier } from "@/theme";
@@ -28,13 +28,13 @@ const SyncFileRow = ({ change, selected, onPress }: SyncFileRowProps) => {
   const content = (
     <>
       <View style={[styles.code, { backgroundColor: theme.colors[tone.background] }]}>
-        <ThemedText variant="code" color={tone.foreground} maxFontSizeMultiplier={MaxFontSizeMultiplier.chrome}>
+        <Text variant="code" color={tone.foreground} maxFontSizeMultiplier={MaxFontSizeMultiplier.chrome}>
           {syncKindCode(change.kind)}
-        </ThemedText>
+        </Text>
       </View>
-      <ThemedText variant="code" color="textSecondary" numberOfLines={1} ellipsizeMode="head" style={styles.path}>
+      <Text variant="code" color="textSecondary" numberOfLines={1} ellipsizeMode="head" style={styles.path}>
         {change.path}
-      </ThemedText>
+      </Text>
       {selectable ? (
         <View
           style={[styles.check, selected && styles.checkOn]}
@@ -56,7 +56,7 @@ const SyncFileRow = ({ change, selected, onPress }: SyncFileRowProps) => {
   }
 
   return (
-    <PressableScale
+    <Pressable
       style={styles.row}
       onPress={onPress}
       accessibilityRole="checkbox"
@@ -64,7 +64,7 @@ const SyncFileRow = ({ change, selected, onPress }: SyncFileRowProps) => {
       accessibilityState={{ checked: selected ?? false }}
     >
       {content}
-    </PressableScale>
+    </Pressable>
   );
 };
 

@@ -44,7 +44,7 @@ describe("SidebarProjectRow", () => {
   it("labels real projects and the No project row", () => {
     const onOpen = vi.fn();
     const onNew = vi.fn();
-    const { rerender } = render(<SidebarProjectRow name="tesseract" tint={1} running={2} onOpen={onOpen} onNew={onNew} onToggle={() => undefined} />);
+    const { rerender } = render(<SidebarProjectRow name="tesseract" logo="electron" running={2} onOpen={onOpen} onNew={onNew} onToggle={() => undefined} />);
     fireEvent.click(screen.getByRole("button", { name: "Open tesseract" }));
     fireEvent.click(screen.getByRole("button", { name: "New conversation in tesseract" }));
     expect(onOpen).toHaveBeenCalledOnce();
@@ -79,8 +79,8 @@ describe("SidebarProjects", () => {
         labels={LABELS}
         onOpenRun={onOpenRun}
         items={[
-          { id: "tesseract", name: "tesseract", tint: 1, running: 1, runs: [{ id: "r1", title: "Port the sidebar", tone: "info", running: true }] },
-          { id: "idle", name: "idle", tint: 2, running: 0, runs: [] },
+          { id: "tesseract", name: "tesseract", logo: "electron", running: 1, runs: [{ id: "r1", title: "Port the sidebar", tone: "info", running: true }] },
+          { id: "idle", name: "idle", logo: null, running: 0, runs: [] },
         ]}
       />,
     );

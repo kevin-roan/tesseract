@@ -55,6 +55,21 @@ describe("motion helpers", () => {
     await waitFor(() => expect(screen.queryByText("first")).toBeNull());
   });
 
+  it("clears inert when an exiting layer comes back before its exit finishes", async () => {
+    const view = (id: string, label: string) => (
+      <Crossfade id={id}>
+        <button type="button">{label}</button>
+      </Crossfade>
+    );
+    const { rerender } = render(view("ready", "project"));
+    rerender(view("offline", "offline"));
+    rerender(view("ready", "project"));
+    await waitFor(() => expect(screen.queryByText("offline")).toBeNull());
+    const layer = screen.getByText("project").parentElement;
+    expect(layer?.hasAttribute("inert")).toBe(false);
+    expect(layer?.hasAttribute("aria-hidden")).toBe(false);
+  });
+
   it("adds and removes list items", async () => {
     const list = (rows: string[]) => (
       <AnimatedList>

@@ -76,13 +76,11 @@ describe("useProjectsScreen", () => {
       pathname: "/sandbox/agent/[id]",
       params: { id: "new", projectId: sampleProject.id },
     });
-    const [add, files, hub] = result.current.headerActions;
+    const [add, files] = result.current.headerActions;
     await act(async () => add.onPress());
     expect(mockRouter.push).toHaveBeenCalledWith("/sandbox/projects/new");
     await act(async () => files.onPress());
     expect(mockRouter.push).toHaveBeenCalledWith("/files");
-    await act(async () => hub.onPress());
-    expect(mockRouter.navigate).toHaveBeenCalledWith("/agents");
 
     await act(async () => result.current.processPress(sampleProcess)?.());
     expect(mockRouter.push).toHaveBeenCalledWith({

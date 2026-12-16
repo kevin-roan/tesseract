@@ -1,6 +1,8 @@
 import { TagIcon } from "phosphor-react-native";
 
-import { ListGroup, ListPickerRow, ListRow } from "@/components/list-group";
+import ListSection from "@/components/ui/list-section";
+import Row from "@/components/ui/row";
+import PickerRow from "@/features/sandbox/components/picker-row";
 
 import type { IssueDetailState } from "../../hooks/use-issue-detail-screen";
 import { ISSUE_ASSIGNEE_ICONS, ISSUE_DETAIL_COPY, ISSUE_PRIORITY_ICONS, ISSUE_STATUS_ICONS } from "../../utils/content";
@@ -12,8 +14,8 @@ export type IssuePropertiesProps = {
 };
 
 const IssueProperties = ({ properties }: IssuePropertiesProps) => (
-  <ListGroup title={ISSUE_DETAIL_COPY.properties} testID="issue-properties">
-    <ListPickerRow
+  <ListSection title={ISSUE_DETAIL_COPY.properties} testID="issue-properties">
+    <PickerRow
       label={ISSUE_DETAIL_COPY.status}
       icon={properties.status ? ISSUE_STATUS_ICONS[properties.status] : undefined}
       options={STATUS_OPTIONS}
@@ -21,7 +23,7 @@ const IssueProperties = ({ properties }: IssuePropertiesProps) => (
       onSelect={properties.selectStatus}
       testID="issue-status"
     />
-    <ListPickerRow
+    <PickerRow
       label={ISSUE_DETAIL_COPY.priority}
       icon={properties.priority ? ISSUE_PRIORITY_ICONS[properties.priority] : undefined}
       options={PRIORITY_OPTIONS}
@@ -29,7 +31,7 @@ const IssueProperties = ({ properties }: IssuePropertiesProps) => (
       onSelect={properties.selectPriority}
       testID="issue-priority"
     />
-    <ListPickerRow
+    <PickerRow
       label={ISSUE_DETAIL_COPY.assignee}
       icon={properties.assignee && properties.assignee !== "claude" ? ISSUE_ASSIGNEE_ICONS[properties.assignee] : undefined}
       options={ASSIGNEE_OPTIONS}
@@ -37,15 +39,15 @@ const IssueProperties = ({ properties }: IssuePropertiesProps) => (
       onSelect={properties.selectAssignee}
       testID="issue-assignee"
     />
-    <ListRow
-      label={ISSUE_DETAIL_COPY.labels}
+    <Row
+      title={ISSUE_DETAIL_COPY.labels}
       icon={TagIcon}
       value={properties.labels.length > 0 ? formatLabels(properties.labels) : ISSUE_DETAIL_COPY.noLabels}
       chevron
       onPress={properties.editLabels}
       testID="issue-labels"
     />
-  </ListGroup>
+  </ListSection>
 );
 
 export default IssueProperties;

@@ -33,7 +33,7 @@ describe("ResourceHistory", () => {
     await fireEvent.press(fiveMinute);
     expect(screen.getByLabelText("5m load, 4%").props.accessibilityState).toMatchObject({ checked: true });
 
-    await fireEvent.press(screen.getByLabelText("Last hour"));
+    await fireEvent.press(screen.getByLabelText("1 h"));
     expect(screen.getByLabelText(/^Resource history, last 1 h\./)).toBeOnTheScreen();
   });
 });

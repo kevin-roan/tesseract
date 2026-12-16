@@ -16,7 +16,7 @@ import {
   DEFAULT_HOSTNAME,
   DEFAULT_PROJECT,
 } from "./constants";
-import type { EnvValues } from "./env-file";
+import { isTruthyFlag, type EnvValues } from "./env-file";
 import { SANDBOX_LABELS } from "./labels";
 import type { SandboxDeps } from "./types";
 
@@ -47,14 +47,9 @@ export function stackEndpoint(values: EnvValues, env: NodeJS.ProcessEnv): StackE
         ? `http://${hostname}.${values.TESSERACT_NET_DOMAIN || TESSERACT_NET_DEFAULT_DOMAIN}:${CONTAINER_CONTROLLER_PORT}`
         : null;
   const bind = mode === "host-tailscale" && values.TESSERACT_BIND_ADDR ? values.TESSERACT_BIND_ADDR : LOCAL_BIND_ADDR;
-  const candidates =
-    mode === "tesseract-net"
-      ? [`http://${LOCAL_BIND_ADDR}:${port}`]
-      : sidecar
-        ? tailnet
-          ? [tailnet]
-          : []
-        : [`http://${bind}:${port}`];
+  const loopback = `http://${LOCAL_BIND_ADDR}:${port}`;
+  const published = mode === "tesseract-net" || (mode === "tailscale" && isTruthyFlag(values.TESSERACT_TAILSCALE_PUBLISH));
+  const candidates = published ? [loopback, ...(tailnet && mode === "tailscale" ? [tailnet] : [])] : sidecar ? (tailnet ? [tailnet] : []) : [`http://${bind}:${port}`];
   const exported: NodeJS.ProcessEnv = { TESSERACT_COMPOSE_PROJECT: project, TESSERACT_CONTROLLER_HOST_PORT: port };
   if (!sidecar) exported.TESSERACT_BIND_ADDR = bind;
   return {

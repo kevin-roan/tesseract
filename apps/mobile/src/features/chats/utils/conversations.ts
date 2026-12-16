@@ -1,0 +1,174 @@
+import type { AgentRun, ClaudeSession, InboxItem } from "@tesseract/protocol";
+
+import { latestTurns } from "@/features/chat/utils/messages";
+import { needsAttention } from "@/features/inbox/utils/group";
+import type { Tone } from "@/lib/tone";
+
+import { sessionTarget, sessionTitle, type SessionTarget } from "./sessions";
+
+export type ConversationState = "running" | "succeeded" | "failed" | "cancelled" | "idle";
+
+export type Conversation = {
+  id: string;
+  title: string;
+  projectId: string | null;
+  state: ConversationState;
+  updatedAt: string;
+  tokens: number | null;
+  attention: boolean;
+  terminal: boolean;
+  searchText: string;
+  target: SessionTarget;
+};
+
+export type ConversationFilter = "all" | "running" | "attention";
+export type ConversationGrouping = "date" | "project";
+export type ConversationSection = { key: string; title: string; data: Conversation[] };
+
+export const NO_PROJECT_KEY = "none";
+
+export const CONVERSATION_TONES: Record<ConversationState, Tone> = {
+  running: "info",
+  succeeded: "success",
+  failed: "danger",
+  cancelled: "neutral",
+  idle: "neutral",
+};
+
+const TITLE_LIMIT = 120;
+
+export function promptTitle(prompt: string): string {
+  const line = prompt.split("\n").map((part) => part.replace(/^\s*(#+|[-*>]|\d+[.)])\s+/, "").trim()).find(Boolean) ?? "";
+  return line.length > TITLE_LIMIT ? `${line.slice(0, TITLE_LIMIT - 1).trimEnd()}…` : line;
+}
+
+type AttentionItem = Pick<InboxItem, "kind" | "readAt" | "agentRunId" | "sessionId">;
+
+type ConversationSources = {
+  sessions?: readonly ClaudeSession[];
+  runs?: readonly AgentRun[];
+  inbox?: readonly AttentionItem[];
+};
+
+function runTokens(run: AgentRun): number | null {
+  return run.usage?.totalTokens ?? null;
+}
+
+/** One row per chat: Claude sessions enriched with their newest run, plus runs that have no session in the list. */
+export function buildConversations({ sessions = [], runs = [], inbox = [] }: ConversationSources): Conversation[] {
+  const waitingRuns = new Set<string>();
+  const waitingSessions = new Set<string>();
+  for (const item of inbox) {
+    if (!needsAttention(item)) continue;
+    if (item.agentRunId) waitingRuns.add(item.agentRunId);
+    else if (item.sessionId) waitingSessions.add(item.sessionId);
+  }
+
+  const latest = latestTurns(runs);
+  const bySession = new Map<string, AgentRun>();
+  for (const run of latest) {
+    if (!run.sessionId) continue;
+    const known = bySession.get(run.sessionId);
+    if (!known || known.startedAt < run.startedAt) bySession.set(run.sessionId, run);
+  }
+
+  const newest = new Set(latest);
+  const superseded = new Set(runs.filter((run) => !newest.has(run)).map((run) => run.sessionId));
+  const covered = new Set<string>();
+  const items: Conversation[] = [];
+
+  for (const session of sessions) {
+    const run = bySession.get(session.sessionId);
+    if (!run && superseded.has(session.sessionId)) continue;
+    if (run) covered.add(run.id);
+    items.push({
+      id: session.sessionId,
+      title: sessionTitle(session),
+      projectId: session.projectId ?? run?.projectId ?? null,
+      state: session.active || run?.state === "running" ? "running" : (run?.state ?? "idle"),
+      updatedAt: session.lastActiveAt,
+      tokens: session.usage.totalTokens,
+      attention:
+        waitingSessions.has(session.sessionId) ||
+        (run !== undefined && waitingRuns.has(run.id)) ||
+        (session.agentRunId !== null && waitingRuns.has(session.agentRunId)),
+      terminal: session.terminalId !== null,
+      searchText: [session.title, session.preview, run?.prompt].filter(Boolean).join(" ").toLowerCase(),
+      target: run ? { kind: "agentRun", id: run.id } : sessionTarget(session),
+    });
+  }
+
+  for (const run of latest) {
+    if (covered.has(run.id)) continue;
+    items.push({
+      id: run.id,
+      title: promptTitle(run.prompt) || sessionTitle({ title: null }),
+      projectId: run.projectId,
+      state: run.state,
+      updatedAt: run.endedAt ?? run.startedAt,
+      tokens: runTokens(run),
+      attention: waitingRuns.has(run.id) || (run.sessionId !== null && waitingSessions.has(run.sessionId)),
+      terminal: false,
+      searchText: run.prompt.toLowerCase(),
+      target: { kind: "agentRun", id: run.id },
+    });
+  }
+
+  return items.sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
+}
+
+type ConversationQuery = {
+  filter: ConversationFilter;
+  projectId: string | null;
+  query: string;
+  projectName: (projectId: string | null) => string | null;
+};
+
+const matchesFilter = (item: Conversation, filter: ConversationFilter) =>
+  filter === "all" || (filter === "running" ? item.state === "running" : item.attention);
+
+const matchesProject = (item: Conversation, projectId: string | null) =>
+  projectId === null || (item.projectId ?? NO_PROJECT_KEY) === projectId;
+
+export function filterConversations(items: readonly Conversation[], { filter, projectId, query, projectName }: ConversationQuery): Conversation[] {
+  const needle = query.trim().toLowerCase();
+  return items.filter(
+    (item) =>
+      matchesFilter(item, filter) &&
+      matchesProject(item, projectId) &&
+      (!needle ||
+        item.title.toLowerCase().includes(needle) ||
+        item.searchText.includes(needle) ||
+        (projectName(item.projectId)?.toLowerCase().includes(needle) ?? false)),
+  );
+}
+
+const DAY_MS = 86_400_000;
+
+function dateBucket(iso: string, now: number): string {
+  const start = new Date(now);
+  start.setHours(0, 0, 0, 0);
+  const time = Date.parse(iso);
+  if (Number.isNaN(time)) return "Earlier";
+  if (time >= start.getTime()) return "Today";
+  if (time >= start.getTime() - DAY_MS) return "Yesterday";
+  return time >= start.getTime() - 7 * DAY_MS ? "Last 7 days" : "Earlier";
+}
+
+export function groupConversations(
+  items: readonly Conversation[],
+  grouping: ConversationGrouping,
+  projectName: (projectId: string | null) => string | null,
+  noProjectLabel: string,
+  now: number,
+): ConversationSection[] {
+  const sections = new Map<string, ConversationSection>();
+  for (const item of items) {
+    const key = grouping === "project" ? (item.projectId ?? NO_PROJECT_KEY) : dateBucket(item.updatedAt, now);
+    const title = grouping === "project" ? (projectName(item.projectId) ?? noProjectLabel) : key;
+    const section = sections.get(key);
+    if (section) section.data.push(item);
+    else sections.set(key, { key, title, data: [item] });
+  }
+  return [...sections.values()];
+}

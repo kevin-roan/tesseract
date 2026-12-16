@@ -45,5 +45,12 @@ export function tailnetStatusText(state: HostTailnetState): string {
   if (state.status === "running" && state.shellUrl) return `${label}${L.separator}${state.shellUrl}`;
   if ((state.status === "error" || state.status === "missing" || state.status === "needs_login") && state.error) return `${label}${L.separator}${state.error}`;
   if (state.status === "off" && state.tailscaleDetected && state.mode === "auto") return `${label}${L.separator}${L.tailnet.tailscaleDetected}`;
+  if (state.status === "off" && state.mode === "auto") return `${label}${L.separator}${L.tailnet.notSignedIn}`;
   return label;
+}
+
+export function taildropSubtitle(state: Pick<HostTailnetState, "taildropDir" | "received">): string | null {
+  if (!state.taildropDir) return null;
+  const latest = state.received[0];
+  return latest ? `${L.tailnet.taildrop.subtitle(state.taildropDir)}${L.separator}${L.tailnet.taildrop.latest(latest)}` : L.tailnet.taildrop.subtitle(state.taildropDir);
 }

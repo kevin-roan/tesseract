@@ -2,11 +2,13 @@ import {
   ACCOUNT_ROUTES,
   AccountDeviceListSchema,
   AccountErrorSchema,
+  AccountKeysSchema,
   AccountSchema,
   AccountSessionSchema,
   DeviceKeySchema,
   type Account,
   type AccountDevice,
+  type AccountKeys,
   type AccountSession,
   type CreateAccount,
   type CreateDeviceKey,
@@ -90,6 +92,11 @@ export class AccountClient {
 
   async devices(): Promise<AccountDevice[]> {
     return (await this.call("GET", ACCOUNT_ROUTES.devices, AccountDeviceListSchema)).devices;
+  }
+
+  /** The account service's claim-assertion signing keys (`GET /v1/keys`, no auth). */
+  keys(): Promise<AccountKeys> {
+    return this.call("GET", ACCOUNT_ROUTES.keys, AccountKeysSchema);
   }
 
   async removeDevice(id: string): Promise<void> {

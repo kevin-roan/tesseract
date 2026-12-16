@@ -1,18 +1,26 @@
-import { useCallback } from "react";
-import { useFocusEffect } from "expo-router";
+import { useEffect } from "react";
+import { AppState } from "react-native";
 import { setStatusBarStyle, type StatusBarStyle } from "expo-status-bar";
 
 import { useAppTheme } from "@/hooks/use-app-theme";
 
-/** Status bar style for the focused screen, restored to the scheme's own style when it blurs. */
-export function useStatusBarStyle(style: StatusBarStyle) {
-  const theme = useAppTheme();
-  const fallback: StatusBarStyle = theme.mode === "light" ? "dark" : "light";
+export const statusBarStyleFor = (mode: "light" | "dark"): StatusBarStyle => (mode === "light" ? "dark" : "light");
 
-  useFocusEffect(
-    useCallback(() => {
-      setStatusBarStyle(style, true);
-      return () => setStatusBarStyle(fallback, true);
-    }, [style, fallback]),
-  );
+/**
+ * Light icons on the dark theme, dark on the light one. Applied again whenever the app becomes active: opening it from
+ * the Dynamic Island, a Live Activity, a notification or the share sheet can leave iOS on its default dark icons.
+ */
+export function useStatusBarStyle(): StatusBarStyle {
+  const { mode } = useAppTheme();
+  const style = statusBarStyleFor(mode);
+
+  useEffect(() => {
+    setStatusBarStyle(style);
+    const subscription = AppState.addEventListener("change", (state) => {
+      if (state === "active") setStatusBarStyle(style);
+    });
+    return () => subscription.remove();
+  }, [style]);
+
+  return style;
 }

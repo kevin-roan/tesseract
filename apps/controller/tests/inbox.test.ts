@@ -56,7 +56,7 @@ function endedRun(overrides: Partial<AgentRun> = {}): AgentRun {
 describe("InboxService", () => {
   test("adds items, counts attention and publishes inbox.updated", () => {
     const { inbox, events } = inboxFixture();
-    const item = inbox.add({ kind: "permission", title: "Claude needs permission", body: "Bash: rm -rf dist", sessionId: "sess-1", projectId: "app" });
+    const item = inbox.add({ kind: "permission", title: "Needs your permission", body: "Bash: rm -rf dist", sessionId: "sess-1", projectId: "app" });
     expect(item).toMatchObject({ kind: "permission", projectId: "app", sessionId: "sess-1", agentRunId: null, terminalId: null, readAt: null });
     expect(item.id).toMatch(/^inb_/);
     inbox.add({ kind: "status", title: "Quota", body: "resumed" });
@@ -88,10 +88,10 @@ describe("InboxService", () => {
 
   test("completed and failed share one item per session or run", () => {
     const { inbox } = inboxFixture();
-    const stop = inbox.add({ kind: "completed", title: "Claude finished", body: "hook", sessionId: "sess-1" });
-    const failed = inbox.add({ kind: "failed", title: "Claude run failed", body: "boom", sessionId: "sess-1", agentRunId: "run_abc" });
+    const stop = inbox.add({ kind: "completed", title: "Completed", body: "hook", sessionId: "sess-1" });
+    const failed = inbox.add({ kind: "failed", title: "Failed", body: "boom", sessionId: "sess-1", agentRunId: "run_abc" });
     expect(failed).toMatchObject({ id: stop.id, kind: "failed", agentRunId: "run_abc" });
-    const again = inbox.add({ kind: "completed", title: "Claude finished", body: "later", agentRunId: "run_abc" });
+    const again = inbox.add({ kind: "completed", title: "Completed", body: "later", agentRunId: "run_abc" });
     expect(again.id).toBe(stop.id);
     expect(inbox.list().items).toHaveLength(1);
   });
@@ -141,13 +141,13 @@ describe("InboxService", () => {
 
     hub.publish({ type: "agent.updated", run: endedRun() });
     const [done] = inbox.list({ unread: "1" }).items;
-    expect(done).toMatchObject({ kind: "completed", title: "Claude finished", body: "All green", agentRunId: "run_abc", projectId: "app" });
+    expect(done).toMatchObject({ kind: "completed", title: "Completed", body: "All green", agentRunId: "run_abc", projectId: "app" });
     expect(inbox.counts()).toEqual({ unreadCount: 1, attentionCount: 0 });
 
     hub.publish({ type: "agent.updated", run: endedRun({ id: "run_def", sessionId: null, state: "running", endedAt: null, result: null }) });
     hub.publish({ type: "agent.updated", run: endedRun({ id: "run_def", sessionId: null, state: "failed", result: null, error: "x".repeat(400) }) });
     const failed = inbox.list().items.find((item) => item.agentRunId === "run_def");
-    expect(failed).toMatchObject({ kind: "failed", title: "Claude run failed" });
+    expect(failed).toMatchObject({ kind: "failed", title: "Failed" });
     expect(failed?.body.length).toBeLessThanOrEqual(280);
 
     hub.publish({ type: "agent.updated", run: endedRun({ id: "run_ghi", sessionId: "sess-3", state: "running", endedAt: null, result: null }) });
@@ -157,7 +157,7 @@ describe("InboxService", () => {
 
   test("an agent run whose Stop item was already read is not posted twice", () => {
     const { inbox, hub } = inboxFixture();
-    const stop = inbox.add({ kind: "completed", title: "Claude finished", body: "hook", sessionId: "sess-1", agentRunId: "run_abc" });
+    const stop = inbox.add({ kind: "completed", title: "Completed", body: "hook", sessionId: "sess-1", agentRunId: "run_abc" });
     inbox.markRead({ ids: [stop.id] });
     hub.publish({ type: "agent.updated", run: endedRun({ state: "running", endedAt: null, result: null }) });
     hub.publish({ type: "agent.updated", run: endedRun() });
@@ -246,7 +246,7 @@ describe("HTTP and CLI", () => {
     const [item] = await bySession("sess-http");
     expect(item).toMatchObject({
       kind: "permission",
-      title: "Claude needs permission",
+      title: "Needs your permission",
       body: "Claude needs your permission to use Bash",
       projectId: "app",
       terminalId: null,

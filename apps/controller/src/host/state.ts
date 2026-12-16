@@ -1,5 +1,6 @@
 import { chmodSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import {
+  ControllerDeviceSchema,
   DEFAULT_ANDROID_STREAM,
   DEFAULT_IOS_STREAM,
   LIMITS,
@@ -11,6 +12,7 @@ import {
   type UpdateAndroidStream,
   type UpdateIosStream,
 } from "@tesseract/protocol";
+import { DEVICE_HASH_PATTERN, type DeviceTokenStore, type StoredDeviceToken } from "../auth/device-claims";
 import { generateToken } from "../auth/token";
 
 export type AndroidLinkConfig = { sandboxUrl: string; token: string };
@@ -32,14 +34,20 @@ export type HostState = {
   iosStream: UpdateIosStream;
   /** Android SDK and JDK folders chosen in the desktop app's settings; absent fields are detected. */
   toolchain: ToolchainSettings;
+  /** Per-device tokens issued by `POST /v1/auth/claim` (ADR 0016), stored as SHA-256. */
+  deviceTokens: StoredDeviceToken[];
+  /** `jti`s of used claim assertions, kept until they expire (epoch ms). */
+  claimJtis: UsedJti[];
 };
+
+export type UsedJti = { jti: string; expiresAt: number };
 
 export type ToolchainSettings = { androidSdkRoot?: string; javaHome?: string };
 
 const DIR_MODE = 0o700;
 const FILE_MODE = 0o600;
 
-const EMPTY: HostState = { token: null, pinHash: null, pinSetAt: null, failures: 0, lockedUntil: null, lockouts: 0, androidLink: null, androidStream: {}, iosLink: null, iosApprovedBundles: [], iosStream: {}, toolchain: {} };
+const EMPTY: HostState = { token: null, pinHash: null, pinSetAt: null, failures: 0, lockedUntil: null, lockouts: 0, androidLink: null, androidStream: {}, iosLink: null, iosApprovedBundles: [], iosStream: {}, toolchain: {}, deviceTokens: [], claimJtis: [] };
 
 const text = (value: unknown) => (typeof value === "string" && value ? value : null);
 function androidLink(value: unknown): AndroidLinkConfig | null {
@@ -67,6 +75,18 @@ function toolchain(value: unknown): ToolchainSettings {
   if (sdk) settings.androidSdkRoot = sdk;
   if (java) settings.javaHome = java;
   return settings;
+}
+function deviceTokens(value: unknown): StoredDeviceToken[] {
+  if (!Array.isArray(value)) return [];
+  return value.flatMap((entry: unknown) => {
+    const parsed = ControllerDeviceSchema.safeParse(entry);
+    const hash = typeof entry === "object" && entry !== null ? (entry as Record<string, unknown>).hash : null;
+    return parsed.success && typeof hash === "string" && DEVICE_HASH_PATTERN.test(hash) ? [{ ...parsed.data, hash }] : [];
+  });
+}
+function usedJtis(value: unknown): UsedJti[] {
+  if (!Array.isArray(value)) return [];
+  return value.filter((entry): entry is UsedJti => typeof entry === "object" && entry !== null && typeof entry.jti === "string" && typeof entry.expiresAt === "number");
 }
 const androidStream = (value: unknown) => streamFields<UpdateAndroidStream>(UpdateAndroidStreamSchema, value);
 const iosStream = (value: unknown) => streamFields<UpdateIosStream>(UpdateIosStreamSchema, value);
@@ -102,6 +122,8 @@ export class HostStateStore {
       iosApprovedBundles: hashes(parsed.iosApprovedBundles),
       iosStream: iosStream(parsed.iosStream),
       toolchain: toolchain(parsed.toolchain),
+      deviceTokens: deviceTokens(parsed.deviceTokens),
+      claimJtis: usedJtis(parsed.claimJtis),
     };
   }
 
@@ -191,5 +213,38 @@ export class HostStateStore {
       lockedUntil: null,
       lockouts: 0,
     }));
+  }
+}
+
+/** Device tokens and used claim `jti`s of the host shell, in state.json. */
+export class HostDeviceTokenStore implements DeviceTokenStore {
+  constructor(private readonly store: HostStateStore) {}
+
+  devices(): StoredDeviceToken[] {
+    return this.store.read().deviceTokens;
+  }
+
+  saveDevice(device: StoredDeviceToken): void {
+    this.store.update((current) => ({
+      ...current,
+      deviceTokens: [...current.deviceTokens.filter((entry) => !(entry.accountId === device.accountId && entry.name === device.name && entry.service === device.service)), device],
+    }));
+  }
+
+  deleteDevice(id: string): boolean {
+    if (!this.devices().some((entry) => entry.id === id)) return false;
+    this.store.update((current) => ({ ...current, deviceTokens: current.deviceTokens.filter((entry) => entry.id !== id) }));
+    return true;
+  }
+
+  touchDevice(id: string, at: string): void {
+    this.store.update((current) => ({ ...current, deviceTokens: current.deviceTokens.map((entry) => (entry.id === id ? { ...entry, lastUsedAt: at } : entry)) }));
+  }
+
+  useJti(jti: string, expiresAt: number, now: number): boolean {
+    const live = this.store.read().claimJtis.filter((entry) => entry.expiresAt > now);
+    if (live.some((entry) => entry.jti === jti)) return false;
+    this.store.update((current) => ({ ...current, claimJtis: [...current.claimJtis.filter((entry) => entry.expiresAt > now), { jti, expiresAt }] }));
+    return true;
   }
 }

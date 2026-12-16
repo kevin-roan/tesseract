@@ -457,6 +457,7 @@ export class AppRunService {
       const reason = this.ios.unavailableReason();
       if (reason) return reason;
     }
+    if (DISPLAY_TARGETS.has(target) && this.config.runtime === "host") return "Needs the sandbox display";
     if (DISPLAY_TARGETS.has(target) && !(await this.display.status()).available) return `Display ${this.config.display} is not available`;
     return null;
   }

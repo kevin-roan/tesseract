@@ -1,11 +1,13 @@
 import type { EventSubscription } from "expo-modules-core";
-import type { DeviceKey, TailnetStatus } from "@tesseract/protocol";
+import { TAILNET_DEFAULT_CONTROL_URL, type DeviceKey, type TailnetStatus } from "@tesseract/protocol";
 
 import * as Tailnet from "@/modules/tesseract-tailnet";
 
 import { tailnetConfigStorage, type TailnetConfig } from "../store/tailnet-config-storage";
 import { useTailnetStore } from "../store/tailnet-store";
-import { TAILNET_READY_TIMEOUT_MS } from "../utils/constants";
+import { TAILNET_LOGIN_TIMEOUT_MS, TAILNET_READY_TIMEOUT_MS } from "../utils/constants";
+import { TailnetUnavailableError } from "../utils/errors";
+import { isTailscaleConfig } from "../utils/mode";
 import { forwardKey, loopbackUrl, normalizeSuffix, tailnetTargetOf, type TailnetTarget } from "../utils/url";
 
 let subscription: EventSubscription | null = null;
@@ -75,8 +77,60 @@ export async function connectTailnet(key: DeviceKey): Promise<void> {
   };
   await tailnetConfigStorage.write(config);
   useTailnetStore.getState().setConfig(config);
-  if (!Tailnet.isTailnetAvailable()) return;
+  if (!Tailnet.isTailnetAvailable()) throw new TailnetUnavailableError();
   await startNode(config, key.authKey);
+}
+
+/**
+ * Joins the user's own tailnet on Tailscale's control plane (ADR 0017): no auth key, so a fresh node waits in
+ * `needs_login` with an `authUrl`. A node signed in before keeps its hostname and state.
+ */
+export async function startTailscale(hostname: string): Promise<void> {
+  const current = await storedConfig();
+  const config: TailnetConfig = isTailscaleConfig(current)
+    ? current
+    : { loginServer: TAILNET_DEFAULT_CONTROL_URL, hostname, magicDnsSuffix: null };
+  if (config !== current) {
+    await tailnetConfigStorage.write(config);
+    useTailnetStore.getState().setConfig(config);
+  }
+  if (!Tailnet.isTailnetAvailable()) throw new TailnetUnavailableError();
+  await startNode(config);
+}
+
+/** Asks the node for a fresh login URL (after the key expired, or the previous URL was used up). */
+export async function loginTailnet(): Promise<void> {
+  if (!Tailnet.isTailnetAvailable()) throw new TailnetUnavailableError();
+  ensureListening();
+  await Tailnet.login();
+  await refreshStatus();
+}
+
+export type LoginStep = { state: "needs_login"; authUrl: string } | { state: "running" };
+
+/** Settles on the first status that either needs the user (a login URL) or is already signed in. */
+export function waitForLoginStep(timeoutMs = TAILNET_LOGIN_TIMEOUT_MS): Promise<LoginStep> {
+  const stepOf = (status: TailnetStatus | null): LoginStep | Error | null => {
+    if (status?.state === "running") return { state: "running" };
+    if (status?.state === "needs_login" && status.authUrl) return { state: "needs_login", authUrl: status.authUrl };
+    if (status?.state === "error") return new Error(status.error ?? "The Tesseract Network failed to start");
+    return null;
+  };
+  return new Promise((resolve, reject) => {
+    const settle = (step: LoginStep | Error) => {
+      clearTimeout(timer);
+      unsubscribe();
+      if (step instanceof Error) reject(step);
+      else resolve(step);
+    };
+    const timer = setTimeout(() => settle(new Error("Tailscale didn't answer. Check your connection and try again.")), timeoutMs);
+    const unsubscribe = useTailnetStore.subscribe(({ status }) => {
+      const step = stepOf(status);
+      if (step) settle(step);
+    });
+    const initial = stepOf(useTailnetStore.getState().status);
+    if (initial) settle(initial);
+  });
 }
 
 export async function resumeTailnet(): Promise<void> {
@@ -150,6 +204,38 @@ function forwardPort(target: TailnetTarget): Promise<number> {
   );
   forwards.set(key, pending);
   return pending;
+}
+
+/** Local forward to a node's port; unlike `resolveTailnetUrl` it fails instead of falling back to the plain URL. */
+export async function forwardTailnetUrl(url: string): Promise<string> {
+  if (!Tailnet.isTailnetAvailable()) throw new TailnetUnavailableError();
+  const target = tailnetTargetOf(url, currentSuffix());
+  if (!target) return url;
+  if (!(await waitForRunning())) throw new Error("The Tesseract Network is not connected");
+  return loopbackUrl(target, await forwardPort(target));
+}
+
+/** Drops the local forward of a tailnet URL (a probe that found nothing there), so it does not linger. */
+export async function closeTailnetForward(url: string): Promise<void> {
+  const target = tailnetTargetOf(url, currentSuffix());
+  if (!target || !Tailnet.isTailnetAvailable()) return;
+  const key = forwardKey(target);
+  if (!forwards.has(key)) return;
+  forwards.delete(key);
+  ports.delete(key);
+  await Tailnet.closeForward(target.host, target.port).catch(() => undefined);
+}
+
+/**
+ * Sends the tailnet claim (`POST /v1/auth/claim`, ADR 0017) for a tailnet URL from the node itself, never through a
+ * loopback forward: those are open to every app on the phone, and the controller would hand it a token as us.
+ */
+export async function claimOverTailnet(url: string): Promise<Tailnet.TailnetClaimReply> {
+  if (!Tailnet.isTailnetAvailable()) throw new TailnetUnavailableError();
+  const target = tailnetTargetOf(url, currentSuffix());
+  if (!target) throw new Error("This computer is not on the Tesseract Network");
+  if (!(await waitForRunning())) throw new Error("The Tesseract Network is not connected");
+  return Tailnet.claim(target.host, target.port);
 }
 
 export function peekTailnetUrl(url: string): string | null {

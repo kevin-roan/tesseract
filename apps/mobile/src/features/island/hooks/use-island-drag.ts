@@ -1,19 +1,19 @@
 import { useCallback, useContext, useEffect, useMemo } from "react";
 import { useWindowDimensions } from "react-native";
 import { Gesture } from "react-native-gesture-handler";
-import { useSharedValue, withSpring } from "react-native-reanimated";
+import { useSharedValue, withTiming } from "react-native-reanimated";
 import { SafeAreaInsetsContext } from "react-native-safe-area-context";
 import { scheduleOnRN } from "react-native-worklets";
 
 import { useAppTheme } from "@/hooks/use-app-theme";
 import { playHaptic } from "@/lib/haptics";
+import { motionTiming } from "@/lib/motion";
+import { Durations } from "@/theme";
 
 import type { OrbDock, Point } from "../types";
 import {
   ISLAND_CAPSULE_HEIGHT,
   ISLAND_CAPSULE_WIDTH,
-  ISLAND_DRAG_SPRING,
-  ISLAND_LIFT_SPRING,
   ISLAND_ORB_BOTTOM_CLEARANCE,
   ISLAND_ORB_DRAG_SLOP,
   ISLAND_ORB_FLING_PROJECTION,
@@ -56,8 +56,8 @@ export function useIslandDrag(dock: OrbDock, onDock: (dock: OrbDock) => void, en
     const point = dockPoint(dock, bounds);
     if (samePoint(target.get(), point)) return;
     target.set(point);
-    x.set(withSpring(point.x, ISLAND_DRAG_SPRING));
-    y.set(withSpring(point.y, ISLAND_DRAG_SPRING));
+    x.set(withTiming(point.x, motionTiming(Durations.slow)));
+    y.set(withTiming(point.y, motionTiming(Durations.slow)));
   }, [dock, bounds, x, y, target]);
 
   const settle = useCallback(
@@ -76,7 +76,7 @@ export function useIslandDrag(dock: OrbDock, onDock: (dock: OrbDock) => void, en
         .onStart(() => {
           startX.set(x.get());
           startY.set(y.get());
-          lift.set(withSpring(1, ISLAND_LIFT_SPRING));
+          lift.set(withTiming(1, motionTiming(Durations.fast)));
           scheduleOnRN(playHaptic, "tap");
         })
         .onUpdate((event) => {
@@ -93,12 +93,12 @@ export function useIslandDrag(dock: OrbDock, onDock: (dock: OrbDock) => void, en
           );
           const point = dockPoint(next, bounds);
           target.set(point);
-          x.set(withSpring(point.x, { ...ISLAND_DRAG_SPRING, velocity: event.velocityX }));
-          y.set(withSpring(point.y, { ...ISLAND_DRAG_SPRING, velocity: event.velocityY }));
+          x.set(withTiming(point.x, motionTiming(Durations.slow)));
+          y.set(withTiming(point.y, motionTiming(Durations.slow)));
           scheduleOnRN(settle, next);
         })
         .onFinalize(() => {
-          lift.set(withSpring(0, ISLAND_LIFT_SPRING));
+          lift.set(withTiming(0, motionTiming(Durations.fast)));
         }),
     [enabled, x, y, startX, startY, lift, target, bounds, width, height, top, settle],
   );

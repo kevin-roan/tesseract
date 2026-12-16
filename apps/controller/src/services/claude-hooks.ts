@@ -1,10 +1,10 @@
 import { isIdOfKind, type ClaudeHookPayload, type InboxItem, type InboxKind } from "@tesseract/protocol";
 import { realpathOrNull } from "../core/paths";
+import { projectOfPath } from "../core/project-links";
 import type { Logger } from "../core/logger";
 import type { Config } from "../config";
 import type { AgentRunService } from "./agent-runs";
 import { snippet, type InboxService } from "./inbox";
-import { projectForCwd } from "./ports";
 import type { TerminalService } from "./terminals";
 
 /** Added to the hook JSON by `tesseract-controller hook` from the environment Claude Code runs in. */
@@ -15,8 +15,8 @@ const TRANSCRIPT_TAIL_BYTES = 64 * 1024;
 
 type NotificationAction = { kind: InboxKind; title: string } | "answered" | null;
 
-const NEEDS_INPUT = { kind: "needs_input", title: "Claude is waiting for input" } as const;
-const PERMISSION = { kind: "permission", title: "Claude needs permission" } as const;
+const NEEDS_INPUT = { kind: "needs_input", title: "Waiting for your input" } as const;
+const PERMISSION = { kind: "permission", title: "Needs your permission" } as const;
 
 const NOTIFICATION_TYPES: Record<string, NotificationAction> = {
   permission_prompt: PERMISSION,
@@ -32,7 +32,7 @@ const NOTIFICATION_TYPES: Record<string, NotificationAction> = {
 
 export function notificationAction(type: string | undefined, message: string | undefined): NotificationAction {
   if (type !== undefined && Object.hasOwn(NOTIFICATION_TYPES, type)) return NOTIFICATION_TYPES[type] ?? null;
-  if (type?.startsWith("quota_")) return { kind: "status", title: "Claude usage quota" };
+  if (type?.startsWith("quota_")) return { kind: "status", title: "Usage quota" };
   return /permission/i.test(message ?? "") ? PERMISSION : NEEDS_INPUT;
 }
 
@@ -95,12 +95,12 @@ export class ClaudeHookService {
       }
       case "Stop": {
         this.inbox.clearAttention(link);
-        return this.inbox.add({ ...context, kind: "completed", title: "Claude finished", body: await this.stopBody(payload, context.projectId) });
+        return this.inbox.add({ ...context, kind: "completed", title: "Completed", body: await this.stopBody(payload, context.projectId) });
       }
       case "StopFailure": {
         this.inbox.clearAttention(link);
         const reason = stringField(payload, "error_type") ?? "unknown";
-        return this.inbox.add({ ...context, kind: "failed", title: "Claude stopped with an error", body: snippet(`${reason}${payload.message ? `: ${payload.message}` : ""}`) });
+        return this.inbox.add({ ...context, kind: "failed", title: "Stopped with an error", body: snippet(`${reason}${payload.message ? `: ${payload.message}` : ""}`) });
       }
       case "UserPromptSubmit":
         this.inbox.clearAttention(link);
@@ -118,8 +118,7 @@ export class ClaudeHookService {
 
   private projectFor(cwd: string | undefined): string | null {
     if (!cwd) return null;
-    const projectsDir = realpathOrNull(this.config.projectsDir) ?? this.config.projectsDir;
-    return projectForCwd(projectsDir, realpathOrNull(cwd) ?? cwd);
+    return projectOfPath(this.config, realpathOrNull(cwd) ?? cwd);
   }
 
   private agentRunFor(payload: ClaudeHookPayload, sessionId: string | null): string | null {

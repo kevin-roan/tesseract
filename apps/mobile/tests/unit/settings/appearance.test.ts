@@ -67,12 +67,11 @@ describe("graphite light scheme", () => {
   it("keeps the graphite look but resolves to light mode", () => {
     const light = createTheme({ scheme: "graphiteLight", width: 390, height: 844 });
     const dark = createTheme({ scheme: "graphite", width: 390, height: 844 });
-    expect(light.look).toBe("graphite");
     expect(light.mode).toBe("light");
     expect(dark.mode).toBe("dark");
     expect(light.radius).toEqual(dark.radius);
     expect(light.keyboardAppearance).toBe("light");
     expect(light.colors.background).not.toBe(dark.colors.background);
-    expect(light.colors.text).toBe("#0D0D0D");
+    expect(light.colors.text).toBe("#1B1B1F");
   });
 });

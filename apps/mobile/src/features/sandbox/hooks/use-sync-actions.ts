@@ -26,8 +26,8 @@ import { useSyncChanges, useSyncRequests } from "./use-sandbox-queries";
 type SyncOutcome = { type: "request"; request: SyncRequest } | { type: "discard"; result: SyncDiscardResult };
 
 /** The changes, requests and the four sync actions (to host, from host, revert, discard) of a project. */
-export function useSyncActions(projectId: string | null, refetchInterval?: number) {
-  const changesQuery = useSyncChanges(projectId ?? "", refetchInterval);
+export function useSyncActions(projectId: string | null) {
+  const changesQuery = useSyncChanges(projectId ?? "");
   const requestsQuery = useSyncRequests(projectId ?? "");
   const createRequest = useCreateSyncRequest();
   const discardChanges = useDiscardSyncChanges();

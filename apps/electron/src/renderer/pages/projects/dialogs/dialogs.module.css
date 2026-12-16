@@ -65,3 +65,10 @@
 .logPanel {
   margin-top: 4px;
 }
+
+.folders {
+  display: flex;
+  flex-direction: column;
+  max-height: 240px;
+  overflow-y: auto;
+}

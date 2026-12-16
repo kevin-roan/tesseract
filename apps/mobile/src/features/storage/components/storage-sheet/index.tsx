@@ -1,10 +1,11 @@
 import { BroomIcon, CheckCircleIcon, HardDrivesIcon, WarningIcon } from "phosphor-react-native";
 
-import ActionButton from "@/components/action-button";
-import EmptyState from "@/components/empty-state";
-import GlassSheet from "@/components/glass-sheet";
-import Notice from "@/components/notice";
-import ResourceCard from "@/components/resource-card";
+import Button from "@/components/ui/button";
+import EmptyState from "@/components/ui/empty-state";
+import Notice from "@/components/ui/notice";
+import Sheet from "@/components/ui/sheet";
+import Text from "@/components/ui/text";
+import ResourceItem from "@/features/sandbox/components/resource-item";
 import { formatBytes } from "@/features/sandbox/utils/format";
 
 import type { ProjectStorageState } from "../../hooks/use-project-storage";
@@ -15,12 +16,18 @@ export type StorageSheetProps = {
 };
 
 const StorageSheet = ({ state }: StorageSheetProps) => (
-  <GlassSheet visible={state.open} onClose={state.close} title={STORAGE_COPY.title} subtitle={state.subtitle} testID="storage-sheet">
+  <Sheet visible={state.open} onClose={state.close} title={STORAGE_COPY.title} testID="storage-sheet">
+    {state.subtitle ? (
+      <Text variant="bodySmall" color="textSecondary">
+        {state.subtitle}
+      </Text>
+    ) : null}
     {state.clearError ? <Notice tone="danger" icon={WarningIcon} message={state.clearError} /> : null}
     {state.clearedMessage ? <Notice tone="success" icon={CheckCircleIcon} message={state.clearedMessage} /> : null}
     {state.rows.length === 0 ? (
       state.error ? (
         <EmptyState
+          compact
           icon={HardDrivesIcon}
           title={STORAGE_COPY.failedTitle}
           message={state.error}
@@ -28,12 +35,12 @@ const StorageSheet = ({ state }: StorageSheetProps) => (
           onAction={state.retry}
         />
       ) : (
-        <EmptyState loading title={STORAGE_COPY.loading} />
+        <EmptyState compact loading title={STORAGE_COPY.loading} />
       )
     ) : (
       <>
         {state.rows.map((row) => (
-          <ResourceCard
+          <ResourceItem
             key={row.id}
             icon={row.icon}
             title={row.label}
@@ -41,7 +48,7 @@ const StorageSheet = ({ state }: StorageSheetProps) => (
             meta={formatBytes(row.sizeBytes)}
             footer={
               row.clearable ? (
-                <ActionButton
+                <Button
                   label={STORAGE_COPY.clear}
                   icon={BroomIcon}
                   variant="secondary"
@@ -56,7 +63,7 @@ const StorageSheet = ({ state }: StorageSheetProps) => (
           />
         ))}
         {state.canClearAll ? (
-          <ActionButton
+          <Button
             label={STORAGE_COPY.clearAll}
             icon={BroomIcon}
             variant="danger"
@@ -70,7 +77,7 @@ const StorageSheet = ({ state }: StorageSheetProps) => (
         )}
       </>
     )}
-  </GlassSheet>
+  </Sheet>
 );
 
 export default StorageSheet;

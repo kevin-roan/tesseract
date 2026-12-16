@@ -1,0 +1,91 @@
+#!/usr/bin/env bash
+# Restores a ./backup archive: stops the stack, puts the SQLite databases, Headscale's private keys and the
+# account data files back into the volumes, restores .env (the current one is kept as .env.pre-restore-<ts>)
+# and starts the stack again.
+#   ./restore ARCHIVE [--yes] [--keep-env] [--tls]
+#   --yes       do not ask for confirmation
+#   --keep-env  keep the current .env instead of the archived one
+#   --tls       start the Caddy profile too (as ./bootstrap --tls does)
+set -euo pipefail
+
+cd "$(dirname "$0")"
+# shellcheck disable=SC2034 # read by lib.sh
+LOG_PREFIX=restore ENV_FILE=.env
+# shellcheck source=lib.sh
+source ./lib.sh
+
+readonly ACCOUNT_UID=7800
+
+archive=""
+yes=false
+keep_env=false
+compose=(docker compose)
+while (($# > 0)); do
+  case "$1" in
+    --yes) yes=true ;;
+    --keep-env) keep_env=true ;;
+    --tls) compose+=(--profile tls) ;;
+    -h | --help)
+      sed -n '2,9s/^# \{0,1\}//p' "$0"
+      exit 0
+      ;;
+    -*) die "unknown option: $1" ;;
+    *)
+      [[ -z "$archive" ]] || die "only one archive"
+      archive=$1
+      ;;
+  esac
+  shift
+done
+[[ -n "$archive" ]] || die "usage: ./restore ARCHIVE [--yes] [--keep-env] [--tls]"
+[[ -f "$archive" ]] || die "no such archive: $archive"
+archive="$(cd "$(dirname "$archive")" && pwd -P)/$(basename "$archive")"
+
+umask 077
+work="$(mktemp -d)"
+trap 'rm -rf -- "$work"' EXIT
+tar -xzf "$archive" -C "$work"
+for required in headscale/db.sqlite account/account.sqlite config/.env; do
+  [[ -f "$work/$required" ]] || die "$archive has no $required; not a tesseract-net backup"
+done
+log "archive: $(tr '\n' ' ' < "$work/MANIFEST" 2> /dev/null || echo "no manifest")"
+
+if [[ "$yes" == false ]]; then
+  [[ -t 0 ]] || die "refusing to overwrite the live databases without --yes"
+  read -r -p "This replaces the Headscale and account databases with the backup. Continue? [y/N] " answer
+  [[ "$answer" == [yY]* ]] || die "aborted"
+fi
+
+if [[ "$keep_env" == false ]]; then
+  if [[ -f .env ]]; then
+    cp -p .env ".env.pre-restore-$(date -u +%Y%m%dT%H%M%SZ)"
+  fi
+  cp "$work/config/.env" .env
+  chmod 600 .env
+  log "restored .env (previous one saved as .env.pre-restore-*)"
+fi
+
+"${compose[@]}" stop
+"${compose[@]}" create --no-recreate headscale account
+
+ensure_tools_image
+
+headscale="$("${compose[@]}" ps -a -q headscale | head -n 1)"
+account="$("${compose[@]}" ps -a -q account | head -n 1)"
+[[ -n "$headscale" && -n "$account" ]] || die "could not create the headscale/account containers"
+
+docker run --rm --network none --volumes-from "$headscale" --volumes-from "$account" \
+  -v "$work:/backup:ro" "$BACKUP_TOOLS_IMAGE" sh -euc '
+    rm -f /var/lib/headscale/db.sqlite /var/lib/headscale/db.sqlite-wal /var/lib/headscale/db.sqlite-shm
+    cp /backup/headscale/db.sqlite /var/lib/headscale/db.sqlite
+    for key in noise_private.key derp_server_private.key; do
+      [ ! -f "/backup/headscale/$key" ] || cp "/backup/headscale/$key" /var/lib/headscale/
+    done
+    chmod 600 /var/lib/headscale/*.key 2>/dev/null || true
+    rm -f /var/lib/tesseract-account/account.sqlite-wal /var/lib/tesseract-account/account.sqlite-shm
+    cp -Rp /backup/account/. /var/lib/tesseract-account/
+    chown -R "$1:$1" /var/lib/tesseract-account' _ "$ACCOUNT_UID"
+
+"${compose[@]}" up -d --no-build --wait
+"${compose[@]}" ps
+log "restored $archive"
