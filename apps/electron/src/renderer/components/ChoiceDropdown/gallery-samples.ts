@@ -3,7 +3,7 @@ import type { ChoiceOption } from "./model";
 export const PROJECT_CHOICES: readonly ChoiceOption[] = [
   { id: "all", label: "All projects" },
   { id: "northwind", label: "northwind" },
-  { id: "monolith", label: "monolith" },
+  { id: "tesseract", label: "tesseract" },
   { id: "retail-app", label: "retail-app" },
   { id: "store-production", label: "store-production" },
 ];

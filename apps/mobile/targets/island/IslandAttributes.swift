@@ -1,4 +1,4 @@
-// Single source of truth: this file must stay byte-identical in modules/theone-island/ios/ and targets/island/.
+// Single source of truth: this file must stay byte-identical in modules/tesseract-island/ios/ and targets/island/.
 import ActivityKit
 import Foundation
 
@@ -44,10 +44,10 @@ struct IslandAttributes: ActivityAttributes {
 }
 
 enum IslandContract {
-  static let appGroup = "group.com.kevinroan.theone"
+  static let appGroup = "group.com.kevinroan.tesseract"
   static let actionsKey = "island.actions"
-  static let actionNotification = "com.kevinroan.theone.island.action"
-  static let sharedNotification = "com.kevinroan.theone.island.shared"
+  static let actionNotification = "com.kevinroan.tesseract.island.action"
+  static let sharedNotification = "com.kevinroan.tesseract.island.shared"
   static let inboxDirectory = "shared-inbox"
   static let manifestFile = "manifest.json"
 
