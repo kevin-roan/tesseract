@@ -1,4 +1,4 @@
-import { lstatSync, readdirSync, readlinkSync, realpathSync } from "node:fs";
+import { existsSync, lstatSync, readdirSync, readlinkSync, realpathSync } from "node:fs";
 import { join, relative, resolve, sep } from "node:path";
 import { isValidProjectId } from "@tesseract/protocol";
 import { isInside, realpathOrNull } from "./paths";
@@ -73,5 +73,9 @@ export function projectOfPath(config: ProjectRoots, path: string | null): string
   for (const link of cachedLinks(config.projectsDir)) {
     if (isInside(link.path, real) && link.path.length > (best?.path.length ?? 0)) best = link;
   }
-  return best?.id ?? null;
+  if (best) return best.id;
+  // A chat started at the root of the repository that holds a linked package (a monorepo project linked at apps/mobile) belongs to that one project.
+  if (!existsSync(join(real, ".git"))) return null;
+  const inside = cachedLinks(config.projectsDir).filter((link) => isInside(real, link.path));
+  return inside.length === 1 ? (inside[0]?.id ?? null) : null;
 }

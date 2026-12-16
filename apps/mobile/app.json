@@ -121,6 +121,7 @@
       ],
       "./plugins/with-island",
       "./plugins/with-tailnet",
+      "./plugins/with-release-signing",
       "expo-apple-authentication",
       "@bacons/apple-targets"
     ],

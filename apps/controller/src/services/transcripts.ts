@@ -109,6 +109,19 @@ function assistantText(content: unknown): string | null {
   return text ? truncate(text, PREVIEW_LENGTH) : null;
 }
 
+const TOOL_TARGETS = ["command", "file_path", "path", "pattern", "url", "description", "query", "prompt"];
+
+/** `Name: target` for a tool call block, else nothing. */
+function toolSummary(block: unknown): string[] {
+  if (!isObject(block) || block.type !== "tool_use") return [];
+  const name = asString(block.name);
+  if (!name) return [];
+  const input = isObject(block.input) ? block.input : {};
+  const key = TOOL_TARGETS.find((candidate) => typeof input[candidate] === "string" && input[candidate]);
+  const target = key ? String(input[key]).split("\n")[0]?.trim().slice(0, 140) : "";
+  return [target ? `${name}: ${target}` : name];
+}
+
 /** What a person typed or Claude answered on this line, in full; null for everything else. */
 export function messageOf(line: string, fallbackId: string): Omit<SessionMessage, "at"> & { at: string | null } | null {
   let entry: unknown;
@@ -125,9 +138,10 @@ export function messageOf(line: string, fallbackId: string): Omit<SessionMessage
     .map((block) => (isObject(block) && block.type === "text" ? (asString(block.text)?.trim() ?? "") : ""))
     .filter((part) => part && (role === "assistant" || !META_TEXT.test(part)))
     .join("\n\n");
-  if (!text) return null;
+  const tools = role === "assistant" ? blocks.flatMap((block) => toolSummary(block)) : [];
+  if (!text && tools.length === 0) return null;
   const at = typeof entry.timestamp === "string" ? toUtcIso(entry.timestamp) : null;
-  return { id: asString(entry.uuid) ?? fallbackId, role, text, at };
+  return { id: asString(entry.uuid) ?? fallbackId, role, text, tools, at };
 }
 
 export function applyLine(transcript: Transcript, line: string, fallbackKey: string): void {
