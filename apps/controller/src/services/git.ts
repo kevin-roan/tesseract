@@ -1,5 +1,5 @@
 import { dirname } from "node:path";
-import type { GitCommit, GitDetails, GitFileStatus, GitSummary, ProjectGitAction } from "@tesseract/protocol";
+import type { GitCommit, GitDetails, GitDiff, GitFileStatus, GitSummary, ProjectGitAction } from "@tesseract/protocol";
 import { conflict } from "../core/errors";
 import { childEnv, run, type Env } from "../core/exec";
 import { toUtcIso } from "../core/time";
@@ -65,6 +65,12 @@ export function parseStatus(output: string): StatusInfo {
   return info;
 }
 
+const EMPTY_TREE = "4b825dc642cb6eb9a060e54bf8d69288fbee4904";
+/** No colour, no external diff or textconv drivers (the repository config is untrusted). */
+const DIFF_FLAGS = ["--no-color", "--no-ext-diff", "--no-textconv", "--find-renames", "--unified=3"];
+const DIFF_LIMIT = 2 * 1024 * 1024;
+const DIFF_UNTRACKED_LIMIT = 100;
+const DIFF_TIMEOUT_MS = 15_000;
 const GIT_ACTION_TIMEOUT_MS = 300_000;
 const GIT_ACTION_STEPS: Record<ProjectGitAction, (message: string) => string[][]> = {
   pull: () => [["pull", "--ff-only"]],
@@ -168,6 +174,33 @@ export class GitService {
       this.git(dir, ["rev-parse", "-q", "--verify", "HEAD^{commit}"]),
     ]);
     return `${ref.ok ? ref.stdout.trim() : ""}@${sha.ok ? sha.stdout.trim() : ""}`;
+  }
+
+  /** Every uncommitted change as one unified patch (tracked against HEAD, untracked as new files), or `null` when `dir` is not a git checkout. */
+  async diff(dir: string): Promise<GitDiff | null> {
+    const config = await this.safeConfig(dir);
+    const head = await this.git(dir, ["rev-parse", "-q", "--verify", "HEAD^{commit}"], config);
+    const base = head.ok ? "HEAD" : EMPTY_TREE;
+    const tracked = await this.git(dir, ["diff", ...DIFF_FLAGS, base, ...PROJECT_SCOPE], config, DIFF_TIMEOUT_MS);
+    if (!tracked.ok) return null;
+    const others = await this.git(dir, ["ls-files", "-z", "--others", "--exclude-standard", ...PROJECT_SCOPE], config);
+    const names = others.ok ? others.stdout.split("\0").filter(Boolean) : [];
+    const parts = [tracked.stdout];
+    let size = tracked.stdout.length;
+    let truncated = size > DIFF_LIMIT || names.length > DIFF_UNTRACKED_LIMIT;
+    for (const name of names.slice(0, DIFF_UNTRACKED_LIMIT)) {
+      if (size > DIFF_LIMIT) break;
+      // `--no-index` exits 1 when the files differ, so only the output counts.
+      const file = await this.git(dir, ["diff", "--no-index", ...DIFF_FLAGS, "--", "/dev/null", name], config, DIFF_TIMEOUT_MS);
+      parts.push(file.stdout);
+      size += file.stdout.length;
+    }
+    let patch = parts.join("");
+    if (patch.length > DIFF_LIMIT) {
+      patch = patch.slice(0, DIFF_LIMIT);
+      truncated = true;
+    }
+    return { patch, truncated };
   }
 
   async summary(dir: string): Promise<GitSummary | null> {

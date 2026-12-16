@@ -8,7 +8,7 @@ import {
   ImageIcon,
   ImagesIcon,
   ShareNetworkIcon,
-  WaveformIcon,
+  MicrophoneIcon,
   type Icon,
 } from "phosphor-react-native";
 
@@ -46,7 +46,7 @@ export const ATTACH_OPTIONS: ComposerOption[] = [
 export const KIND_ICONS: Record<UploadKind, Icon> = {
   image: ImageIcon,
   pdf: FilePdfIcon,
-  audio: WaveformIcon,
+  audio: MicrophoneIcon,
   file: FileIcon,
 };
 

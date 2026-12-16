@@ -21,6 +21,7 @@ export function generalHelp(commands: readonly CliCommand[]): string[] {
     ...table(
       [
         ...flags.map((command) => [triggerName(command), command.summary]),
+        ["--device NAME", CLI_LABELS.help.device],
         ["--confidential", CLI_LABELS.help.confidential],
         ["--dry-run", CLI_LABELS.help.dryRun],
         ["--force", CLI_LABELS.help.force],

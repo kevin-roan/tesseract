@@ -1,15 +1,14 @@
 import { View, type ViewStyle } from "react-native";
 import Animated, { type AnimatedStyle } from "react-native-reanimated";
-import { CaretUpIcon, ChatsCircleIcon, CropIcon, PaperclipIcon, StopIcon, TerminalIcon } from "phosphor-react-native";
+import { CaretUpIcon, ChatsCircleIcon, CubeIcon, CropIcon, PaperclipIcon, StopIcon, TerminalIcon } from "phosphor-react-native";
 
 import Button from "@/components/ui/button";
 import IconButton from "@/components/ui/icon-button";
-import StatusDot from "@/components/ui/status-dot";
 import Text from "@/components/ui/text";
 import { useLayoutMotion } from "@/hooks/use-layout-motion";
 import { useThemeStyles } from "@/hooks/use-theme-styles";
 import type { IslandState } from "@/modules/tesseract-island";
-import { MaxFontSizeMultiplier } from "@/theme";
+import { IconSize, MaxFontSizeMultiplier } from "@/theme";
 
 import type { IslandOpenTarget } from "../../hooks/use-island-host";
 import { useIslandSummary } from "../../hooks/use-island-summary";
@@ -57,7 +56,8 @@ const IslandPanel = ({
   style,
   testID,
 }: IslandPanelProps) => {
-  const { styles } = useThemeStyles(createStyles);
+  const { theme, styles } = useThemeStyles(createStyles);
+  const { colors } = theme;
   const motion = useLayoutMotion();
   const summary = useIslandSummary(state, sharedCount, hasDraft);
   const today = tokensTodayLabel(state.usage.todayTokens);
@@ -85,7 +85,7 @@ const IslandPanel = ({
         <IslandPager items={items} focusedId={focused?.id ?? null} width={width} onFocus={onFocus} onOpen={onOpen} />
       ) : (
         <View style={styles.middle} accessible accessibilityLabel={summary.caption} accessibilityValue={{ text: summary.headline }}>
-          <StatusDot tone="neutral" />
+          <CubeIcon size={IconSize.lg} weight="duotone" color={colors.textSecondary} />
           <View style={styles.stat}>
             <Text
               variant="h2"

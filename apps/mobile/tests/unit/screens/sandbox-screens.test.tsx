@@ -24,6 +24,7 @@ import NewProjectScreen from "@/app/sandbox/projects/new";
 import TerminalScreen from "@/app/sandbox/terminal/[id]";
 import { DEFAULT_ACCOUNT_CHOICE, projectAccountOptions } from "@/features/claude-account/utils/accounts";
 import { toTranscript } from "@/features/chat/utils/transcript";
+import { buildConversations, type Conversation } from "@/features/chats/utils/conversations";
 import { EMPTY_PAIRING_DRAFT } from "@/features/sandbox/utils/pairing";
 import { buildTargetOptions } from "@/features/sandbox/utils/labels";
 import { SYNC_ACTIONS } from "@/features/sandbox/utils/actions";
@@ -196,6 +197,7 @@ describe("AgentRunScreen", () => {
     setTab: jest.fn(),
     changes: [],
     running: true,
+    shells: { shells: [], runningCount: 0, openId: null, logText: "", logLoading: false, toggle: jest.fn() },
     badge: { label: "Running", tone: "info" },
     result: null,
     brief: null,
@@ -271,6 +273,26 @@ describe("AgentRunScreen", () => {
     expect(screen.getByTestId("activity-line")).toHaveTextContent("Bash · Build succeeded");
     expect(screen.queryByTestId("run-composer")).toBeNull();
     expect(screen.getByText("You")).toBeOnTheScreen();
+  });
+
+  it("says a background shell keeps the run alive and opens its output", async () => {
+    const toggle = jest.fn();
+    const shell = { id: "b1", command: "bun run dev", running: true };
+    mockParams = { id: sampleAgentRun.id };
+    mockHooks.agentRun.mockReturnValue(
+      runScreen({
+        transcript: toTranscript([], { startedAt: sampleAgentRun.startedAt, endedAt: null, running: true, shells: 1 }),
+        shells: { shells: [shell], runningCount: 1, openId: "b1", logText: "ready on :3000", logLoading: false, toggle },
+      }),
+    );
+    await render(<AgentRunScreen />);
+
+    expect(screen.getByText("Shell running")).toBeOnTheScreen();
+    expect(screen.getByTestId("activity-line")).toHaveTextContent("A background shell is still running.");
+    expect(screen.getByText("1 shell running")).toBeOnTheScreen();
+    expect(screen.getByText("ready on :3000")).toBeOnTheScreen();
+    await fireEvent.press(screen.getByTestId("run-shell-b1"));
+    expect(toggle).toHaveBeenCalledWith("b1");
   });
 
   it("unfolds Claude's steps and switches to the project's changes", async () => {
@@ -768,13 +790,16 @@ describe("ProjectScreen", () => {
     ...overrides,
   });
   const chatsState = (overrides: object = {}) => ({
-    items: [],
+    running: [] as Conversation[],
+    recent: [] as Conversation[],
+    now: Date.parse(sampleClaudeSession.lastActiveAt),
+    framework: undefined,
     loading: false,
     error: null,
     retry: jest.fn(),
     open: jest.fn(),
     newChat: jest.fn(),
-    viewAll: undefined,
+    viewAll: jest.fn(),
     ...overrides,
   });
   const appRunsState = () => ({
@@ -860,12 +885,23 @@ describe("ProjectScreen", () => {
 
   it("lists the project's chats and starts a new one", async () => {
     mockParams = { id: sampleProject.id };
-    const chats = chatsState({ items: [sampleClaudeSession], viewAll: jest.fn() });
+    const sessions = Array.from({ length: 6 }, (_, index) => ({
+      ...sampleClaudeSession,
+      sessionId: `session-${index}`,
+      title: `Chat ${index}`,
+      agentRunId: null,
+    }));
+    const live = { ...sampleAgentRun, id: "run_live", sessionId: null, state: "running" as const, prompt: "Fix the dots", endedAt: null };
+    const items = buildConversations({ sessions, runs: [live] });
+    const chats = chatsState({ running: items.filter((item) => item.state === "running"), recent: items.filter((item) => item.state !== "running") });
     mockHooks.project.mockReturnValue(detail({ chats }));
     await render(<ProjectScreen />);
 
-    await fireEvent.press(screen.getByLabelText(new RegExp(`^${sampleClaudeSession.title}`)));
-    expect(chats.open).toHaveBeenCalledWith(sampleClaudeSession);
+    expect(screen.getByText("Running now  1")).toBeOnTheScreen();
+    expect(screen.getByLabelText(/^Fix the dots, Running/)).toBeOnTheScreen();
+    expect(screen.queryByText("Chat 5")).toBeNull();
+    await fireEvent.press(screen.getByLabelText(/^Chat 0/));
+    expect(chats.open).toHaveBeenCalledWith(expect.objectContaining({ id: "session-0" }));
     await fireEvent.press(screen.getByLabelText("View all"));
     expect(chats.viewAll).toHaveBeenCalled();
 

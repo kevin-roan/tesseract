@@ -140,6 +140,23 @@ describe("headless runs", () => {
     expect(texts).toContainEqual(expect.stringMatching(/^Stopping 1 process left running in the process group: sleep \(\d+\)$/));
   });
 
+  test("a run ends once Claude answers, even while claude waits on a background shell", async () => {
+    const run = await startRun({ prompt: "linger with a dev server" });
+    const done = await waitFor(async () => {
+      const current = AgentRunDetailSchema.parse((await t.json("GET", `/v1/agent/runs/${run.id}`)).body);
+      return current.state === "running" ? null : current;
+    }, 10_000);
+    expect(done).toMatchObject({ state: "succeeded", result: "Server started", sessionId: "sess-fake-123" });
+
+    const shells = await t.json<{ id: string; running: boolean }[]>("GET", `/v1/agent/runs/${run.id}/shells`);
+    expect(shells.body).toEqual([expect.objectContaining({ id: "bgserver1", running: true })]);
+    // A follow-up in the same chat is a new run; it still sees the shell the earlier turn left running.
+    const next = await startRun({ prompt: "hello again", resumeSessionId: "sess-fake-123" });
+    const nextShells = await t.json<{ id: string }[]>("GET", `/v1/agent/runs/${next.id}/shells`);
+    expect(nextShells.body.map((shell) => shell.id)).toContain("bgserver1");
+    expect((await t.json("GET", `/v1/agent/runs/${run.id}/shells/bgserver1/log`)).status).toBe(200);
+  });
+
   test("mode picks the permission mode and attachments are listed on stdin", async () => {
     const upload = async (name: string, mimeType: string) =>
       UploadSchema.parse((await t.json("POST", "/v1/uploads", { name, mimeType, data: Buffer.from("bytes").toString("base64") })).body);

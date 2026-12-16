@@ -2,6 +2,7 @@ import { useMemo } from "react";
 import { ActivityIndicator, View } from "react-native";
 
 import Button from "@/components/ui/button";
+import StatusDot from "@/components/ui/status-dot";
 import Text from "@/components/ui/text";
 import { useAppTheme } from "@/hooks/use-app-theme";
 import { ToneColors } from "@/lib/tone";
@@ -23,11 +24,15 @@ const SyncRequestRow = ({ view, onCancel, cancelling = false, testID }: SyncRequ
   return (
     <View style={styles.row} testID={testID}>
       <View style={styles.header}>
-        <View
-          style={[styles.dot, { backgroundColor: theme.colors[ToneColors[view.tone].foreground] }]}
-          accessibilityElementsHidden
-          importantForAccessibility="no-hide-descendants"
-        />
+        {view.tone === "success" ? (
+          <StatusDot tone="success" />
+        ) : (
+          <View
+            style={[styles.dot, { backgroundColor: theme.colors[ToneColors[view.tone].foreground] }]}
+            accessibilityElementsHidden
+            importantForAccessibility="no-hide-descendants"
+          />
+        )}
         <View style={styles.body}>
           <Text variant="body" numberOfLines={1}>
             {view.title}

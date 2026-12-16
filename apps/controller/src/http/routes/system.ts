@@ -3,6 +3,7 @@ import { getConnInfo } from "hono/bun";
 import {
   ClaudeImportSchema,
   CloseDisplayWindowSchema,
+  DeleteSessionsSchema,
   SetClaudeTokenSchema,
   SetDefaultClaudeAccountSchema,
   PROTOCOL_VERSION,
@@ -12,6 +13,7 @@ import {
   UsageQuerySchema,
   type Health,
 } from "@tesseract/protocol";
+import { notFound } from "../../core/errors";
 import { nowIso } from "../../core/time";
 import { readLocalSandboxId } from "../../host/local-sandbox";
 import type { Services } from "../../services";
@@ -60,6 +62,8 @@ export function registerSystemRoutes(app: Hono, services: Services): void {
 
   app.get(rest.claudeAccounts, (c) => c.json(services.claudeAccounts.list()));
 
+  app.get(rest.claudeLimits, async (c) => c.json(await services.claudeLimits.limits()));
+
   app.get(rest.claudeCommands, (c) => c.json(services.claudeCommands.list(projectFilter(c))));
 
   app.put(rest.claudeDefaultAccount, async (c) =>
@@ -75,6 +79,14 @@ export function registerSystemRoutes(app: Hono, services: Services): void {
   app.get(rest.usage, async (c) => c.json(await services.usage.usage(parseWith(UsageQuerySchema, c.req.query(), "query"))));
 
   app.get(rest.sessions, async (c) => c.json(await services.usage.sessions(parseWith(SessionsQuerySchema, c.req.query(), "query"))));
+
+  app.get(rest.sessionMessages, async (c) => {
+    const conversation = await services.usage.messages(c.req.param("id") ?? "");
+    if (!conversation) throw notFound("No conversation with that id");
+    return c.json(conversation);
+  });
+
+  app.post(rest.sessionsDelete, async (c) => c.json(await services.sessions.delete(await jsonBody(c, DeleteSessionsSchema))));
 
   app.get(rest.display, async (c) => c.json(await services.display.status()));
 

@@ -1,4 +1,5 @@
 import { useEffect } from "react";
+import { LinkSimpleIcon } from "phosphor-react-native";
 import Animated, { cancelAnimation, useAnimatedStyle, useReducedMotion, useSharedValue, withRepeat, withTiming } from "react-native-reanimated";
 
 import { useAppTheme } from "@/hooks/use-app-theme";
@@ -12,6 +13,9 @@ export type StatusDotProps = {
   size?: keyof typeof DotSize;
   label?: string;
 };
+
+/** Healthy and connected states show a link icon rather than a green dot. */
+const LINK_SIZE = { sm: 12, md: 14 } as const satisfies Record<keyof typeof DotSize, number>;
 
 const StatusDot = ({ tone, live = false, size = "md", label }: StatusDotProps) => {
   const { colors, radius } = useAppTheme();
@@ -29,6 +33,19 @@ const StatusDot = ({ tone, live = false, size = "md", label }: StatusDotProps) =
   }, [pulsing, opacity]);
 
   const animated = useAnimatedStyle(() => ({ opacity: opacity.value }));
+
+  if (tone === "success") {
+    return (
+      <Animated.View
+        accessibilityLabel={label}
+        accessibilityElementsHidden={label === undefined}
+        importantForAccessibility={label === undefined ? "no-hide-descendants" : "auto"}
+        style={animated}
+      >
+        <LinkSimpleIcon size={LINK_SIZE[size]} weight="bold" color={colors[ToneColors[tone].foreground]} />
+      </Animated.View>
+    );
+  }
 
   return (
     <Animated.View

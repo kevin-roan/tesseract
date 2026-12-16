@@ -1,5 +1,5 @@
 import { StyleSheet } from "react-native";
-import { CaretDownIcon } from "phosphor-react-native";
+import { CaretDownIcon, LinkIcon } from "phosphor-react-native";
 
 import { useThemeStyles } from "@/hooks/use-theme-styles";
 import type { Tone } from "@/lib/tone";
@@ -7,7 +7,6 @@ import { IconSize, MaxFontSizeMultiplier, MinTouchTarget, type Theme } from "@/t
 
 import Badge from "../badge";
 import Pressable from "../pressable";
-import StatusDot from "../status-dot";
 import Text from "../text";
 
 export { default as MachineSheet, type MachineSheetProps, type MachineItem } from "./machine-sheet";
@@ -31,6 +30,7 @@ const createStyles = ({ spacing }: Theme) =>
 
 const MachineSwitcher = ({ name, tone, statusLabel, live, badge, onPress, testID = "machine-switcher" }: MachineSwitcherProps) => {
   const { theme, styles } = useThemeStyles(createStyles);
+  const online = tone === "success" || Boolean(live);
   return (
     <Pressable
       accessibilityRole="button"
@@ -40,8 +40,8 @@ const MachineSwitcher = ({ name, tone, statusLabel, live, badge, onPress, testID
       style={styles.root}
       testID={testID}
     >
-      <StatusDot tone={tone} live={live} />
-      <Text variant="h4" numberOfLines={1} maxFontSizeMultiplier={MaxFontSizeMultiplier.heading} style={styles.name}>
+      <LinkIcon size={IconSize.sm} weight="bold" color={online ? theme.colors.accent : theme.colors.textTertiary} />
+      <Text variant="h2" numberOfLines={1} maxFontSizeMultiplier={MaxFontSizeMultiplier.heading} style={styles.name}>
         {name}
       </Text>
       {badge ? <Badge label={badge} inline /> : null}

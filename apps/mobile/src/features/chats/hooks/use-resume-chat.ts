@@ -1,9 +1,8 @@
-import { useCallback, useMemo } from "react";
+import { useCallback, useMemo, useState } from "react";
 import { router } from "expo-router";
 import type { AgentRun } from "@tesseract/protocol";
 
 import { useChatComposer } from "@/features/chat/hooks/use-chat-composer";
-import { useSandboxNavigation } from "@/features/sandbox/hooks/use-sandbox-navigation";
 import { useProjects } from "@/features/sandbox/hooks/use-sandbox-queries";
 import { describeError } from "@/features/sandbox/utils/errors";
 
@@ -12,14 +11,15 @@ import { projectLabel, projectNames, sessionTitle } from "../utils/sessions";
 import { useSessions } from "./use-sessions";
 
 export function useResumeChat(sessionId: string) {
-  const nav = useSandboxNavigation();
+  /** The run the chat continued in; the screen then shows it in place rather than opening another screen. */
+  const [runId, setRunId] = useState<string | null>(null);
   const sessions = useSessions({ limit: CHAT_LIST_LIMIT });
   const projects = useProjects();
   const session = useMemo(
     () => sessions.data?.find((entry) => entry.sessionId === sessionId) ?? null,
     [sessions.data, sessionId],
   );
-  const onStarted = useCallback((run: AgentRun) => nav.replaceWithAgentRun(run.id), [nav]);
+  const onStarted = useCallback((run: AgentRun) => setRunId(run.id), []);
   const composer = useChatComposer({
     defaultProjectId: session?.projectId ?? null,
     resumeSessionId: sessionId || null,
@@ -35,5 +35,7 @@ export function useResumeChat(sessionId: string) {
     loading: sessions.isLoading,
     error: sessions.error ? describeError(sessions.error) : null,
     composer,
+    runId,
+    showRun: setRunId,
   };
 }

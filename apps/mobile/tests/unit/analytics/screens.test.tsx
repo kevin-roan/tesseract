@@ -19,6 +19,16 @@ jest.mock("@/features/analytics/hooks/use-analytics-screen", () => ({ useAnalyti
 jest.mock("@/features/analytics/hooks/use-analytics-overview", () => ({
   useAnalyticsOverview: () => [{ id: "agents", label: "Running agents", value: "3", caption: "On this computer" }],
 }));
+jest.mock("@/features/analytics/hooks/use-plan-limits", () => ({
+  usePlanLimits: () => [
+    {
+      accountId: "claude",
+      name: "me@example.com",
+      error: null,
+      rows: [{ id: "session", label: "5-hour session", ratio: 0.4, percent: "40%", reset: "Resets in 1h 0m", tone: "ok" }],
+    },
+  ],
+}));
 jest.mock("@/features/analytics/hooks/use-project-analytics", () => ({
   useProjectAnalytics: (id: string, days?: string) => mockProject(id, days),
 }));

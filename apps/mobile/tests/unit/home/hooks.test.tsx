@@ -69,7 +69,7 @@ describe("chat screens", () => {
     expect(fake.sessions).toHaveBeenCalledWith({ limit: 50 }, expect.anything());
   });
 
-  it("resumes a session with a new agent run and replaces the screen with it", async () => {
+  it("resumes a session with a new agent run and shows it in the same screen", async () => {
     const id = sampleClaudeSession.sessionId;
     const { result } = await renderHook(() => useResumeChat(id), wrapper());
     await waitFor(() => expect(result.current.session).not.toBeNull());
@@ -79,13 +79,14 @@ describe("chat screens", () => {
 
     await act(async () => result.current.composer.setText("Keep going"));
     await act(async () => result.current.composer.send());
-    await waitFor(() => expect(mockRouter.replace).toHaveBeenCalled());
+    await waitFor(() => expect(result.current.runId).toBe("run_resumed"));
     expect(fake.startAgentRun).toHaveBeenCalledWith({
       prompt: "Keep going",
       mode: "bypassPermissions",
       projectId: sampleProject.id,
       resumeSessionId: id,
     });
-    expect(mockRouter.replace).toHaveBeenCalledWith({ pathname: "/sandbox/agent/[id]", params: { id: "run_resumed" } });
+    expect(mockRouter.replace).not.toHaveBeenCalled();
+    expect(mockRouter.push).not.toHaveBeenCalled();
   });
 });

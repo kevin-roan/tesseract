@@ -1,7 +1,7 @@
 import { useMemo, type ReactNode } from "react";
 import { ActivityIndicator, TextInput, View } from "react-native";
 import Animated, { LayoutAnimationConfig } from "react-native-reanimated";
-import { ArrowUpIcon, MicrophoneIcon, PaperclipIcon, WaveformIcon } from "phosphor-react-native";
+import { ArrowUpIcon, MicrophoneIcon, PaperclipIcon } from "phosphor-react-native";
 
 import PressableScale from "@/components/pressable-scale";
 import { useAppTheme } from "@/hooks/use-app-theme";
@@ -71,7 +71,7 @@ const ComposerBar = ({
   const styles = useMemo(() => createStyles(theme, maxLines), [theme, maxLines]);
   const handlePrimary = useHapticPress(onPrimary, true, primary === "send" ? "send" : "recordStart");
   const handleMic = useHapticPress(onMic, true, "recordStart");
-  const PrimaryIcon = primary === "send" ? ArrowUpIcon : WaveformIcon;
+  const PrimaryIcon = primary === "send" ? ArrowUpIcon : MicrophoneIcon;
   const disabled = primaryDisabled || busy;
   const showMic = onMic && primary === "send";
   const focus = useComposerFocus(onFocus, onBlur);

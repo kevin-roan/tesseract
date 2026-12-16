@@ -43,6 +43,7 @@ describe("route builders", () => {
     expect(restPaths.project("my.app")).toBe("/v1/projects/my.app");
     expect(restPaths.project("../x y")).toBe("/v1/projects/..%2Fx%20y");
     expect(restPaths.projectGit("app")).toBe("/v1/projects/app/git");
+    expect(restPaths.projectGitDiff("app")).toBe("/v1/projects/app/git/diff");
     expect(restPaths.hostFolders()).toBe("/v1/host/folders");
     expect(restPaths.hostFolders({ path: "/home/me" })).toBe("/v1/host/folders?path=%2Fhome%2Fme");
     expect(restPaths.process("prc_1")).toBe("/v1/processes/prc_1");

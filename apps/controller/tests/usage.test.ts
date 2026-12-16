@@ -363,3 +363,30 @@ describe("GET /v1/usage and /v1/sessions", () => {
     }
   });
 });
+
+describe("session messages", () => {
+  const cwd = "/workspace/projects/site";
+
+  test("returns typed prompts and assistant text in full, without tools or injected context", async () => {
+    const root = makeTempDir("claude");
+    const answer = `Done.\n\n- **iOS:** ${"x".repeat(400)}`;
+    writeTranscript(root, cwd, "chat", [
+      user("fix the header"),
+      user("<system-reminder>be nice</system-reminder>"),
+      user("a skill body", { isMeta: true }),
+      assistant("m1", "Looking."),
+      user([{ type: "tool_result", tool_use_id: "t1", content: "ok" }]),
+      assistant("m2", answer),
+    ]);
+    const service = new UsageService(loadConfig({ CLAUDE_CONFIG_DIR: root }), { runs: () => [], terminals: () => [] }, () => NOW);
+
+    const conversation = await service.messages("chat");
+    expect(conversation?.truncated).toBe(false);
+    expect(conversation?.messages.map(({ role, text }) => ({ role, text }))).toEqual([
+      { role: "user", text: "fix the header" },
+      { role: "assistant", text: "Looking." },
+      { role: "assistant", text: answer },
+    ]);
+    expect(await service.messages("missing")).toBeNull();
+  });
+});

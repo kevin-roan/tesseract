@@ -7,6 +7,7 @@ export default function createStyles({ colors, spacing, radius, height, gutter }
     root: { flex: 1, justifyContent: "flex-end" },
     scrim: { ...StyleSheet.absoluteFill, backgroundColor: colors.overlay },
     sheet: {
+      flexShrink: 1,
       maxHeight: height * ShellSize.sheetMaxHeightRatio,
       backgroundColor: colors.surfaceElevated,
       borderTopLeftRadius: radius.sheet,
@@ -21,7 +22,7 @@ export default function createStyles({ colors, spacing, radius, height, gutter }
     title: { flex: 1 },
     scroll: { flexShrink: 1 },
     content: { paddingHorizontal: gutter, paddingBottom: spacing.base, gap: spacing.base },
-    flush: { paddingBottom: spacing.sm },
+    flush: { paddingBottom: spacing.lg },
     footer: {
       paddingHorizontal: gutter,
       paddingVertical: spacing.md,

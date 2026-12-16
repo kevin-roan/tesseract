@@ -1,4 +1,4 @@
-import { WaveformIcon } from "phosphor-react-native";
+import { MicrophoneIcon } from "phosphor-react-native";
 
 import EmptyState from "@/components/ui/empty-state";
 import Header from "@/components/ui/header";
@@ -59,7 +59,7 @@ const VoiceView = () => {
           testID="voice-native"
         />
       ) : stt.error ? (
-        <EmptyState compact icon={WaveformIcon} title={SETTINGS_COPY.sttFailed} message={stt.error} actionLabel={SETTINGS_COPY.retry} onAction={stt.retry} />
+        <EmptyState compact icon={MicrophoneIcon} title={SETTINGS_COPY.sttFailed} message={stt.error} actionLabel={SETTINGS_COPY.retry} onAction={stt.retry} />
       ) : null}
     </Screen>
   );

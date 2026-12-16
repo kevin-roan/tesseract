@@ -19,6 +19,7 @@ export const sandboxKeys = {
   hostFolders: (sandboxId: string, path: string) => ["sandbox", sandboxId, "host-folders", path] as const,
   project: (sandboxId: string, projectId: string) => ["sandbox", sandboxId, "projects", projectId] as const,
   projectGit: (sandboxId: string, projectId: string) => ["sandbox", sandboxId, "projects", projectId, "git"] as const,
+  projectGitDiff: (sandboxId: string, projectId: string) => ["sandbox", sandboxId, "projects", projectId, "git", "diff"] as const,
   projectFiles: (sandboxId: string, projectId: string, path: string) =>
     ["sandbox", sandboxId, "projects", projectId, "files", path] as const,
   projectStorage: (sandboxId: string, projectId: string) => ["sandbox", sandboxId, "projects", projectId, "storage"] as const,
@@ -42,6 +43,9 @@ export const sandboxKeys = {
   agentRuns: (sandboxId: string, filter?: ProjectFilter) =>
     ["sandbox", sandboxId, "agent-runs", "list", filterKey(filter)] as const,
   agentRun: (sandboxId: string, runId: string) => ["sandbox", sandboxId, "agent-runs", "detail", runId] as const,
+  agentShells: (sandboxId: string, runId: string) => ["sandbox", sandboxId, "agent-runs", "detail", runId, "shells"] as const,
+  agentShellLog: (sandboxId: string, runId: string, shellId: string) =>
+    ["sandbox", sandboxId, "agent-runs", "detail", runId, "shells", shellId, "log"] as const,
   page: (sandboxId: string, page: PageKind, id: string | null) => ["sandbox", sandboxId, "page", page, id] as const,
 };
 

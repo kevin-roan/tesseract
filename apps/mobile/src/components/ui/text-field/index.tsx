@@ -1,10 +1,11 @@
-import { useState, type ReactNode, type Ref } from "react";
+import { useContext, useRef, useState, type ReactNode, type Ref } from "react";
 import { StyleSheet, TextInput, View, type TextInputProps } from "react-native";
 import { EyeIcon, EyeSlashIcon } from "phosphor-react-native";
 
 import { useThemeStyles } from "@/hooks/use-theme-styles";
 import { BorderWidth, MinTouchTarget, Opacity, type Theme } from "@/theme";
 
+import { SheetRevealContext } from "../sheet/reveal-context";
 import IconButton from "../icon-button";
 import Text from "../text";
 
@@ -28,11 +29,11 @@ const createStyles = ({ colors, spacing, radius, text }: Theme) =>
       alignItems: "center",
       gap: spacing.sm,
       minHeight: MinTouchTarget,
-      paddingHorizontal: spacing.md,
-      borderRadius: radius.md,
+      paddingHorizontal: spacing.base,
+      borderRadius: radius.xl,
       borderWidth: BorderWidth.thin,
-      borderColor: colors.border,
-      backgroundColor: colors.surfaceElevated,
+      borderColor: "transparent",
+      backgroundColor: colors.surface,
     },
     focused: { borderColor: colors.focusRing },
     invalid: { borderColor: colors.danger },
@@ -47,6 +48,8 @@ const TextField = ({ label, hint, error, secret = false, mono = false, leading, 
   const [focused, setFocused] = useState(false);
   const [revealed, setRevealed] = useState(false);
   const note = error ?? hint;
+  const boxRef = useRef<View>(null);
+  const reveal = useContext(SheetRevealContext);
 
   return (
     <View style={styles.root}>
@@ -55,7 +58,7 @@ const TextField = ({ label, hint, error, secret = false, mono = false, leading, 
           {label}
         </Text>
       ) : null}
-      <View style={[styles.box, focused && styles.focused, error ? styles.invalid : null, !editable && styles.disabled]}>
+      <View ref={boxRef} collapsable={false} style={[styles.box, focused && styles.focused, error ? styles.invalid : null, !editable && styles.disabled]}>
         {leading}
         <TextInput
           ref={ref}
@@ -71,6 +74,7 @@ const TextField = ({ label, hint, error, secret = false, mono = false, leading, 
           secureTextEntry={secret && !revealed}
           onFocus={(event) => {
             setFocused(true);
+            reveal?.(boxRef);
             onFocus?.(event);
           }}
           onBlur={(event) => {

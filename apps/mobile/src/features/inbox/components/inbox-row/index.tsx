@@ -1,8 +1,10 @@
 import { memo } from "react";
+import { StyleSheet } from "react-native";
+import { LinearGradient } from "expo-linear-gradient";
 import type { InboxItem } from "@tesseract/protocol";
 
 import Row from "@/components/ui/row";
-import StatusDot from "@/components/ui/status-dot";
+import { useAppTheme } from "@/hooks/use-app-theme";
 import { formatRelativeTime } from "@/features/sandbox/utils/format";
 
 import { INBOX_COPY } from "../../utils/content";
@@ -18,6 +20,7 @@ export type InboxRowProps = {
 };
 
 const InboxRow = ({ item, project, onPress, onLongPress }: InboxRowProps) => {
+  const { colors } = useAppTheme();
   const meta = inboxKindMeta(item.kind);
   const unread = isUnread(item);
   const time = formatRelativeTime(item.updatedAt);
@@ -31,7 +34,17 @@ const InboxRow = ({ item, project, onPress, onLongPress }: InboxRowProps) => {
       subtitle={preview || item.title}
       subtitleLines={2}
       meta={time}
-      trailing={unread ? <StatusDot tone={needsAttention(item) ? "warning" : "info"} size="sm" /> : undefined}
+      background={
+        unread ? (
+          <LinearGradient
+            pointerEvents="none"
+            colors={[`${colors.text}14`, `${colors.text}00`]}
+            start={{ x: 0, y: 0 }}
+            end={{ x: 0, y: 1 }}
+            style={StyleSheet.absoluteFill}
+          />
+        ) : undefined
+      }
       accessibilityLabel={[unread ? INBOX_COPY.unread : null, project, meta.label, item.title, item.body, time].filter(Boolean).join(", ")}
       accessibilityHint={onLongPress && unread ? INBOX_COPY.markHint : undefined}
       onPress={() => onPress(item)}

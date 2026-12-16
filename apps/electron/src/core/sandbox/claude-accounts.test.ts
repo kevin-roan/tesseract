@@ -43,6 +43,8 @@ describe("Claude account discovery", () => {
     expect(isAutoAccounts(" Auto ")).toBe(true);
     expect(resolveClaudeAccounts("", root).map(({ name }) => name)).toEqual(["personal", "streaxfit"]);
     expect(resolveClaudeAccounts("work", root)).toEqual([{ name: "work", path: `${root}/.claude-work` }]);
-    expect(workspaceAccounts("auto", root)).toBe(`personal=${join(root, ".claude-personal")},streaxfit=${join(root, ".claude-streaxfit")}`);
+    // The host workspace controller finds them itself (again on each request), so new logins need no restart.
+    expect(workspaceAccounts("auto", root)).toBe("auto");
+    expect(workspaceAccounts("streaxfit", root)).toBe(`streaxfit=${join(root, ".claude-streaxfit")}`);
   });
 });

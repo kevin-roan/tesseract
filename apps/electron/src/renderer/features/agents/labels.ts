@@ -105,6 +105,16 @@ export const NEW_LABELS = {
   failed: "Couldn't start Claude: {error}",
 } as const;
 
+export const ACCOUNT_PICKER_LABELS = {
+  projectTooltip: "Claude account for this project's chats",
+  defaultTooltip: "Default Claude account (chats without a project)",
+  defaultBadge: "default",
+  notSignedIn: "not signed in",
+  projectChanged: (project: string, account: string) => `${project} now uses the ${account} Claude account`,
+  defaultChanged: (account: string) => `Chats without a project now use the ${account} Claude account`,
+  failed: (error: string) => `Couldn't switch the Claude account: ${error}`,
+} as const;
+
 export const MODEL_LABELS = {
   model: "Model",
   default: "Default model",

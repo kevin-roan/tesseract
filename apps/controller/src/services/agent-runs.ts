@@ -38,11 +38,17 @@ export type AgentEventListener = (event: AgentRunEvent) => void;
 
 type TrackedShell = AgentShell & { logPath: string };
 
-type LiveRun = {
-  run: AgentRun;
-  events: AgentRunEvent[];
+type ShellHost = {
   shells: Map<string, TrackedShell>;
   proc: Bun.Subprocess<"pipe", "pipe", "pipe">;
+};
+
+/** A finished run whose claude process stays alive only for background shells it started, e.g. a dev server. */
+type LingeringRun = ShellHost & { runId: string; sessionId: string | null };
+
+type LiveRun = ShellHost & {
+  run: AgentRun;
+  events: AgentRunEvent[];
   listeners: Set<AgentEventListener>;
   stderr: RingBuffer<string>;
   result: AgentStreamResult | null;
@@ -54,6 +60,12 @@ const MAX_NDJSON_LINE_CHARS = 32 * 1024 * 1024;
 const STDERR_LINES = 20;
 const READER_GRACE_MS = 1_000;
 const MAX_TRACKED_SHELLS = 32;
+/**
+ * How long claude may stay up after reporting its result before the run is settled anyway.
+ * `claude -p` waits for background shells (up to two hours) before exiting, which would hold the
+ * chat as "running" and queue every follow-up behind a dev server.
+ */
+const RESULT_EXIT_GRACE_MS = 3_000;
 
 export type ClaudeArgsOptions = {
   resumeSessionId?: string;
@@ -100,6 +112,7 @@ export type AgentRunStartOptions = { env?: Record<string, string> };
 
 export class AgentRunService {
   private readonly live = new Map<string, LiveRun>();
+  private readonly lingering = new Map<string, LingeringRun>();
 
   constructor(
     private readonly config: Config,
@@ -210,20 +223,32 @@ export class AgentRunService {
 
   private async watch(entry: LiveRun): Promise<AgentRun> {
     const parser = new AgentStreamParser();
+    let reported: () => void = () => {};
+    const resulted = new Promise<void>((resolve) => (reported = resolve));
     const stdout = this.readLines(entry.proc.stdout, new LineSplitter({ maxLineChars: MAX_NDJSON_LINE_CHARS, collapseCarriageReturns: false }), (line) => {
       const update = parser.parseLine(line);
-      if (!update) return;
+      if (!update || !this.live.has(entry.run.id)) return;
       if (update.sessionId && update.sessionId !== entry.run.sessionId) {
         entry.run.sessionId = update.sessionId;
         this.commit(entry.run);
       }
       for (const body of update.events) this.emit(entry, body);
-      if (update.result) entry.result = update.result;
+      if (update.result) {
+        entry.result = update.result;
+        reported();
+      }
     });
     const stderr = this.readLines(entry.proc.stderr, new LineSplitter(), (line) => {
       if (line.trim()) entry.stderr.push(line);
     });
-    await entry.proc.exited;
+
+    const exited = entry.proc.exited.then(() => true);
+    await Promise.race([exited, resulted]);
+    if (!(await Promise.race([exited, resulted.then(() => Bun.sleep(RESULT_EXIT_GRACE_MS)).then(() => false)])) && !entry.cancelRequested) {
+      return this.settleLingering(entry, exited);
+    }
+
+    await exited;
     if (!entry.cancelRequested) {
       await reapGroup(entry.proc.pid, this.stopGraceMs, (leftovers) => {
         this.logger.info("agent run left processes behind", { id: entry.run.id, count: leftovers.length });
@@ -231,7 +256,26 @@ export class AgentRunService {
       });
     }
     await Promise.race([Promise.all([stdout, stderr]), Bun.sleep(READER_GRACE_MS)]);
+    return this.settle(entry);
+  }
 
+  /** Claude answered but stays up for its background shells: the run ends now, the process is watched until it exits. */
+  private settleLingering(entry: LiveRun, exited: Promise<boolean>): AgentRun {
+    const { run, proc, shells } = entry;
+    this.trackShells(entry);
+    const lingering: LingeringRun = { runId: run.id, sessionId: run.sessionId, proc, shells };
+    this.lingering.set(run.id, lingering);
+    this.logger.info("agent run answered; claude stays up for background shells", { id: run.id, pid: proc.pid });
+    void exited.then(async () => {
+      await reapGroup(proc.pid, this.stopGraceMs, (leftovers) => {
+        this.logger.info("agent run left processes behind", { id: run.id, count: leftovers.length });
+      });
+      this.lingering.delete(run.id);
+    });
+    return this.settle(entry);
+  }
+
+  private settle(entry: LiveRun): AgentRun {
     const { run, result, proc } = entry;
     run.endedAt = nowIso();
     if (entry.cancelRequested) {
@@ -308,25 +352,39 @@ export class AgentRunService {
     return { run, unsubscribe: () => entry.listeners.delete(onEvent) };
   }
 
-  /** Shells Claude has started in a live run, including ones that ended since first seen; empty once the run is over. */
+  /**
+   * Shells Claude has started in a run, including ones that ended since first seen. A finished run
+   * still lists the shells of an earlier turn of the same chat whose claude process stays up for them.
+   */
   shells(id: string): AgentShell[] {
-    const entry = this.live.get(id);
-    if (!entry) return [];
-    const found = discoverShells(entry.proc.pid);
-    const runningIds = new Set(found.map((shell) => shell.id));
-    for (const shell of entry.shells.values()) shell.running = runningIds.has(shell.id);
-    for (const { id: shellId, command, logPath } of found) entry.shells.set(shellId, { id: shellId, command, logPath, running: true });
-    for (const shell of entry.shells.values()) {
-      if (entry.shells.size <= MAX_TRACKED_SHELLS) break;
-      if (!shell.running) entry.shells.delete(shell.id);
-    }
-    return [...entry.shells.values()].map(({ logPath: _logPath, ...shell }) => shell);
+    return this.shellHosts(id).flatMap((host) => this.trackShells(host)).map(({ logPath: _logPath, ...shell }) => shell);
   }
 
   async shellLog(id: string, shellId: string): Promise<AgentShellLog> {
-    const shell = this.live.get(id)?.shells.get(shellId);
+    const shell = this.shellHosts(id)
+      .map((host) => host.shells.get(shellId))
+      .find((found) => found !== undefined);
     if (!shell) throw notFound(`Shell ${shellId} not found in agent run ${id}`);
     return readShellLog(shell.logPath);
+  }
+
+  private shellHosts(id: string): ShellHost[] {
+    const entry = this.live.get(id);
+    const sessionId = entry ? entry.run.sessionId : (this.repos.agentRuns.get(id)?.sessionId ?? null);
+    const lingering = [...this.lingering.values()].filter((host) => host.runId === id || (sessionId !== null && host.sessionId === sessionId));
+    return entry ? [entry, ...lingering] : lingering;
+  }
+
+  private trackShells(host: ShellHost): TrackedShell[] {
+    const found = discoverShells(host.proc.pid);
+    const runningIds = new Set(found.map((shell) => shell.id));
+    for (const shell of host.shells.values()) shell.running = runningIds.has(shell.id);
+    for (const { id: shellId, command, logPath } of found) host.shells.set(shellId, { id: shellId, command, logPath, running: true });
+    for (const shell of host.shells.values()) {
+      if (host.shells.size <= MAX_TRACKED_SHELLS) break;
+      if (!shell.running) host.shells.delete(shell.id);
+    }
+    return [...host.shells.values()];
   }
 
   /** SIGTERM to the run's process group (SIGKILL after the grace period); `SIGKILL` kills it at once, also mid-cancel. */
@@ -378,13 +436,14 @@ export class AgentRunService {
   }
 
   async shutdown(): Promise<void> {
-    await Promise.all(
-      [...this.live.values()].map(async (entry) => {
+    await Promise.all([
+      ...[...this.live.values()].map(async (entry) => {
         entry.cancelRequested = true;
         await terminateGroup(entry.proc.pid, entry.proc.exited, 2_000);
         await Promise.race([entry.finished, Bun.sleep(READER_GRACE_MS * 2)]);
       }),
-    );
+      ...[...this.lingering.values()].map((host) => terminateGroup(host.proc.pid, host.proc.exited, 2_000)),
+    ]);
   }
 
   private commit(run: AgentRun): void {

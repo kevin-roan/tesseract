@@ -1,11 +1,13 @@
 import { View } from "react-native";
 
+import Markdown from "@/components/markdown";
 import Notice from "@/components/ui/notice";
 import Text from "@/components/ui/text";
 import { CONVERSATION_COPY } from "@/features/chat/utils/content";
 import { useThemeStyles } from "@/hooks/use-theme-styles";
 
 import type { useAgentRunScreen } from "../../hooks/use-agent-run-screen";
+import RunShells from "../run-shells";
 import createStyles from "./styles";
 
 export type OutcomeProps = { screen: ReturnType<typeof useAgentRunScreen> };
@@ -15,7 +17,8 @@ const Outcome = ({ screen }: OutcomeProps) => {
   const { styles } = useThemeStyles(createStyles);
   return (
     <View style={styles.footer}>
-      {screen.result ? <Notice tone="success" title={CONVERSATION_COPY.result} message={screen.result} /> : null}
+      {screen.result ? <Markdown color="bubbleAssistantText">{screen.result}</Markdown> : null}
+      <RunShells shells={screen.shells} />
       {screen.run?.error ? (
         <Notice
           tone="danger"

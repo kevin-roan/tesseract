@@ -26,6 +26,8 @@ import createStyles from "./styles";
 
 export type AgentRunViewProps = {
   runId: string;
+  /** Follows the chat to its next turn; by default the route's `id` param changes in place. */
+  onSwitch?: (id: string) => void;
 };
 
 const keyOf = (item: FeedItem) => item.key;
@@ -45,9 +47,9 @@ const renderItem: ListRenderItem<FeedItem> = ({ item }) => {
   }
 };
 
-const AgentRunView = ({ runId }: AgentRunViewProps) => {
+const AgentRunView = ({ runId, onSwitch }: AgentRunViewProps) => {
   const { styles } = useThemeStyles(createStyles);
-  const screen = useAgentRunScreen(runId);
+  const screen = useAgentRunScreen(runId, onSwitch);
   const { run, composer, history, origin, transcript, changes } = screen;
   const listRef = useRef<FlatList<FeedItem>>(null);
   const getScrollable = useCallback(() => listRef.current, []);

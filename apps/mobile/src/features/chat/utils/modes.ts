@@ -1,5 +1,5 @@
 import { AGENT_RUN_MODES, type AgentRunMode } from "@tesseract/protocol";
-import { MapTrifoldIcon, PencilSimpleIcon, SparkleIcon, type Icon } from "phosphor-react-native";
+import { CodesandboxLogoIcon, MapTrifoldIcon, PencilSimpleIcon, type Icon } from "phosphor-react-native";
 
 import type { ComposerOption } from "./options";
 
@@ -29,7 +29,7 @@ export const AGENT_MODE_DETAILS: Record<AgentRunMode, AgentModeDetails> = {
     label: "Auto",
     detail: "Full access",
     description: "Full access to edit files and run commands.",
-    icon: SparkleIcon,
+    icon: CodesandboxLogoIcon,
     badge: "Default",
   },
 };

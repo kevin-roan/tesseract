@@ -89,6 +89,25 @@ export const ClaudeSessionSchema = z.object({
 });
 export type ClaudeSession = z.infer<typeof ClaudeSessionSchema>;
 
+/** One thing said in a conversation; tool calls, thinking and injected context are left out. */
+export const SessionMessageSchema = z.object({
+  id: z.string(),
+  role: z.enum(["user", "assistant"]),
+  /** Markdown as written, line breaks kept. */
+  text: z.string(),
+  at: TimestampSchema,
+});
+export type SessionMessage = z.infer<typeof SessionMessageSchema>;
+
+export const SessionMessagesSchema = z.object({
+  sessionId: z.string(),
+  /** Oldest first. */
+  messages: z.array(SessionMessageSchema),
+  /** Older messages were left out. */
+  truncated: z.boolean(),
+});
+export type SessionMessages = z.infer<typeof SessionMessagesSchema>;
+
 export const SessionsQuerySchema = z.object({
   limit: z.coerce.number<string | number | undefined>().int().min(1).max(LIMITS.maxSessionsList).optional(),
   projectId: ProjectIdSchema.optional(),

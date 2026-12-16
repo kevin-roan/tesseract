@@ -44,7 +44,7 @@ const ToastHost = () => {
   const IconComponent = ToneIcons[tone];
 
   return (
-    <View style={[styles.layer, { bottom: (insets?.bottom ?? 0) + ShellSize.tabBar + theme.spacing.md }]} pointerEvents="box-none">
+    <View style={[styles.layer, { bottom: (insets?.bottom ?? 0) + ShellSize.dock + theme.spacing.md }]} pointerEvents="box-none">
       <Animated.View
         key={id}
         entering={FadeIn.duration(Durations.fast).reduceMotion(ReduceMotion.System)}

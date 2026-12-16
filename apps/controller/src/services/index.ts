@@ -22,6 +22,7 @@ import { BuildOutputService } from "./build-outputs";
 import { BrowserService } from "./browser";
 import { BuildService } from "./builds";
 import { ClaudeAccountService } from "./claude-accounts";
+import { ClaudeLimitsService } from "./claude-limits";
 import { ClaudeAuthService } from "./claude-auth";
 import { ClaudeCommandService, type ClaudeCommandOptions } from "./claude-commands";
 import { ClaudeHookService } from "./claude-hooks";
@@ -49,6 +50,7 @@ import { TerminalService } from "./terminals";
 import { defaultProbes, ToolService, type ToolProbe } from "./tools";
 import { TranscriptionService, type TranscriptionOptions } from "./transcriptions";
 import { UploadService } from "./uploads";
+import { SessionService } from "./sessions";
 import { UsageService } from "./usage";
 import { VncSessionRegistry } from "./vnc-bridge";
 
@@ -106,6 +108,7 @@ export type Services = {
   taildrop: TaildropService;
   claudeAuth: ClaudeAuthService;
   claudeAccounts: ClaudeAccountService;
+  claudeLimits: ClaudeLimitsService;
   claudeCommands: ClaudeCommandService;
   inbox: InboxService;
   push: PushService;
@@ -116,6 +119,7 @@ export type Services = {
   ios: IosLinkService;
   appRuns: AppRunService;
   usage: UsageService;
+  sessions: SessionService;
   uploads: UploadService;
   transcriptions: TranscriptionService;
   runtime: RuntimeMirror;
@@ -290,6 +294,7 @@ export function createServices(config: Config, options: ServiceOptions = {}): Se
     taildrop,
     claudeAuth,
     claudeAccounts,
+    claudeLimits: new ClaudeLimitsService(claudeAccounts),
     claudeCommands,
     inbox,
     push,
@@ -300,6 +305,7 @@ export function createServices(config: Config, options: ServiceOptions = {}): Se
     ios,
     appRuns,
     usage,
+    sessions: new SessionService(usage, agentRuns, () => [...agentRuns.list(), ...agentRuns.list({ archived: true })]),
     uploads,
     transcriptions,
     runtime,

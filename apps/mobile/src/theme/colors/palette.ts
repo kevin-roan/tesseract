@@ -30,11 +30,11 @@ export const Palette = {
     500: '#6B6B6F',
     600: '#4A4A4E',
     700: '#2B2B2F',
-    750: '#232325',
-    800: '#1E1E20',
-    850: '#1A1A1B',
-    900: '#121213',
-    950: '#09090A',
+    750: '#1F1F21',
+    800: '#161617',
+    850: '#111112',
+    900: '#0B0B0C',
+    950: '#000000',
   },
 
   /** Warm neutrals: 50–300 light fills and hairlines, 400–600 secondary ink, 700–950 dark surfaces. */
@@ -155,9 +155,9 @@ export const Palette = {
 
   /** Their steps on the light canvas. */
   linearLight: {
-    window: '#F5F5F6',
-    hover: '#EEEEF0',
-    selected: '#E7E7EA',
+    window: '#F3F4F6',
+    hover: '#E6E7EA',
+    selected: '#DCDDE1',
     text: '#1B1B1F',
     textSecondary: '#5C5D66',
     textTertiary: '#7E7F88',

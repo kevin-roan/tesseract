@@ -1,6 +1,7 @@
 import { useState, type ReactNode, type Ref } from "react";
 import { ScrollView, TextInput, View } from "react-native";
-import { ArrowUpIcon, MicrophoneIcon, PaperclipIcon, StopIcon } from "phosphor-react-native";
+import { TextInputWrapper } from "expo-paste-input";
+import { ArrowUpIcon, ClipboardIcon, MicrophoneIcon, PaperclipIcon, StopIcon } from "phosphor-react-native";
 
 import { useThemeStyles } from "@/hooks/use-theme-styles";
 
@@ -21,6 +22,10 @@ export type ComposerProps = {
   onStop?: () => void;
   onAttach?: () => void;
   attachDisabled?: boolean;
+  /** Images pasted into the input through the system Paste menu, as local file URIs. */
+  onPasteImages?: (uris: string[]) => void;
+  /** Set while the clipboard holds an image: a button beside the paperclip attaches it. */
+  onPaste?: () => void;
   /** Chips beside the attach button: project, mode, model. */
   tools?: ReactNode;
   /** Above the input: notices, attachments. */
@@ -32,7 +37,7 @@ export type ComposerProps = {
   onFocus?: () => void;
   onBlur?: () => void;
   inputRef?: Ref<TextInput>;
-  labels?: { send: string; mic: string; stop: string; attach: string };
+  labels?: { send: string; mic: string; stop: string; attach: string; paste?: string };
   testID?: string;
 };
 
@@ -48,6 +53,8 @@ const Composer = ({
   onStop,
   onAttach,
   attachDisabled = false,
+  onPaste,
+  onPasteImages,
   tools,
   accessory,
   replacement,
@@ -69,31 +76,38 @@ const Composer = ({
       {accessory}
       {replacement ?? (
         <>
-          <TextInput
-            ref={inputRef}
-            value={value}
-            onChangeText={onChangeText}
-            placeholder={placeholder}
-            accessibilityLabel={placeholder}
-            placeholderTextColor={theme.colors.textTertiary}
-            selectionColor={theme.colors.accent}
-            keyboardAppearance={theme.keyboardAppearance}
-            multiline
-            maxLength={maxLength}
-            autoFocus={autoFocus}
-            autoCapitalize="sentences"
-            onFocus={() => {
-              setFocused(true);
-              onFocus?.();
+          <TextInputWrapper
+            onPaste={(payload) => {
+              if (payload.type === "images" && payload.uris.length > 0) onPasteImages?.(payload.uris);
             }}
-            onBlur={() => {
-              setFocused(false);
-              onBlur?.();
-            }}
-            style={styles.input}
-          />
+          >
+            <TextInput
+              ref={inputRef}
+              value={value}
+              onChangeText={onChangeText}
+              placeholder={placeholder}
+              accessibilityLabel={placeholder}
+              placeholderTextColor={theme.colors.textTertiary}
+              selectionColor={theme.colors.accent}
+              keyboardAppearance={theme.keyboardAppearance}
+              multiline
+              maxLength={maxLength}
+              autoFocus={autoFocus}
+              autoCapitalize="sentences"
+              onFocus={() => {
+                setFocused(true);
+                onFocus?.();
+              }}
+              onBlur={() => {
+                setFocused(false);
+                onBlur?.();
+              }}
+              style={styles.input}
+            />
+          </TextInputWrapper>
           <View style={styles.bar}>
             {onAttach ? <IconButton icon={PaperclipIcon} label={labels.attach} disabled={attachDisabled} onPress={onAttach} /> : null}
+            {onPaste ? <IconButton icon={ClipboardIcon} label={labels.paste ?? "Paste image"} color="accentStrong" onPress={onPaste} testID="composer-paste" /> : null}
             <ScrollView
               horizontal
               showsHorizontalScrollIndicator={false}

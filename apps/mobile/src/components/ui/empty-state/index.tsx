@@ -25,6 +25,7 @@ const createStyles = ({ spacing }: Theme) =>
     root: { alignItems: "center", justifyContent: "center", gap: spacing.md, padding: spacing.xl },
     fill: { flexGrow: 1 },
     text: { alignItems: "center", gap: spacing.xs, maxWidth: ShellSize.emptyMaxWidth },
+    action: { alignItems: "center" },
     center: { textAlign: "center" },
   });
 
@@ -43,7 +44,11 @@ const EmptyState = ({ title, message, icon: IconComponent, actionLabel, onAction
           </Text>
         ) : null}
       </View>
-      {actionLabel && onAction ? <Button label={actionLabel} size="sm" variant="secondary" onPress={onAction} /> : null}
+      {actionLabel && onAction ? (
+        <View style={styles.action}>
+          <Button label={actionLabel} size="sm" variant="secondary" onPress={onAction} />
+        </View>
+      ) : null}
     </View>
   );
 };

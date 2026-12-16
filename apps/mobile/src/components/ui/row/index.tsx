@@ -31,6 +31,8 @@ export type RowProps = {
   disabled?: boolean;
   loading?: boolean;
   wash?: string;
+  /** Rendered behind the content, e.g. a gradient. */
+  background?: ReactNode;
   titleLines?: number;
   subtitleLines?: number;
   monoSubtitle?: boolean;
@@ -57,6 +59,7 @@ const Row = ({
   disabled = false,
   loading = false,
   wash,
+  background,
   titleLines = 1,
   subtitleLines = 1,
   monoSubtitle = false,
@@ -72,6 +75,7 @@ const Row = ({
 
   const content = (
     <>
+      {background}
       {leading ?? (IconComponent ? (
         <View style={styles.leading}>
           <IconComponent size={IconSize.md} color={colors[destructive ? "danger" : iconColor]} />

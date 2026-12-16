@@ -37,7 +37,14 @@ export function createProcessIo(): CliIo {
 export const processIo: CliIo = createProcessIo();
 
 export function syncEnvironment(context: CliContext): SyncEnvironment {
-  return { stateDir: stateDir(context.runtime.paths), cwd: context.cwd };
+  const device = context.values.get("device")?.trim();
+  return {
+    stateDir: stateDir(context.runtime.paths),
+    cwd: context.cwd,
+    env: context.env,
+    configFile: context.runtime.configFile,
+    ...(device ? { device } : {}),
+  };
 }
 
 export function emit<T>(context: CliContext, value: T, human: (value: T) => readonly string[]): void {

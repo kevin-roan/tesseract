@@ -2,19 +2,20 @@ import { StyleSheet } from "react-native";
 
 import { BorderWidth, Shadows, type Theme } from "@/theme";
 
-export default function createStyles({ colors, spacing, radius }: Theme) {
+export default function createStyles({ colors, spacing }: Theme) {
   return StyleSheet.create({
     panel: {
       position: "absolute",
       top: 0,
       left: 0,
       justifyContent: "space-between",
-      paddingHorizontal: spacing.base,
+      paddingHorizontal: spacing.lg,
       paddingVertical: spacing.md,
-      borderRadius: radius.xl,
-      borderWidth: BorderWidth.thin,
+      borderRadius: 32,
+      borderCurve: "continuous",
+      borderWidth: BorderWidth.hairline,
       borderColor: colors.borderStrong,
-      backgroundColor: colors.surfaceElevated,
+      backgroundColor: colors.surfaceSunken,
       ...Shadows.level3,
     },
     top: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: spacing.md },

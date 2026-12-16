@@ -36,6 +36,9 @@ export const CLAUDE_ACCOUNTS_COPY = {
   projectSheetFootnote: "Claude runs and sessions in this project sign in with this account.",
   profileTitle: "Claude accounts",
   profileSwitch: "Switch accounts",
+  composerSheet: "Claude account",
+  composerProjectFootnote: "This project's chats use this account from now on, including this one.",
+  composerDefaultFootnote: "Chats without a project of their own use this account from now on. New logins on the computer (claude-<name>) show up here.",
 } as const;
 
 export const credentialsNotice = (onHost: boolean) =>
@@ -125,4 +128,21 @@ export function projectAccountSummary(accountId: string | null, list: ClaudeAcco
   if (!list) return accountId ?? CLAUDE_ACCOUNTS_COPY.defaultValue;
   const profile = findClaudeAccount(list, accountId ?? list.defaultAccountId);
   return join([accountId ?? defaultChoiceLabel(list), profile ? claudeAccountDetail(profile) : null]);
+}
+
+/** Short chip label: `claude-work` → `work`; the primary stays `claude`. */
+export const composerAccountLabel = (id: string): string => (id.startsWith("claude-") ? id.slice("claude-".length) : id);
+
+/** The account a chat in `project` (or without one) runs with. */
+export const composerAccountId = (list: ClaudeAccountList, projectAccountId: string | null): string =>
+  projectAccountId ?? list.defaultAccountId;
+
+export function composerAccountOptions(list: ClaudeAccountList): ComposerOption[] {
+  return list.accounts.map((profile) => ({
+    id: profile.id,
+    label: profile.id,
+    description: claudeAccountDetail(profile),
+    badge: profile.id === list.defaultAccountId ? CLAUDE_ACCOUNTS_COPY.defaultValue : undefined,
+    disabled: !profile.present,
+  }));
 }

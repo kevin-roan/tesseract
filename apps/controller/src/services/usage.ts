@@ -1,9 +1,11 @@
-import { readFile } from "node:fs/promises";
-import { join } from "node:path";
+import { readFile, rm } from "node:fs/promises";
+import { dirname, join } from "node:path";
 import {
   LIMITS,
   type AgentRun,
   type ClaudeSession,
+  type SessionMessage,
+  type SessionMessages,
   type SessionsQuery,
   type TerminalInfo,
   type TokenUsage,
@@ -17,7 +19,18 @@ import {
 import type { Config } from "../config";
 import { mapLimit } from "../core/concurrency";
 import { projectOfPath } from "../core/project-links";
-import { addUsage, emptyUsage, listTranscripts, newTranscript, refreshTranscript, type Transcript, type TranscriptFile } from "./transcripts";
+import {
+  addUsage,
+  emptyUsage,
+  listTranscripts,
+  MESSAGES_LIMIT,
+  messageOf,
+  newTranscript,
+  readLines,
+  refreshTranscript,
+  type Transcript,
+  type TranscriptFile,
+} from "./transcripts";
 
 export type SessionSources = {
   /** Every stored agent run. */
@@ -149,6 +162,48 @@ export class UsageService {
       });
     }
     return sessions.sort((a, b) => b.lastActiveAt.localeCompare(a.lastActiveAt));
+  }
+
+  /** The newest messages of one conversation; null when no account has its transcript. */
+  async messages(sessionId: string): Promise<SessionMessages | null> {
+    const [file] = (await this.files())
+      .filter((candidate) => !candidate.subagent && candidate.sessionId === sessionId)
+      .sort((a, b) => b.mtimeMs - a.mtimeMs);
+    if (!file) return null;
+    const modified = new Date(file.mtimeMs).toISOString();
+    const messages: SessionMessage[] = [];
+    let truncated = false;
+    await readLines(file.path, 0, file.size, (line, offset) => {
+      const message = messageOf(line, String(offset));
+      if (!message) return;
+      messages.push({ ...message, at: message.at ?? modified });
+      if (messages.length > MESSAGES_LIMIT) {
+        messages.shift();
+        truncated = true;
+      }
+    });
+    return { sessionId, messages, truncated };
+  }
+
+  /**
+   * Removes the transcripts (and sub-agent transcripts) of these conversations from every account.
+   * Conversations a run or terminal is working on are left alone. Returns the ids that were removed.
+   */
+  async deleteSessions(sessionIds: readonly string[]): Promise<string[]> {
+    const wanted = new Set(sessionIds);
+    const files = (await this.files()).filter((file) => wanted.has(file.sessionId));
+    const busy = new Set(this.sources.runs().filter((run) => run.state === "running" && run.sessionId).map((run) => run.sessionId));
+    const links = await this.links(files.filter((file) => !file.subagent));
+    const removed = new Set<string>();
+    for (const file of files) {
+      if (busy.has(file.sessionId) || links.terminals.has(file.sessionId)) continue;
+      await rm(file.path, { force: true });
+      if (file.subagent) await rm(dirname(dirname(file.path)), { recursive: true, force: true });
+      else await rm(join(dirname(file.path), file.sessionId), { recursive: true, force: true });
+      this.cache.delete(file.path);
+      removed.add(file.sessionId);
+    }
+    return [...removed];
   }
 
   private projectOf(cwd: string | null): string | null {

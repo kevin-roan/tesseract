@@ -1,8 +1,9 @@
 import { LIMITS, type AgentRun, type ClaudeSession, type InboxItem } from "@tesseract/protocol";
-import { sampleAgentRun, sampleClaudeSession, sampleInboxItem } from "@tesseract/protocol/fixtures";
+import { sampleAgentRun, sampleClaudeAccountList, sampleClaudeSession, sampleInboxItem } from "@tesseract/protocol/fixtures";
 import { describe, expect, it } from "vitest";
 import { runTitle as timelineRunTitle } from "../../pages/agents/timeline/run-info";
 import {
+  accountPickerOptions,
   chunked,
   deleteBodies,
   attentionForRun,
@@ -227,5 +228,20 @@ describe("shared run titles", () => {
   it("splits on a lone carriage return everywhere", () => {
     expect(runTitle("Deploy\rthen test")).toBe("Deploy");
     expect(timelineRunTitle("Deploy\rthen test")).toBe("Deploy");
+  });
+});
+
+describe("accountPickerOptions", () => {
+  it("shows each account with its email, marks the default and disables missing dirs", () => {
+    const [primary, work] = sampleClaudeAccountList.accounts;
+    const list = {
+      ...sampleClaudeAccountList,
+      accounts: [...sampleClaudeAccountList.accounts, { ...work!, id: "claude-gone", present: false, loggedIn: false, account: null }],
+    };
+    const options = accountPickerOptions(list);
+    expect(options[0]?.label).toContain(primary!.id);
+    expect(options.find((option) => option.id === list.defaultAccountId)?.label).toContain("default");
+    expect(options.at(-1)).toMatchObject({ id: "claude-gone", disabled: true });
+    expect(options.at(-1)?.label).toContain("not signed in");
   });
 });

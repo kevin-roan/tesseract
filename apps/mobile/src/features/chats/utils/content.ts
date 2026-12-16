@@ -18,6 +18,14 @@ export const CHATS_TAB_COPY = {
   groupProject: "Group by project",
   retry: "Retry",
   attention: "needs you",
+  delete: "Delete chat",
+  deleteTitle: "Delete this chat?",
+  deleteMessage: "It is removed from this computer and cannot be restored.",
+  clearAll: "Delete all chats",
+  clearTitle: "Delete all chats?",
+  clearMessage: (count: number) => `${count} ${count === 1 ? "chat" : "chats"} will be removed from this computer. Chats that are running are kept.`,
+  deleteConfirm: "Delete",
+  deleteFailed: "Could not delete",
   running: "running",
 } as const;
 
@@ -30,6 +38,11 @@ export const CHATS_SCREEN_COPY = {
   failed: "Chats are unavailable",
   retry: "Retry",
   resumeSubtitle: "Continue this chat",
+  assistant: "Claude",
+  loading: "Loading the chat",
+  earlierHidden: "Earlier messages are not shown.",
+  previewOnly: "Only a preview is available. Update Tesseract on your computer to see the whole chat.",
+  jump: "Jump to the latest message",
 } as const;
 
 export const FILTER_LABELS = { all: "All", running: "Running", attention: "Needs you" } as const;

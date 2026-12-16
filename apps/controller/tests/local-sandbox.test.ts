@@ -52,4 +52,23 @@ describe("Claude accounts on the host runtime", () => {
     expect(loadConfig({ ...base, TESSERACT_RUNTIME: "host", TESSERACT_CLAUDE_ACCOUNTS: "work" }).claudeAccounts.map(({ id }) => id)).toEqual(["claude", "claude-work"]);
     expect(loadConfig(base).claudeAccounts.map(({ id }) => id)).toEqual(["claude"]);
   });
+
+  test("finds accounts logged in after start without a restart, and with TESSERACT_CLAUDE_ACCOUNTS=auto", async () => {
+    const home = makeTempDir("home");
+    signIn(join(home, ".claude-work"));
+    const base = { HOME: home, TESSERACT_WORKSPACE: join(home, "ws"), TESSERACT_TOKEN: "t", TESSERACT_RUNTIME: "host" };
+    const config = loadConfig({ ...base, TESSERACT_CLAUDE_ACCOUNTS: "auto" });
+    expect(config.claudeAccounts.map(({ id }) => id)).toEqual(["claude", "claude-work"]);
+    signIn(join(home, ".claude-xeno"));
+    await new Promise((resolve) => setTimeout(resolve, 2_100));
+    expect(config.claudeAccounts.map(({ id }) => id)).toEqual(["claude", "claude-work", "claude-xeno"]);
+    expect(config.claudeAccounts[2]).toEqual({
+      id: "claude-xeno",
+      configDir: join(home, ".claude-xeno"),
+      globalConfig: join(home, ".claude-xeno", ".claude.json"),
+      env: { CLAUDE_CONFIG_DIR: join(home, ".claude-xeno") },
+    });
+    config.claudeAccounts = config.claudeAccounts.slice(0, 1);
+    expect(config.claudeAccounts.map(({ id }) => id)).toEqual(["claude"]);
+  });
 });

@@ -7,7 +7,7 @@ import {
   InfoIcon,
   PaletteIcon,
   SparkleIcon,
-  WaveformIcon,
+  MicrophoneIcon,
 } from "phosphor-react-native";
 
 import Header from "@/components/ui/header";
@@ -31,7 +31,7 @@ const SettingsView = () => {
       </ListSection>
       <ListSection title={SETTINGS_COPY.preferencesTitle} footnote={SETTINGS_COPY.liveActivityFootnote}>
         <Row icon={PaletteIcon} {...settings.appearance} chevron testID="profile-appearance" />
-        <Row icon={WaveformIcon} title={voice.title} value={voice.value} chevron onPress={voice.open} testID="profile-voice" />
+        <Row icon={MicrophoneIcon} title={voice.title} value={voice.value} chevron onPress={voice.open} testID="profile-voice" />
         <Row icon={CursorClickIcon} {...settings.inputMode} chevron testID="profile-input-mode" />
         <Row icon={ArrowsOutCardinalIcon} {...settings.islandPlacement} chevron testID="profile-island" />
         <SwitchRow

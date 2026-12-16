@@ -43,6 +43,8 @@ export const ALLOWED_PERMISSIONS: readonly string[] = [
 ];
 export const LOCAL_COMMAND_FLAGS = ["sync", "pull", "revert", "sync-status", "get"] as const;
 export const LOCAL_MODIFIER_FLAGS = ["confidential", "dry-run", "force"] as const;
+/** Modifiers that take a value (`--device NAME` or `--device=NAME`). */
+export const LOCAL_VALUE_FLAGS = ["device"] as const;
 export const DEEP_LINK_PREFERENCES = ["preferences", "settings"] as const;
 export const DEEP_LINK_ONBOARDING = ["onboarding", "setup"] as const;
 export const DEEP_LINK_FLAG_VALUES: readonly string[] = ["", "1", "true", "yes"];

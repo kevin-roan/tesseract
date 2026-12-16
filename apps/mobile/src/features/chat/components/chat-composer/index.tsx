@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import { View } from "react-native";
-import { CaretDownIcon, FolderSimpleIcon } from "phosphor-react-native";
+import { CaretDownIcon, FolderSimpleIcon, UserCircleIcon } from "phosphor-react-native";
 import { LIMITS } from "@tesseract/protocol";
 
 import Chip from "@/components/ui/chip";
@@ -32,7 +32,7 @@ export type ChatComposerProps = {
 
 const ChatComposer = ({ composer, placeholder, banner, queued, onStop, testID }: ChatComposerProps) => {
   const { styles } = useThemeStyles(createStyles);
-  const { voice, attachments, mode, model, project, clipboard } = composer;
+  const { voice, attachments, mode, model, account, project, clipboard } = composer;
   const recording = voice.phase === "recording";
   const idle = voice.phase === "idle";
 
@@ -60,6 +60,8 @@ const ChatComposer = ({ composer, placeholder, banner, queued, onStop, testID }:
         micDisabled={composer.sending || composer.locked}
         onAttach={() => composer.openSheet("attach")}
         attachDisabled={!composer.attach.enabled || composer.sending}
+        onPaste={clipboard.canPaste ? clipboard.paste : undefined}
+        onPasteImages={attachments.canAttach && !composer.sending ? clipboard.pasteImages : undefined}
         tools={
           idle ? (
             <>
@@ -73,6 +75,16 @@ const ChatComposer = ({ composer, placeholder, banner, queued, onStop, testID }:
               ) : null}
               <Chip label={mode.label} icon={mode.icon} accessibilityHint={mode.sheet.title} onPress={() => composer.openSheet("mode")} />
               <Chip label={model.label} icon={CaretDownIcon} accessibilityHint={model.sheet.title} onPress={() => composer.openSheet("model")} />
+              {account ? (
+                <Chip
+                  label={account.saving ? COMPOSER_COPY.switchingAccount : account.label}
+                  icon={UserCircleIcon}
+                  accessibilityHint={account.sheet.title}
+                  disabled={account.saving}
+                  onPress={() => composer.openSheet("account")}
+                  testID="composer-account-chip"
+                />
+              ) : null}
             </>
           ) : null
         }
@@ -82,7 +94,6 @@ const ChatComposer = ({ composer, placeholder, banner, queued, onStop, testID }:
               items={attachments.items}
               onRemove={attachments.remove}
               onRetry={attachments.retry}
-              onPaste={clipboard.canPaste ? clipboard.paste : undefined}
             />
           ) : null
         }
@@ -120,6 +131,18 @@ const ChatComposer = ({ composer, placeholder, banner, queued, onStop, testID }:
         onSelect={model.select}
         onClose={composer.closeSheet}
       />
+      {account ? (
+        <ChoiceSheet
+          visible={composer.sheet === "account"}
+          title={account.sheet.title}
+          footnote={account.sheet.footnote}
+          options={account.options}
+          selectedId={account.id}
+          onSelect={account.select}
+          onClose={composer.closeSheet}
+          testID="composer-account-sheet"
+        />
+      ) : null}
       <ChoiceSheet
         visible={composer.sheet === "attach"}
         title={COMPOSER_COPY.attach}

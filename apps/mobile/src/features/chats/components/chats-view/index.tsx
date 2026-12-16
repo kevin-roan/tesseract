@@ -31,7 +31,7 @@ const keyOf = (item: Conversation) => item.id;
 const ChatsView = () => {
   const { theme, styles } = useThemeStyles(createStyles);
   const chats = useChatsTab();
-  const { list, open, tint, framework } = chats;
+  const { list, open, remove, framework } = chats;
 
   const renderItem: SectionListRenderItem<Conversation, ConversationSection> = useCallback(
     ({ item }) => (
@@ -39,12 +39,12 @@ const ChatsView = () => {
         item={item}
         detail={conversationDetail(item, list.projectName(item.projectId))}
         age={conversationAge(item, list.now)}
-        tint={tint(item.projectId)}
         framework={framework(item.projectId)}
         onOpen={open}
+        onRemove={remove}
       />
     ),
-    [list, open, tint, framework],
+    [list, open, remove, framework],
   );
 
   const renderSectionHeader = useCallback(
@@ -73,7 +73,7 @@ const ChatsView = () => {
       testID="chats-screen"
     >
       <MachineNotices {...chats.problems} onPair={chats.nav.pair} onRetry={list.refetch} />
-      {list.empty ? null : <ChatsToolbar list={list} searchAction={chats.searchAction} />}
+      {list.empty ? null : <ChatsToolbar list={list} searchAction={chats.searchAction} onClearAll={chats.clearAll} />}
       <SectionList
         sections={list.sections}
         keyExtractor={keyOf}

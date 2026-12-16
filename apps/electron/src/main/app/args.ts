@@ -1,6 +1,6 @@
 import { DEEP_LINK_SCHEME, decodeSnapshotArg, type SnapshotRequest } from "../../shared/runtime";
 import { isPageId, type PageId } from "../../shared/routes";
-import { LOCAL_COMMAND_FLAGS, LOCAL_MODIFIER_FLAGS } from "../constants";
+import { LOCAL_COMMAND_FLAGS, LOCAL_MODIFIER_FLAGS, LOCAL_VALUE_FLAGS } from "../constants";
 
 export interface LaunchArgs {
   hidden: boolean;
@@ -28,10 +28,19 @@ export function localCommandArgs(argv: readonly string[]): string[] | null {
   const command = (LOCAL_COMMAND_FLAGS as readonly (string | null)[]).some((flag) => names.includes(flag));
   if (!command) return null;
   const known: readonly string[] = [...LOCAL_COMMAND_FLAGS, ...LOCAL_MODIFIER_FLAGS];
-  return argv.filter((_arg, index) => {
+  const valued: readonly string[] = LOCAL_VALUE_FLAGS;
+  const result: string[] = [];
+  argv.forEach((arg, index) => {
     const name = names[index];
-    return name !== null && name !== undefined && known.includes(name);
+    if (name === null || name === undefined) return;
+    if (known.includes(name)) result.push(arg);
+    else if (valued.includes(name)) {
+      result.push(arg);
+      const value = argv[index + 1];
+      if (!arg.includes("=") && value !== undefined) result.push(value);
+    }
   });
+  return result;
 }
 
 function pageArg(argv: readonly string[]): PageId | null {

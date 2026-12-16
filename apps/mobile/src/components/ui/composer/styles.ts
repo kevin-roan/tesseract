@@ -5,8 +5,8 @@ import { BorderWidth, MinTouchTarget, ShellSize, type Theme } from "@/theme";
 export default function createStyles({ colors, spacing, radius, text }: Theme) {
   return StyleSheet.create({
     shell: {
-      backgroundColor: colors.surfaceElevated,
-      borderRadius: radius.xl,
+      backgroundColor: colors.surface,
+      borderRadius: radius["3xl"],
       borderWidth: BorderWidth.thin,
       borderColor: colors.border,
       overflow: "hidden",

@@ -1,7 +1,7 @@
 import { ScrollView, StyleSheet } from "react-native";
 
 import { useThemeStyles } from "@/hooks/use-theme-styles";
-import { BorderWidth, ControlHeight, HitSlop, MaxFontSizeMultiplier, type Theme } from "@/theme";
+import { ControlHeight, HitSlop, MaxFontSizeMultiplier, type Theme } from "@/theme";
 
 import Pressable from "../pressable";
 import Text from "../text";
@@ -23,13 +23,12 @@ const createStyles = ({ colors, spacing, radius }: Theme) =>
       flexDirection: "row",
       alignItems: "center",
       gap: spacing.xs + spacing.xxs,
-      height: ControlHeight.sm,
-      paddingHorizontal: spacing.md,
+      height: ControlHeight.md - spacing.xs,
+      paddingHorizontal: spacing.base,
       borderRadius: radius.pill,
-      borderWidth: BorderWidth.thin,
-      borderColor: colors.border,
+      backgroundColor: colors.surface,
     },
-    selected: { backgroundColor: colors.backgroundSelected, borderColor: colors.borderStrong },
+    selected: { backgroundColor: colors.text },
   });
 
 const PillTabs = <T extends string>({ options, value, onChange, testID }: PillTabsProps<T>) => {
@@ -58,7 +57,7 @@ const PillTabs = <T extends string>({ options, value, onChange, testID }: PillTa
             style={[styles.pill, selected && styles.selected]}
             testID={testID ? `${testID}-${option.value}` : undefined}
           >
-            <Text variant="label" color={selected ? "text" : "textSecondary"} maxFontSizeMultiplier={MaxFontSizeMultiplier.chrome}>
+            <Text variant="label" color={selected ? "textInverse" : "textSecondary"} maxFontSizeMultiplier={MaxFontSizeMultiplier.chrome}>
               {option.label}
             </Text>
             {option.count === undefined ? null : (

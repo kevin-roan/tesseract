@@ -1,9 +1,9 @@
 import Card from "@/components/ui/card";
 import ListSection from "@/components/ui/list-section";
 import Progress from "@/components/ui/progress";
-import Row from "@/components/ui/row";
 import Screen from "@/components/ui/screen";
 import { SkeletonRows } from "@/components/ui/skeleton";
+import TileGrid from "@/components/ui/tile-grid";
 
 import ResourceHistory from "@/features/sandbox/components/resource-history";
 
@@ -31,6 +31,7 @@ const MachineView = () => {
       onRefresh={tab.refresh}
       testID="machine-screen"
     >
+      <TileGrid tiles={tab.entries} testID="machine-entries" />
       <ListSection title={MACHINE_TAB_COPY.resources} footnote={tab.subtitle} variant="plain" testID="machine-resources">
         {tab.loading ? (
           <SkeletonRows />
@@ -86,18 +87,13 @@ const MachineView = () => {
         </ListSection>
       ) : null}
       {tab.runs.length > 0 ? (
-        <ListSection title={MACHINE_TAB_COPY.runs} testID="machine-runs">
+        <ListSection title={MACHINE_TAB_COPY.runs} variant="plain" testID="machine-runs">
           {tab.runs.map((run) => (
             <RunRow key={run.id} run={run} projectName={tab.projectName(run.projectId)} onPress={() => tab.nav.agentRun(run.id)} />
           ))}
         </ListSection>
       ) : null}
       <IdentitySection />
-      <ListSection title={MACHINE_TAB_COPY.more} testID="machine-entries">
-        {tab.entries.map(({ id, ...entry }) => (
-          <Row key={id} {...entry} chevron testID={`machine-${id}`} />
-        ))}
-      </ListSection>
       <ProcessSheet {...tab.processSheet} />
     </Screen>
   );

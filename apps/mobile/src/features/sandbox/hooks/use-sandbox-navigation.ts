@@ -26,6 +26,7 @@ export function useSandboxNavigation() {
         ),
       project: (id: string, processId?: string) =>
         router.push({ pathname: "/sandbox/projects/[id]", params: processId ? { id, process: processId } : { id } }),
+      diff: (projectId: string) => router.push({ pathname: `/sandbox/diff/${encodeURIComponent(projectId)}`, params: { ...on } } as unknown as Href),
       projectFiles: (id: string) => router.push({ pathname: "/sandbox/files/[id]", params: { id } }),
       newProject: () => router.push("/sandbox/projects/new"),
       replaceWithProject: (id: string) => router.replace({ pathname: "/sandbox/projects/[id]", params: { id } }),

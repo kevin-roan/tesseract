@@ -2,38 +2,20 @@ import { AppState, Platform } from "react-native";
 import Constants from "expo-constants";
 import * as Device from "expo-device";
 import * as Notifications from "expo-notifications";
-import type { InboxItem } from "@tesseract/protocol";
 
-import { playHaptic } from "@/lib/haptics";
-
-import { INBOX_NOTIFICATION_CHANNEL, PRESENTED_ITEMS_LIMIT } from "../utils/constants";
-import { isRemoteTrigger, notificationData, parseNotificationData, shouldPresent } from "../utils/notify";
+import { INBOX_NOTIFICATION_CHANNEL } from "../utils/constants";
+import { shouldPresent } from "../utils/notify";
 
 let handlerReady = false;
 let permission: Promise<boolean> | null = null;
 let lastDeviceToken: unknown = null;
-const presented = new Set<string>();
-
-function rememberPresented(itemId: string): void {
-  presented.delete(itemId);
-  presented.add(itemId);
-  if (presented.size <= PRESENTED_ITEMS_LIMIT) return;
-  const oldest = presented.values().next().value;
-  if (oldest !== undefined) presented.delete(oldest);
-}
 
 export function prepareNotifications(): void {
   if (handlerReady) return;
   handlerReady = true;
   Notifications.setNotificationHandler({
-    handleNotification: async ({ request }) => {
-      const show = shouldPresent({
-        remote: isRemoteTrigger(request.trigger),
-        appState: AppState.currentState,
-        itemId: parseNotificationData(request.content.data)?.itemId ?? null,
-        presented,
-      });
-      if (show && AppState.currentState === "active") playHaptic("notify");
+    handleNotification: async () => {
+      const show = shouldPresent(AppState.currentState);
       return { shouldShowBanner: show, shouldShowList: show, shouldPlaySound: show, shouldSetBadge: false };
     },
   });
@@ -59,18 +41,6 @@ async function ensureChannel(): Promise<void> {
   await Notifications.setNotificationChannelAsync(INBOX_NOTIFICATION_CHANNEL, {
     name: "Tesseract",
     importance: Notifications.AndroidImportance.HIGH,
-  });
-}
-
-export async function presentInboxNotification(item: InboxItem, sandboxId: string): Promise<void> {
-  prepareNotifications();
-  if (!(await ensurePermission())) return;
-  await ensureChannel();
-  rememberPresented(item.id);
-  await Notifications.scheduleNotificationAsync({
-    identifier: item.id,
-    content: { title: item.title, body: item.body, data: notificationData(item, sandboxId) },
-    trigger: Platform.OS === "android" ? { channelId: INBOX_NOTIFICATION_CHANNEL } : null,
   });
 }
 

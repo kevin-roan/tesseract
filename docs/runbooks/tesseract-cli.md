@@ -301,8 +301,9 @@ behaviour as the former GTK companion's sync command ([sync-back.md](../architec
 Run it **in the project directory**.
 
 ```bash
-tesseract sync                    # = sync push: send this directory to the sandbox
-tesseract sync push --confidential
+tesseract sync                    # = sync push: open this directory on this computer (direct access, no copy)
+tesseract sync push --device Studio                 # copy it to the device named Studio
+tesseract sync push --device Studio --confidential
 tesseract sync status             # sandbox changes and sync-back snapshots
 tesseract sync pull --dry-run     # what would change here
 tesseract sync pull               # write the sandbox's changes here (snapshot first)
@@ -312,8 +313,13 @@ tesseract sync revert --force
 ```
 
 Flag forms, the same as the former GTK companion and the desktop app binary:
-`tesseract --sync [--confidential]`, `--pull [--dry-run] [--force]`, `--revert [--force]`,
-`--sync-status`. `--get` only runs inside the sandbox.
+`tesseract --sync [--device NAME [--confidential]]`, `--pull [--device NAME] [--dry-run] [--force]`, `--revert [--force]`,
+`--sync-status [--device NAME]`. `--get` only runs inside the sandbox.
+
+`tesseract --sync` alone opens the current folder on **this computer** with direct access (no copy, no sandbox),
+like `tesseract add`. To copy it to a sandbox instead, name the device: `tesseract --sync --device Studio` (a
+saved machine's name from the app's machine list, or its URL; `--device sandbox` is the local Docker sandbox).
+Pull and status then use that device without repeating `--device`.
 
 Gemini key for voice notes: `tesseract --gemini-key=KEY` saves it on the connected sandbox, the same
 as Preferences → Speech-to-text in the desktop app or Settings in the phone app. There is no

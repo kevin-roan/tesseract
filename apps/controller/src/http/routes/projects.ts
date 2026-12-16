@@ -50,6 +50,8 @@ export function registerProjectRoutes(app: Hono, services: Services): void {
 
   app.get(rest.projectGit, async (c) => c.json(await services.projects.gitDetails(c.req.param("id") ?? "")));
 
+  app.get(rest.projectGitDiff, async (c) => c.json(await services.projects.gitDiff(c.req.param("id") ?? "")));
+
   app.post(rest.projectGit, async (c) => {
     const input = await jsonBody(c, RunProjectGitSchema);
     disableIdleTimeout(c);

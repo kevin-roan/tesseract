@@ -1,25 +1,20 @@
 import { useEffect, useRef } from "react";
-import { AppState, Platform } from "react-native";
+import { Platform } from "react-native";
 import { router, usePathname, type Href } from "expo-router";
 
-import { useActiveSandbox } from "@/features/sandbox/hooks/use-sandbox-client";
 import { useSandboxNavigation } from "@/features/sandbox/hooks/use-sandbox-navigation";
 import { useSandboxStore } from "@/features/sandbox/store/sandbox-store";
 
-import { subscribeInboxEvents } from "../api/events";
 import { findPushSandbox } from "../api/push";
-import { prepareNotifications, presentInboxNotification, subscribeNotificationTaps } from "../notifications";
-import { INBOX_ROUTE, PRESENTED_ITEMS_LIMIT } from "../utils/constants";
-import { notificationKey, parseNotificationData, shouldNotify } from "../utils/notify";
+import { prepareNotifications, subscribeNotificationTaps } from "../notifications";
+import { INBOX_ROUTE } from "../utils/constants";
+import { parseNotificationData } from "../utils/notify";
 
 export function useInboxNotifications(): void {
-  const sandbox = useActiveSandbox();
   const setActive = useSandboxStore((state) => state.setActive);
   const nav = useSandboxNavigation();
   const pathname = usePathname();
   const pathRef = useRef(pathname);
-  const seen = useRef(new Set<string>());
-  const sandboxId = sandbox?.id ?? null;
 
   useEffect(() => {
     pathRef.current = pathname;
@@ -28,21 +23,6 @@ export function useInboxNotifications(): void {
   useEffect(() => {
     prepareNotifications();
   }, []);
-
-  useEffect(() => {
-    if (Platform.OS === "web" || !sandboxId) return;
-    return subscribeInboxEvents((eventSandboxId, event) => {
-      if (eventSandboxId !== sandboxId) return;
-      const context = { appState: AppState.currentState, pathname: pathRef.current, seen: seen.current };
-      if (!shouldNotify(event.item, context)) return;
-      seen.current.add(notificationKey(event.item));
-      if (seen.current.size > PRESENTED_ITEMS_LIMIT) {
-        const oldest = seen.current.values().next().value;
-        if (oldest !== undefined) seen.current.delete(oldest);
-      }
-      presentInboxNotification(event.item, sandboxId).catch(() => undefined);
-    });
-  }, [sandboxId]);
 
   useEffect(() => {
     if (Platform.OS === "web") return;

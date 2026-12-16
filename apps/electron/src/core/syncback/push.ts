@@ -126,7 +126,13 @@ async function sandboxProjectIds(api: SyncApi): Promise<string[]> {
   }
 }
 
-export async function runPush(environment: SyncEnvironment, io: CliIo, options: { confidential: boolean }): Promise<number> {
+export interface PushOptions {
+  confidential: boolean;
+  /** `--device`; unset: the device this folder was last pushed to, else the active connection. */
+  device?: string | null;
+}
+
+export async function runPush(environment: SyncEnvironment, io: CliIo, options: PushOptions): Promise<number> {
   const root = await resolvePath(environment.cwd);
   const state = new SyncState(environment.stateDir);
   let link = await state.linkForPath(root);
@@ -147,7 +153,14 @@ export async function runPush(environment: SyncEnvironment, io: CliIo, options: 
     io.stderr(CLI_SYNC_LABELS.cannotDerive(basename(root)));
     return EXIT.error;
   }
-  const connection = await connectSandbox(environment, io);
+  const device = options.device ?? environment.device ?? link?.device ?? null;
+  let connection;
+  try {
+    connection = await connectSandbox(environment, io, device);
+  } catch (error) {
+    io.stderr(CLI_SYNC_LABELS.syncFailed(errorMessage(error)));
+    return EXIT.error;
+  }
   if (!connection) return EXIT.error;
   const { api, label } = connection;
   if (!projectId) projectId = pseudonym([...(await state.links()).keys(), ...(await sandboxProjectIds(api))]);
@@ -165,7 +178,7 @@ export async function runPush(environment: SyncEnvironment, io: CliIo, options: 
   try {
     const { manifest, executable, git } = pushed.tree;
     await state.saveLink(
-      newLink({ projectId, hostPath: root, pushedAt: iso(new Date()), manifest, executable, gitManifest: git, confidential }),
+      newLink({ projectId, hostPath: root, pushedAt: iso(new Date()), manifest, executable, gitManifest: git, confidential, device }),
       replaces,
     );
   } catch (error) {

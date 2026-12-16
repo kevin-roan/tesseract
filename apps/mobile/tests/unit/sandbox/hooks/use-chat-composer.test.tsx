@@ -22,7 +22,7 @@ import { frameworkIcon } from "@/features/sandbox/utils/icons";
 
 import { createTestQueryClient, createWrapper, resetSandboxState, seedActiveSandbox } from "../helpers";
 
-const mockRouter = { push: jest.fn(), replace: jest.fn(), back: jest.fn(), dismissTo: jest.fn(), canGoBack: jest.fn(() => true) };
+const mockRouter = { push: jest.fn(), replace: jest.fn(), setParams: jest.fn(), back: jest.fn(), dismissTo: jest.fn(), canGoBack: jest.fn(() => true) };
 let mockStream: AgentRunStream;
 
 jest.mock("@tesseract/client", () => ({ ...jest.requireActual("@tesseract/client"), TesseractClient: jest.fn() }));
@@ -80,6 +80,7 @@ beforeEach(() => {
     error: null,
     loadError: null,
     isLoading: false,
+    eventsLoaded: true,
     reconnect: jest.fn(),
   };
 });
@@ -488,9 +489,10 @@ describe("useAgentRunScreen", () => {
     expect(result.current.canContinue).toBe(false);
     expect(result.current.badge).toEqual({ label: "Running", tone: "info" });
     expect(result.current.brief).toBeNull();
-    await waitFor(() => expect(result.current.headerActions).toHaveLength(2));
+    await waitFor(() => expect(result.current.headerActions).toHaveLength(3));
     expect(result.current.headerActions[0]).toMatchObject({ id: "cancel", label: "Stop run" });
-    expect(result.current.headerActions[1]).toMatchObject({ id: "sync", label: "Sync" });
+    expect(result.current.headerActions[1]).toMatchObject({ id: "diff", label: "View diff" });
+    expect(result.current.headerActions[2]).toMatchObject({ id: "sync", label: "Sync" });
 
     mockConfirm.mockResolvedValueOnce(false);
     await act(async () => result.current.headerActions[0].onPress());
@@ -506,7 +508,7 @@ describe("useAgentRunScreen", () => {
     const { result } = await render();
     await waitFor(() => expect(result.current.changes).toHaveLength(sampleGitDetails.files.length));
     expect(result.current.changes[0]!.path).toBe(sampleGitDetails.files[0]!.path);
-    expect(result.current.headerActions.map(({ id }) => id)).toEqual(["cancel"]);
+    expect(result.current.headerActions.map(({ id }) => id)).toEqual(["cancel", "diff"]);
   });
 
   it("reports a failed cancel", async () => {

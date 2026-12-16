@@ -69,10 +69,12 @@ import {
   BuildJobSchema,
   BuildListSchema,
   ClaudeAccountListSchema,
+  ClaudeLimitsSchema,
   ClaudeCommandListSchema,
   ClaudeAuthStatusSchema,
   ClaudeImportResultSchema,
   ClaudeSessionListSchema,
+  SessionMessagesSchema,
   CreateProjectResponseSchema,
   DeployListSchema,
   DeploySchema,
@@ -84,6 +86,7 @@ import {
   DisplayStatusSchema,
   errorCodeForStatus,
   GitDetailsSchema,
+  GitDiffSchema,
   ProjectGitResultSchema,
   HealthSchema,
   HostHealthSchema,
@@ -160,6 +163,7 @@ import {
   type ShareArtifact,
   type TaildropTargets,
   type ClaudeSession,
+  type SessionMessages,
   type BrowserStatus,
   type CloseDisplayWindow,
   type DisplayWindowList,
@@ -186,6 +190,7 @@ import {
   type DisplayStatus,
   type EventsClientMessage,
   type GitDetails,
+  type GitDiff,
   type ProjectGitResult,
   type RunProjectGit,
   type Health,
@@ -193,6 +198,7 @@ import {
   type HostLockStatus,
   type HostSession,
   type ClaudeAccountList,
+  type ClaudeLimits,
   type ClaudeCommand,
   type ClaudeAuthStatus,
   type SetClaudeToken,
@@ -221,6 +227,7 @@ import {
   type LogStreamMessage,
   type LogTail,
   type DeleteAgentRuns,
+  type DeleteSessions,
   type MarkInboxRead,
   type LiveActivityToken,
   type PushDevice,
@@ -448,6 +455,10 @@ export class TesseractClient {
     return this.request("GET", restPaths.claudeAccounts(), { read: json(ClaudeAccountListSchema), options });
   }
 
+  claudeLimits(options?: RequestOptions): Promise<ClaudeLimits> {
+    return this.request("GET", restPaths.claudeLimits(), { read: json(ClaudeLimitsSchema), options });
+  }
+
   claudeCommands(query?: ProjectFilter, options?: RequestOptions): Promise<ClaudeCommand[]> {
     return this.request("GET", restPaths.claudeCommands(query), { read: json(ClaudeCommandListSchema), options });
   }
@@ -488,6 +499,10 @@ export class TesseractClient {
 
   sessions(query?: SessionsFilter, options?: RequestOptions): Promise<ClaudeSession[]> {
     return this.request("GET", restPaths.sessions(query), { read: json(ClaudeSessionListSchema), options });
+  }
+
+  sessionMessages(sessionId: string, options?: RequestOptions): Promise<SessionMessages> {
+    return this.request("GET", restPaths.sessionMessages(sessionId), { read: json(SessionMessagesSchema), options });
   }
 
   inbox(query?: InboxFilter, options?: RequestOptions): Promise<Inbox> {
@@ -533,6 +548,11 @@ export class TesseractClient {
 
   getProjectGit(id: string, options?: RequestOptions): Promise<GitDetails> {
     return this.request("GET", restPaths.projectGit(id), { read: json(GitDetailsSchema), options });
+  }
+
+  /** Uncommitted changes as a unified patch; 404 when the project is not a git repository. */
+  getProjectGitDiff(id: string, options?: RequestOptions): Promise<GitDiff> {
+    return this.request("GET", restPaths.projectGitDiff(id), { read: json(GitDiffSchema), options });
   }
 
   /** 409 with git's output when the command fails (e.g. a pull that is not a fast-forward). */
@@ -789,6 +809,10 @@ export class TesseractClient {
 
   archiveAgentRuns(body: ArchiveAgentRuns, options?: RequestOptions): Promise<AgentRunBatchResult> {
     return this.request("POST", restPaths.agentRunsArchive(), { read: json(AgentRunBatchResultSchema), body, options });
+  }
+
+  deleteSessions(body: DeleteSessions, options?: RequestOptions): Promise<AgentRunBatchResult> {
+    return this.request("POST", restPaths.sessionsDelete(), { read: json(AgentRunBatchResultSchema), body, options });
   }
 
   deleteAgentRuns(body: DeleteAgentRuns, options?: RequestOptions): Promise<AgentRunBatchResult> {

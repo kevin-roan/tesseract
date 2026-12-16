@@ -21,9 +21,9 @@ const graphite = {
   textInverse: g[950],
   textOnAccent: Palette.white,
 
-  border: 'rgba(255, 255, 255, 0.08)',
-  borderStrong: 'rgba(255, 255, 255, 0.13)',
-  divider: 'rgba(255, 255, 255, 0.06)',
+  border: 'rgba(255, 255, 255, 0.06)',
+  borderStrong: 'rgba(255, 255, 255, 0.12)',
+  divider: 'rgba(255, 255, 255, 0.05)',
 
   accent: l[500],
   accentInk: Palette.white,
@@ -84,9 +84,9 @@ const graphiteLight: Record<keyof typeof graphite, string> = {
   textInverse: Palette.white,
   textOnAccent: Palette.white,
 
-  border: 'rgba(0, 0, 0, 0.09)',
-  borderStrong: 'rgba(0, 0, 0, 0.15)',
-  divider: 'rgba(0, 0, 0, 0.06)',
+  border: 'rgba(0, 0, 0, 0.05)',
+  borderStrong: 'rgba(0, 0, 0, 0.12)',
+  divider: 'rgba(0, 0, 0, 0.05)',
 
   accent: l[500],
   accentInk: Palette.white,

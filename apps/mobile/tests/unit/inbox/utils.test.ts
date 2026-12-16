@@ -15,12 +15,8 @@ import {
 } from "@/features/inbox/utils/group";
 import { inboxKindMeta } from "@/features/inbox/utils/kinds";
 import {
-  isRemoteTrigger,
-  notificationData,
-  notificationKey,
   parseNotificationData,
   pushDeviceName,
-  shouldNotify,
   shouldPresent,
 } from "@/features/inbox/utils/notify";
 
@@ -114,58 +110,11 @@ describe("inbox item helpers", () => {
   });
 });
 
-describe("shouldNotify", () => {
-  const context = { appState: "active", pathname: "/", seen: new Set<string>() };
-
-  it("notifies for unread attention items outside the inbox while the app is active", () => {
-    expect(shouldNotify(permission, context)).toBe(true);
-  });
-
-  it("leaves the background to remote pushes", () => {
-    expect(shouldNotify(permission, { ...context, appState: "background" })).toBe(false);
-    expect(shouldNotify(permission, { ...context, appState: "inactive" })).toBe(false);
-  });
-
-  it("notifies for unread finished and failed runs", () => {
-    expect(shouldNotify(finished, context)).toBe(true);
-    expect(shouldNotify({ ...failed, readAt: null }, context)).toBe(true);
-    expect(shouldNotify(failed, context)).toBe(false);
-  });
-
-  it("stays quiet on the inbox screen, for read items and for repeats", () => {
-    expect(shouldNotify(permission, { ...context, pathname: "/inbox" })).toBe(false);
-    expect(shouldNotify(finished, { ...context, pathname: "/inbox" })).toBe(false);
-    expect(shouldNotify(readQuestion, context)).toBe(false);
-    expect(shouldNotify(undefined, context)).toBe(false);
-    expect(shouldNotify(permission, { ...context, seen: new Set([notificationKey(permission)]) })).toBe(false);
-  });
-
-  it("notifies once for unread shared files", () => {
-    const file = item({ id: "inb_file", kind: "file", artifactId: "art_1", readAt: null });
-    expect(shouldNotify(file, context)).toBe(true);
-    expect(shouldNotify({ ...file, readAt: "2026-09-23T10:09:00.000Z" }, context)).toBe(false);
-    expect(shouldNotify(file, { ...context, seen: new Set([notificationKey(file)]) })).toBe(false);
-  });
-});
-
 describe("shouldPresent", () => {
-  const base = { remote: true, appState: "background", itemId: "inb_1", presented: new Set<string>() };
-
-  it("always shows local notifications", () => {
-    expect(shouldPresent({ ...base, remote: false, appState: "active" })).toBe(true);
-  });
-
-  it("hides remote pushes while active or when the item was already shown locally", () => {
-    expect(shouldPresent(base)).toBe(true);
-    expect(shouldPresent({ ...base, appState: "active" })).toBe(false);
-    expect(shouldPresent({ ...base, presented: new Set(["inb_1"]) })).toBe(false);
-    expect(shouldPresent({ ...base, itemId: null, presented: new Set(["inb_1"]) })).toBe(true);
-  });
-
-  it("recognises push triggers", () => {
-    expect(isRemoteTrigger({ type: "push" })).toBe(true);
-    expect(isRemoteTrigger({ channelId: "inbox" })).toBe(false);
-    expect(isRemoteTrigger(null)).toBe(false);
+  it("shows pushes only while the app is in the background", () => {
+    expect(shouldPresent("background")).toBe(true);
+    expect(shouldPresent("inactive")).toBe(true);
+    expect(shouldPresent("active")).toBe(false);
   });
 });
 
@@ -178,12 +127,6 @@ describe("notification data", () => {
     expect(parseNotificationData({ ...data, url: "/other" })).toBeNull();
     expect(parseNotificationData({ url: "/inbox" })).toBeNull();
     expect(parseNotificationData(null)).toBeNull();
-  });
-
-  it("builds local notification data in the push shape", () => {
-    const built = notificationData(permission, "sbx_1");
-    expect(built).toEqual({ url: "/inbox", sandboxId: "sbx_1", itemId: permission.id, kind: "permission", artifactId: null });
-    expect(parseNotificationData(built)).toEqual(built);
   });
 
   it("normalises the device name", () => {

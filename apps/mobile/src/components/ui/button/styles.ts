@@ -5,14 +5,14 @@ import { BorderWidth, ControlHeight, MinTouchTarget, Opacity, type Theme, type T
 export type ButtonVariant = "primary" | "secondary" | "ghost" | "danger";
 export type ButtonSize = "sm" | "md" | "lg";
 
-const inks: Record<ButtonVariant, ThemeColor> = { primary: "accentInk", secondary: "text", ghost: "textSecondary", danger: "textOnAccent" };
+const inks: Record<ButtonVariant, ThemeColor> = { primary: "textInverse", secondary: "text", ghost: "textSecondary", danger: "textOnAccent" };
 
 export const buttonInk = (variant: ButtonVariant): ThemeColor => inks[variant];
 
 export default function createStyles({ colors, spacing, radius }: Theme) {
   const fills: Record<ButtonVariant, string> = {
-    primary: colors.accent,
-    secondary: colors.surfaceElevated,
+    primary: colors.text,
+    secondary: colors.surface,
     ghost: "transparent",
     danger: colors.dangerSolid,
   };
@@ -25,7 +25,7 @@ export default function createStyles({ colors, spacing, radius }: Theme) {
         alignItems: "center",
         justifyContent: "center",
         gap: spacing.sm,
-        borderRadius: radius.md,
+        borderRadius: radius.pill,
         borderWidth: BorderWidth.thin,
         borderColor: "transparent",
       },

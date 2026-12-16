@@ -2,7 +2,7 @@ export const CLI_LABELS = {
   name: "tesseract",
   usage: "usage: tesseract <command> [options]   (add --json for machine-readable output)",
   legacyUsage:
-    "       tesseract --sync [--confidential] | --pull [--dry-run] [--force] | --revert [--force] | --sync-status | --gemini-key=KEY",
+    "       tesseract --sync [--device NAME [--confidential]] | --pull [--dry-run] [--force] | --revert [--force] | --sync-status | --gemini-key=KEY",
   commandsHeading: "Commands:",
   flagsHeading: "Flags (same as the desktop app):",
   globalHeading: "Global options:",
@@ -20,8 +20,9 @@ export const CLI_LABELS = {
   interrupted: "Interrupted",
   getOnHost: "tesseract --get runs inside the sandbox (in /workspace/projects/<id>); on this computer use tesseract --sync",
   help: {
-    sync: "Copy the current directory to the sandbox and exit",
-    confidential: "With --sync: send the project under a pseudonym and keep its name on this computer",
+    sync: "Open the current directory as a project on this computer (direct access, no copy) and exit; with --device NAME copy it to that device",
+    device: "With --sync/--pull/--sync-status: the saved device (name or URL, or sandbox) to copy to or from",
+    confidential: "With --sync --device: send the project under a pseudonym and keep its name on this computer",
     pull: "Copy sandbox changes back into the current directory and exit",
     dryRun: "With --pull: show what would change, write nothing",
     force: "With --pull/--revert: overwrite files edited on the host",
@@ -133,10 +134,10 @@ export const CLI_LABELS = {
     ],
     pair: ["tesseract pair [--no-qr]"],
     sync: [
-      "tesseract sync [push] [--confidential]",
-      "tesseract sync pull [--dry-run] [--force]",
+      "tesseract sync [push] [--device NAME [--confidential]]   (no --device: direct access on this computer)",
+      "tesseract sync pull [--device NAME] [--dry-run] [--force]",
       "tesseract sync revert [--force]",
-      "tesseract sync status",
+      "tesseract sync status [--device NAME]",
     ],
     config: [
       "tesseract config path",
@@ -179,6 +180,14 @@ export const CLI_LABELS = {
     colima: "Colima",
     orbstack: "OrbStack",
     unknown: "Docker",
+  },
+  syncDirect: {
+    confidential: "tesseract --sync: --confidential only applies when sending a copy to a device; add --device NAME",
+    linked: (path: string, id: string) => `Opened ${path} as project ${id} on this computer (direct access, nothing copied)`,
+    alreadyLinked: (path: string, id: string) => `${path} is project ${id} on this computer (direct access, nothing copied)`,
+    started: (url: string) => `Started direct access at ${url}`,
+    running: (url: string) => `Direct access running at ${url}`,
+    deviceHint: "To copy it to a sandbox or another device instead: tesseract --sync --device NAME",
   },
   unsafeRepo: {
     onePath: "tesseract add takes at most one path",

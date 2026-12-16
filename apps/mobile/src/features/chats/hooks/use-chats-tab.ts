@@ -9,13 +9,13 @@ import { useProjectOptions } from "@/features/chat/hooks/use-project-options";
 import { useInbox } from "@/features/inbox/hooks/use-inbox";
 import { INBOX_ROUTE } from "@/features/inbox/utils/constants";
 import { useProjectFrameworks } from "@/features/sandbox/hooks/use-project-frameworks";
-import { useProjectTints } from "@/features/sandbox/hooks/use-project-tints";
 import { useSandboxNavigation } from "@/features/sandbox/hooks/use-sandbox-navigation";
 import { useSandboxProblems } from "@/features/sandbox/hooks/use-sandbox-problems";
 import { useSandboxRefresh } from "@/features/sandbox/hooks/use-sandbox-refresh";
 
 import { CHATS_TAB_COPY } from "../utils/content";
 import type { Conversation } from "../utils/conversations";
+import { useChatRemoval } from "./use-chat-removal";
 import { useChatNavigation } from "./use-chat-navigation";
 import { useChatsStatus } from "./use-chats-status";
 import { useConversations } from "./use-conversations";
@@ -26,13 +26,15 @@ export function useChatsTab() {
   const list = useConversations();
   const problems = useSandboxProblems(list.error);
   const status = useChatsStatus();
-  const tints = useProjectTints();
   const frameworks = useProjectFrameworks();
   const { refreshing, refresh } = useSandboxRefresh();
   const unread = (useInbox().data?.unreadCount ?? 0) > 0;
   const onStarted = useCallback((run: AgentRun) => nav.agentRun(run.id), [nav]);
   const projectOptions = useProjectOptions();
   const composer = useChatComposer({ projectOptions, onStarted });
+  const removal = useChatRemoval();
+  const { removeAll } = removal;
+  const clearAll = useCallback(() => removeAll(list.visible), [removeAll, list.visible]);
   const open = useCallback((item: Conversation) => openTarget(item.target), [openTarget]);
 
   const actions = useMemo<HeaderAction[]>(
@@ -51,9 +53,10 @@ export function useChatsTab() {
     composer,
     actions,
     open,
+    remove: removal.remove,
+    clearAll,
     refreshing,
     refresh,
-    tint: (projectId: string | null) => (projectId ? tints.get(projectId) : undefined),
     framework: (projectId: string | null) => (projectId ? frameworks.get(projectId) : undefined),
     searchAction: list.searching
       ? { icon: XIcon, label: CHATS_TAB_COPY.searchClose }

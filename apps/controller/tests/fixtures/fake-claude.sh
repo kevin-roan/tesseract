@@ -2,7 +2,7 @@
 # Stand-in for `claude -p --output-format stream-json --verbose ...` with the
 # prompt on stdin. The prompt selects the scenario: "slow…" waits to be
 # cancelled, "fail…" exits without a result, "leak…" leaves a background
-# process running after its result.
+# process running after its result, "linger…" answers and then waits on a background shell.
 set -u
 
 if [[ "${1:-}" == "--version" ]]; then
@@ -30,6 +30,14 @@ case "$prompt" in
   fail*)
     echo "boom: simulated failure" >&2
     exit 3
+    ;;
+  linger*)
+    # Like `claude -p` with a background Bash task: answers, then waits for the task before exiting.
+    mkdir -p "${TMPDIR:-/tmp}/fake-claude-$$/tasks"
+    sleep 30 > "${TMPDIR:-/tmp}/fake-claude-$$/tasks/bgserver1.output" &
+    emit '{"type":"result","subtype":"success","is_error":false,"duration_ms":10,"num_turns":1,"result":"Server started","usage":{"input_tokens":3,"output_tokens":20},"session_id":"'"$session"'"}'
+    wait
+    exit 0
     ;;
   leak*)
     sleep 300 &

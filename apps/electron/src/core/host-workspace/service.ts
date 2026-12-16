@@ -180,7 +180,7 @@ export class HostWorkspaceService {
     const token = pairingToken(pairing);
     const expected = workspaceAccountIds(runner.env[HOST_WORKSPACE.accountsEnv] ?? "");
     const running = await runningAccountIds(pairing.localUrl, token);
-    const sameAccounts = running === null || [...running].sort().join() === [...expected].sort().join();
+    const sameAccounts = running === null || expected === null || [...running].sort().join() === [...expected].sort().join();
     if (sameAccounts && !(await workspaceOutdated(pairing.localUrl, token))) return pairing;
     if (await workspaceBusy(pairing.localUrl, token)) return pairing;
     await stopWorkspace(runner, pairing.localUrl);

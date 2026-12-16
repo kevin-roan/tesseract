@@ -1,7 +1,8 @@
 # Sync back (sandbox → host) and get (host → sandbox)
 
-`tesseract --sync`, run **on the host** (the desktop CLI, blueprint §7.1), pushes a host
-checkout into the sandbox (`POST /v1/projects/:id/sync`). `tesseract --get`, run
+`tesseract --sync --device NAME`, run **on the host** (the desktop CLI, blueprint §7.1), pushes a host
+checkout into that device's sandbox (`POST /v1/projects/:id/sync`); plain `tesseract --sync` copies nothing and opens
+the checkout with direct access on this computer instead (blueprint §7.1). `tesseract --get`, run
 **inside the sandbox** (the sandbox's own `tesseract` wrapper, blueprint §7),
 brings the host's later changes in without touching the host (§6). The sandbox is for trying changes out; once they
 are good, **sync back** copies the changed files from the sandbox into the host
@@ -162,7 +163,8 @@ unreachable the host revert still happens, with a warning that the changes will
 not be offered again.
 
 CLI (GLib options on the same `tesseract` entry point, run in the checkout):
-`--sync [--confidential]` (push, now also records the link; a folder that is
+`--sync --device NAME [--confidential]` (push, now also records the link and the device, which `--pull` and
+`--sync-status` then use; a folder that is
 already linked keeps its id and confidential flag, otherwise `--confidential`
 pushes under a fresh `adjective-noun` pseudonym that no link or sandbox project
 uses; a folder already linked under its real name is re-linked under a fresh

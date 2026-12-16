@@ -21,6 +21,8 @@ export type AgentRunStream = {
   error: string | null;
   loadError: Error | null;
   isLoading: boolean;
+  /** The run's stored events arrived; before that only the run row (from a list) is known. */
+  eventsLoaded: boolean;
   reconnect: () => void;
 };
 
@@ -76,6 +78,7 @@ export function useAgentRunStream(runId: string): AgentRunStream {
     error: current?.error ?? null,
     loadError: detail.error,
     isLoading: detail.isLoading,
+    eventsLoaded: baseEvents !== undefined,
     reconnect,
   };
 }

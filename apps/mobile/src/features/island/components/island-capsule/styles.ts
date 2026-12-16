@@ -4,7 +4,7 @@ import { BorderWidth, Shadows, type Theme } from "@/theme";
 
 import { ISLAND_CAPSULE_HEIGHT, ISLAND_CAPSULE_WIDTH } from "../../utils/constants";
 
-export default function createStyles({ colors, spacing, radius }: Theme) {
+export default function createStyles({ colors, spacing }: Theme) {
   return StyleSheet.create({
     capsule: {
       position: "absolute",
@@ -12,14 +12,15 @@ export default function createStyles({ colors, spacing, radius }: Theme) {
       left: 0,
       width: ISLAND_CAPSULE_WIDTH,
       height: ISLAND_CAPSULE_HEIGHT,
-      borderRadius: radius.xl,
-      borderWidth: BorderWidth.thin,
+      borderRadius: ISLAND_CAPSULE_HEIGHT / 2,
+      borderCurve: "continuous",
+      borderWidth: BorderWidth.hairline,
       borderColor: colors.borderStrong,
-      backgroundColor: colors.surfaceElevated,
+      backgroundColor: colors.surfaceSunken,
       ...Shadows.level2,
     },
     fill: { flex: 1 },
-    press: { flex: 1, flexDirection: "row", alignItems: "center", gap: spacing.sm, paddingHorizontal: spacing.md },
-    value: { flex: 1, textAlign: "right" },
+    press: { flex: 1, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: spacing.sm, paddingHorizontal: spacing.md },
+    value: { textAlign: "center" },
   });
 }

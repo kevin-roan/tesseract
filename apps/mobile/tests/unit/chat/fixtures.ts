@@ -37,9 +37,10 @@ export function chatComposerState({ voice, attachments, newProject, ...overrides
       sheet: AGENT_MODEL_SHEET,
       select: jest.fn(),
     },
+    account: null,
     project: null,
     attach: { options: ATTACH_OPTIONS, select: jest.fn(), enabled: true },
-    clipboard: { canPaste: false, paste: jest.fn(), onFocus: jest.fn(), onBlur: jest.fn() },
+    clipboard: { canPaste: false, paste: jest.fn(), pasteImages: jest.fn(), onFocus: jest.fn(), onBlur: jest.fn() },
     newProject: {
       visible: false,
       name: "",

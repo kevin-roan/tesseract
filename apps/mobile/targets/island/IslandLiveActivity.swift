@@ -14,10 +14,6 @@ struct IslandLiveActivity: Widget {
           IslandHeader(name: context.state.sandboxName)
             .padding(.leading, 6)
         }
-        DynamicIslandExpandedRegion(.trailing) {
-          IslandTokens(value: context.state.usage.todayTokens)
-            .padding(.trailing, 6)
-        }
         DynamicIslandExpandedRegion(.bottom) {
           VStack(spacing: 10) {
             IslandHero(state: context.state)
@@ -123,36 +119,6 @@ struct IslandHeader: View {
   }
 }
 
-struct IslandTokens: View {
-  let value: Int
-
-  var body: some View {
-    HStack(spacing: 4) {
-      Image(systemName: "sparkle")
-        .font(.system(size: 10, weight: .semibold))
-      Text(IslandFormat.compact(value))
-        .font(IslandFont.medium(12))
-        .contentTransition(.numericText(value: Double(value)))
-    }
-    .foregroundStyle(IslandTheme.secondary)
-    .lineLimit(1)
-    .fixedSize()
-  }
-}
-
-struct IslandPulse: View {
-  let active: Bool
-
-  var body: some View {
-    Image(systemName: active ? "waveform" : "moon.zzz")
-      .font(.system(size: 20, weight: .semibold))
-      .foregroundStyle(active ? IslandTheme.text : IslandTheme.secondary)
-      .symbolEffect(.pulse, isActive: active)
-      .contentTransition(.symbolEffect(.replace))
-      .frame(width: 36, height: 36)
-  }
-}
-
 struct IslandHero: View {
   let state: IslandAttributes.ContentState
   var size: CGFloat = 28
@@ -173,8 +139,6 @@ struct IslandHero: View {
       .frame(maxWidth: .infinity, alignment: .leading)
       if let previous = state.neighbor(-1), let next = state.neighbor(1) {
         IslandPager(previous: previous.id, next: next.id, index: state.focusIndex, count: state.liveItems.count)
-      } else {
-        IslandPulse(active: state.isLive)
       }
     }
   }
@@ -310,20 +274,14 @@ struct IslandCompactTrailing: View {
         .multilineTextAlignment(.trailing)
         .frame(width: 46, alignment: .trailing)
     } else if state.isLive {
-      HStack(spacing: 4) {
-        Image(systemName: "waveform")
-          .font(.system(size: 10, weight: .bold))
-          .symbolEffect(.pulse)
-        Text("\(state.liveItems.count)")
-          .font(IslandFont.semibold(12))
-          .contentTransition(.numericText(value: Double(state.liveItems.count)))
-      }
-      .foregroundStyle(IslandTheme.text)
+      Text("\(state.liveItems.count)")
+        .font(IslandFont.semibold(12))
+        .foregroundStyle(IslandTheme.text)
+        .contentTransition(.numericText(value: Double(state.liveItems.count)))
     } else {
-      Text(IslandFormat.compact(state.usage.todayTokens))
+      Text(state.usage.runsToday == 0 ? "Idle" : "\(state.usage.runsToday)")
         .font(IslandFont.medium(12))
         .foregroundStyle(IslandTheme.secondary)
-        .contentTransition(.numericText(value: Double(state.usage.todayTokens)))
     }
   }
 }
@@ -332,14 +290,7 @@ struct IslandMinimal: View {
   let state: IslandAttributes.ContentState
 
   var body: some View {
-    if state.isLive {
-      Image(systemName: "waveform")
-        .font(.system(size: 12, weight: .bold))
-        .foregroundStyle(IslandTheme.text)
-        .symbolEffect(.pulse)
-    } else {
-      IslandGlyph(size: 22)
-    }
+    IslandGlyph(size: 22)
   }
 }
 
@@ -348,11 +299,8 @@ struct IslandCardView: View {
 
   var body: some View {
     VStack(spacing: 10) {
-      HStack(spacing: 8) {
-        IslandHeader(name: state.sandboxName)
-        Spacer(minLength: 8)
-        IslandTokens(value: state.usage.todayTokens)
-      }
+      IslandHeader(name: state.sandboxName)
+        .frame(maxWidth: .infinity, alignment: .leading)
       IslandHero(state: state)
       IslandActions(state: state)
     }

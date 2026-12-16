@@ -44,3 +44,20 @@ export const useClaudeSessions = (projectId: string | null = null) =>
         { signal },
       ),
   );
+
+const LIMITS_REFRESH_MS = 60_000;
+
+export const useClaudeLimits = () => {
+  const { sandbox, client } = useSandboxClient();
+  const focused = useIsFocused();
+  return useQuery({
+    queryKey: sandbox ? analyticsKeys.limits(sandbox.id) : sandboxKeys.root,
+    queryFn: ({ signal }) => {
+      if (!client) throw new Error("No computer is added.");
+      return client.claudeLimits({ signal });
+    },
+    enabled: client !== null,
+    subscribed: focused,
+    refetchInterval: focused ? LIMITS_REFRESH_MS : false,
+  });
+};

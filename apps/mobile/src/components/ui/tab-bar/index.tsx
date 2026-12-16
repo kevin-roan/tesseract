@@ -14,13 +14,8 @@ export type TabBarProps = { items: readonly TabBarItem[]; testID?: string };
 
 const createStyles = ({ colors, spacing, radius }: Theme) =>
   StyleSheet.create({
-    bar: {
-      flexDirection: "row",
-      backgroundColor: colors.background,
-      borderTopWidth: StyleSheet.hairlineWidth,
-      borderTopColor: colors.border,
-    },
-    tab: { flex: 1, height: ShellSize.tabBar, alignItems: "center", justifyContent: "center", gap: spacing.xxs },
+    bar: { flexDirection: "row", backgroundColor: colors.background },
+    tab: { flex: 1, height: ShellSize.dock, alignItems: "center", justifyContent: "center", gap: spacing.xxs },
     dot: {
       position: "absolute",
       top: -spacing.xxs,
@@ -55,7 +50,7 @@ const TabBar = ({ items, testID = "tab-bar" }: TabBarProps) => {
             testID={`tab-${key}`}
           >
             <View>
-              <IconComponent size={IconSize.lg - DotSize.sm / 2} weight={focused ? "fill" : "regular"} color={theme.colors[ink]} />
+              <IconComponent size={IconSize.lg} weight={focused ? "fill" : "regular"} color={theme.colors[ink]} />
               {badge ? <View style={styles.dot} /> : null}
             </View>
             <Text variant="caption" color={ink} numberOfLines={1} maxFontSizeMultiplier={MaxFontSizeMultiplier.chrome}>
