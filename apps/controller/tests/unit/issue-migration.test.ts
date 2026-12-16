@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, test } from "bun:test";
 import { join } from "node:path";
-import { openDatabase, SCHEMA_VERSION } from "../../src/db/database";
+import { openDatabase } from "../../src/db/database";
 import { Repositories } from "../../src/db/repositories";
 import { makeTempDir, removeTempDirs } from "../helpers";
 
@@ -18,7 +18,13 @@ describe("issues migration", () => {
       status TEXT NOT NULL, priority TEXT NOT NULL, assignee TEXT, labels TEXT NOT NULL DEFAULT '[]', sort_order REAL NOT NULL,
       agent_run_id TEXT, agent_state TEXT, session_id TEXT, created_at TEXT NOT NULL, updated_at TEXT NOT NULL, completed_at TEXT)`);
     old.query("INSERT INTO issues (id, project_id, number, title, status, priority, assignee, sort_order, created_at, updated_at) VALUES ('iss_old0000000', 'app', 4, 'Old', 'todo', 'none', 'me', 0, ?, ?)").run(TS, TS);
-    old.run(`PRAGMA user_version = ${SCHEMA_VERSION - 1}`);
+    // Back to the schema just before the issues_next migration (22): undo 23 (title), 24 (verdicts) and 25 (agent).
+    old.run("ALTER TABLE agent_runs DROP COLUMN title");
+    old.run("ALTER TABLE agent_runs DROP COLUMN agent");
+    old.run("DROP INDEX inbox_by_verdict");
+    old.run("ALTER TABLE inbox DROP COLUMN verdict_id");
+    old.run("DROP TABLE verdicts");
+    old.run("PRAGMA user_version = 22");
     old.close();
 
     const repos = new Repositories(openDatabase(path));

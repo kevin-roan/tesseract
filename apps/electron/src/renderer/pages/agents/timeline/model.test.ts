@@ -8,6 +8,8 @@ const run = (overrides: Partial<AgentRun> = {}): AgentRun => ({
   id: "run_a",
   projectId: "tesseract",
   prompt: "Do it",
+  title: null,
+  agent: "claude",
   mode: null,
   model: null,
   attachments: [],

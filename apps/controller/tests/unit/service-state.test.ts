@@ -146,6 +146,7 @@ describe("database and repositories", () => {
     legacy.run(`CREATE TABLE agent_runs (id TEXT PRIMARY KEY, project_id TEXT, prompt TEXT NOT NULL, session_id TEXT, state TEXT NOT NULL,
       started_at TEXT NOT NULL, ended_at TEXT, cost_usd REAL, result TEXT, error TEXT, archived_at TEXT, mode TEXT, attachments TEXT)`);
     legacy.run("CREATE TABLE uploads (id TEXT PRIMARY KEY, path TEXT NOT NULL)");
+    legacy.run("CREATE TABLE inbox (id TEXT PRIMARY KEY)");
     legacy.query("INSERT INTO agent_runs (id, prompt, state, started_at, cost_usd) VALUES ('run_old', 'p', 'succeeded', ?, 0.5)").run(TS);
     legacy.run("PRAGMA user_version = 6");
     legacy.close();
@@ -173,6 +174,10 @@ describe("database and repositories", () => {
     new Repositories(legacy).agentRuns.save(agentRun({ id: "run_a", attachments: [upload] }));
     legacy.run("ALTER TABLE agent_runs DROP COLUMN model");
     legacy.run("ALTER TABLE agent_runs DROP COLUMN title");
+    legacy.run("ALTER TABLE agent_runs DROP COLUMN agent");
+    legacy.run("DROP INDEX inbox_by_verdict");
+    legacy.run("ALTER TABLE inbox DROP COLUMN verdict_id");
+    legacy.run("DROP TABLE verdicts");
     legacy.run("DROP TABLE deploys");
     legacy.run("PRAGMA user_version = 15");
     legacy.close();

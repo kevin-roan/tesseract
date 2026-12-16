@@ -1,0 +1,67 @@
+.chats {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.chat {
+  display: flex;
+  align-items: center;
+  gap: var(--to-space-sm);
+  min-width: 0;
+  padding: var(--to-space-xxs) var(--to-space-xs) var(--to-space-xxs) var(--to-space-sm);
+  border: 1px solid var(--to-border);
+  border-radius: var(--to-radius-sm);
+  background: var(--to-surface-nested);
+}
+
+.grow {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--to-space-xs);
+}
+
+.inline {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--to-space-sm);
+}
+
+.action {
+  display: flex;
+  flex-direction: column;
+  gap: var(--to-space-sm);
+  padding: var(--to-space-sm) var(--to-space-md);
+  border: 1px solid var(--to-border);
+  border-radius: var(--to-radius-md);
+  background: var(--to-surface-nested);
+}
+
+.action[data-invalid] {
+  border-color: var(--to-danger);
+}
+
+.actionHeader {
+  display: flex;
+  align-items: center;
+  gap: var(--to-space-sm);
+  color: var(--to-text-secondary);
+}
+
+.actionIndex {
+  width: 12px;
+  text-align: center;
+}
+
+.flip {
+  transform: rotate(180deg);
+}

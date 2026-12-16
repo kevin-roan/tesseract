@@ -8,6 +8,7 @@ import { SplitView } from "../components/SplitView";
 import { ToastHost } from "../components/Toast";
 import { useInboxDesktopNotifications } from "../features/agents/hooks/use-inbox-desktop-notifications";
 import { useMachineScopeRefresh } from "../features/machines";
+import { useVerdictEvents } from "../features/verdicts/hooks/use-verdict-events";
 import { useVoiceHost } from "../features/voice";
 import { PreferencesDialog } from "../pages/preferences/PreferencesDialog";
 import { useBackdrop } from "./hooks/use-backdrop";
@@ -26,6 +27,7 @@ export function Shell() {
   useIncognitoRoot();
   useMachineScopeRefresh();
   useInboxDesktopNotifications();
+  useVerdictEvents();
   useVoiceHost();
   const backdrop = useBackdrop();
   const collapsed = useCollapsed();
