@@ -131,9 +131,17 @@ export class ClaudeAccountService {
     return account;
   }
 
+  /** The project's pinned account, or null to follow the default; a pin to an account no longer configured is forgotten. */
+  projectAccountId(projectId: string): string | null {
+    const stored = this.repos.projectClaudeAccount(projectId);
+    if (stored === null || this.find(stored)) return stored;
+    this.repos.setProjectClaudeAccount(projectId, null, nowIso());
+    return null;
+  }
+
   /** Id of the account `projectId` runs with: the project's pick, else the default. */
   selectedId(projectId: string | null): string {
-    return (projectId === null ? null : this.repos.projectClaudeAccount(projectId)) ?? this.defaultId();
+    return (projectId === null ? null : this.projectAccountId(projectId)) ?? this.defaultId();
   }
 
   /**
@@ -142,8 +150,7 @@ export class ClaudeAccountService {
    */
   resolve(projectId: string | null, sessionId?: string): ClaudeAccountDir {
     const id = this.selectedId(projectId);
-    const account = this.find(id);
-    if (!account) throw unavailable(`Claude account ${id} is no longer configured: pick another account for this project`);
+    const account = this.find(id) ?? this.primary;
     if (!this.sharesPrimaryDir(account) && !this.present(account)) throw unavailable(`Claude account ${id} is not linked into the sandbox (${account.configDir} is missing)`);
     if (sessionId !== undefined) this.moveSession(sessionId, account);
     return account;

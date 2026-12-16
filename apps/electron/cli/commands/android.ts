@@ -395,6 +395,7 @@ const ACTIONS: Readonly<Record<string, (context: CliContext) => Promise<number>>
 export default defineCommand({
   name: "android",
   trigger: { subcommand: "android" },
+  feature: "sandbox",
   summary: CLI_LABELS.summary.android,
   usage: CLI_LABELS.usageLines.android,
   flags: ["refresh", "all", "accept-licenses", "default", "detach", "headless"],

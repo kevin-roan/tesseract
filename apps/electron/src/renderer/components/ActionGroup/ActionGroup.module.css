@@ -9,7 +9,13 @@
 .label {
   display: flex;
   align-items: center;
+  gap: 8px;
   min-height: 30px;
+}
+
+.icon {
+  flex: none;
+  color: var(--to-text-tertiary);
 }
 
 .body {

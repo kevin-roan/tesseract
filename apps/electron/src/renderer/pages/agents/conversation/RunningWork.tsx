@@ -5,7 +5,6 @@ import { Icon } from "../../../components/Icon";
 import { RecordRow } from "../../../components/RecordRow";
 import { Reveal } from "../../../components/Reveal";
 import { Text } from "../../../components/Text";
-import { ToneDot } from "../../../components/ToneDot";
 import { RUNNING_WORK_LABELS as L } from "../../../features/agents/labels";
 import { reveal } from "../../../theme/motion";
 import { useRunningWork } from "./use-running-work";
@@ -34,7 +33,6 @@ export function RunningWork({ projectId }: RunningWorkProps) {
                 aria-label={open ? L.hide : L.show}
                 onClick={() => setOpen((value) => !value)}
               >
-                <ToneDot tone="success" size={7} live />
                 <Text variant="label" className={styles.runningSummary}>
                   {L.summary(count)}
                 </Text>

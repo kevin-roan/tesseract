@@ -123,6 +123,13 @@ export const MODEL_LABELS = {
   haiku: "Haiku",
 } as const;
 
+export const MODE_LABELS = {
+  mode: "Mode: how much Claude can do before it stops to ask you",
+  plan: "Plan",
+  acceptEdits: "Edit",
+  bypassPermissions: "Auto",
+} as const;
+
 export const SUGGESTIONS: readonly { label: string; prompt: string }[] = [
   { label: "Explain this project", prompt: "Explain how this project is structured and how to run it." },
   { label: "Fix failing tests", prompt: "Run the test suite, find the failing tests and fix them." },
@@ -158,6 +165,13 @@ export const CONVERSATION_LABELS = {
   followUpRunning: "Claude is still working. You can reply when this run ends.",
   followUpNoSession: "This run has no Claude session to continue. Start a new conversation instead.",
   followUpSend: "Reply",
+  followUpQueueHint: "Replies send when Claude finishes.",
+  followUpQueue: "Queue reply",
+  queuedTitle: "Queued replies",
+  queuedSummary: (count: number) =>
+    count === 1 ? "Queued, sends when the run finishes" : `${count} replies queued, sent together when the run finishes`,
+  queuedRemove: "Remove queued reply",
+  queuedFailed: "Couldn't send the queued reply, it's back in the composer: {error}",
   reconnecting: "Live output dropped. Reconnecting…",
   polling: "Live output unavailable here; refreshing every few seconds.",
   cancelFailed: "Couldn't stop the run: {error}",
@@ -217,7 +231,25 @@ export const RUNNING_WORK_LABELS = {
   stopped: (name: string) => `Stopped ${name}`,
 } as const;
 
+export const NEW_WINDOW_LABELS = {
+  description: "Start a chat with the rest of this message in a new window",
+  opened: "Opened the new chat in its own window",
+  openFailed: (error: string) => `Couldn't open the chat window: ${error}`,
+} as const;
+
+export const CLEAR_LABELS = {
+  description: "Start a new chat in this project, optionally deleting this one",
+  title: "Clear this chat?",
+  body: "A new chat starts in the same project. Claude won't remember this one.",
+  choose: "This chat",
+  keep: "Keep it in the list",
+  remove: "Delete it",
+  confirm: "Start new chat",
+  cancel: "Cancel",
+} as const;
+
 export const SLASH_TAG_LABELS = {
+  app: "app",
   skill: "skill",
   command: "command",
   user: "user",

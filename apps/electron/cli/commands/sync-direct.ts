@@ -38,7 +38,7 @@ export async function runDirectSync(context: CliContext): Promise<number> {
   emit(context, result, (value) => [
     value.created ? LABELS.linked(value.path, value.id) : LABELS.alreadyLinked(value.path, value.id),
     value.started ? LABELS.started(value.url) : LABELS.running(value.url),
-    LABELS.deviceHint,
+    context.features.sandbox ? LABELS.deviceHint : CLI_LABELS.projectsAutomatic,
   ]);
   return EXIT.ok;
 }

@@ -98,7 +98,8 @@ describe("useProjectDetail", () => {
     await waitFor(() => expect(result.current.builds).toHaveLength(LIST_PREVIEW_LIMIT));
     await waitFor(() => expect(result.current.processes).toHaveLength(2));
 
-    expect(result.current.subtitle).toContain("·");
+    expect(result.current.properties.map((item) => item.id)).toEqual(["stack", "branch", "storage", "files", "location"]);
+    expect(result.current.headerActions.map((action) => action.id)).toEqual(["ask-claude", "claude-session", "shell", "rename"]);
     expect(result.current.scripts).toMatchObject([
       { script: "start", command: "npm run start" },
       { script: "build", command: "npm run build" },
@@ -132,7 +133,7 @@ describe("useProjectDetail", () => {
     const { result } = await renderDetail();
 
     expect(result.current.project).toBeUndefined();
-    expect(result.current.subtitle).toBeUndefined();
+    expect(result.current.properties).toEqual([]);
     expect(result.current.preferDisplay).toBe(false);
     expect(result.current.scripts).toEqual([]);
     await waitFor(() => expect(result.current.error).toBe("No such project"));
@@ -263,20 +264,13 @@ describe("useProjectDetail", () => {
     await waitFor(() => expect(result.current.actionError).toBe("not running"));
   });
 
-  it("opens shells, Claude sessions and runs scoped to the project from the actions menu", async () => {
+  it("opens shells, Claude sessions and runs scoped to the project from the header", async () => {
     const { result } = await renderDetail();
-    const [more] = result.current.headerActions;
-    expect(result.current.headerActions).toHaveLength(1);
-
     const choose = async (id: string) => {
-      await act(async () => more.onPress());
-      expect(result.current.actionsMenu.visible).toBe(true);
-      await act(async () => result.current.actionsMenu.onSelect(id));
-      expect(result.current.actionsMenu.visible).toBe(false);
-      await act(async () => result.current.actionsMenu.onDismissed());
+      const action = result.current.headerActions.find((entry) => entry.id === id)!;
+      await act(async () => action.onPress());
     };
 
-    expect(result.current.actionsMenu.options.map((option) => option.id)).toEqual(["ask-claude", "claude-session", "shell", "rename"]);
     await choose("shell");
     await choose("claude-session");
     await choose("ask-claude");

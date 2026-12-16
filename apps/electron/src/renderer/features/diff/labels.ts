@@ -1,0 +1,18 @@
+export const DIFF_LABELS = {
+  title: "Changes",
+  toggle: "Show changes",
+  refresh: "Refresh changes",
+  files: "Changed files",
+  lines: "Diff lines",
+  loading: "Loading changes…",
+  clean: "No uncommitted changes",
+  cleanMessage: "The working tree matches the last commit.",
+  failed: "Couldn't load changes",
+  binary: "Binary file not shown",
+  noContent: "No content changes",
+  truncated: "The diff is too large; some files are missing or cut short.",
+  fileCount: (count: number) => `${count} ${count === 1 ? "file" : "files"}`,
+  added: (count: number) => `+${count}`,
+  removed: (count: number) => `−${count}`,
+  renamedFrom: (path: string) => `renamed from ${path}`,
+} as const;

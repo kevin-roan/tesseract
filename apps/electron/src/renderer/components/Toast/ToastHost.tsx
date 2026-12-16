@@ -25,7 +25,7 @@ export function ToastHost({ scope = "window" }: ToastHostProps) {
             onPointerEnter={timer.pause}
             onPointerLeave={timer.resume}
           >
-            <Toast message={current.message} action={current.action} onDismiss={() => dismiss(current.id)} />
+            <Toast message={current.message} tone={current.tone} action={current.action} onDismiss={() => dismiss(current.id)} />
           </motion.div>
         ) : null}
       </AnimatePresence>

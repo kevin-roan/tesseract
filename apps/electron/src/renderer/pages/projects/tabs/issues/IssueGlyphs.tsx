@@ -1,4 +1,5 @@
 import type { Issue, IssueAssignee, IssuePriority, IssueStatus } from "@tesseract/protocol";
+import { assigneeLabel } from "../../../../features/issues/model";
 import { Avatar } from "../../../../components/Avatar";
 import { ClaudeMark } from "../../../../components/ClaudeMark";
 import { Icon } from "../../../../components/Icon";
@@ -54,13 +55,19 @@ export function PriorityIcon({ priority }: { priority: IssuePriority }) {
   );
 }
 
-export function AssigneeAvatar({ assignee, size = GLYPH_SIZE.avatar }: { assignee: IssueAssignee | null; size?: number }) {
+export interface AssigneeAvatarProps {
+  assignee: IssueAssignee | null;
+  name?: string | null;
+  size?: number;
+}
+
+export function AssigneeAvatar({ assignee, name = null, size = GLYPH_SIZE.avatar }: AssigneeAvatarProps) {
   if (assignee === "claude") return <ClaudeMark size={size} badge label={ASSIGNEE_LABELS.claude} />;
-  if (assignee === "me") return <Avatar name={ASSIGNEE_LABELS.me} size={size} />;
+  if (assignee === "me" || assignee === "person") return <Avatar name={assigneeLabel({ assignee, name })} size={size} />;
   return (
-    <Tooltip label={ASSIGNEE_LABELS.none}>
+    <Tooltip label={ASSIGNEE_LABELS.unassigned}>
       <span className={styles.unassigned} style={{ width: size, height: size }}>
-        <Icon name="assignee" color="text-tertiary" size={size - 2} label={ASSIGNEE_LABELS.none} />
+        <Icon name="assignee" color="text-tertiary" size={size - 2} label={ASSIGNEE_LABELS.unassigned} />
       </span>
     </Tooltip>
   );

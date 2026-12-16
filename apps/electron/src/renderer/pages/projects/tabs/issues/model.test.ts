@@ -2,12 +2,14 @@ import type { IssueComment } from "@tesseract/protocol";
 import { describe, expect, it } from "vitest";
 import { claudeRays } from "../../../../components/ClaudeMark";
 import { fixtureIssue } from "../../../../fixtures/projects-issues/data";
+import { UNASSIGNED } from "../../../../features/issues/constants";
 import { EMPTY_DRAFT } from "./constants";
 import {
   addLabels,
   agentIndicator,
   appendComment,
   applyIssuePatch,
+  canCreate,
   canDispatch,
   claudeHint,
   commentFollowsUp,
@@ -16,6 +18,7 @@ import {
   draftStatus,
   dropUpdate,
   filterIssues,
+  inScope,
   issueColumns,
   issueIdentifier,
   issuesView,
@@ -29,11 +32,25 @@ import {
 } from "./model";
 import { priorityBars } from "./priority";
 
+const CLAUDE = { assignee: "claude", name: null } as const;
 const issue = (number: number, patch: Parameters<typeof fixtureIssue>[2] = {}) => fixtureIssue("mobile", number, patch, 0);
 
 describe("issueIdentifier", () => {
   it("uppercases the project id", () => {
     expect(issueIdentifier({ projectId: "tesseract-mobile", number: 12 })).toBe("TESSERACT-MOBILE-12");
+  });
+
+  it("uses ISSUE for issues without a project", () => {
+    expect(issueIdentifier({ projectId: null, number: 3 })).toBe("ISSUE-3");
+  });
+});
+
+describe("inScope", () => {
+  it("keeps every issue for the all-projects list and only the project's own otherwise", () => {
+    expect(inScope({ projectId: null }, null)).toBe(true);
+    expect(inScope({ projectId: "mobile" }, null)).toBe(true);
+    expect(inScope({ projectId: "mobile" }, "mobile")).toBe(true);
+    expect(inScope({ projectId: null }, "mobile")).toBe(false);
   });
 });
 
@@ -147,16 +164,27 @@ describe("Claude state", () => {
 
 describe("drafts", () => {
   it("defaults the status like the controller", () => {
-    expect(draftStatus({ status: null, assignee: "claude" })).toBe("todo");
-    expect(draftStatus({ status: null, assignee: "none" })).toBe("backlog");
-    expect(draftStatus({ status: "in_review", assignee: "claude" })).toBe("in_review");
+    expect(draftStatus({ status: null, assignee: CLAUDE })).toBe("todo");
+    expect(draftStatus({ status: null, assignee: UNASSIGNED })).toBe("backlog");
+    expect(draftStatus({ status: "in_review", assignee: CLAUDE })).toBe("in_review");
   });
 
   it("builds the create body", () => {
     expect(draftBody({ ...EMPTY_DRAFT, title: "  Fix it  " })).toEqual({ title: "Fix it", priority: "none", assignee: null });
     expect(
-      draftBody({ title: "Fix", description: " Body ", status: "todo", priority: "high", assignee: "claude", labels: ["bug", "bug", " ui "] }),
+      draftBody({ title: "Fix", description: " Body ", status: "todo", priority: "high", assignee: CLAUDE, labels: ["bug", "bug", " ui "], projectId: "mobile" }),
     ).toEqual({ title: "Fix", description: "Body", status: "todo", priority: "high", assignee: "claude", labels: ["bug", "ui"] });
+    expect(draftBody({ ...EMPTY_DRAFT, title: "Ship", assignee: { assignee: "person", name: "Dana" } })).toEqual({
+      title: "Ship",
+      priority: "none",
+      assignee: "person",
+      assigneeName: "Dana",
+    });
+  });
+
+  it("needs a name before creating an issue for someone else", () => {
+    expect(canCreate({ title: "Ship", assignee: { assignee: "person", name: null } })).toBe(false);
+    expect(canCreate({ title: "Ship", assignee: { assignee: "person", name: "Dana" } })).toBe(true);
   });
 
   it("normalizes labels from comma separated input", () => {

@@ -15,6 +15,7 @@ import { inputFromPairingLink, SEALED_TOKEN_KEY, TOKEN_KEY } from "../src/core/c
 import type { PathEnvironment } from "../src/core/paths";
 import { SANDBOX_CONFIG_KEYS } from "../src/core/sandbox";
 import type { AppSettings } from "../src/shared/contracts/app";
+import { parseFeatureList } from "../src/shared/features";
 import type { Appearance } from "../src/shared/runtime";
 import { REDACTED_KEYS, REDACTED_VALUE } from "./constants";
 import { CLI_LABELS } from "./labels";
@@ -108,6 +109,11 @@ export const CONFIG_KEYS: readonly ConfigKey[] = [
   settingKey(SETTINGS_KEYS.sandboxAutostart, EXPECTED.boolean, (raw) => ({
     sandboxAutostart: parseBoolean(SETTINGS_KEYS.sandboxAutostart, raw),
   })),
+  settingKey(SETTINGS_KEYS.features, EXPECTED.features, (raw) => {
+    const features = parseFeatureList(raw);
+    if (raw.trim() && features.length === 0) invalid(SETTINGS_KEYS.features, EXPECTED.features);
+    return { features: features.join(",") };
+  }),
   {
     key: ANDROID_CONFIG_KEYS.sdkRoot,
     expected: EXPECTED.path,

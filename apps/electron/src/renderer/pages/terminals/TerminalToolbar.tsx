@@ -4,6 +4,7 @@ import { Icon } from "../../components/Icon";
 import { IconButton } from "../../components/IconButton";
 import { StatusBadge } from "../../components/StatusBadge";
 import { Text } from "../../components/Text";
+import { DIFF_LABELS } from "../../features/diff/labels";
 import { ACTION_LABELS } from "../../features/terminals/labels";
 import type { BadgeModel } from "../../features/terminals/types";
 import type { IconName } from "../../theme/icons";
@@ -21,12 +22,13 @@ export interface TerminalToolbarProps {
   collapsed: boolean;
   session: ToolbarSession | null;
   menu: MenuSections;
+  diff: { open: boolean; setOpen(open: boolean): void } | null;
   onToggleSidebar(): void;
   onRestart(): void;
   onClose(): void;
 }
 
-export function TerminalToolbar({ collapsed, session, menu, onToggleSidebar, onRestart, onClose }: TerminalToolbarProps) {
+export function TerminalToolbar({ collapsed, session, menu, diff, onToggleSidebar, onRestart, onClose }: TerminalToolbarProps) {
   const actions = useActionMenu();
   const moreRef = useRef<HTMLSpanElement>(null);
   return (
@@ -36,14 +38,15 @@ export function TerminalToolbar({ collapsed, session, menu, onToggleSidebar, onR
         <>
           <Icon name={session.icon} size={16} color="text-secondary" className={styles.kind} />
           <div className={styles.titles}>
-            <Text variant="label" className={styles.title}>
+            <Text variant="label" className={styles.title} redact>
               {session.title}
             </Text>
             <StatusBadge label={session.badge.label} tone={session.badge.tone} live={session.badge.tone === "success"} className={styles.badge} />
-            <Text variant="caption" color="text-tertiary" className={styles.subtitle}>
+            <Text variant="caption" color="text-tertiary" className={styles.subtitle} redact>
               {session.subtitle}
             </Text>
           </div>
+          {diff ? <IconButton className={styles.action} icon="diff" label={DIFF_LABELS.toggle} checked={diff.open} onClick={() => diff.setOpen(!diff.open)} /> : null}
           {session.ended ? <IconButton className={styles.action} icon="refresh" label={ACTION_LABELS.restart} onClick={onRestart} /> : null}
           <IconButton className={styles.action} icon="close" label={session.ended ? ACTION_LABELS.remove : ACTION_LABELS.close} onClick={onClose} />
           <span ref={moreRef} className={styles.more}>

@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { featureEnabled } from "../../app/runtime";
 import { ActionButton } from "../../components/ActionButton";
 import { Icon } from "../../components/Icon";
 import { Notice } from "../../components/Notice";
@@ -16,6 +17,7 @@ export default function WelcomeStep() {
   const query = useOnboardingStateQuery();
   const setStatus = useStatusOverrides((store) => store.set);
   const chooseSandbox = useSandboxTrackStore((store) => store.choose);
+  const sandboxFeature = featureEnabled("sandbox");
   const sandbox = useSandboxTrack("welcome");
   const track = sandbox ? "sandbox" : "direct";
   const checks = requirementChecks(query.data?.host ?? null, query.isError);
@@ -33,7 +35,7 @@ export default function WelcomeStep() {
     <>
       <StepHero icon="whats-new" title={WELCOME_LABELS.title} description={WELCOME_LABELS.description} />
       <SettingsGroup title={WELCOME_LABELS.whatHappens}>
-        {WHAT_HAPPENS_ROWS.filter((row) => !row.track || row.track === track).map((row) => (
+        {WHAT_HAPPENS_ROWS.filter((row) => (!row.track || row.track === track) && (!row.feature || featureEnabled(row.feature))).map((row) => (
           <PreferenceRow
             key={row.id}
             title={WELCOME_LABELS.rows[row.id].title}
@@ -48,6 +50,8 @@ export default function WelcomeStep() {
             <CheckRow key={check.id} index={index} title={check.title} subtitle={check.subtitle} status={check.status} />
           ))}
         </SettingsGroup>
+      ) : !sandboxFeature ? (
+        <Notice tone="warning" title={WELCOME_LABELS.isolationTitle} message={WELCOME_LABELS.isolationHost} />
       ) : (
         <>
           <Notice tone="warning" title={WELCOME_LABELS.isolationTitle} message={WELCOME_LABELS.isolation} />
@@ -62,7 +66,11 @@ export default function WelcomeStep() {
         </>
       )}
       <OnboardingFooter
-        start={<ActionButton variant="flat" size="dialog" icon="sandbox" label={WELCOME_LABELS.connectExisting} onClick={() => setRemoteOpen(true)} />}
+        start={
+          sandboxFeature ? (
+            <ActionButton variant="flat" size="dialog" icon="sandbox" label={WELCOME_LABELS.connectExisting} onClick={() => setRemoteOpen(true)} />
+          ) : undefined
+        }
         end={<ActionButton variant="primary" size="dialog" label={WELCOME_LABELS.getStarted} onClick={start} />}
       />
       <ConnectRemoteDialog open={remoteOpen} onClose={() => setRemoteOpen(false)} />

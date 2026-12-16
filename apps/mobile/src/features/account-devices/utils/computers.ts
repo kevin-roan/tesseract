@@ -8,6 +8,8 @@ import {
   type TailnetPeer,
 } from "@tesseract/protocol";
 
+import { isFeatureEnabled } from "@/lib/features";
+
 import { CLIENT_NAME_FALLBACK, TAILNET_OWNER_PREFIX } from "./constants";
 
 /** `host`: where this step's service answers, when it is not the computer's own address (its sandbox's node). */
@@ -72,9 +74,11 @@ export function computerFromDevice(device: AccountDevice, suffix: string | null)
   };
 }
 
-/** Sandboxes first (they are the default target), then online before offline, then by name. */
-export function sortComputers(computers: readonly Computer[]): Computer[] {
-  const rank = (computer: Computer) => (computer.kind === "sandbox" ? 0 : 1);
+const sandboxRank = (computer: Computer, preferSandbox: boolean) => Number((computer.kind === "sandbox") !== preferSandbox);
+
+/** Online before offline; computers before sandboxes (sandboxes first with the sandbox feature on); then by name. */
+export function sortComputers(computers: readonly Computer[], preferSandbox = isFeatureEnabled("sandbox")): Computer[] {
+  const rank = (computer: Computer) => sandboxRank(computer, preferSandbox);
   return [...computers].sort(
     (a, b) => Number(b.online) - Number(a.online) || rank(a) - rank(b) || a.hostname.localeCompare(b.hostname),
   );
@@ -165,8 +169,8 @@ export const isTailnetOwner = (ownerId: string): boolean => ownerId.startsWith(T
 
 export type ComputerStatus = "saved" | "claiming" | "error" | "available" | "offline";
 
-/** The computer auto-connected after sign-in: the first online sandbox, else the first online computer. */
-export function autoConnectTarget(computers: readonly Computer[]): Computer | null {
+/** The computer auto-connected after sign-in: the first online computer (sandbox first with the sandbox feature on). */
+export function autoConnectTarget(computers: readonly Computer[], preferSandbox = isFeatureEnabled("sandbox")): Computer | null {
   const online = computers.filter((computer) => computer.online);
-  return online.find((computer) => computer.kind === "sandbox") ?? online[0] ?? null;
+  return online.find((computer) => sandboxRank(computer, preferSandbox) === 0) ?? online[0] ?? null;
 }

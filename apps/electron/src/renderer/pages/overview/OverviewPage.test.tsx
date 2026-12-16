@@ -6,20 +6,21 @@ import { resetConnectionRuntime } from "../../app/connection";
 import { SCENARIOS } from "../../fixtures/overview/http";
 import { renderRoutes } from "../../test/render";
 import OverviewPage from "./OverviewPage";
+import { SandboxOverview } from "./SandboxOverview";
 
 function LocationProbe() {
   const location = useLocation();
   return <span data-testid="location">{`${location.pathname}${location.search}`}</span>;
 }
 
-function renderPage() {
+function renderPage(host = false) {
   return renderRoutes(
     [
       {
         path: "/:pageId/*",
         element: (
           <>
-            <OverviewPage />
+            {host ? <OverviewPage /> : <SandboxOverview />}
             <LocationProbe />
           </>
         ),
@@ -101,5 +102,17 @@ describe("OverviewPage", () => {
     const container = notice.closest("[role=status]") as HTMLElement;
     fireEvent.click(within(container).getByRole("button", { name: "Open Inbox" }));
     expect(screen.getByTestId("location").textContent).toBe("/agents");
+  });
+
+  it("centres the page on this computer without the sandbox feature", async () => {
+    renderPage(true);
+    expect(await screen.findByRole("heading", { level: 1, name: "This computer" })).toBeTruthy();
+    expect(screen.getByText("Host controller")).toBeTruthy();
+    expect(await screen.findByText("Pixel 9")).toBeTruthy();
+    expect(screen.getByText("Claude accounts")).toBeTruthy();
+    expect(screen.queryByText("Display")).toBeNull();
+    expect(screen.queryByText(/Docker/)).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Manage" }));
+    await waitFor(() => expect(screen.getByTestId("location").textContent).toContain("preferences=claude"));
   });
 });

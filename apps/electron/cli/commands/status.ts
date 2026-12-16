@@ -22,10 +22,11 @@ export interface StatusReport {
   configFile: string;
   onboarding: { completed: boolean; step: string | null };
   connection: { url: string; name: string | null; source: ConnectionSource | "sealed"; reachable: boolean } | null;
-  docker: { ready: boolean; kind: DockerKind; version: string | null; problem: string | null } | Failure;
+  /** The rest is only gathered with the sandbox feature (src/shared/features.ts); null otherwise. */
+  docker: { ready: boolean; kind: DockerKind; version: string | null; problem: string | null } | Failure | null;
   stack: SandboxStackConfig | null | Failure;
-  services: ComposeServiceStatus[] | Failure;
-  android: { sdkRoot: string; avd: string | null; avds: string[] };
+  services: ComposeServiceStatus[] | Failure | null;
+  android: { sdkRoot: string; avd: string | null; avds: string[] } | null;
 }
 
 function failure(error: unknown): Failure {
@@ -74,6 +75,14 @@ async function androidStatus(context: CliContext): Promise<StatusReport["android
 export async function gatherStatus(context: CliContext): Promise<StatusReport> {
   const data = await readConfig(context.runtime.configFile);
   const saved = persistedOnboarding(data);
+  const base = {
+    version: CLI_VERSION,
+    configFile: context.runtime.configFile,
+    onboarding: { completed: Boolean(saved?.completedAt), step: saved?.completedAt ? null : (saved?.step ?? null) },
+  };
+  if (!context.features.sandbox) {
+    return { ...base, connection: await connectionStatus(context, data), docker: null, stack: null, services: null, android: null };
+  }
   const sandbox = context.runtime.sandboxContext();
   const [connection, docker, stack, services, android] = await Promise.all([
     connectionStatus(context, data),
@@ -83,9 +92,7 @@ export async function gatherStatus(context: CliContext): Promise<StatusReport> {
     androidStatus(context),
   ]);
   return {
-    version: CLI_VERSION,
-    configFile: context.runtime.configFile,
-    onboarding: { completed: Boolean(saved?.completedAt), step: saved?.completedAt ? null : (saved?.step ?? null) },
+    ...base,
     connection,
     docker,
     stack,
@@ -101,7 +108,7 @@ function connectionLine(connection: StatusReport["connection"]): string {
   return `${name}${connection.url} (${reach})`;
 }
 
-function dockerLine(docker: StatusReport["docker"]): string {
+function dockerLine(docker: NonNullable<StatusReport["docker"]>): string {
   if (isFailure(docker)) return LABELS.unavailable(docker.error);
   if (!docker.ready) return LABELS.dockerNotReady(docker.problem ?? "");
   return LABELS.dockerReady(CLI_LABELS.dockerKinds[docker.kind], docker.version ?? "");
@@ -113,7 +120,7 @@ function stackLine(stack: StatusReport["stack"]): string {
   return LABELS.stackLine(stack.project, stack.image, stack.mode);
 }
 
-function serviceLines(services: StatusReport["services"]): string[] {
+function serviceLines(services: NonNullable<StatusReport["services"]>): string[] {
   if (isFailure(services)) return [LABELS.unavailable(services.error)];
   if (services.length === 0) return [LABELS.noServices];
   return table(services.map((service) => [service.service, service.state, service.health ?? ""]));
@@ -123,6 +130,16 @@ export function describeStatus(report: StatusReport): string[] {
   const onboarding = report.onboarding.completed
     ? LABELS.onboardingDone
     : LABELS.onboardingAt(report.onboarding.step ?? "welcome");
+  if (!report.docker || !report.services || !report.android) {
+    return [
+      LABELS.heading(report.version),
+      ...keyValues([
+        [LABELS.connection, connectionLine(report.connection)],
+        [LABELS.onboarding, onboarding],
+        [LABELS.configFile, report.configFile],
+      ]),
+    ];
+  }
   const android = LABELS.androidLine(report.android.sdkRoot, report.android.avd ?? report.android.avds[0] ?? LABELS.avdNone);
   const [first = "", ...rest] = serviceLines(report.services);
   const rows = keyValues([
@@ -148,6 +165,7 @@ export default defineCommand({
   name: "status",
   trigger: { subcommand: "status" },
   summary: CLI_LABELS.summary.status,
+  hostSummary: CLI_LABELS.hostSummary.status,
   usage: CLI_LABELS.usageLines.status,
   run: (context) =>
     guarded(context, async () => {

@@ -1,0 +1,40 @@
+import { useCallback } from "react";
+import { describeError } from "../../../app/connection";
+import { useApiClient } from "../../../app/data";
+import { showToast } from "../../../components/Toast";
+import { ipc } from "../../../lib/ipc";
+import { formatLabel, NEW_LABELS, NEW_WINDOW_LABELS } from "../labels";
+import { useRefreshDetails } from "./use-agent-details";
+import { useRunsCache } from "./use-runs-cache";
+import { startRunBody, type StartRunInput } from "./use-start-run";
+
+/** `/new <prompt>`: starts a chat without leaving this one and opens it in its own window. */
+export function useStartInChatWindow() {
+  const client = useApiClient();
+  const cache = useRunsCache();
+  const refreshDetails = useRefreshDetails();
+
+  return useCallback(
+    async (input: StartRunInput): Promise<boolean> => {
+      if (!client) return false;
+      let runId: string;
+      try {
+        const run = await client.startAgentRun(startRunBody(input));
+        cache.upsert(run);
+        refreshDetails();
+        runId = run.id;
+      } catch (error) {
+        showToast(formatLabel(NEW_LABELS.failed, { error: describeError(error) }), { tone: "danger" });
+        return false;
+      }
+      try {
+        await ipc.window.openChat(runId);
+        showToast(NEW_WINDOW_LABELS.opened);
+      } catch (error) {
+        showToast(NEW_WINDOW_LABELS.openFailed(describeError(error)), { tone: "danger" });
+      }
+      return true;
+    },
+    [client, cache, refreshDetails],
+  );
+}

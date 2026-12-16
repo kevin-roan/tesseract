@@ -3,7 +3,7 @@ import type { CreateTerminal } from "@tesseract/protocol";
 import { currentScenario } from "../scenario";
 import { isGtkParity } from "../shell/parity";
 import { defineHttpFixtures, reply } from "../types";
-import { closeFixtureTerminal, createFixtureTerminal, fixtureTerminals, TERMINAL_SCENARIOS } from "./data";
+import { closeFixtureTerminal, createFixtureTerminal, FIXTURE_GIT_DIFF, fixtureTerminals, TERMINAL_SCENARIOS } from "./data";
 import { parityTerminals } from "./gtk-parity";
 
 export const SCENARIOS = TERMINAL_SCENARIOS;
@@ -30,5 +30,10 @@ export default defineHttpFixtures([
     method: "DELETE",
     path: rest.terminal,
     respond: ({ params }) => closeFixtureTerminal(params[0] ?? "") ?? reply(NOT_FOUND, { error: { code: "not_found", message: "Terminal not found" } }),
+  },
+  {
+    method: "GET",
+    path: rest.projectGitDiff,
+    respond: () => FIXTURE_GIT_DIFF,
   },
 ]);

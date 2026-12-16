@@ -1,5 +1,6 @@
 import { useMemo, useRef } from "react";
 import { ActionMenu, Floating, MenuItem, useActionMenu, type MenuSections } from "../../components/ActionMenu";
+import { openConversationSearch } from "../../app/palette";
 import { IconButton } from "../../components/IconButton";
 import { AGENT_FILTERS, ALL_PROJECTS_KEY } from "../../features/agents/constants";
 import { useAgentRuns, useArchivedRuns } from "../../features/agents/hooks/use-agent-runs";
@@ -34,7 +35,7 @@ export function HeaderActions() {
 
   return (
     <div className={styles.headerActions}>
-      <IconButton icon="search" label={LIST_LABELS.searchToggle} checked={ui.searchOpen} onClick={() => ui.setSearchOpen(!ui.searchOpen)} />
+      <IconButton icon="search" label={LIST_LABELS.searchToggle} onClick={() => openConversationSearch()} />
       <span ref={filterRef} className={styles.anchor}>
         <IconButton
           icon="filter"

@@ -1,10 +1,10 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
-import { existsSync, lstatSync, readFileSync, realpathSync, rmSync } from "node:fs";
+import { existsSync, lstatSync, mkdirSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { HealthSchema, parsePairingLink, ProjectGitResultSchema, ProjectListSchema, ProjectSchema, SandboxStatusSchema } from "@tesseract/protocol";
 import { runCli, type Output } from "../src/cli/commands";
 import { ensureDirectories } from "../src/config";
-import { hostWorkspaceAccess, hostWorkspaceDir, linkedRepositories, linkRepository, linkRepositoryAs, loadHostWorkspaceConfig } from "../src/host/workspace";
+import { hostWorkspaceAccess, hostWorkspaceDir, linkedRepositories, linkRepository, linkRepositoryAs, loadHostWorkspaceConfig, unrecordedServePid } from "../src/host/workspace";
 import { makeTempDir, removeTempDirs, startTestController, writeFiles, type TestController } from "./helpers";
 
 function capture(): Output & { stdout: string[]; stderr: string[] } {
@@ -29,6 +29,29 @@ beforeAll(async () => {
 afterAll(async () => {
   await t.stop();
   removeTempDirs();
+});
+
+describe("unrecordedServePid", () => {
+  function fakeProc(processes: Record<string, { command: string[]; fds: string[] }>): string {
+    const root = makeTempDir("fake-proc");
+    for (const [pid, { command, fds }] of Object.entries(processes)) {
+      mkdirSync(join(root, pid, "fd"), { recursive: true });
+      writeFileSync(join(root, pid, "cmdline"), `${command.join("\0")}\0`);
+      fds.forEach((target, fd) => symlinkSync(target, join(root, pid, "fd", String(fd))));
+    }
+    return root;
+  }
+
+  test("finds the serve holding this workspace's database, ignoring other workspaces and commands", () => {
+    const dbPath = "/ws/.agent/controller/state.db";
+    const root = fakeProc({
+      "100": { command: ["tesseract-controller", "host", "workspace", "serve"], fds: ["/other/.agent/controller/state.db"] },
+      "200": { command: ["tesseract-controller", "host", "workspace", "pair"], fds: [dbPath] },
+      "300": { command: ["/old/bin/tesseract-controller", "host", "workspace", "serve"], fds: ["/dev/null", dbPath] },
+    });
+    expect(unrecordedServePid({ dbPath }, root)).toBe(300);
+    expect(unrecordedServePid({ dbPath: "/nowhere/state.db" }, root)).toBeNull();
+  });
 });
 
 describe("host workspace config", () => {
@@ -84,6 +107,20 @@ describe("linkRepositoryAs", () => {
     writeFiles(join(config.projectsDir, "real"), { "README.md": "x" });
     expect(linkRepositoryAs(config, second, "real")).toMatchObject({ id: "real-2", created: true });
     expect(lstatSync(join(config.projectsDir, "real")).isDirectory()).toBe(true);
+  });
+
+  test("speech-to-text defaults to whisper.cpp under the user's data dir", () => {
+    const home = makeTempDir("home");
+    const dir = join(home, ".local", "share", "tesseract", "whisper");
+    let config = loadHostWorkspaceConfig({ HOME: home }, { bind: "127.0.0.1" });
+    expect(config.stt.whisperModelsDir).toBe(join(dir, "models"));
+    expect(config.stt.whisperModel).toBe(join(dir, "models", "ggml-model.bin"));
+    expect(config.stt.whisperBin).toBe("whisper-cli");
+    writeFiles(join(dir, "bin"), { "whisper-cli": "" });
+    config = loadHostWorkspaceConfig({ HOME: home }, { bind: "127.0.0.1" });
+    expect(config.stt.whisperBin).toBe(join(dir, "bin", "whisper-cli"));
+    config = loadHostWorkspaceConfig({ HOME: home, TESSERACT_WHISPER_BIN: "/usr/bin/whisper", TESSERACT_WHISPER_MODELS_DIR: "/m" }, { bind: "127.0.0.1" });
+    expect(config.stt).toMatchObject({ whisperBin: "/usr/bin/whisper", whisperModelsDir: "/m", whisperModel: "/m/ggml-model.bin" });
   });
 
   test("hostWorkspaceAccess is null until the workspace has a token", () => {

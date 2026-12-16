@@ -7,6 +7,8 @@ export const SIDEBAR_LABELS = {
   expand: "Show conversations",
   collapse: "Hide conversations",
   confidential: "Confidential",
+  showOlder: (count: number) => (count === 1 ? "1 older project" : `${count} older projects`),
+  hideOlder: "Hide older projects",
   running: (count: number) => `${count} running`,
   openProject: (name: string) => `Open ${name}`,
   newInProject: (name: string) => `New conversation in ${name}`,

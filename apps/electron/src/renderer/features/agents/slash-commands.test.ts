@@ -1,7 +1,7 @@
 import { ApiError, TesseractClient, type FetchLike, type HttpResponse } from "@tesseract/client";
 import type { ClaudeCommand } from "@tesseract/protocol";
 import { describe, expect, it, vi } from "vitest";
-import { fetchClaudeCommands, toSlashCommands } from "./slash-commands";
+import { fetchClaudeCommands, isClearCommand, newWindowPrompt, toSlashCommands, withAppCommands } from "./slash-commands";
 
 const commands: ClaudeCommand[] = [
   { name: "deploy", description: "Deploy an app", kind: "skill", source: "managed" },
@@ -54,5 +54,31 @@ describe("fetchClaudeCommands", () => {
   it("rejects when an older sandbox has no endpoint", async () => {
     const fetch = vi.fn<FetchLike>(async () => reply(404, { error: { code: "not_found", message: "Not found" } }));
     await expect(fetchClaudeCommands(client, fetch, "proj_1", new AbortController().signal)).rejects.toBeInstanceOf(ApiError);
+  });
+});
+
+describe("conversation commands", () => {
+  it("adds /clear and /new once, sorted among Claude's commands", () => {
+    const claude = [
+      { command: "/compact", tag: "command" },
+      { command: "/clear", tag: "command" },
+      { command: "/cost", tag: "command" },
+    ];
+    const merged = withAppCommands(claude, true);
+    expect(merged.map((entry) => entry.command)).toEqual(["/clear", "/compact", "/cost", "/new"]);
+    expect(merged[0]?.tag).toBe("app");
+    expect(withAppCommands(claude).map((entry) => entry.command)).toEqual(["/clear", "/compact", "/cost", "/new"]);
+    expect(withAppCommands(claude).find((entry) => entry.command === "/clear")?.tag).toBe("command");
+    expect(isClearCommand(" /clear ")).toBe(true);
+    expect(isClearCommand("/clear the cache")).toBe(false);
+  });
+
+  it("reads the prompt of /new", () => {
+    expect(newWindowPrompt("/new fix the login bug")).toBe("fix the login bug");
+    expect(newWindowPrompt("  /NEW  two\nlines ")).toBe("two\nlines");
+    expect(newWindowPrompt("/new")).toBeNull();
+    expect(newWindowPrompt("/new   ")).toBeNull();
+    expect(newWindowPrompt("/newer thing")).toBeNull();
+    expect(newWindowPrompt("please /new thing")).toBeNull();
   });
 });

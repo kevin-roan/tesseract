@@ -301,6 +301,41 @@ const MIGRATIONS: readonly string[] = [
   );
   CREATE INDEX IF NOT EXISTS used_claim_jtis_by_expiry ON used_claim_jtis (expires_at);
   `,
+  `
+  CREATE TABLE IF NOT EXISTS discovered_projects (
+    project_id TEXT PRIMARY KEY,
+    path TEXT NOT NULL,
+    discovered_at TEXT NOT NULL
+  );
+  `,
+  `
+  CREATE TABLE issues_next (
+    id TEXT PRIMARY KEY,
+    project_id TEXT,
+    number INTEGER NOT NULL,
+    title TEXT NOT NULL,
+    description TEXT NOT NULL DEFAULT '',
+    status TEXT NOT NULL,
+    priority TEXT NOT NULL,
+    assignee TEXT,
+    assignee_name TEXT,
+    labels TEXT NOT NULL DEFAULT '[]',
+    sort_order REAL NOT NULL,
+    agent_run_id TEXT,
+    agent_state TEXT,
+    session_id TEXT,
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL,
+    completed_at TEXT
+  );
+  INSERT INTO issues_next (id, project_id, number, title, description, status, priority, assignee, labels, sort_order, agent_run_id, agent_state, session_id, created_at, updated_at, completed_at)
+    SELECT id, project_id, number, title, description, status, priority, assignee, labels, sort_order, agent_run_id, agent_state, session_id, created_at, updated_at, completed_at FROM issues;
+  DROP TABLE issues;
+  ALTER TABLE issues_next RENAME TO issues;
+  CREATE UNIQUE INDEX issues_by_number ON issues (IFNULL(project_id, ''), number);
+  CREATE INDEX issues_by_agent_run ON issues (agent_run_id);
+  CREATE INDEX issues_by_agent_state ON issues (agent_state);
+  `,
 ];
 
 export const SCHEMA_VERSION = MIGRATIONS.length;

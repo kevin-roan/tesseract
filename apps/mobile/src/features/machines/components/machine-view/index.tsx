@@ -5,6 +5,7 @@ import Screen from "@/components/ui/screen";
 import { SkeletonRows } from "@/components/ui/skeleton";
 import TileGrid from "@/components/ui/tile-grid";
 
+import PlanLimitsCard from "@/features/analytics/components/plan-limits-card";
 import ResourceHistory from "@/features/sandbox/components/resource-history";
 
 import { useMachineTab } from "../../hooks/use-machine-tab";
@@ -15,7 +16,6 @@ import MachineHeader from "../machine-header";
 import MachineNotices from "../machine-notices";
 import ProcessRow from "../process-row";
 import ProcessSheet from "../process-sheet";
-import RunRow from "../run-row";
 
 const MachineView = () => {
   const tab = useMachineTab();
@@ -86,13 +86,7 @@ const MachineView = () => {
           ))}
         </ListSection>
       ) : null}
-      {tab.runs.length > 0 ? (
-        <ListSection title={MACHINE_TAB_COPY.runs} variant="plain" testID="machine-runs">
-          {tab.runs.map((run) => (
-            <RunRow key={run.id} run={run} projectName={tab.projectName(run.projectId)} onPress={() => tab.nav.agentRun(run.id)} />
-          ))}
-        </ListSection>
-      ) : null}
+      {tab.planLimits.length > 0 ? <PlanLimitsCard accounts={tab.planLimits} testID="machine-plan-limits" /> : null}
       <IdentitySection />
       <ProcessSheet {...tab.processSheet} />
     </Screen>

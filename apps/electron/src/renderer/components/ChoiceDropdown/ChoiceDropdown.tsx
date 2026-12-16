@@ -18,6 +18,8 @@ export interface ChoiceDropdownProps<T extends string = string> {
   variant?: ChoiceDropdownVariant;
   disabled?: boolean;
   className?: string;
+  /** Options name projects or accounts: blank in incognito. */
+  redact?: boolean;
 }
 
 export function ChoiceDropdown<T extends string = string>({
@@ -29,6 +31,7 @@ export function ChoiceDropdown<T extends string = string>({
   variant = "default",
   disabled = false,
   className,
+  redact = false,
 }: ChoiceDropdownProps<T>) {
   const listId = useId();
   const dropdown = useChoiceDropdown(options, value, onChange);
@@ -48,7 +51,9 @@ export function ChoiceDropdown<T extends string = string>({
           onClick={dropdown.toggle}
           onKeyDown={dropdown.onTriggerKeyDown}
         >
-          <span className={styles.label}>{choiceLabel(options, dropdown.selected)}</span>
+          <span className={styles.label} data-private={redact ? "" : undefined}>
+            {choiceLabel(options, dropdown.selected)}
+          </span>
           <svg className={styles.arrow} width={CARET_SIZE} height={CARET_SIZE} viewBox={`0 0 ${CARET_SIZE} ${CARET_SIZE}`} aria-hidden>
             <path d={CARET_PATH} fill="currentColor" />
           </svg>
@@ -73,6 +78,7 @@ export function ChoiceDropdown<T extends string = string>({
             selected={option.id === dropdown.selected}
             disabled={option.disabled}
             showCheck
+            redact={redact}
             onClick={() => dropdown.pick(option.id)}
           />
         ))}

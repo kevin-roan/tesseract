@@ -60,7 +60,11 @@ export function PreferenceRow({
         <div id={titleId} className={styles.title}>
           {title}
         </div>
-        {hasSubtitle ? <div className={cx(styles.subtitle, selectable ? styles.selectable : null)}>{subtitle}</div> : null}
+        {hasSubtitle ? (
+          <div className={cx(styles.subtitle, selectable ? styles.selectable : null)} data-row-detail="">
+            {subtitle}
+          </div>
+        ) : null}
       </div>
       {suffix ? <div className={styles.suffix}>{suffix}</div> : null}
     </div>

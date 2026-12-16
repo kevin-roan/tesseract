@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { ISSUE_ASSIGNEES, ISSUE_COMMENT_AUTHORS, ISSUE_PRIORITIES, ISSUE_STATUSES, LIMITS } from "../constants";
+import { ISSUE_ASSIGNEES, ISSUE_COMMENT_AUTHORS, ISSUE_NO_PROJECT, ISSUE_PRIORITIES, ISSUE_STATUSES, LIMITS } from "../constants";
 import { AgentRunModeSchema, AgentRunModelSchema, AgentRunStateSchema } from "./agent";
 import { AgentRunIdSchema, IssueCommentIdSchema, IssueIdSchema, ProjectIdSchema, TimestampSchema } from "./primitives";
 
@@ -21,12 +21,17 @@ const IssueLabelsSchema = z
   .array(z.string().trim().min(1).max(LIMITS.maxIssueLabelLength))
   .max(LIMITS.maxIssueLabels)
   .transform((labels) => [...new Set(labels)]);
+const IssueAssigneeNameSchema = z.string().trim().min(1).max(LIMITS.maxIssueAssigneeNameLength);
 
-/** A unit of work in a project, Linear style. Assigning it to `claude` makes the controller work on it. */
+const PERSON_NEEDS_NAME = "assigneeName is required when the assignee is person";
+const updateHasName = (value: { assignee?: IssueAssignee | null; assigneeName?: string | null }) => value.assignee !== "person" || value.assigneeName !== null;
+
+/** A unit of work, in a project or on its own, Linear style. Assigning it to `claude` makes the controller work on it. */
 export const IssueSchema = z.object({
   id: IssueIdSchema,
-  projectId: ProjectIdSchema,
-  /** Per-project sequence number, shown as `<PROJECT>-<number>`. */
+  /** Null: the issue belongs to no project. */
+  projectId: ProjectIdSchema.nullable(),
+  /** Sequence number per project (project-less issues share their own), shown by `issueIdentifier`. */
   number: z.int().positive(),
   title: z.string(),
   /** Markdown. */
@@ -34,6 +39,8 @@ export const IssueSchema = z.object({
   status: IssueStatusSchema,
   priority: IssuePrioritySchema,
   assignee: IssueAssigneeSchema.nullable(),
+  /** Who the issue is assigned to when `assignee` is `person`; null otherwise. */
+  assigneeName: z.string().nullable().default(null),
   labels: z.array(z.string()),
   /** Position inside its status column; lower first. */
   sortOrder: z.number(),
@@ -52,6 +59,12 @@ export type Issue = z.infer<typeof IssueSchema>;
 
 export const IssueListSchema = z.array(IssueSchema);
 
+/** `<PROJECT-ID uppercased>-<number>` for a project's issue, `ISSUE-<number>` without a project. */
+export function issueIdentifier(issue: Pick<Issue, "projectId" | "number">, project?: { id: string } | null): string {
+  const projectId = project?.id ?? issue.projectId;
+  return `${projectId === null ? "ISSUE" : projectId.toUpperCase()}-${issue.number}`;
+}
+
 export const IssueCommentSchema = z.object({
   id: IssueCommentIdSchema,
   issueId: IssueIdSchema,
@@ -69,22 +82,36 @@ export const IssueDetailSchema = IssueSchema.extend({ comments: z.array(IssueCom
 export type IssueDetail = z.infer<typeof IssueDetailSchema>;
 
 export const IssueQuerySchema = z.object({
-  projectId: ProjectIdSchema.optional(),
+  /** A project id, or `none` for the issues without a project; omitted lists every issue. */
+  projectId: z.union([z.literal(ISSUE_NO_PROJECT), ProjectIdSchema]).optional(),
   status: IssueStatusSchema.optional(),
   assignee: IssueAssigneeSchema.optional(),
 });
 export type IssueQuery = z.infer<typeof IssueQuerySchema>;
 
-/** `POST /v1/projects/:id/issues`. */
-export const CreateIssueSchema = z.object({
+const CreateIssueFieldsSchema = z.object({
   title: IssueTitleSchema,
   description: IssueDescriptionSchema.optional(),
   status: IssueStatusSchema.optional(),
   priority: IssuePrioritySchema.optional(),
   assignee: IssueAssigneeSchema.nullable().optional(),
+  /** Required when `assignee` is `person`; ignored otherwise. */
+  assigneeName: IssueAssigneeNameSchema.nullable().optional(),
   labels: IssueLabelsSchema.optional(),
 });
+const createHasName = (value: { assignee?: IssueAssignee | null; assigneeName?: string | null }) =>
+  value.assignee !== "person" || (value.assigneeName !== null && value.assigneeName !== undefined);
+
+/** `POST /v1/projects/:id/issues`. */
+export const CreateIssueSchema = CreateIssueFieldsSchema.refine(createHasName, { message: PERSON_NEEDS_NAME, path: ["assigneeName"] });
 export type CreateIssue = z.input<typeof CreateIssueSchema>;
+
+/** `POST /v1/issues`: `projectId` null or omitted creates an issue without a project. */
+export const NewIssueSchema = CreateIssueFieldsSchema.extend({ projectId: ProjectIdSchema.nullable().optional() }).refine(createHasName, {
+  message: PERSON_NEEDS_NAME,
+  path: ["assigneeName"],
+});
+export type NewIssue = z.input<typeof NewIssueSchema>;
 
 /** `PATCH /v1/issues/:id`: only the given fields change. */
 export const UpdateIssueSchema = z
@@ -94,11 +121,16 @@ export const UpdateIssueSchema = z
     status: IssueStatusSchema,
     priority: IssuePrioritySchema,
     assignee: IssueAssigneeSchema.nullable(),
+    /** Kept from the issue when omitted while the assignee stays `person`. */
+    assigneeName: IssueAssigneeNameSchema.nullable(),
     labels: IssueLabelsSchema,
     sortOrder: z.number().finite(),
+    /** Moves the issue to another project (null: no project); it gets the next number there. */
+    projectId: ProjectIdSchema.nullable(),
   })
   .partial()
-  .refine((value) => Object.keys(value).length > 0, "At least one field is required");
+  .refine((value) => Object.keys(value).length > 0, "At least one field is required")
+  .refine(updateHasName, { message: PERSON_NEEDS_NAME, path: ["assigneeName"] });
 export type UpdateIssue = z.input<typeof UpdateIssueSchema>;
 
 export const CreateIssueCommentSchema = z.object({

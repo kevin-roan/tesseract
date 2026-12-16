@@ -4,6 +4,7 @@ import {
   CreateIssueCommentSchema,
   CreateIssueSchema,
   isIdOfKind,
+  ISSUE_NO_PROJECT,
   IssueQuerySchema,
   restPaths,
   UpdateIssueSchema,
@@ -20,16 +21,19 @@ import { callLocalApi, CliError } from "./local-api";
 import type { Output } from "./output";
 import { formatAgo, formatLocalTime } from "./tesseract";
 
-export const ISSUE_USAGE = `tesseract-controller issue list [--project <id>] [--status <status>] [--assignee me|claude] [--json]
+export const ISSUE_USAGE = `tesseract-controller issue list [--project <id>|none] [--status <status>] [--assignee me|claude|person] [--json]
   tesseract-controller issue show [<id>] [--json]
-  tesseract-controller issue create --title <title> [--project <id>] [--description <text>] [--status <status>]
-                                     [--priority <priority>] [--assignee me|claude] [--label <label>]... [--json]
+  tesseract-controller issue create --title <title> [--project <id>|none] [--description <text>] [--status <status>]
+                                     [--priority <priority>] [--assignee me|claude|person] [--assignee-name <name>]
+                                     [--label <label>]... [--json]
   tesseract-controller issue update [<id>] [--title <title>] [--description <text>] [--status <status>]
-                                     [--priority <priority>] [--assignee me|claude|none] [--label <label>]... [--json]
+                                     [--priority <priority>] [--assignee me|claude|person|none] [--assignee-name <name>]
+                                     [--project <id>|none] [--label <label>]... [--json]
   tesseract-controller issue comment [<id>] <text | -> [--json]
-                                     project issues (docs/architecture/issues.md); <id> (iss_…) defaults to
+                                     issues (docs/architecture/issues.md); <id> (iss_…) defaults to
                                      $TESSERACT_ISSUE_ID, set in runs Claude works on for an issue; comments post as
-                                     claude; create defaults --project to the project of the current directory or issue`;
+                                     claude; create defaults --project to the project of the current directory or
+                                     issue, else creates an issue without a project; --project none means no project`;
 
 export type IssueCliOptions = { env: Env; cwd: string; readStdin: () => Promise<string>; now?: () => number };
 
@@ -52,11 +56,13 @@ function issueId(positional: string | undefined, env: Env): string {
   return id;
 }
 
+const assigneeLabel = (issue: Issue): string => (issue.assignee === "person" ? (issue.assigneeName ?? "person") : (issue.assignee ?? "-"));
+
 export function formatIssueList(issues: Issue[]): string[] {
   if (issues.length === 0) return ["No issues"];
   return table([
     ["ISSUE", "STATUS", "PRIORITY", "ASSIGNEE", "ID", "TITLE"],
-    ...issues.map((issue) => [issueIdentifier(issue), issue.status, issue.priority, issue.assignee ?? "-", issue.id, issue.title]),
+    ...issues.map((issue) => [issueIdentifier(issue), issue.status, issue.priority, assigneeLabel(issue), issue.id, issue.title]),
   ]);
 }
 
@@ -71,7 +77,8 @@ export function formatIssue(issue: IssueDetail, now: number): string[] {
     `  id         ${issue.id}`,
     `  status     ${issue.status}`,
     `  priority   ${issue.priority}`,
-    `  assignee   ${issue.assignee ?? "-"}`,
+    ...(issue.projectId !== null ? [`  project    ${issue.projectId}`] : []),
+    `  assignee   ${assigneeLabel(issue)}`,
     ...(issue.labels.length > 0 ? [`  labels     ${issue.labels.join(", ")}`] : []),
     ...(run ? [`  run        ${run}`] : []),
     `  created    ${formatLocalTime(issue.createdAt)} (${formatAgo(issue.createdAt, now)})`,
@@ -113,11 +120,12 @@ const FIELD_OPTIONS = {
   status: { type: "string" },
   priority: { type: "string" },
   assignee: { type: "string" },
+  "assignee-name": { type: "string" },
   label: { type: "string", multiple: true },
   json: { type: "boolean", default: false },
 } as const;
 
-type FieldValues = { title?: string; description?: string; status?: string; priority?: string; assignee?: string; label?: string[] };
+type FieldValues = { title?: string; description?: string; status?: string; priority?: string; assignee?: string; "assignee-name"?: string; label?: string[] };
 
 function fields(values: FieldValues): Record<string, unknown> {
   return {
@@ -126,38 +134,42 @@ function fields(values: FieldValues): Record<string, unknown> {
     ...(values.status !== undefined ? { status: values.status } : {}),
     ...(values.priority !== undefined ? { priority: values.priority } : {}),
     ...(values.assignee !== undefined ? { assignee: values.assignee === "none" ? null : values.assignee } : {}),
+    ...(values["assignee-name"] !== undefined ? { assigneeName: values["assignee-name"] } : {}),
     ...(values.label !== undefined ? { labels: values.label } : {}),
   };
 }
 
-async function defaultProject(config: Config, options: IssueCliOptions): Promise<string> {
+const projectOption = (value: string): string | null => (value === ISSUE_NO_PROJECT ? null : value);
+
+/** The project of the current directory, else of `$TESSERACT_ISSUE_ID`; null (no project) without either. */
+async function defaultProject(config: Config, options: IssueCliOptions): Promise<string | null> {
   const inside = relative(resolve(config.projectsDir), resolve(options.cwd));
   const fromCwd = inside && !inside.startsWith("..") && !inside.startsWith(sep) ? inside.split(sep)[0] : undefined;
   if (fromCwd) return fromCwd;
   const current = options.env[ISSUE_ENV];
   if (current && isIdOfKind("issue", current)) return (await fetchIssue(config, current)).projectId;
-  throw new CliError(`Pass --project <id>: the current directory is not inside a project\n\n${ISSUE_USAGE}`, 2);
+  return null;
 }
 
 async function create(config: Config, args: string[], output: Output, options: IssueCliOptions): Promise<number> {
   const { values, positionals } = parseArgs({ args, options: { ...FIELD_OPTIONS, project: { type: "string" } }, strict: true });
   if (positionals.length > 0) throw new CliError(`issue create takes options only\n\n${ISSUE_USAGE}`, 2);
   const input = checked(CreateIssueSchema, fields(values), "issue");
-  const projectId = values.project ?? (await defaultProject(config, options));
-  const issue = await callLocalApi<Issue>(config, "POST", restPaths.projectIssues(projectId), input);
+  const projectId = values.project !== undefined ? projectOption(values.project) : await defaultProject(config, options);
+  const issue = await callLocalApi<Issue>(config, "POST", restPaths.issues(), { ...input, projectId });
   if (!issue) throw new CliError("Empty issue response");
   output.out(values.json ? JSON.stringify(issue, null, 2) : `created ${issueIdentifier(issue)} (${issue.id}, ${issue.status}): ${issue.title}`);
   return 0;
 }
 
 async function update(config: Config, args: string[], output: Output, options: IssueCliOptions): Promise<number> {
-  const { values, positionals } = parseArgs({ args, options: FIELD_OPTIONS, allowPositionals: true, strict: true });
+  const { values, positionals } = parseArgs({ args, options: { ...FIELD_OPTIONS, project: { type: "string" } }, allowPositionals: true, strict: true });
   if (positionals.length > 1) throw new CliError(`issue update takes at most one issue id\n\n${ISSUE_USAGE}`, 2);
   const id = issueId(positionals[0], options.env);
-  const input = checked(UpdateIssueSchema, fields(values), "update");
+  const input = checked(UpdateIssueSchema, { ...fields(values), ...(values.project !== undefined ? { projectId: projectOption(values.project) } : {}) }, "update");
   const issue = await callLocalApi<Issue>(config, "PATCH", restPaths.issue(id), input);
   if (!issue) throw new CliError("Empty issue response");
-  output.out(values.json ? JSON.stringify(issue, null, 2) : `updated ${issueIdentifier(issue)} (${issue.status}, ${issue.assignee ?? "unassigned"}): ${issue.title}`);
+  output.out(values.json ? JSON.stringify(issue, null, 2) : `updated ${issueIdentifier(issue)} (${issue.status}, ${issue.assignee === null ? "unassigned" : assigneeLabel(issue)}): ${issue.title}`);
   return 0;
 }
 

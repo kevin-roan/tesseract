@@ -1,3 +1,4 @@
+// @vitest-environment-options {"url":"http://localhost/?features=sandbox"}
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { resetSettingsFixture, settingsFixtures } from "../../../fixtures/app-settings/ipc";

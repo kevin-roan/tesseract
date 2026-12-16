@@ -1,3 +1,5 @@
+import { FEATURES_ENV, type FeatureFlags } from "./features";
+
 export const APP_ID = "dev.tesseract.Desktop";
 export const APP_NAME = "Tesseract";
 export const DEEP_LINK_SCHEME = "tesseract";
@@ -15,6 +17,7 @@ export const ENV = {
   log: "TESSERACT_DESKTOP_LOG",
   rendererUrl: "ELECTRON_RENDERER_URL",
   controllerCommand: "TESSERACT_CONTROLLER_COMMAND",
+  features: FEATURES_ENV,
 } as const;
 
 export const RUNTIME_ARG = "--tesseract-runtime=";
@@ -23,7 +26,7 @@ export const SNAPSHOT_ARG = "--tesseract-snapshot=";
 export type Platform = "linux" | "darwin" | "win32";
 export type Appearance = "system" | "light" | "dark";
 export type Scheme = "graphite" | "graphiteLight";
-export type WindowKind = "main" | "onboarding" | "snapshot" | "device";
+export type WindowKind = "main" | "onboarding" | "snapshot" | "device" | "chat";
 
 export interface RuntimeInfo {
   platform: Platform;
@@ -34,6 +37,10 @@ export interface RuntimeInfo {
   snapshot: boolean;
   appearanceOverride: Appearance | null;
   reducedMotion: boolean;
+  /** Fixed at launch (src/shared/features.ts). */
+  features: FeatureFlags;
+  /** The raw TESSERACT_FEATURES list, so Preferences can tell what a relaunch would change. */
+  featuresEnv: string;
 }
 
 export function encodeRuntimeArg(info: RuntimeInfo): string {

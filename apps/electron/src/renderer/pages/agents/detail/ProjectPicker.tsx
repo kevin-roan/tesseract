@@ -9,5 +9,5 @@ export interface ProjectPickerProps {
 }
 
 export function ProjectPicker({ options, value, onChange }: ProjectPickerProps) {
-  return <PickerPill icon="project" options={options} value={value} onChange={onChange} tooltip={NEW_LABELS.project} />;
+  return <PickerPill icon="project" options={options} value={value} onChange={onChange} tooltip={NEW_LABELS.project} redact />;
 }

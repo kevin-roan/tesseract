@@ -7,7 +7,7 @@ import PickerRow from "@/features/sandbox/components/picker-row";
 import type { IssueDetailState } from "../../hooks/use-issue-detail-screen";
 import { ISSUE_ASSIGNEE_ICONS, ISSUE_DETAIL_COPY, ISSUE_PRIORITY_ICONS, ISSUE_STATUS_ICONS } from "../../utils/content";
 import { formatLabels } from "../../utils/issues";
-import { ASSIGNEE_OPTIONS, PRIORITY_OPTIONS, STATUS_OPTIONS } from "../../utils/options";
+import { PRIORITY_OPTIONS, STATUS_OPTIONS } from "../../utils/options";
 
 export type IssuePropertiesProps = {
   properties: IssueDetailState["properties"];
@@ -34,7 +34,7 @@ const IssueProperties = ({ properties }: IssuePropertiesProps) => (
     <PickerRow
       label={ISSUE_DETAIL_COPY.assignee}
       icon={properties.assignee && properties.assignee !== "claude" ? ISSUE_ASSIGNEE_ICONS[properties.assignee] : undefined}
-      options={ASSIGNEE_OPTIONS}
+      options={properties.assigneeOptions}
       selectedId={properties.assignee}
       onSelect={properties.selectAssignee}
       testID="issue-assignee"

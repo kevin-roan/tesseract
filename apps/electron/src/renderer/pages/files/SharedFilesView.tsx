@@ -14,5 +14,5 @@ export interface SharedFilesViewProps {
 
 export function SharedFilesView({ groups, empty, actions }: SharedFilesViewProps) {
   if (groups.length === 0) return <EmptyState title={empty.title} message={empty.message} icon={SHARED_EMPTY_ICON} />;
-  return <GroupedList groups={groups} icon={BAND_ICON} getKey={artifactKey} renderItem={(artifact) => <ArtifactRow artifact={artifact} actions={actions} />} />;
+  return <GroupedList groups={groups} icon={BAND_ICON} redactTitles getKey={artifactKey} renderItem={(artifact) => <ArtifactRow artifact={artifact} actions={actions} />} />;
 }

@@ -6,22 +6,24 @@ import {
   ArrowLineDownIcon,
   ArrowLineUpIcon,
   ArrowsDownUpIcon,
+  ChatCircleDotsIcon,
   ArrowUUpLeftIcon,
   CodeIcon,
   CornersInIcon,
   CornersOutIcon,
+  CubeIcon,
   CursorClickIcon,
   DeviceRotateIcon,
-  DotsThreeIcon,
   FilesIcon,
   FolderOpenIcon,
   FolderPlusIcon,
+  FolderSimpleIcon,
+  GitBranchIcon,
   GlobeIcon,
   HandPointingIcon,
   HardDrivesIcon,
   PencilSimpleIcon,
   PencilSimpleLineIcon,
-  SparkleIcon,
   StopIcon,
   TerminalIcon,
   TrashIcon,
@@ -29,8 +31,7 @@ import {
 } from "phosphor-react-native";
 
 import type { HeaderAction } from "@/components/ui/header";
-
-import type { OptionMenuItem } from "../components/option-menu";
+import type { PropertyItem } from "@/components/ui/property-list";
 
 import type { SyncActionId } from "./sync";
 
@@ -42,23 +43,25 @@ export const PROJECTS_HEADER_ACTIONS = {
 } satisfies Record<string, ActionTemplate>;
 
 export const TASKS_HEADER_ACTIONS = {
-  askClaude: { id: "ask-claude", icon: SparkleIcon, label: "Ask AI" },
+  askClaude: { id: "ask-claude", icon: ChatCircleDotsIcon, label: "Ask AI" },
   shell: { id: "shell", icon: TerminalIcon, label: "Open a shell" },
 } satisfies Record<string, ActionTemplate>;
 
-export const PROJECT_MORE_ACTION = { id: "more", icon: DotsThreeIcon, label: "Project actions" } satisfies ActionTemplate;
-
+/** The project screen's header actions, left to right. */
 export const PROJECT_ACTIONS = {
-  askClaude: { id: "ask-claude", icon: SparkleIcon, label: "Ask AI", description: "Start a run that works on this project" },
-  claudeSession: { id: "claude-session", icon: CodeIcon, label: "Agent session", description: "Open an interactive agent terminal" },
-  shell: { id: "shell", icon: TerminalIcon, label: "Shell", description: "Open a terminal in the project folder" },
-  rename: { id: "rename", icon: PencilSimpleLineIcon, label: "Rename", description: "Change the display name" },
-} satisfies Record<string, OptionMenuItem>;
+  askClaude: { id: "ask-claude", icon: ChatCircleDotsIcon, label: "Ask AI" },
+  claudeSession: { id: "claude-session", icon: CodeIcon, label: "Agent session" },
+  shell: { id: "shell", icon: TerminalIcon, label: "Shell" },
+  rename: { id: "rename", icon: PencilSimpleLineIcon, label: "Rename" },
+} satisfies Record<string, ActionTemplate>;
 
-export const PROJECT_CHIPS = {
-  storage: { id: "storage", icon: HardDrivesIcon },
+export const PROJECT_PROPERTIES = {
+  stack: { id: "stack", icon: CubeIcon, label: "Stack" },
+  branch: { id: "branch", icon: GitBranchIcon, label: "Branch" },
+  storage: { id: "storage", icon: HardDrivesIcon, label: "Storage" },
   files: { id: "files", icon: FolderOpenIcon, label: "Files" },
-} satisfies Record<string, Partial<OptionMenuItem>>;
+  location: { id: "location", icon: FolderSimpleIcon, label: "Location" },
+} satisfies Record<string, Omit<PropertyItem, "value">>;
 
 export const PROJECT_MENU_ACTIONS = {
   rename: { id: "rename", icon: PencilSimpleIcon, label: "Rename" },

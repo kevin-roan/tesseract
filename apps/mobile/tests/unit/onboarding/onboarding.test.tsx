@@ -87,6 +87,13 @@ describe("onboarding", () => {
     expect(mockSignIn.signIn).toHaveBeenCalled();
   });
 
+  it("leads with pairing the computer and never mentions sandbox setup", async () => {
+    await render(<WelcomeScreen />);
+    await fireEvent.press(screen.getByTestId("onboarding-manual-toggle"));
+    expect(screen.getByText("Pair with your computer")).toBeOnTheScreen();
+    expect(screen.queryByText(/docker|colima|sandbox|sync/i)).toBeNull();
+  });
+
   it("offers the self-hosted account only when its URL is configured", async () => {
     mockConfig.accounts = true;
     await render(<WelcomeScreen />);

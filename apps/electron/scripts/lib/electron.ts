@@ -35,6 +35,7 @@ export function isolatedProfile(extraEnv: NodeJS.ProcessEnv = {}): IsolatedProfi
     TESSERACT_STATE_DIR: join(dir, "state"),
     XDG_CACHE_HOME: join(dir, "cache"),
     ELECTRON_ENABLE_LOGGING: "0",
+    TESSERACT_FEATURES: process.env.TESSERACT_FEATURES ?? "sandbox",
     ...extraEnv,
   };
   delete env.ELECTRON_RENDERER_URL;

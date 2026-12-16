@@ -46,10 +46,14 @@ export function PaletteItem({ id, index, result, active, onHover, onSelect }: Pa
       ) : (
         <span className={styles.itemIcon} />
       )}
-      <span className={styles.itemTitle}>
+      <span className={styles.itemTitle} data-private={command.redact ? "" : undefined}>
         <HighlightedText text={command.title} ranges={ranges} />
       </span>
-      {command.subtitle ? <span className={styles.itemSubtitle}>{command.subtitle}</span> : null}
+      {command.subtitle ? (
+        <span className={styles.itemSubtitle} data-private={command.redactSubtitle ? "" : undefined}>
+          {command.subtitle}
+        </span>
+      ) : null}
       {command.shortcut ? <Kbd keys={command.shortcut} size="sm" className={styles.itemShortcut} /> : null}
     </div>
   );

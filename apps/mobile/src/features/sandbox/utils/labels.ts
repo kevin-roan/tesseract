@@ -76,7 +76,8 @@ export const processActivityAction = (state: ProcessState): string => PROCESS_VE
 export const buildTargetLabel = (target: BuildTarget): string => BUILD_TARGETS[target].label;
 export const buildTargetOptions = (targets: readonly BuildTarget[]): BuildTargetOption[] =>
   targets.map((target) => ({ target, ...BUILD_TARGETS[target] }));
-export const frameworkLabel = (framework: Framework): string => FRAMEWORKS[framework];
+export const frameworkLabel = (framework: string | null | undefined): string =>
+  (framework ? (FRAMEWORKS[framework as Framework] ?? framework) : undefined) ?? FRAMEWORKS.unknown;
 export const terminalKindLabel = (kind: TerminalKind): string => TERMINAL_KINDS[kind];
 export const buildProfileLabel = (profile: BuildProfile): string => PROFILES[profile];
 
@@ -87,3 +88,7 @@ export const BUILD_PROFILE_OPTIONS: ChoiceOption[] = BUILD_PROFILES.map((profile
 
 export const isBuildProfile = (value: string): value is BuildProfile =>
   (BUILD_PROFILES as readonly string[]).includes(value);
+
+/** A framework worth showing: a non-empty string other than `unknown`, from controllers that may omit it. */
+export const knownFramework = (value: unknown): string | null =>
+  typeof value === "string" && value.trim() && value !== "unknown" ? value : null;

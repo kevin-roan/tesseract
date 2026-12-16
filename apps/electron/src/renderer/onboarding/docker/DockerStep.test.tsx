@@ -1,3 +1,4 @@
+// @vitest-environment-options {"url":"http://localhost/?features=sandbox"}
 import { fireEvent, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 import type { DockerPhase, DockerReport } from "../../../shared/contracts/docker";

@@ -1,9 +1,9 @@
 import type { KeyboardEvent, MouseEvent } from "react";
 import { Icon } from "../../components/Icon";
 import { Text } from "../../components/Text";
-import { ToneDot } from "../../components/ToneDot";
+import { PrivateLead } from "../../components/Private";
 import { Tooltip } from "../../components/Tooltip";
-import { ACTION_LABELS, META_LABELS } from "../../features/terminals/labels";
+import { ACTION_LABELS } from "../../features/terminals/labels";
 import type { SessionRowModel } from "../../features/terminals/types";
 import { cx } from "../../lib/cx";
 import styles from "./SessionRow.module.css";
@@ -29,7 +29,7 @@ export function SessionRow({ row, selected, onSelect, onDelete }: SessionRowProp
     onDelete(row.id);
   };
   return (
-    <Tooltip label={`${row.title}${META_LABELS.separator}${row.status}`} placement="right">
+    <Tooltip label={<PrivateLead lead={row.title} rest={row.status} />} placement="right">
       <div
         role="option"
         tabIndex={0}
@@ -44,15 +44,14 @@ export function SessionRow({ row, selected, onSelect, onDelete }: SessionRowProp
           <Icon name={row.icon} size={16} color="text-secondary" />
         </span>
         <span className={cx(styles.text, styles.dimmable)}>
-          <Text variant="body">{row.title}</Text>
+          <Text variant="body" redact>
+            {row.title}
+          </Text>
           <Text variant="caption" color="text-tertiary">
             {row.subtitle}
           </Text>
         </span>
         <span className={styles.trailing}>
-          <span className={styles.dot}>
-            <ToneDot tone={row.tone} size={6} label={row.status} />
-          </span>
           <Tooltip label={deleteLabel}>
             <button type="button" className={styles.delete} aria-label={deleteLabel} onClick={remove}>
               <Icon name="delete" size={16} />

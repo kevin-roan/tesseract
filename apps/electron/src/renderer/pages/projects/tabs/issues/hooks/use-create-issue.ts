@@ -3,8 +3,13 @@ import { useCallback, useState } from "react";
 import type { IssueDraft } from "../types";
 import { useIssueDraft } from "./use-issue-draft";
 
-export function useCreateIssue(open: boolean, initialStatus: IssueStatus | null, onCreate: (draft: IssueDraft) => Promise<Issue | null>) {
-  const form = useIssueDraft(open, initialStatus);
+export function useCreateIssue(
+  open: boolean,
+  initialStatus: IssueStatus | null,
+  initialProjectId: string | null,
+  onCreate: (draft: IssueDraft) => Promise<Issue | null>,
+) {
+  const form = useIssueDraft(open, initialStatus, initialProjectId);
   const [busy, setBusy] = useState(false);
   const { draft, valid } = form;
 

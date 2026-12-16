@@ -43,8 +43,8 @@ describe("MachineMenu", () => {
     expect(items[1]?.textContent).toContain("mac");
     expect(items[1]?.textContent).toContain("mac.ts.net:7700");
     expect(items[1]?.getAttribute("aria-checked")).toBe("false");
-    expect(screen.getByRole("img", { name: "Online" })).toBeTruthy();
-    expect(screen.getByRole("img", { name: "Offline" })).toBeTruthy();
+    expect(screen.getByText(/· Online$/)).toBeTruthy();
+    expect(screen.getByText(/· Offline$/)).toBeTruthy();
     expect(screen.getByLabelText("Host linked: studio")).toBeTruthy();
   });
 

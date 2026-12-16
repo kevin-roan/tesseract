@@ -18,7 +18,7 @@ function click(item: MenuItemConstructorOptions | undefined): void {
 describe("macMenuTemplate", () => {
   it("routes app commands and zoom through the actions", () => {
     const spy = actions();
-    const items = flatten(macMenuTemplate(spy, { devTools: false, updates: false, installCli: false }));
+    const items = flatten(macMenuTemplate(spy, { devTools: false, updates: false, installCli: false, sandbox: false }));
     click(items.find((item) => item.label === MENU_LABELS.preferences));
     click(items.find((item) => item.label === MENU_LABELS.newConversation));
     click(items.find((item) => item.accelerator === "CmdOrCtrl+0"));
@@ -30,17 +30,19 @@ describe("macMenuTemplate", () => {
   });
 
   it("only lists install, updates and dev tools when enabled", () => {
-    const off = flatten(macMenuTemplate(actions(), { devTools: false, updates: false, installCli: false }));
-    const on = flatten(macMenuTemplate(actions(), { devTools: true, updates: true, installCli: true }));
+    const off = flatten(macMenuTemplate(actions(), { devTools: false, updates: false, installCli: false, sandbox: false }));
+    const on = flatten(macMenuTemplate(actions(), { devTools: true, updates: true, installCli: true, sandbox: true }));
     expect(off.some((item) => item.label === MENU_LABELS.installCli || item.label === MENU_LABELS.checkForUpdates)).toBe(false);
     expect(off.some((item) => item.role === "toggleDevTools")).toBe(false);
     expect(on.some((item) => item.label === MENU_LABELS.installCli)).toBe(true);
     expect(on.some((item) => item.label === MENU_LABELS.checkForUpdates)).toBe(true);
     expect(on.some((item) => item.role === "toggleDevTools")).toBe(true);
+    expect(off.some((item) => item.label === MENU_LABELS.rediscover)).toBe(false);
+    expect(on.some((item) => item.label === MENU_LABELS.rediscover)).toBe(true);
   });
 
   it("keeps the edit menu so Cmd+C/V work", () => {
-    expect(macMenuTemplate(actions(), { devTools: false, updates: false, installCli: false }).some((item) => item.role === "editMenu")).toBe(true);
+    expect(macMenuTemplate(actions(), { devTools: false, updates: false, installCli: false, sandbox: false }).some((item) => item.role === "editMenu")).toBe(true);
   });
 });
 

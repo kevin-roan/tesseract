@@ -10,7 +10,7 @@ const SCAN_STEP: SetupStep = {
 
 export const SETUP_STEPS: Record<SetupMode, readonly SetupStep[]> = {
   desktop: [
-    { id: "install", title: "Open Tesseract on your computer", message: "No Docker needed: it works with the folders you already have." },
+    { id: "install", title: "Open Tesseract on your computer", message: "It works with the folders and Claude Code chats you already have." },
     { id: "code", title: "Show the pairing code", message: "The setup wizard shows it. Later, use the phone button at the top of the sidebar." },
     SCAN_STEP,
   ],
@@ -34,18 +34,19 @@ export const SETUP_MODES: readonly { value: SetupMode; label: string }[] = [
 export const DEFAULT_SETUP_MODE: SetupMode = "desktop";
 
 export const ONBOARDING_COPY = {
-  title: "Control your computers from this phone",
-  subtitle: "Install Tesseract on your computer and sign in with the same account. No Tailscale app needed.",
-  signedInTitle: "Connect your computer",
-  signedInSubtitle: "Open Tesseract on your computer and sign in with the same Tailscale account. It connects here on its own.",
+  title: "Pair with your computer",
+  subtitle:
+    "Open the Tesseract desktop app and sign in with the same Tailscale account, or scan its pairing code. Your Claude Code chats show up here on their own.",
+  signedInTitle: "Pair with your computer",
+  signedInSubtitle: "Open Tesseract on your computer and sign in with the same Tailscale account. It pairs here on its own, over Tailscale.",
   continueWithTailscale: "Continue with Tailscale",
   tailscaleHint: "Sign in with Google, Apple, Microsoft or GitHub through Tailscale.",
   signIn: "Sign in with a Tesseract account",
   signUp: "Create account",
-  pairManually: "Pair manually",
-  hideManual: "Hide manual pairing",
-  manualTitle: "Pair manually",
-  manualSubtitle: "Use a pairing code if your computer isn't signed in, or uses another tailnet.",
+  pairManually: "Scan a pairing code",
+  hideManual: "Hide pairing code",
+  manualTitle: "Pair with a code",
+  manualSubtitle: "Scan the code from the desktop app if your computer isn't signed in, or uses another tailnet.",
   unavailableTitle: "The Tesseract Network isn't in this build",
   noticeTitle: "Direct access",
   notice:

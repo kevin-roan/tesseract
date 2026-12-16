@@ -1,15 +1,13 @@
 export { RunTimeline, type RunTimelineProps } from "./RunTimeline";
-export { addEvents, buildTimeline, EMPTY_EVENT_LOG, firstTextKey, orderedEvents, type EventLog, type TimelineItem } from "./model";
+export { addEvents, buildTimeline, EMPTY_EVENT_LOG, orderedEvents, type EventLog, type TimelineItem } from "./model";
 export {
-  continuesLabel,
   formatBytes,
-  introMeta,
   isFinal,
   isRunning,
-  outcomeMeta,
   plainText,
   previousRun,
   projectName,
+  runBrief,
   runDuration,
   runTitle,
   shortId,

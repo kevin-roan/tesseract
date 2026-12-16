@@ -3,6 +3,7 @@ import { createLogger } from "../../core/log";
 import { platform } from "../context";
 import { cliStatus, installCli } from "../services/cli-install";
 import { dispatchCommand } from "../services/commands";
+import { hasFeature } from "../services/features";
 import { checkForUpdates, updateState } from "../services/updater";
 import { markQuitting } from "./lifecycle";
 import { isDevToolsShortcut, macMenuTemplate } from "./menu";
@@ -51,6 +52,7 @@ export function installApplicationMenu(): void {
       devTools: !app.isPackaged,
       updates: updateState().kind !== "unsupported",
       installCli: cliStatus().state === "missing",
+      sandbox: hasFeature("sandbox"),
     },
   );
   Menu.setApplicationMenu(Menu.buildFromTemplate(template));

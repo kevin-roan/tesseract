@@ -1,4 +1,4 @@
-import { routePatterns, type CreateIssue, type CreateIssueComment, type UpdateIssue } from "@tesseract/protocol";
+import { routePatterns, type CreateIssue, type NewIssue, type CreateIssueComment, type UpdateIssue } from "@tesseract/protocol";
 import { defineHttpFixtures, reply, type HttpFixtureRequest } from "../types";
 import { commentOnIssue, createIssue, deleteIssue, dispatchIssue, findIssue, issueDetail, listIssues, startRun, updateIssue } from "./data";
 
@@ -13,6 +13,7 @@ function withIssue(request: HttpFixtureRequest, respond: (issue: NonNullable<Ret
 
 export default defineHttpFixtures([
   { method: "GET", path: rest.issues, respond: ({ query }) => listIssues(query) },
+  { method: "POST", path: rest.issues, respond: (request) => reply(201, createIssue((request.body as NewIssue).projectId ?? null, request.body as NewIssue)) },
   { method: "POST", path: rest.projectIssues, respond: (request) => reply(201, createIssue(idOf(request), request.body as CreateIssue)) },
   { method: "GET", path: rest.issue, respond: (request) => withIssue(request, issueDetail) },
   { method: "PATCH", path: rest.issue, respond: (request) => withIssue(request, (issue) => updateIssue(issue, request.body as UpdateIssue)) },

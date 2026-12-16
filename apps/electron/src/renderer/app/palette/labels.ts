@@ -1,6 +1,10 @@
 export const PALETTE_LABELS = {
   dialog: "Command menu",
   placeholder: "Type a command or search…",
+  searchDialog: "Search conversations",
+  searchPlaceholder: "Search conversations…",
+  searchEmptyHint: "Try words from the prompt or the project name.",
+  noConversations: "No conversations yet",
   results: "Commands",
   empty: (query: string) => `No results for “${query}”`,
   emptyHint: "Try a page, a project or a setting.",
@@ -15,6 +19,7 @@ export const PALETTE_LABELS = {
     settings: "Settings",
     appearance: "Appearance",
     window: "Window",
+    conversations: "Conversations",
   },
   goTo: (title: string) => `Go to ${title}`,
   openProject: (name: string) => `Open ${name}`,

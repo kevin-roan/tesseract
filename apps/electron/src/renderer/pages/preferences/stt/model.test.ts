@@ -19,7 +19,7 @@ describe("stt preferences model", () => {
     expect(choices[0]!.subtitle).toBe("Voice notes are not transcribed");
     expect(choices[1]!.subtitle).toBe("Lowest impact: base model, 2 threads, idle CPU and disk priority\nbase · 2 threads · nice 19");
     expect(choices[3]!.subtitle).toBe(
-      "Most accurate: small model, half the CPU cores, normal priority\nsmall · 4 threads\nModel not installed in the sandbox",
+      "Most accurate: small model, half the CPU cores, normal priority\nsmall · 4 threads\nModel not installed",
     );
     expect(choices.map((choice) => choice.available)).toEqual([true, true, true, false]);
     expect(profileChoices(status, true).every((choice) => !choice.available)).toBe(true);

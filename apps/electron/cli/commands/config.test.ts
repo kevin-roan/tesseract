@@ -35,6 +35,13 @@ describe("tesseract config", () => {
     expect((await runCli(sandbox, ["config", "get", "appearance"])).out).toEqual(["light"]);
   });
 
+  it("turns optional features on and off", async () => {
+    expect((await runCli(sandbox, ["config", "set", "features", "Sandbox"])).code).toBe(0);
+    expect(stored()).toEqual({ features: "sandbox" });
+    expect((await runCli(sandbox, ["config", "set", "features", "nope"])).code).toBe(64);
+    expect((await runCli(sandbox, ["config", "unset", "features"])).code).toBe(0);
+  });
+
   it("rejects invalid values and unknown keys without writing", async () => {
     const invalid = await runCli(sandbox, ["config", "set", "zoom", "9"]);
     expect(invalid.code).toBe(64);

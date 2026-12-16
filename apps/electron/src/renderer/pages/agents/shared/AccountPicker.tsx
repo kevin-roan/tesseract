@@ -19,6 +19,7 @@ export function AccountPicker({ projectId, disabled }: AccountPickerProps) {
       onChange={picker.change}
       tooltip={projectId ? ACCOUNT_PICKER_LABELS.projectTooltip : ACCOUNT_PICKER_LABELS.defaultTooltip}
       disabled={disabled || picker.busy}
+      redact
     />
   );
 }

@@ -13,6 +13,10 @@ export interface AppSettings {
   /** Host shell and host workspace on the Tesseract Network (docs/adr/0014-embedded-tailnet-and-tesseract-accounts.md). */
   hostTailnet: HostTailnetMode;
   sandboxAutostart: boolean;
+  /** Optional feature sets turned on in Preferences, comma separated (src/shared/features.ts). */
+  features: string;
+  /** Hides project names, paths and account emails on screen (not real privacy: data and requests are unchanged). */
+  incognito: boolean;
 }
 
 export interface AppPaths {

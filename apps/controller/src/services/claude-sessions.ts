@@ -1,5 +1,7 @@
 import { closeSync, openSync, readdirSync, readSync, realpathSync, statSync } from "node:fs";
 import { join } from "node:path";
+import { unavailable } from "../core/errors";
+import { projectOfPath } from "../core/project-links";
 
 /** How much of a transcript is read looking for its working directory; the first user line carries it. */
 const HEAD_BYTES = 256 * 1024;
@@ -44,6 +46,31 @@ export function resumeCwd(location: SessionLocation, cwd: string): string | null
   if (location.dirName === claudeProjectDirName(cwd) || location.dirName === claudeProjectDirName(realpathOr(cwd))) return null;
   if (location.cwd === null || location.cwd === cwd) return null;
   return location.cwd;
+}
+
+export type ResumeRoots = { claudeAccounts: readonly { configDir: string }[]; projectsDir: string; runtime: string };
+
+/**
+ * Claude Code only finds a session to resume under the directory it was started in. A chat begun in a
+ * terminal or on the desktop can live elsewhere than the project the client named, so it continues there.
+ */
+export function resumeLocation(
+  config: ResumeRoots,
+  sessionId: string,
+  cwd: string,
+  projectId: string | null,
+): { cwd: string; projectId: string | null } {
+  const location = locateSession(
+    config.claudeAccounts.map((account) => account.configDir),
+    sessionId,
+  );
+  if (!location) return { cwd, projectId };
+  const target = resumeCwd(location, cwd);
+  if (target === null) return { cwd, projectId };
+  if (!isDirectory(target)) {
+    throw unavailable(`This chat was started in ${target}, which is not on this ${config.runtime === "host" ? "computer" : "sandbox"}. Continue it where it began.`);
+  }
+  return { cwd: target, projectId: projectOfPath(config, target) };
 }
 
 export function isDirectory(path: string): boolean {

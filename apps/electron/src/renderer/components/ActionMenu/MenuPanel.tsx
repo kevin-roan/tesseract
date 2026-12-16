@@ -44,6 +44,8 @@ export interface MenuItemProps extends Omit<ButtonHTMLAttributes<HTMLButtonEleme
   danger?: boolean;
   selected?: boolean;
   showCheck?: boolean;
+  /** The label names a project or account: blank in incognito. */
+  redact?: boolean;
 }
 
 export function MenuItem({
@@ -55,6 +57,7 @@ export function MenuItem({
   className,
   type = "button",
   role = "menuitem",
+  redact = false,
   ...rest
 }: MenuItemProps) {
   return (
@@ -68,7 +71,9 @@ export function MenuItem({
       className={cx(styles.item, className)}
     >
       {icon ? <Icon name={icon} className={styles.itemIcon} /> : null}
-      <span className={styles.itemLabel}>{label}</span>
+      <span className={styles.itemLabel} data-private={redact ? "" : undefined}>
+        {label}
+      </span>
       {showCheck ? <Icon name="check" className={cx(styles.check, selected ? styles.checkVisible : null)} /> : null}
     </button>
   );

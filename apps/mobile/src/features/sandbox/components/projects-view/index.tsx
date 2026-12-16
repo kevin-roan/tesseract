@@ -96,7 +96,7 @@ const ProjectsView = () => {
               icon={CubeIcon}
               title={tab.emptyTitle}
               message={tab.emptyLabel}
-              actionLabel={PROJECTS_TAB_COPY.add}
+              actionLabel={tab.emptyActionLabel}
               onAction={tab.addProject}
             />
           }

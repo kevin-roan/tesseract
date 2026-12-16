@@ -1,5 +1,4 @@
 import { Icon } from "../../components/Icon";
-import { ToneDot } from "../../components/ToneDot";
 import { cx } from "../../lib/cx";
 import { MACHINE_HOST_ICON, type MachineRow } from "../../features/machines";
 import styles from "./MachineMenu.module.css";
@@ -21,10 +20,9 @@ export function MachineMenuItem({ machine, onSelect }: MachineMenuItemProps) {
       className={styles.item}
       onClick={onSelect}
     >
-      <ToneDot tone={machine.tone} label={machine.statusLabel} />
       <span className={styles.text}>
         <span className={styles.label}>{machine.label}</span>
-        <span className={styles.detail}>{machine.detail}</span>
+        <span className={styles.detail}>{`${machine.detail} · ${machine.statusLabel}`}</span>
       </span>
       {machine.host ? (
         <Icon name={MACHINE_HOST_ICON} size="sm" label={machine.hostLabel} className={styles.host} />

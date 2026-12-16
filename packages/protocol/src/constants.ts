@@ -105,6 +105,24 @@ export const FRAMEWORKS = [
   "flutter",
   "unknown",
 ] as const;
+/** A one-word summary of what a project is, broader than `FRAMEWORKS` (which drives run and build targets). */
+export const PROJECT_KINDS = [
+  "expo",
+  "react-native",
+  "flutter",
+  "electron",
+  "next",
+  "vite",
+  "android",
+  "bun",
+  "node",
+  "python",
+  "rust",
+  "go",
+  "unknown",
+] as const;
+/** Where a project came from: discovered from a Claude Code chat, or added by hand. */
+export const PROJECT_SOURCES = ["claude", "user"] as const;
 export const PACKAGE_MANAGERS = ["bun", "pnpm", "yarn", "npm"] as const;
 export const BUILD_TARGETS = [
   "electron-linux",
@@ -153,8 +171,10 @@ export const ISSUE_STATUSES = ["backlog", "todo", "in_progress", "in_review", "d
 /** `done` and `canceled` close an issue; Claude never works on a closed issue. */
 export const ISSUE_CLOSED_STATUSES = ["done", "canceled"] as const;
 export const ISSUE_PRIORITIES = ["none", "urgent", "high", "medium", "low"] as const;
-/** `claude`: the controller dispatches an agent run for the issue; `me`: the sandbox owner. */
-export const ISSUE_ASSIGNEES = ["me", "claude"] as const;
+/** `claude`: the controller dispatches an agent run for the issue; `me`: the sandbox owner; `person`: someone else, named by `assigneeName`. */
+export const ISSUE_ASSIGNEES = ["me", "claude", "person"] as const;
+/** `?projectId=` value that lists only the issues without a project. */
+export const ISSUE_NO_PROJECT = "none";
 export const ISSUE_COMMENT_AUTHORS = ["me", "claude", "system"] as const;
 export const IDENTITY_SOURCES = ["serve", "localapi", "none"] as const;
 
@@ -526,6 +546,7 @@ export const LIMITS = {
   maxIssueCommentLength: 50_000,
   maxIssueLabels: 20,
   maxIssueLabelLength: 48,
+  maxIssueAssigneeNameLength: 64,
   maxIssueList: 1_000,
   maxIssueComments: 500,
   maxDeployCpus: 64,

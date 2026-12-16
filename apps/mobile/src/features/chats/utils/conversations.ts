@@ -14,6 +14,8 @@ export type Conversation = {
   /** The latest reply (or error), for cards that show more than the title. */
   preview: string | null;
   projectId: string | null;
+  /** The folder Claude ran in, for chats that belong to no project. */
+  cwd: string | null;
   state: ConversationState;
   updatedAt: string;
   tokens: number | null;
@@ -27,9 +29,27 @@ export type Conversation = {
 
 export type ConversationFilter = "all" | "running" | "attention";
 export type ConversationGrouping = "date" | "project";
-export type ConversationSection = { key: string; title: string; data: Conversation[] };
+export type ConversationSection = { key: string; title: string; framework?: string; data: Conversation[] };
 
 export const NO_PROJECT_KEY = "none";
+
+const FOLDER_KEY = "folder:";
+
+/** The last segment of a path: `/home/me/app/` → `app`. */
+export function folderName(path: string | null): string | null {
+  return path?.split(/[\\/]+/).filter(Boolean).at(-1) ?? null;
+}
+
+/** Chats group by project; chats outside every project by their folder, else under one "other" key. */
+export function conversationGroupKey(item: Pick<Conversation, "projectId" | "cwd">): string {
+  if (item.projectId) return item.projectId;
+  return item.cwd && folderName(item.cwd) ? `${FOLDER_KEY}${item.cwd}` : NO_PROJECT_KEY;
+}
+
+/** Where a chat happened: its project's name, or the folder's name for a chat outside every project. */
+export function conversationPlace(item: Pick<Conversation, "projectId" | "cwd">, projectName: (projectId: string | null) => string | null): string | null {
+  return item.projectId ? projectName(item.projectId) : folderName(item.cwd);
+}
 
 export const CONVERSATION_TONES: Record<ConversationState, Tone> = {
   running: "info",
@@ -98,6 +118,7 @@ export function buildConversations({ sessions = [], runs = [], inbox = [] }: Con
       title: sessionTitle(session),
       preview: session.preview ?? run?.result ?? run?.error ?? null,
       projectId: session.projectId ?? run?.projectId ?? null,
+      cwd: session.cwd ?? null,
       state: session.active || run?.state === "running" ? "running" : (run?.state ?? "idle"),
       updatedAt: session.lastActiveAt,
       tokens: session.usage.totalTokens,
@@ -119,6 +140,7 @@ export function buildConversations({ sessions = [], runs = [], inbox = [] }: Con
       title: promptTitle(run.prompt) || sessionTitle({ title: null }),
       preview: run.result ?? run.error ?? null,
       projectId: run.projectId,
+      cwd: null,
       state: run.state,
       updatedAt: run.endedAt ?? run.startedAt,
       tokens: runTokens(run),
@@ -143,8 +165,7 @@ type ConversationQuery = {
 const matchesFilter = (item: Conversation, filter: ConversationFilter) =>
   filter === "all" || (filter === "running" ? item.state === "running" : item.attention);
 
-const matchesProject = (item: Conversation, projectId: string | null) =>
-  projectId === null || (item.projectId ?? NO_PROJECT_KEY) === projectId;
+const matchesProject = (item: Conversation, groupKey: string | null) => groupKey === null || conversationGroupKey(item) === groupKey;
 
 export function filterConversations(items: readonly Conversation[], { filter, projectId, query, projectName }: ConversationQuery): Conversation[] {
   const needle = query.trim().toLowerCase();
@@ -155,7 +176,7 @@ export function filterConversations(items: readonly Conversation[], { filter, pr
       (!needle ||
         item.title.toLowerCase().includes(needle) ||
         item.searchText.includes(needle) ||
-        (projectName(item.projectId)?.toLowerCase().includes(needle) ?? false)),
+        (conversationPlace(item, projectName)?.toLowerCase().includes(needle) ?? false)),
   );
 }
 
@@ -177,14 +198,25 @@ export function groupConversations(
   projectName: (projectId: string | null) => string | null,
   noProjectLabel: string,
   now: number,
+  frameworkOf: (projectId: string | null) => string | undefined = () => undefined,
 ): ConversationSection[] {
   const sections = new Map<string, ConversationSection>();
   for (const item of items) {
-    const key = grouping === "project" ? (item.projectId ?? NO_PROJECT_KEY) : dateBucket(item.updatedAt, now);
-    const title = grouping === "project" ? (projectName(item.projectId) ?? noProjectLabel) : key;
+    const byProject = grouping === "project";
+    const key = byProject ? conversationGroupKey(item) : dateBucket(item.updatedAt, now);
     const section = sections.get(key);
-    if (section) section.data.push(item);
-    else sections.set(key, { key, title, data: [item] });
+    if (section) {
+      section.data.push(item);
+      continue;
+    }
+    const framework = byProject ? frameworkOf(item.projectId) : undefined;
+    sections.set(key, {
+      key,
+      title: byProject ? (conversationPlace(item, projectName) ?? noProjectLabel) : key,
+      ...(framework ? { framework } : {}),
+      data: [item],
+    });
   }
-  return [...sections.values()];
+  const all = [...sections.values()];
+  return grouping === "project" ? [...all.filter(({ key }) => key !== NO_PROJECT_KEY), ...all.filter(({ key }) => key === NO_PROJECT_KEY)] : all;
 }

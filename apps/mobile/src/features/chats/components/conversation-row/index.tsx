@@ -1,7 +1,6 @@
 import { memo } from "react";
 import { View } from "react-native";
 import { TerminalIcon } from "phosphor-react-native";
-import type { Framework } from "@tesseract/protocol";
 
 import IconTile from "@/components/ui/icon-tile";
 
@@ -19,17 +18,17 @@ export type ConversationRowProps = {
   detail: string;
   age: string;
   /** The project's framework logo, as on the desktop app; a terminal shows a terminal. */
-  framework?: Framework;
+  framework?: string;
   onOpen: (item: Conversation) => void;
   /** Long press: offer to delete the chat. */
   onRemove?: (item: Conversation) => void;
 };
 
-type GlyphProps = { state: ConversationState; terminal: boolean; framework?: Framework };
+type GlyphProps = { state: ConversationState; terminal: boolean; framework?: string };
 
 const Glyph = ({ state, terminal, framework }: GlyphProps) => (
   <IconTile
-    icon={terminal ? TerminalIcon : frameworkIcon(framework ?? "unknown")}
+    icon={terminal ? TerminalIcon : frameworkIcon(framework)}
     tone={state === "failed" ? "danger" : terminal ? "neutral" : "info"}
     weight={state === "running" ? "fill" : "duotone"}
     badge={

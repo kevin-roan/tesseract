@@ -12,6 +12,10 @@ desktop app to the phone: same look, same pages, same controller API. It talks t
   Each project runs on one side, remembered per project (`project-modes` store): the Projects tab lists every project
   of the computer once, opening one makes its side the active machine, and the project screen has a Sandbox / Host
   switch (a side without the project is disabled; nothing is copied).
+- **Feature flags** (`src/lib/features.ts`): `EXPO_PUBLIC_TESSERACT_FEATURES` is a comma list read at build time.
+  `sandbox` is off by default: sandbox-only UI (display, sync, the linked emulator, sandbox setup copy) shows only when
+  the build lists `sandbox` or the active machine reports `runtime: "sandbox"`, so an existing sandbox pairing keeps
+  working. Computer discovery and auto-connect prefer the desktop over a sandbox unless the flag is on.
 - State handling: [ADR 0008](../adr/0008-mobile-server-state-react-query-and-events.md).
 
 ## Source layout
@@ -112,11 +116,11 @@ block it. Routes are split with `Stack.Protected`:
 
 | Route | Purpose |
 |---|---|
-| `(tabs)/index` | **Chats**: Claude sessions and runs as one list, All / Running / Needs you, search, project filter, grouping; docked composer |
-| `(tabs)/projects` | All / Active / Idle (and Websites when something listens), project cards with a chat button and a rename/remove menu; Active also lists running work with Stop |
+| `(tabs)/index` | **Chats**: Claude Code sessions (`GET /v1/sessions`) and runs as one list, grouped by project by default (with the project's framework badge; chats outside every project by their `cwd` folder, else **Other**), or by date; All / Running / Needs you, search, project filter; docked composer. Chats appear on their own: nothing to sync or link |
+| `(tabs)/projects` | All / Active / Idle (and Websites when something listens), project cards with a chat button and a rename/remove menu; Active also lists running work with Stop. Projects come from the controller (auto-discovered from Claude Code chats); the empty state offers an optional **Open folder** |
 | `(tabs)/terminals` | shells and Claude sessions per project; new, close |
 | `(tabs)/machine` | resources, processes (log, stop), recent builds and chats, tailnet identity, and rows for files, issues, analytics, activity, devices, Claude accounts, display (sandbox only) and settings |
-| `(onboarding)/welcome` | What to run on the computer (desktop app, command line or server), a notice that Claude works on real files with no isolation, **Scan pairing code**, **Enter details by hand** and the account entry |
+| `(onboarding)/welcome` | **Pair with your computer**: continue with Tailscale (the desktop app signed in to the same account pairs on its own), or **Scan a pairing code** from the desktop app (desktop app, command line or server steps), a notice that Claude works on real files with no isolation, **Enter details by hand** and the account entry. No Docker or sandbox setup |
 | `pair` (modal) | QR scanner (`expo-camera`; a scanned code pairs at once) plus the manual form; `?manual=1` leaves out the scanner. The `tesseract://pair?…` deep link pre-fills the form and needs a tap on **Add computer**. Loopback addresses are explained: they point at the phone (still allowed, for simulators) |
 | `settings/index`, `settings/{account,voice,about}` | Accounts, appearance, voice, display input, work indicator, Live Activity; account and devices; speech to text; app info and OTA updates |
 | `sandbox/projects/new` | **Open folder** (browser over `client.hostFolders`, direct access only), **Clone** with a live log, **Create** |
@@ -125,7 +129,7 @@ block it. Routes are split with `Stack.Protected`:
 | `sandbox/agent/[id]` | headless Claude run: streamed events, result, tokens used, continue (`resumeSessionId`), cancel |
 | `sandbox/terminal/[id]` | xterm page in a WebView (`shell` or `claude`) |
 | `island/[action]`, `island/run/[id]` | targets of `tesseract://island/{open,capture,share}` and `tesseract://island/run/<id>`: dispatch the island action (capture sheet, shared-items attach flow, open the run or the Chats tab) and leave the route at once |
-| `sandbox/display` | noVNC page in a WebView, loaded only while `display.available` and `display.vnc.available` are true; otherwise it explains whether X or VNC is down and offers **Check again**. The single-use page URL is dropped during an outage so recovery fetches a fresh ticket |
+| `sandbox/display` | sandbox feature only (redirects home on a direct access machine with the flag off). noVNC page in a WebView, loaded only while `display.available` and `display.vnc.available` are true; otherwise it explains whether X or VNC is down and offers **Check again**. The single-use page URL is dropped during an outage so recovery fetches a fresh ticket |
 
 ## WebView pages
 

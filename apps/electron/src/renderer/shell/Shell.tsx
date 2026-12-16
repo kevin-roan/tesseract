@@ -1,11 +1,13 @@
 import { useEffect, useRef, useState } from "react";
 import { useLocation } from "react-router";
 import { useAppCommands } from "../app/commands";
+import { useIncognitoRoot } from "../app/incognito";
 import { ConnectionBanner, DirectAccessNotice, GlobalLayer, PageOutlet } from "../app/feedback";
 import { ResizeHandle } from "../components/ResizeHandle";
 import { SplitView } from "../components/SplitView";
 import { ToastHost } from "../components/Toast";
 import { useMachineScopeRefresh } from "../features/machines";
+import { useVoiceHost } from "../features/voice";
 import { PreferencesDialog } from "../pages/preferences/PreferencesDialog";
 import { useBackdrop } from "./hooks/use-backdrop";
 import { useCollapsed, useForcedPane } from "./hooks/use-collapsed";
@@ -20,7 +22,9 @@ import styles from "./Shell.module.css";
 export function Shell() {
   useAppCommands();
   useShellCommands();
+  useIncognitoRoot();
   useMachineScopeRefresh();
+  useVoiceHost();
   const backdrop = useBackdrop();
   const collapsed = useCollapsed();
   const sidebar = useSidebarWidth();

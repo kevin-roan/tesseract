@@ -9,5 +9,5 @@ export interface ModelPickerProps {
 }
 
 export function ModelPicker({ value, disabled, onChange }: ModelPickerProps) {
-  return <PickerPill icon="cpu" options={MODEL_OPTIONS} value={value} onChange={onChange} tooltip={MODEL_LABELS.model} disabled={disabled} />;
+  return <PickerPill icon="caret-down" options={MODEL_OPTIONS} value={value} onChange={onChange} tooltip={MODEL_LABELS.model} disabled={disabled} />;
 }

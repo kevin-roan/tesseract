@@ -2,16 +2,16 @@
   position: relative;
   display: flex;
   flex-direction: column;
-  gap: 8px;
-  padding: 10px 12px 8px 12px;
-  border: 1px solid var(--to-border-strong);
-  border-radius: var(--to-radius-lg);
-  background: var(--to-surface-elevated);
+  gap: 4px;
+  padding: 12px 8px 8px 4px;
+  border: 1px solid var(--to-border);
+  border-radius: var(--to-radius-3xl);
+  background: var(--to-surface);
   transition: var(--to-state-transition);
 }
 
 .composer:focus-within {
-  border-color: var(--to-ink-20);
+  border-color: var(--to-border-strong);
 }
 
 .composer.dropTarget {
@@ -34,13 +34,18 @@
 .inputArea {
   position: relative;
   display: flex;
-  padding-bottom: 4px;
+  padding: 0 4px 4px 8px;
   cursor: text;
 }
 
 .large .inputArea {
   margin: 0 4px;
-  padding-bottom: 0;
+  padding: 0;
+}
+
+.large .placeholder {
+  left: 0;
+  right: 0;
 }
 
 .input {
@@ -76,8 +81,8 @@
 .placeholder {
   position: absolute;
   top: 0;
-  left: 0;
-  right: 0;
+  left: 8px;
+  right: 4px;
   overflow: hidden;
   color: var(--to-text-tertiary);
   font: 400 13px/20px var(--to-font-sans);
@@ -112,6 +117,24 @@
   flex: none;
 }
 
+.accessories:empty {
+  display: none;
+}
+
+.tools {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.tools::-webkit-scrollbar {
+  display: none;
+}
+
 .hint {
   flex: 1;
   min-width: 0;
@@ -128,4 +151,14 @@
 
 .hintLocked {
   color: var(--to-warning);
+}
+
+.inputArea[hidden],
+.bar[hidden] {
+  display: none;
+}
+
+.mic {
+  flex: none;
+  align-self: flex-end;
 }

@@ -128,6 +128,7 @@
   --to-surface-nested: #0F0F11;
   --to-surface-sunken: #09090A;
   --to-overlay: rgba(0, 0, 0, 0.55);
+  --to-overlay-blur: 8px;
   --to-shimmer: rgba(255, 255, 255, 0.06);
   --to-text: #E3E3E4;
   --to-text-secondary: #929294;
@@ -210,6 +211,7 @@
   --to-surface-nested: #F7F7F7;
   --to-surface-sunken: #F5F5F6;
   --to-overlay: rgba(0, 0, 0, 0.28);
+  --to-overlay-blur: 8px;
   --to-shimmer: rgba(0, 0, 0, 0.05);
   --to-text: #1B1B1F;
   --to-text-secondary: #5C5D66;

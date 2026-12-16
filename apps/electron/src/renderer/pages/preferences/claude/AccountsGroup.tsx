@@ -16,7 +16,7 @@ export interface AccountsGroupProps {
 export function AccountsGroup({ accounts, message, pending, now, onSelect }: AccountsGroupProps) {
   const status = message ?? (accounts ? null : SHARED_LABELS.loading);
   return (
-    <SettingsGroup title={SECTION_LABELS.accountsGroup} description={SECTION_LABELS.accountsDescription} listRole="radiogroup">
+    <SettingsGroup title={SECTION_LABELS.accountsGroup} description={SECTION_LABELS.accountsDescription} listRole="radiogroup" redactDetails>
       {status ? <PropertyRow title={SHARED_LABELS.status} value={status} selectable /> : null}
       {accounts ? (
         <RadioRows choices={accountChoices(accounts, now)} value={pending ?? accounts.defaultAccountId} busy={pending !== null} onSelect={onSelect} />

@@ -2,7 +2,7 @@ import { afterAll, describe, expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { claudeProjectDirName, locateSession, resumeCwd } from "../src/services/claude-sessions";
+import { claudeProjectDirName, locateSession, resumeCwd, resumeLocation } from "../src/services/claude-sessions";
 
 const root = mkdtempSync(join(tmpdir(), "claude-sessions-"));
 const work = join(root, "work");
@@ -30,5 +30,13 @@ describe("resuming a Claude session", () => {
     const location = locateSession([personal], "s-1")!;
     expect(resumeCwd(location, elsewhere)).toBeNull();
     expect(resumeCwd(location, join(root, "workspace"))).toBe(elsewhere);
+  });
+
+  test("resolves where a resumed chat or Claude terminal has to start", () => {
+    const config = { claudeAccounts: [{ configDir: work }, { configDir: personal }], projectsDir: join(root, "projects"), runtime: "sandbox" };
+    const planned = join(root, "projects", "app");
+    expect(resumeLocation(config, "s-1", elsewhere, null)).toEqual({ cwd: elsewhere, projectId: null });
+    expect(resumeLocation(config, "s-1", planned, "app")).toEqual({ cwd: elsewhere, projectId: null });
+    expect(resumeLocation(config, "missing", planned, "app")).toEqual({ cwd: planned, projectId: "app" });
   });
 });

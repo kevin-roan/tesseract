@@ -4,19 +4,20 @@ import {
   LIMITS,
   type CreateIssue,
   type Issue,
-  type IssueAssignee,
   type IssueComment,
   type IssueDetail,
   type IssueStatus,
   type UpdateIssue,
 } from "@tesseract/protocol";
 import { SORT_STEP } from "./constants";
-import type { AgentIndicator, AssigneeChoice, ClaudeHint, DropPosition, IssueColumn, IssueDraft, IssueScope } from "./types";
+import type { AgentIndicator, ClaudeHint, DropPosition, IssueColumn, IssueDraft, IssueScope } from "./types";
+
+export { issueIdentifier } from "@tesseract/protocol";
 
 export type IssuesView = "loading" | "error" | "empty" | "content";
 
-export function issueIdentifier(issue: Pick<Issue, "projectId" | "number">): string {
-  return `${issue.projectId.toUpperCase()}-${issue.number}`;
+export function inScope(issue: Pick<Issue, "projectId">, projectId: string | null): boolean {
+  return projectId === null || issue.projectId === projectId;
 }
 
 export function isClosed(status: IssueStatus): boolean {
@@ -35,7 +36,7 @@ export function sortIssues<T extends Issue>(issues: readonly T[]): T[] {
 
 export function filterIssues<T extends Issue>(issues: readonly T[], scope: IssueScope): T[] {
   if (scope === "all") return [...issues];
-  const assignee: IssueAssignee = scope === "claude" ? "claude" : "me";
+  const assignee: Issue["assignee"] = scope === "claude" ? "claude" : "me";
   return issues.filter((issue) => issue.assignee === assignee);
 }
 
@@ -117,20 +118,12 @@ export function commentFollowsUp(issue: Pick<Issue, "assignee" | "status">): boo
 }
 
 export function draftStatus(draft: Pick<IssueDraft, "status" | "assignee">): IssueStatus {
-  return draft.status ?? (draft.assignee === "claude" ? "todo" : "backlog");
+  return draft.status ?? (draft.assignee.assignee === "claude" ? "todo" : "backlog");
 }
 
-export function claudeHint(status: IssueStatus, assignee: AssigneeChoice | IssueAssignee | null): ClaudeHint {
+export function claudeHint(status: IssueStatus, assignee: Issue["assignee"]): ClaudeHint {
   if (assignee !== "claude" || isClosed(status)) return null;
   return status === "backlog" ? "waits" : "starts";
-}
-
-export function toAssignee(choice: AssigneeChoice): IssueAssignee | null {
-  return choice === "none" ? null : choice;
-}
-
-export function toChoice(assignee: IssueAssignee | null): AssigneeChoice {
-  return assignee ?? "none";
 }
 
 export function normalizeLabels(labels: readonly string[]): string[] {
@@ -154,8 +147,8 @@ export function draftTitle(draft: Pick<IssueDraft, "title">): string {
   return draft.title.trim().slice(0, LIMITS.maxIssueTitleLength);
 }
 
-export function canCreate(draft: Pick<IssueDraft, "title">): boolean {
-  return draftTitle(draft).length > 0;
+export function canCreate(draft: Pick<IssueDraft, "title" | "assignee">): boolean {
+  return draftTitle(draft).length > 0 && (draft.assignee.assignee !== "person" || Boolean(draft.assignee.name));
 }
 
 export function draftBody(draft: IssueDraft): CreateIssue {
@@ -165,7 +158,8 @@ export function draftBody(draft: IssueDraft): CreateIssue {
     ...(description ? { description } : {}),
     ...(draft.status ? { status: draft.status } : {}),
     priority: draft.priority,
-    assignee: toAssignee(draft.assignee),
+    assignee: draft.assignee.assignee,
+    ...(draft.assignee.assignee === "person" && draft.assignee.name ? { assigneeName: draft.assignee.name } : {}),
     ...(draft.labels.length > 0 ? { labels: normalizeLabels(draft.labels) } : {}),
   };
 }

@@ -91,6 +91,7 @@ export function createCliHome(extraEnv: NodeJS.ProcessEnv = {}): CliHome {
     TESSERACT_SANDBOX_CONTEXT: REPO_ROOT,
     DOCKER_CONFIG: process.env.DOCKER_CONFIG ?? join(homedir(), ".docker"),
     NO_COLOR: "1",
+    TESSERACT_FEATURES: process.env.TESSERACT_FEATURES ?? "sandbox",
     ...extraEnv,
   });
   return {

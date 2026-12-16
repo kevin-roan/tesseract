@@ -112,6 +112,25 @@ a {
   background-color: var(--to-ink-22);
 }
 
+/* Incognito (app/incognito.ts): project names, paths and emails become blank bars; whole sections disappear. */
+[data-incognito] [data-private],
+[data-incognito] [data-private-details] [data-row-detail] {
+  border-radius: 4px;
+  background: var(--to-ink-12) !important;
+  color: transparent !important;
+  text-shadow: none !important;
+  user-select: none;
+}
+
+[data-incognito] [data-private] *,
+[data-incognito] [data-private-details] [data-row-detail] * {
+  visibility: hidden;
+}
+
+[data-incognito] [data-private-section] {
+  display: none !important;
+}
+
 .to-drag {
   -webkit-app-region: drag;
 }

@@ -34,7 +34,7 @@ const IssueRow = ({ issue, onPress, onLongPress }: IssueRowProps) => {
         issue.title,
         ISSUE_STATUS_LABELS[issue.status],
         ISSUE_PRIORITY_LABELS[issue.priority],
-        ISSUE_ASSIGNEE_LABELS[assigneeChoice(issue.assignee)],
+        issue.assignee === "person" && issue.assigneeName ? issue.assigneeName : ISSUE_ASSIGNEE_LABELS[assigneeChoice(issue.assignee)],
         running ? ISSUES_COPY.running : null,
       ]
         .filter(Boolean)

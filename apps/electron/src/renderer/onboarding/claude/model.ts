@@ -1,3 +1,4 @@
+import { featureEnabled } from "../../app/runtime";
 import type { HostClaudeSettings, HostClaudeState } from "../../../shared/contracts/claude";
 import type { Tone } from "../../theme/colors";
 import { SIGN_IN_COMMAND } from "./constants";
@@ -109,7 +110,7 @@ export function accountView(account: HostClaudeState, nowMs: number): ClaudeAcco
   };
 }
 
-export function claudeNotice(account: HostClaudeState | null, folderMissing: boolean): ClaudeNotice | null {
+export function claudeNotice(account: HostClaudeState | null, folderMissing: boolean, sandbox = featureEnabled("sandbox")): ClaudeNotice | null {
   if (folderMissing || !account) {
     return {
       tone: "warning",
@@ -129,7 +130,7 @@ export function claudeNotice(account: HostClaudeState | null, folderMissing: boo
       return {
         tone: "info",
         title: CLAUDE_LABELS.keychainTitle,
-        message: CLAUDE_LABELS.keychainMessage,
+        message: sandbox ? CLAUDE_LABELS.keychainMessage : CLAUDE_LABELS.keychainHostMessage,
       };
     default:
       return {

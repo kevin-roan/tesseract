@@ -15,6 +15,7 @@ import {
   persistedOnboarding,
   readHostInfo,
   resolveStatuses,
+  resumableStep,
   type PersistedOnboarding,
 } from "../../core/onboarding";
 import { withoutSecrets } from "../../core/sandbox";
@@ -55,6 +56,7 @@ import {
 import { accountService, onAccountChanged } from "./account";
 import { hostTailnetState, onHostTailnetState } from "./host-tailnet";
 import { directPairing } from "./direct-access";
+import { features, hasFeature } from "./features";
 import { updateSettings } from "./settings";
 
 const log = createLogger("onboarding");
@@ -164,7 +166,7 @@ export class OnboardingController {
 
   async goto(step: OnboardingStepId): Promise<OnboardingState> {
     await this.get();
-    const target = canonicalStep(step);
+    const target = resumableStep(step, features());
     this.skipped.delete(target);
     const next = this.patch({ step: target });
     await this.persist();
@@ -174,7 +176,7 @@ export class OnboardingController {
   async skip(step: OnboardingStepId): Promise<OnboardingState> {
     await this.get();
     this.skipped.add(canonicalStep(step));
-    const next = this.patch({ step: nextStep(step) });
+    const next = this.patch({ step: nextStep(step, features()) });
     await this.persist();
     return next;
   }
@@ -320,16 +322,17 @@ export class OnboardingController {
     for (const [id, status] of Object.entries(saved?.statuses ?? {})) {
       if (status === "skipped") this.skipped.add(id as OnboardingStepId);
     }
+    const sandbox = hasFeature("sandbox");
     const [host, choices] = await Promise.all([
       readHostInfo({ translated: app.runningUnderARM64Translation }),
-      sandboxDefaults().catch(() => ({}) as SetupChoices),
+      sandbox ? sandboxDefaults().catch(() => ({}) as SetupChoices) : ({} as SetupChoices),
     ]);
-    const base = initialOnboardingState(host, choices, canonicalStep(saved?.step ?? "welcome"));
+    const base = initialOnboardingState(host, choices, resumableStep(saved?.step ?? "welcome", features()));
     this.state = {
       ...base,
       dockerPhase: dockerPhase(),
       build: sandboxBuildPhase(),
-      androidSupport: androidSupport(),
+      androidSupport: sandbox ? androidSupport() : null,
       accountSignedIn: signedIn(),
       completedAt: saved?.completedAt ?? null,
       log: { docker: dockerLog(), build: sandboxBuildLog(), android: androidLog() },

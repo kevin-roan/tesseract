@@ -1,6 +1,7 @@
 import type { Framework } from "@tesseract/protocol";
+import type { IconName } from "../../theme/icons";
 import { CREATE_SOURCE_LABELS } from "./labels";
-import type { ActivityKind, ListTab, ProjectTabId } from "./types";
+import type { ActivityKind, ListTab, ProjectTabId, PropertyRowId } from "./types";
 
 export const PROJECTS_ROOT = "/workspace/projects";
 export const LIST_ACTIVITY_INTERVAL_MS = 15_000;
@@ -115,6 +116,14 @@ export const PROJECTS_ICONS = {
   sandbox: "sandbox",
   folder: "folder",
 } as const;
+
+export const PROPERTY_ROWS: readonly { id: PropertyRowId; icon: IconName; chips: readonly string[] }[] = [
+  { id: "status", icon: "activity", chips: ["activity", "confidential"] },
+  { id: "stack", icon: "project", chips: ["framework"] },
+  { id: "branch", icon: "branch", chips: ["branch", "sync"] },
+  { id: "changes", icon: "commit", chips: ["dirty"] },
+  { id: "claude", icon: "agents", chips: ["claude"] },
+];
 
 export const PSEUDONYM_ADJECTIVES: readonly string[] = [
   "amber", "autumn", "bold", "brave", "breezy", "bright", "calm", "clever", "cosmic", "cozy",

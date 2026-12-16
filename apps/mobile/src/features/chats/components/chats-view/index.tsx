@@ -2,6 +2,7 @@ import { useCallback } from "react";
 import { RefreshControl, SectionList, StyleSheet, View, type SectionListRenderItem } from "react-native";
 import { ChatsCircleIcon, MagnifyingGlassIcon } from "phosphor-react-native";
 
+import Badge from "@/components/ui/badge";
 import EmptyState from "@/components/ui/empty-state";
 import Screen from "@/components/ui/screen";
 import { SkeletonRows } from "@/components/ui/skeleton";
@@ -9,6 +10,8 @@ import Text from "@/components/ui/text";
 import ChatComposer from "@/features/chat/components/chat-composer";
 import MachineHeader from "@/features/machines/components/machine-header";
 import MachineNotices from "@/features/machines/components/machine-notices";
+import { frameworkIcon } from "@/features/sandbox/utils/icons";
+import { frameworkLabel } from "@/features/sandbox/utils/labels";
 import { useThemeStyles } from "@/hooks/use-theme-styles";
 import type { Theme } from "@/theme";
 
@@ -23,7 +26,7 @@ import StatusBanner from "../status-banner";
 const createStyles = ({ colors, spacing, gutter }: Theme) =>
   StyleSheet.create({
     content: { flexGrow: 1, paddingBottom: spacing.base },
-    section: { paddingHorizontal: gutter, paddingTop: spacing.md, paddingBottom: spacing.xs, backgroundColor: colors.background },
+    section: { flexDirection: "row", alignItems: "center", gap: spacing.sm, paddingHorizontal: gutter, paddingTop: spacing.md, paddingBottom: spacing.xs, backgroundColor: colors.background },
   });
 
 const keyOf = (item: Conversation) => item.id;
@@ -31,20 +34,20 @@ const keyOf = (item: Conversation) => item.id;
 const ChatsView = () => {
   const { theme, styles } = useThemeStyles(createStyles);
   const chats = useChatsTab();
-  const { list, open, remove, framework } = chats;
+  const { list, open, remove } = chats;
 
   const renderItem: SectionListRenderItem<Conversation, ConversationSection> = useCallback(
     ({ item }) => (
       <ConversationRow
         item={item}
-        detail={conversationDetail(item, list.projectName(item.projectId))}
+        detail={conversationDetail(item, list.projectName)}
         age={conversationAge(item, list.now)}
-        framework={framework(item.projectId)}
+        framework={list.frameworkOf(item.projectId)}
         onOpen={open}
         onRemove={remove}
       />
     ),
-    [list, open, remove, framework],
+    [list, open, remove],
   );
 
   const renderSectionHeader = useCallback(
@@ -53,6 +56,7 @@ const ChatsView = () => {
         <Text variant="overline" color="textSecondary" accessibilityRole="header">
           {section.title}
         </Text>
+        {section.framework ? <Badge label={frameworkLabel(section.framework)} icon={frameworkIcon(section.framework)} inline testID={`chats-section-framework-${section.key}`} /> : null}
       </View>
     ),
     [styles],

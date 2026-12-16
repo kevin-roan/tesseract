@@ -5,7 +5,6 @@ import { LogPanel } from "../../../components/LogPanel";
 import { RecordRow } from "../../../components/RecordRow";
 import { Reveal } from "../../../components/Reveal";
 import { Text } from "../../../components/Text";
-import { ToneDot } from "../../../components/ToneDot";
 import { AGENT_SHELLS_LABELS as L } from "../../../features/agents/labels";
 import { cx } from "../../../lib/cx";
 import { reveal } from "../../../theme/motion";
@@ -35,7 +34,6 @@ export function AgentShells({ runId, running, active }: AgentShellsProps) {
               aria-label={expanded ? L.hide : L.show}
               onClick={() => setExpanded((value) => !value)}
             >
-              <ToneDot tone="success" size={7} live={runningCount > 0} />
               <Text variant="label" className={styles.runningSummary}>
                 {L.summary(runningCount)}
               </Text>

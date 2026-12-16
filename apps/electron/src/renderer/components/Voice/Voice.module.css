@@ -1,0 +1,129 @@
+.wave {
+  --wave-color: var(--to-text-tertiary);
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  min-width: 0;
+  pointer-events: none;
+}
+
+.live {
+  --wave-color: var(--to-accent);
+}
+
+.column {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  justify-content: center;
+  align-self: stretch;
+  min-width: 0;
+}
+
+.window {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  overflow: hidden;
+  transition: height 80ms ease-out;
+}
+
+.stack {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.dash {
+  height: 2px;
+  border-radius: var(--to-radius-pill);
+  background: var(--wave-color);
+  transition: background-color 160ms ease;
+}
+
+.bar {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 0 4px 0 8px;
+}
+
+.row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 40px;
+}
+
+.waveFill {
+  flex: 1;
+}
+
+.dot {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: var(--to-radius-pill);
+  background: var(--to-danger-solid);
+  animation: pulse 1.2s ease-in-out infinite;
+}
+
+.elapsed {
+  flex: none;
+  color: var(--to-text-secondary);
+  font: 500 12px/16px var(--to-font-sans);
+  font-variant-numeric: tabular-nums;
+}
+
+.action {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border: none;
+  border-radius: var(--to-radius-md);
+  background: var(--to-accent);
+  color: var(--to-text-on-accent);
+  transition: var(--to-state-transition);
+}
+
+button.action:hover {
+  filter: brightness(1.1);
+}
+
+button.action:active {
+  background: var(--to-accent-pressed);
+  transform: scale(var(--to-press-scale));
+}
+
+.status {
+  padding: 0 4px 4px;
+  color: var(--to-text-secondary);
+  font: 400 12px/16px var(--to-font-sans);
+  text-align: center;
+}
+
+.error {
+  color: var(--to-danger);
+}
+
+@keyframes pulse {
+  50% {
+    opacity: 0.35;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .window,
+  .dash {
+    transition: none;
+  }
+
+  .dot {
+    animation: none;
+  }
+}

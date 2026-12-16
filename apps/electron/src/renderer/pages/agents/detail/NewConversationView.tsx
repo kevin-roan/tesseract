@@ -8,6 +8,7 @@ import type { AgentAttachments } from "../../../features/agents/hooks/use-attach
 import { AGENTS_LABELS, NEW_LABELS } from "../../../features/agents/labels";
 import type { ProjectOption } from "../../../features/agents/model";
 import type { NewDraft } from "../../../features/agents/store";
+import { useComposerVoice } from "../../../features/voice";
 import { AccountPicker } from "../shared/AccountPicker";
 import { AttachmentDrafts } from "../shared/AttachmentDrafts";
 import { ModelPicker } from "../shared/ModelPicker";
@@ -31,6 +32,7 @@ export interface NewConversationViewProps {
 
 export function NewConversationView({ draft, options, attachments, busy, error, focusToken, slashCommands, onDraft, onSubmit, onClose }: NewConversationViewProps) {
   const inputRef = useRef<HTMLTextAreaElement | null>(null);
+  const voice = useComposerVoice(draft.prompt, (prompt) => onDraft({ prompt }));
   useEffect(() => {
     inputRef.current?.focus();
   }, [focusToken]);
@@ -59,6 +61,7 @@ export function NewConversationView({ draft, options, attachments, busy, error, 
             large
             value={draft.prompt}
             onChange={(prompt) => onDraft({ prompt })}
+            voice={voice}
             onSubmit={onSubmit}
             placeholder={NEW_LABELS.placeholder}
             sendLabel={NEW_LABELS.send}

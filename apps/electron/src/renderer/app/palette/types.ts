@@ -8,6 +8,10 @@ export interface PaletteCommand {
   icon?: IconName;
   glyph?: LucideIcon;
   subtitle?: string;
+  /** The title names a project: blank in incognito. */
+  redact?: boolean;
+  /** The subtitle names a project: blank in incognito. */
+  redactSubtitle?: boolean;
   keywords?: readonly string[];
   shortcut?: string;
   run(): void;

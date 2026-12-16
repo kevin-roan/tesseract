@@ -2,6 +2,7 @@ import { mkdirSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { COMPOSE_DIR } from "../src/core/sandbox/constants";
+import { ALL_FEATURES, FEATURES_ENV } from "../src/shared/features";
 import { ENV } from "../src/shared/runtime";
 import { CLI_ENV } from "./constants";
 import { main } from "./index";
@@ -44,6 +45,7 @@ export function tempSandbox(extraEnv: NodeJS.ProcessEnv = {}): Sandbox {
     [ENV.stateDir]: join(root, "state"),
     [CLI_ENV.sandboxContext]: contextDir,
     ANDROID_AVD_HOME: join(root, "avd"),
+    [FEATURES_ENV]: "sandbox",
     ...extraEnv,
   };
   const runtime = createRuntime({
@@ -77,6 +79,7 @@ export function testContext(sandbox: Sandbox, overrides: Partial<CliContext> = {
     env: sandbox.env,
     runtime: sandbox.runtime,
     signal: new AbortController().signal,
+    features: ALL_FEATURES,
     ...captured,
     ...overrides,
   };

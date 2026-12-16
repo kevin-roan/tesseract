@@ -17,6 +17,8 @@ const LABELS = CLI_LABELS.doctor;
 export const DOCTOR_SECTIONS = ["docker", "image", "kvm", "sdk", "tailnet"] as const;
 export type DoctorSectionId = (typeof DOCTOR_SECTIONS)[number];
 const DEFAULT_SECTIONS: readonly DoctorSectionId[] = ["docker", "image", "kvm", "sdk"];
+/** Without the sandbox feature there is no Docker, image or emulator to check. */
+const HOST_SECTIONS: readonly DoctorSectionId[] = ["tailnet"];
 
 export interface DoctorSection {
   id: DoctorSectionId;
@@ -90,8 +92,8 @@ const RUNNERS: Record<DoctorSectionId, (context: CliContext) => Promise<CheckIte
   tailnet: tailnetChecks,
 };
 
-export function selectedSections(args: readonly string[]): DoctorSectionId[] {
-  if (args.length === 0) return [...DEFAULT_SECTIONS];
+export function selectedSections(args: readonly string[], sandbox = true): DoctorSectionId[] {
+  if (args.length === 0) return [...(sandbox ? DEFAULT_SECTIONS : HOST_SECTIONS)];
   return args.map((arg) => {
     const id = DOCTOR_SECTIONS.find((section) => section === arg);
     if (!id) usageError(LABELS.unknownSection(arg, DOCTOR_SECTIONS.join(", ")));
@@ -131,11 +133,12 @@ export default defineCommand({
   name: "doctor",
   trigger: { subcommand: "doctor" },
   summary: CLI_LABELS.summary.doctor,
+  hostSummary: CLI_LABELS.hostSummary.doctor,
   usage: CLI_LABELS.usageLines.doctor,
   valueFlags: ["sdk"],
   run: (context) =>
     guarded(context, async () => {
-      const report = await runDoctor(context, selectedSections(context.args));
+      const report = await runDoctor(context, selectedSections(context.args, context.features.sandbox));
       emit(context, report, describeDoctor);
       return report.ok ? EXIT.ok : EXIT.error;
     }),

@@ -1,6 +1,7 @@
 import type { AgentRun } from "@tesseract/protocol";
 import { describe, expect, it } from "vitest";
-import { continuesLabel, formatBytes, introMeta, outcomeMeta, plainText, previousRun, projectName, runTitle, stateLabel, stateTone } from "./run-info";
+import { buildTimeline } from "./model";
+import { activityLine, activitySummary, earlierRuns, formatBytes, formatTimer, plainText, previousRun, projectName, runBrief, runTitle, stateLabel, stateTone } from "./run-info";
 
 const START = "2026-10-07T10:00:00.000Z";
 const NOW = Date.parse("2026-10-07T17:00:00.000Z") / 1000;
@@ -33,21 +34,28 @@ describe("run titles", () => {
     expect(runTitle("a".repeat(90))).toBe(`${"a".repeat(79)}…`);
     expect(plainText("~~old~~ _new_ __bold__")).toBe("old new bold");
   });
-
-  it("formats the previous-turn label at 60 characters", () => {
-    expect(continuesLabel({ prompt: "b".repeat(70) })).toBe(`Continues “${"b".repeat(59)}…”`);
-  });
 });
 
 describe("meta lines", () => {
-  it("joins the intro meta like the GTK header", () => {
-    expect(introMeta(run(), { tesseract: "tesseract" }, NOW)).toBe("tesseract · 7h ago · 22s · claude-work · Session e06b331b");
-    expect(introMeta(run({ projectId: null, sessionId: null, claudeAccountId: null }), {}, NOW)).toBe("No project · 7h ago · 22s");
+  it("briefs a finished run with its duration and tokens", () => {
+    const usage = { inputTokens: 12_000, outputTokens: 3_400, cacheReadTokens: 0, cacheWriteTokens: 0, totalTokens: 327_230 };
+    expect(runBrief(run({ state: "succeeded", endedAt: "2026-10-07T10:01:36.000Z", usage }), NOW)).toBe("Done in 1m 36s · 327k tokens · 12k in · 3.4k out");
+    expect(runBrief(run(), NOW)).toBe("Cancelled in 22s");
   });
 
-  it("formats the outcome meta with tokens", () => {
-    const usage = { inputTokens: 0, outputTokens: 0, cacheReadTokens: 0, cacheWriteTokens: 0, totalTokens: 327_230 };
-    expect(outcomeMeta(run({ endedAt: "2026-10-07T10:01:36.000Z", usage }), NOW)).toBe("1m 36s · 327k tokens");
+  it("summarises an activity live and once done", () => {
+    const live = buildTimeline(run({ state: "running", endedAt: null }), [
+      { kind: "tool_use", seq: 1, ts: START, tool: "Bash", summary: "bun run test" },
+    ]).at(-1)!;
+    expect(activitySummary(live, Date.parse(START) / 1000 + 4)).toEqual({ active: true, title: "Working", value: "00:04", line: "Bash · bun run test" });
+    const done = buildTimeline(run({ state: "succeeded", endedAt: "2026-10-07T10:06:00.000Z" }), [
+      { kind: "tool_use", seq: 1, ts: START, tool: "Bash", summary: "ls" },
+    ])[1]!;
+    expect(activitySummary(done, NOW)).toMatchObject({ active: false, title: "Worked for", value: "6m", line: null });
+    const instant = { ...done, endedAt: START };
+    expect(activitySummary(instant, NOW)).toMatchObject({ title: "1 step", value: null });
+    expect(activityLine([])).toBeNull();
+    expect(formatTimer(3723)).toBe("1:02:03");
   });
 
   it("maps states and project names", () => {
@@ -68,6 +76,7 @@ describe("previousRun", () => {
     const other = run({ id: "run_x", sessionId: "other", startedAt: "2026-10-07T11:30:00.000Z" });
     expect(previousRun(current, [older, newest, later, other, current])?.id).toBe("run_n");
     expect(previousRun(run({ sessionId: null }), [older])).toBeNull();
+    expect(earlierRuns(current, [older, newest, later, other, current]).map((turn) => turn.id)).toEqual(["run_o", "run_n"]);
   });
 });
 

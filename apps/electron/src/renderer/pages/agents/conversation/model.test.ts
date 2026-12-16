@@ -80,11 +80,15 @@ describe("notices", () => {
     );
     expect(notices.map((notice) => [notice.key, notice.tone, notice.actionLabel])).toEqual([
       ["link", "warning", undefined],
-      ["error", "danger", "Dismiss"],
-      ["sync", "success", "Dismiss"],
+      ["error", "danger", undefined],
+      ["sync", "success", undefined],
       ["item-inb_1", "warning", "Mark as read"],
       ["item-inb_2", "info", "Download"],
     ]);
+    notices[1]?.onDismiss?.();
+    notices[2]?.onDismiss?.();
+    expect(handlers.dismissError).toHaveBeenCalled();
+    expect(handlers.dismissSync).toHaveBeenCalled();
     notices[4]?.onAction?.();
     expect(handlers.openItem).toHaveBeenCalledWith(file);
     expect(buildNotices({ link: "polling", error: null, syncReport: null, items: [] }, handlers)[0]?.message).toBe(

@@ -1,19 +1,33 @@
 import { describe, expect, it } from "vitest";
+import { ALL_FEATURES, DEFAULT_FEATURES } from "../../shared/features";
 import { ONBOARDING_STEP_ALIASES, ONBOARDING_STEP_IDS, PAGE_IDS, PREFERENCES_SECTION_IDS } from "../../shared/routes";
-import { ONBOARDING_STEPS } from "./registry/onboarding";
-import { PAGES } from "./registry/pages";
-import { PREFERENCES_SECTIONS } from "./registry/preferences";
+import { featureOnboardingSteps, ONBOARDING_STEPS } from "./registry/onboarding";
+import { featurePages, PAGES } from "./registry/pages";
+import { featurePreferencesSections, PREFERENCES_SECTIONS } from "./registry/preferences";
 
 describe("registries", () => {
-  it("registers every page in GTK order", () => {
-    expect(PAGES.map((page) => page.id)).toEqual([...PAGE_IDS]);
+  it("registers every page in GTK order with the sandbox feature", () => {
+    expect(featurePages(ALL_FEATURES).map((page) => page.id)).toEqual([...PAGE_IDS]);
   });
 
-  it("registers every onboarding step in order", () => {
-    expect(ONBOARDING_STEPS.map((step) => step.id)).toEqual(ONBOARDING_STEP_IDS.filter((id) => !ONBOARDING_STEP_ALIASES[id]));
+  it("shows only the host pages by default", () => {
+    expect(PAGES.map((page) => page.id)).toEqual(featurePages(DEFAULT_FEATURES).map((page) => page.id));
+    expect(PAGES.map((page) => page.id)).toEqual(["overview", "agents", "projects", "issues", "files", "terminals", "processes", "shell"]);
   });
 
-  it("registers every preferences section in order", () => {
-    expect(PREFERENCES_SECTIONS.map((section) => section.id)).toEqual([...PREFERENCES_SECTION_IDS]);
+  it("registers every onboarding step in order with the sandbox feature", () => {
+    expect(featureOnboardingSteps(ALL_FEATURES).map((step) => step.id)).toEqual(ONBOARDING_STEP_IDS.filter((id) => !ONBOARDING_STEP_ALIASES[id]));
+  });
+
+  it("runs welcome, sign in, Claude, phone and done by default", () => {
+    expect(ONBOARDING_STEPS.map((step) => step.id)).toEqual(["welcome", "account", "claude", "pair", "finish"]);
+  });
+
+  it("registers every preferences section in order with the sandbox feature", () => {
+    expect(featurePreferencesSections(ALL_FEATURES).map((section) => section.id)).toEqual([...PREFERENCES_SECTION_IDS]);
+  });
+
+  it("hides the containers, sandbox and Android preferences by default", () => {
+    expect(PREFERENCES_SECTIONS.map((section) => section.id)).toEqual(["connection", "account", "appearance", "claude", "host-shell", "stt", "about"]);
   });
 });

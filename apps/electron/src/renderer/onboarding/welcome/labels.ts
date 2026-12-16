@@ -9,6 +9,8 @@ export const WELCOME_LABELS = {
   isolationTitle: "No isolation",
   isolation:
     "Claude, commands and terminals work directly on your files with your user's permissions. Nothing isolates them, and a paired phone gets the same access. Add a sandbox if you want Claude kept apart from this computer.",
+  isolationHost:
+    "Claude, commands and terminals work directly on your files with your user's permissions. A paired phone gets the same access, only over Tailscale.",
   sandboxGroup: "Optional",
   sandboxTitle: "Add a sandbox",
   sandboxSubtitle: "Runs Claude in a Docker container instead. Needs Docker and a long first image build; you can also do this later in Settings › Sandbox.",
@@ -16,7 +18,7 @@ export const WELCOME_LABELS = {
   whatHappens: "What happens",
   requirements: "Requirements",
   rows: {
-    direct: { title: "This computer", subtitle: "Opens your project folders in place; nothing is copied or synced" },
+    direct: { title: "This computer", subtitle: "Your Claude Code chats and projects show up by themselves; nothing is copied or synced" },
     account: { title: "Sign in with Tailscale", subtitle: "Recommended: sign in so your phone finds this computer by itself" },
     docker: { title: "Docker", subtitle: "Checks Docker, or helps you install and start it" },
     claude: { title: "Claude Code", subtitle: "Uses the Claude Code login of this computer" },

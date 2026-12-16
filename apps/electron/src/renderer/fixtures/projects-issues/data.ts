@@ -1,4 +1,4 @@
-import type { CreateIssue, CreateIssueComment, Issue, IssueComment, IssueDetail, UpdateIssue } from "@tesseract/protocol";
+import { ISSUE_NO_PROJECT, type CreateIssue, type CreateIssueComment, type Issue, type IssueComment, type IssueDetail, type UpdateIssue } from "@tesseract/protocol";
 import { BASE_IDS, REFERENCE_IDS } from "../projects/data";
 
 const MINUTE = 60_000;
@@ -8,9 +8,9 @@ const ago = (ms: number, now: number) => new Date(now - ms).toISOString();
 export const ISSUE_PROJECTS: readonly string[] = [BASE_IDS.tesseract, REFERENCE_IDS.tesseract];
 export const RUNNING_ISSUE_RUN = "run_issuefixture1";
 
-export function fixtureIssue(projectId: string, number: number, patch: Partial<Issue> = {}, now = Date.now()): Issue {
+export function fixtureIssue(projectId: string | null, number: number, patch: Partial<Issue> = {}, now = Date.now()): Issue {
   return {
-    id: `iss_${projectId.replace(/[^a-z0-9]/g, "")}${number}`,
+    id: `iss_${(projectId ?? "standalone").replace(/[^a-z0-9]/g, "")}${number}`,
     projectId,
     number,
     title: `Issue ${number}`,
@@ -18,6 +18,7 @@ export function fixtureIssue(projectId: string, number: number, patch: Partial<I
     status: "backlog",
     priority: "none",
     assignee: null,
+    assigneeName: null,
     labels: [],
     sortOrder: number * 1024,
     agentRunId: null,
@@ -53,6 +54,14 @@ export function fixtureIssues(projectId: string, now = Date.now()): Issue[] {
   ];
 }
 
+export function fixtureStandaloneIssues(now = Date.now()): Issue[] {
+  const issue = (number: number, patch: Partial<Issue>) => fixtureIssue(null, number, patch, now);
+  return [
+    issue(1, { title: "Renew the Apple developer certificate", status: "todo", priority: "high", assignee: "person", assigneeName: "Dana", labels: ["ops"] }),
+    issue(2, { title: "Plan the v0.2 launch post", status: "backlog", priority: "medium", assignee: "me" }),
+  ];
+}
+
 export function fixtureIssueComments(issue: Issue, now = Date.now()): IssueComment[] {
   const comment = (index: number, author: IssueComment["author"], body: string, agentRunId: string | null = null): IssueComment => ({
     id: `isc_${issue.id.slice(4)}${index}`,
@@ -75,17 +84,18 @@ export function fixtureIssueComments(issue: Issue, now = Date.now()): IssueComme
 interface IssuesWorld {
   issues: Issue[];
   comments: Map<string, IssueComment[]>;
-  numbers: Map<string, number>;
+  numbers: Map<string | null, number>;
 }
 
 let world: IssuesWorld | null = null;
 
 function seed(now = Date.now()): IssuesWorld {
-  const issues = ISSUE_PROJECTS.flatMap((projectId) => fixtureIssues(projectId, now));
+  const issues = [...ISSUE_PROJECTS.flatMap((projectId) => fixtureIssues(projectId, now)), ...fixtureStandaloneIssues(now)];
+  const owners: (string | null)[] = [...ISSUE_PROJECTS, null];
   return {
     issues,
     comments: new Map(issues.map((issue) => [issue.id, fixtureIssueComments(issue, now)])),
-    numbers: new Map(ISSUE_PROJECTS.map((projectId) => [projectId, issues.filter((issue) => issue.projectId === projectId).length])),
+    numbers: new Map(owners.map((projectId) => [projectId, issues.filter((issue) => issue.projectId === projectId).length])),
   };
 }
 
@@ -106,7 +116,7 @@ export function listIssues(query: URLSearchParams): Issue[] {
   const status = query.get("status");
   const assignee = query.get("assignee");
   return issues.filter(
-    (issue) => (!projectId || issue.projectId === projectId) && (!status || issue.status === status) && (!assignee || issue.assignee === assignee),
+    (issue) => (!projectId || issue.projectId === (projectId === ISSUE_NO_PROJECT ? null : projectId)) && (!status || issue.status === status) && (!assignee || issue.assignee === assignee),
   );
 }
 
@@ -118,10 +128,16 @@ export function issueDetail(issue: Issue): IssueDetail {
   return { ...issue, comments: issuesWorld().comments.get(issue.id) ?? [] };
 }
 
-export function createIssue(projectId: string, body: CreateIssue, now = Date.now()): Issue {
+function nextNumber(projectId: string | null): number {
   const state = issuesWorld();
   const number = (state.numbers.get(projectId) ?? 0) + 1;
   state.numbers.set(projectId, number);
+  return number;
+}
+
+export function createIssue(projectId: string | null, body: CreateIssue, now = Date.now()): Issue {
+  const state = issuesWorld();
+  const number = nextNumber(projectId);
   const status = body.status ?? (body.assignee === "claude" ? "todo" : "backlog");
   const top = Math.min(0, ...state.issues.filter((issue) => issue.projectId === projectId && issue.status === status).map((issue) => issue.sortOrder));
   const issue = fixtureIssue(
@@ -133,6 +149,7 @@ export function createIssue(projectId: string, body: CreateIssue, now = Date.now
       status,
       priority: body.priority ?? "none",
       assignee: body.assignee ?? null,
+      assigneeName: body.assignee === "person" ? (body.assigneeName ?? null) : null,
       labels: body.labels ?? [],
       sortOrder: top - 1024,
       createdAt: new Date(now).toISOString(),
@@ -146,7 +163,14 @@ export function createIssue(projectId: string, body: CreateIssue, now = Date.now
 }
 
 export function updateIssue(issue: Issue, body: UpdateIssue, now = Date.now()): Issue {
-  const next: Issue = { ...issue, ...body, labels: body.labels ?? issue.labels, updatedAt: new Date(now).toISOString() };
+  const next: Issue = {
+    ...issue,
+    ...body,
+    labels: body.labels ?? issue.labels,
+    assigneeName: (body.assignee ?? issue.assignee) === "person" ? (body.assigneeName ?? issue.assigneeName) : null,
+    updatedAt: new Date(now).toISOString(),
+  };
+  if (body.projectId !== undefined && body.projectId !== issue.projectId) next.number = nextNumber(body.projectId);
   if (body.status && body.status !== issue.status) next.completedAt = CLOSED.includes(body.status) ? new Date(now).toISOString() : null;
   const state = issuesWorld();
   state.issues = state.issues.map((candidate) => (candidate.id === issue.id ? next : candidate));

@@ -20,7 +20,7 @@ export interface IssueActions {
 
 const isNotFound = (error: unknown) => error instanceof ApiError && error.status === NOT_FOUND_STATUS;
 
-export function useIssueActions(projectId: string, cache: IssuesCache, report: (error: unknown) => void): IssueActions {
+export function useIssueActions(cache: IssuesCache, report: (error: unknown) => void): IssueActions {
   const client = useApiClient();
 
   const update = useCallback(
@@ -51,7 +51,7 @@ export function useIssueActions(projectId: string, cache: IssuesCache, report: (
     async (draft: IssueDraft) => {
       if (!client) return null;
       try {
-        const issue = await client.createIssue(projectId, draftBody(draft));
+        const issue = await client.createIssue(draft.projectId, draftBody(draft));
         cache.upsert(issue);
         showToast(CREATE_LABELS.created(issueIdentifier(issue)));
         return issue;
@@ -60,7 +60,7 @@ export function useIssueActions(projectId: string, cache: IssuesCache, report: (
         return null;
       }
     },
-    [client, projectId, cache, report],
+    [client, cache, report],
   );
 
   const remove = useCallback(

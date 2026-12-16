@@ -2,6 +2,7 @@ import {
   ISSUE_CLOSED_STATUSES,
   ISSUE_PRIORITIES,
   ISSUE_STATUSES,
+  issueIdentifier as protocolIssueIdentifier,
   type Issue,
   type IssueAssignee,
   type IssuePriority,
@@ -13,12 +14,14 @@ export type IssueFilterId = (typeof ISSUE_FILTERS)[number];
 
 export const ISSUE_ASSIGNEE_CHOICES = ["me", "claude", "unassigned"] as const;
 export type IssueAssigneeChoice = (typeof ISSUE_ASSIGNEE_CHOICES)[number];
+/** What an issue shows: a choice, or `person` (someone named by `assigneeName`, set from the desktop). */
+export type IssueAssigneeKind = IssueAssigneeChoice | "person";
 
 export type IssueGroup = { status: IssueStatus; issues: Issue[] };
 
 type IssueRef = Pick<Issue, "projectId" | "number">;
 
-export const issueIdentifier = ({ projectId, number }: IssueRef): string => `${projectId.toUpperCase()}-${number}`;
+export const issueIdentifier = (issue: IssueRef): string => protocolIssueIdentifier(issue);
 
 export const isClosedStatus = (status: IssueStatus): boolean =>
   (ISSUE_CLOSED_STATUSES as readonly IssueStatus[]).includes(status);
@@ -52,7 +55,7 @@ export function groupIssues(issues: readonly Issue[]): IssueGroup[] {
 export const initialCollapsed = (): Record<IssueStatus, boolean> =>
   Object.fromEntries(ISSUE_STATUSES.map((status) => [status, isClosedStatus(status)])) as Record<IssueStatus, boolean>;
 
-export const assigneeChoice = (assignee: IssueAssignee | null): IssueAssigneeChoice => assignee ?? "unassigned";
+export const assigneeChoice = (assignee: IssueAssignee | null): IssueAssigneeKind => assignee ?? "unassigned";
 
 export const assigneeFromChoice = (choice: IssueAssigneeChoice): IssueAssignee | null =>
   choice === "unassigned" ? null : choice;

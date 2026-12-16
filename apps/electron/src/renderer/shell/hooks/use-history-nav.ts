@@ -12,6 +12,8 @@ export interface RecentPlace {
   path: string;
   title: string;
   icon?: IconName;
+  /** The title holds a project or container name (blank in incognito). */
+  redact?: boolean;
 }
 
 interface HistoryStore {
@@ -43,6 +45,7 @@ export function useHistoryNav() {
   const navigationType = useNavigationType();
   const { key, pathname } = useLocation();
   const headerTitle = useHeaderStore((state) => state.title);
+  const headerRedact = useHeaderStore((state) => state.redactTitle);
   const { maxIndex, recent, record, visit } = useHistoryStore();
   const index = historyIndex();
 
@@ -52,14 +55,14 @@ export function useHistoryNav() {
     const page = findPage(pageKeyOf(pathname));
     if (!page) return;
     const title = headerTitle && headerTitle !== page.title ? `${page.title} › ${headerTitle}` : page.title;
-    visit({ path: pathname, title, icon: page.icon });
-  }, [pathname, headerTitle, visit]);
+    visit({ path: pathname, title, icon: page.icon, redact: title !== page.title && headerRedact });
+  }, [pathname, headerTitle, headerRedact, visit]);
 
   const sections = useMemo<MenuSections>(
     () => [
       recent
         .filter((place) => place.path !== pathname)
-        .map((place) => ({ id: place.path, label: place.title, icon: place.icon, onSelect: () => navigate(place.path) })),
+        .map((place) => ({ id: place.path, label: place.title, icon: place.icon, redact: place.redact, onSelect: () => navigate(place.path) })),
     ],
     [recent, pathname, navigate],
   );

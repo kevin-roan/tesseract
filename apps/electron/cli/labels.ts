@@ -39,6 +39,17 @@ export const CLI_LABELS = {
     missingKey: "tesseract --gemini-key: missing the key, e.g. tesseract --gemini-key=AIza...",
     saved: (sandbox: string) => `Gemini API key saved on ${sandbox}`,
   },
+  hostSummary: {
+    status: "Show the connection and the setup at a glance",
+    add: "Open a folder as a project right away (optional: folders you chat in with Claude Code show up by themselves)",
+    doctor: "Check why the phone can't reach this computer over Tailscale",
+  },
+  hostLegacyUsage: "       tesseract --sync | --gemini-key=KEY",
+  hostHelp: {
+    geminiKey: "Save the Gemini API key for voice notes and exit",
+    sync: "Open the current directory as a project on this computer and exit (optional: projects show up by themselves)",
+  },
+  projectsAutomatic: "You don't need this: folders you chat in with Claude Code show up in Tesseract by themselves.",
   summary: {
     status: "Show the connection, Docker, sandbox and Android emulator at a glance",
     add: "Open a folder as a project with direct access (no sandbox: Claude edits these files directly)",
@@ -510,6 +521,7 @@ export const CLI_LABELS = {
       avd: "an AVD name (letters, digits, . _ -)",
       link: "a pairing link",
       url: "an http(s) URL",
+      features: "a comma-separated list of optional features: sandbox",
     },
   },
   version: (name: string, version: string) => `${name} ${version}`,

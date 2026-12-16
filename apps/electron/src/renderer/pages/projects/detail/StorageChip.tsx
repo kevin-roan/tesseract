@@ -31,6 +31,7 @@ export function StorageChip({ projectId, report }: StorageChipProps) {
     <>
       <PropertyChip
         ref={chipRef}
+        variant="plain"
         label={storage.label}
         icon={PROJECTS_ICONS.storage}
         tooltip={STORAGE_LABELS.title}

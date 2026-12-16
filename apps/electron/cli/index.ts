@@ -4,6 +4,7 @@ import { GLOBAL_FLAGS } from "./constants";
 import { commandHelp, generalHelp } from "./help";
 import { processIo } from "./io";
 import { CLI_LABELS } from "./labels";
+import { cliFeatures } from "./features";
 import { COMMANDS, findCommand } from "./registry";
 import { createRuntime, currentRuntimeInput, type CliRuntime } from "./runtime";
 import { EXIT, type CliCommand, type CliContext, type CliIo } from "./types";
@@ -47,23 +48,26 @@ function allowedFlags(command: CliCommand): Set<string> {
 export async function main(argv: string[], options: MainOptions = {}): Promise<number> {
   const io = options.io ?? processIo;
   const json = argv.includes("--json");
+  const env = options.env ?? process.env;
+  const runtime = options.runtime ?? createRuntime(currentRuntimeInput());
+  const features = await cliFeatures(env, runtime.configFile);
   const subcommand = firstSubcommand(argv, FLAG_COMMAND_VALUES);
   if (subcommand === "help") {
     const target = argv.filter((arg) => !arg.startsWith("-"))[1];
     const command = target ? findCommand(target) : null;
     if (target && !command) return usageFailure(io, json, CLI_LABELS.unknown(target));
-    return print(io, command ? commandHelp(command) : generalHelp(COMMANDS));
+    return print(io, command ? commandHelp(command, features) : generalHelp(COMMANDS, features));
   }
   const command = subcommand ? findCommand(subcommand) : flagCommand(argv);
   if (!command || (subcommand && "flag" in command.trigger)) {
     if (!subcommand && argv.every((arg) => GLOBAL_FLAGS.includes(arg.replace(/^--/, "") as (typeof GLOBAL_FLAGS)[number]))) {
-      return print(io, generalHelp(COMMANDS));
+      return print(io, generalHelp(COMMANDS, features));
     }
     const offender = subcommand ?? argv.find((arg) => arg.startsWith("-")) ?? "";
     return usageFailure(io, json, CLI_LABELS.unknown(offender));
   }
   const { flags, values, positional } = parseArgs(argv, command.valueFlags ?? []);
-  if (flags.has("help")) return print(io, commandHelp(command));
+  if (flags.has("help")) return print(io, commandHelp(command, features));
   const allowed = allowedFlags(command);
   const unknown = [...flags, ...values.keys()].find((flag) => !allowed.has(flag));
   if (unknown) return usageFailure(io, json, CLI_LABELS.unknown(`--${unknown}`));
@@ -75,16 +79,16 @@ export async function main(argv: string[], options: MainOptions = {}): Promise<n
     json,
     verbose: flags.has("verbose"),
     cwd: options.cwd ?? process.cwd(),
-    env: options.env ?? process.env,
+    env,
     io,
-    runtime: options.runtime ?? installedRuntime(io),
+    runtime: options.runtime ?? migrated(runtime, io),
     signal: options.signal ?? new AbortController().signal,
+    features,
   };
   return command.run(context);
 }
 
-function installedRuntime(io: CliIo): CliRuntime {
-  const runtime = createRuntime(currentRuntimeInput());
+function migrated(runtime: CliRuntime, io: CliIo): CliRuntime {
   try {
     migrateLegacyInstall(runtime.paths).messages.forEach((line) => io.stderr(line));
   } catch (error) {

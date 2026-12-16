@@ -15,14 +15,14 @@ import {
 } from "phosphor-react-native";
 
 import type { HeaderAction } from "@/components/ui/header";
+import { usePlanLimits } from "@/features/analytics/hooks/use-plan-limits";
 import { useHostNavigation } from "@/features/host-shell/hooks/use-host-navigation";
 import { allIssuesRoute } from "@/features/issues/utils/routes";
 import { useProjectLabel } from "@/features/sandbox/hooks/use-project-names";
 import { useSandboxNavigation } from "@/features/sandbox/hooks/use-sandbox-navigation";
 import { useSandboxProblems } from "@/features/sandbox/hooks/use-sandbox-problems";
-import { useAgentRuns, useBuilds, useProcesses, useSandboxActivity, useSandboxStatus } from "@/features/sandbox/hooks/use-sandbox-queries";
+import { useBuilds, useProcesses, useSandboxActivity, useSandboxStatus } from "@/features/sandbox/hooks/use-sandbox-queries";
 import { useSandboxRefresh } from "@/features/sandbox/hooks/use-sandbox-refresh";
-import { latestTurns } from "@/features/chat/utils/messages";
 import { newestFirst } from "@/features/sandbox/utils/collections";
 import { LIST_PREVIEW_LIMIT } from "@/features/sandbox/utils/constants";
 import { canFixProcess } from "@/features/sandbox/utils/fix-prompt";
@@ -43,7 +43,7 @@ export function useMachineTab() {
   const processes = useProcesses();
   const projectName = useProjectLabel();
   const builds = useBuilds();
-  const runs = useAgentRuns();
+  const planLimits = usePlanLimits();
   const latest = useSandboxActivity()[0];
   const process = useProcessSheet();
   const problems = useSandboxProblems(status.error ?? process.stop.error);
@@ -101,7 +101,7 @@ export function useMachineTab() {
     stop: process.stop.stop,
     stoppingId: process.stop.stoppingId,
     builds: newestFirst(builds.data ?? [], (build) => build.createdAt, LIST_PREVIEW_LIMIT),
-    runs: newestFirst(latestTurns(runs.data ?? []), (run) => run.startedAt, LIST_PREVIEW_LIMIT),
+    planLimits,
     entries,
     retry: () => void status.refetch(),
     refreshing,

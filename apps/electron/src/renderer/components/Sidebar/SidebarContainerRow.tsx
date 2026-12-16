@@ -1,7 +1,6 @@
 import { Icon } from "../Icon";
 import { IconButton } from "../IconButton";
 import { Spinner } from "../Spinner";
-import { ToneDot } from "../ToneDot";
 import { SIDEBAR } from "./constants";
 import { SIDEBAR_LABELS } from "./labels";
 import { countLabel, type SidebarContainerActivity } from "./model";
@@ -74,7 +73,6 @@ export function SidebarContainerRow({
       className={className}
       indicator={<ContainerIndicator activity={activity} status={status} />}
       badges={<AttentionBadge count={attention} label={attentionLabel} />}
-      trailing={activity === "running" ? <ToneDot tone="success" size={SIDEBAR.containerDotSize} /> : null}
       actions={
         toggle ? <IconButton icon={toggle.icon} label={toggle.label} size={SIDEBAR.rowActionSize} className={styles.rowAction} onClick={toggle.onClick} /> : null
       }

@@ -45,6 +45,22 @@ function initialTerminals(): TerminalInfo[] {
   ];
 }
 
+export const FIXTURE_GIT_DIFF = {
+  truncated: false,
+  patch: [
+    "diff --git a/src/layout.ts b/src/layout.ts",
+    "index 1111111..2222222 100644",
+    "--- a/src/layout.ts",
+    "+++ b/src/layout.ts",
+    "@@ -1,3 +1,3 @@",
+    " const width = 300;",
+    "-const visible = !collapsed;",
+    "+const visible = docked;",
+    " export { width, visible };",
+    "",
+  ].join("\n"),
+};
+
 let terminals: TerminalInfo[] | null = null;
 let sequence = 0;
 

@@ -1,0 +1,180 @@
+.panel {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  background: var(--to-surface);
+  outline: none;
+}
+
+.header {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 10px;
+  min-height: 40px;
+  padding: 0 8px 0 16px;
+  border-bottom: 1px solid var(--to-divider);
+}
+
+.truncated {
+  min-width: 0;
+}
+
+.refresh {
+  margin-left: auto;
+}
+
+.body {
+  display: flex;
+  flex: 1 1 auto;
+  min-height: 0;
+}
+
+.split {
+  display: flex;
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: 0;
+}
+
+.files {
+  composes: to-overlay-scrollbar from global;
+  flex: none;
+  width: 240px;
+  padding: 6px;
+  overflow-x: hidden;
+  overflow-y: auto;
+  border-right: 1px solid var(--to-divider);
+}
+
+.file {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  width: 100%;
+  min-width: 0;
+  padding: 5px 8px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--to-text);
+  text-align: left;
+  cursor: default;
+}
+
+.file:hover {
+  background: var(--to-surface-tone-fill);
+}
+
+.file[aria-current] {
+  background: var(--to-accent-muted);
+}
+
+.file:focus-visible {
+  outline: 1px solid var(--to-focus-ring);
+  outline-offset: -1px;
+}
+
+.fileName {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  font-size: 13px;
+  line-height: 18px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.fileDir {
+  flex: 1 1 0;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--to-text-tertiary);
+  font-size: 12px;
+  line-height: 16px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  direction: rtl;
+  text-align: left;
+}
+
+.code {
+  flex: none;
+  width: 10px;
+  font-family: var(--to-font-mono);
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 18px;
+  color: var(--to-warning);
+}
+
+.code[data-kind="added"] {
+  color: var(--to-success);
+}
+
+.code[data-kind="deleted"] {
+  color: var(--to-danger);
+}
+
+.code[data-kind="renamed"] {
+  color: var(--to-info);
+}
+
+.viewer {
+  composes: to-overlay-scrollbar from global;
+  flex: 1 1 0;
+  min-width: 0;
+  min-height: 0;
+  overflow-x: hidden;
+  overflow-y: auto;
+}
+
+.fileHeader {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 36px;
+  padding: 0 12px;
+  border-bottom: 1px solid var(--to-divider);
+  background: var(--to-surface-elevated);
+}
+
+.path {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--to-text);
+  font-family: var(--to-font-mono);
+  font-size: 12px;
+  line-height: 18px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.counts {
+  display: inline-flex;
+  flex: none;
+  gap: 6px;
+  font-family: var(--to-font-mono);
+  font-size: 12px;
+  line-height: 18px;
+}
+
+.added {
+  color: var(--to-success);
+}
+
+.removed {
+  color: var(--to-danger);
+}
+
+.note {
+  padding: 24px;
+}

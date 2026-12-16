@@ -21,6 +21,7 @@ export function BuildsView({ builds, actions }: BuildsViewProps) {
     <GroupedList<BuildOutput>
       groups={builds.groups}
       icon={BAND_ICON}
+      redactTitles
       getKey={outputKey}
       renderItem={(output) => <OutputRow output={output} actions={actions} />}
     />

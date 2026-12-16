@@ -10,6 +10,7 @@ const state = vi.hoisted(() => ({
   fixtures: false,
   found: null as ConnectionConfig | null,
   saved: [] as unknown[],
+  sandbox: true,
 }));
 
 vi.mock("electron", () => ({ app: {}, BrowserWindow: { getAllWindows: () => [] } }));
@@ -17,6 +18,10 @@ vi.mock("../context", () => ({
   mainContext: () => ({ configFile: state.configFile, isTest: state.isTest, fixtures: state.fixtures }),
 }));
 vi.mock("../windows/manager", () => ({}));
+vi.mock("./features", () => ({
+  hasFeature: () => state.sandbox,
+  features: () => ({ sandbox: state.sandbox }),
+}));
 vi.mock("./idle", () => ({}));
 vi.mock("../ipc/connection", () => ({
   rememberDiscovered: async (input: unknown) => {
@@ -63,6 +68,7 @@ beforeEach(() => {
   state.fixtures = false;
   state.found = null;
   state.saved = [];
+  state.sandbox = true;
   vi.mocked(connection.discoverHealthySandbox).mockClear();
 });
 
@@ -109,6 +115,16 @@ describe("first-run discovery", () => {
     state.isTest = false;
     state.fixtures = true;
     expect(await onboardingStepToResume()).toBe("welcome");
+    expect(connection.discoverHealthySandbox).not.toHaveBeenCalled();
+  });
+
+  it("never probes Docker for a sandbox and resumes hidden steps at the start without the sandbox feature", async () => {
+    state.sandbox = false;
+    state.found = FOUND;
+    writeConfig({ onboarding: { step: "docker", statuses: {} } });
+    expect(await onboardingStepToResume()).toBe("welcome");
+    writeConfig({ onboarding: { step: "claude", statuses: {} } });
+    expect(await onboardingStepToResume()).toBe("claude");
     expect(connection.discoverHealthySandbox).not.toHaveBeenCalled();
   });
 });

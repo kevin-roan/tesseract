@@ -137,7 +137,7 @@ from an automated agent MUST go through `flock /tmp/tesseract-bun-install.lock b
 | Mobile app id | iOS bundle id and Android package `com.kevinroan.tesseract` (development build `com.kevinroan.tesseract.dev`); iOS app group `group.com.kevinroan.tesseract` (shared with the widget/Live Activity and share extensions); URL scheme `tesseract`; EAS owner and project id set by `eas init` (`owner`, `extra.eas.projectId` in `app.json`) |
 | Mobile deep link | `tesseract://pair?url=<encoded base url>&token=<token>&name=<label>`; host shell: `tesseract://host?url=…&token=<host token>&name=<host name>` |
 | Host shell daemon | `tesseract-controller host serve` on the host, `<host Tailscale IPv4>:7701` (macOS: `127.0.0.1:7701` behind `tailscale serve`, because the macOS app's serve proxy cannot reach the Mac's own tailnet IP) (`HOST_SHELL_PORT`, `TESSERACT_HOST_SHELL_PORT`); only loopback or `100.64.0.0/10` binds |
-| Host workspace controller ("direct access", the default machine, ADR 0015) | `tesseract-controller host workspace serve` on the host (no sandbox), `<host Tailscale IPv4>:7702` (`127.0.0.1` without Tailscale; `serve.pid`/`serve.bind` in its data dir record the running one, which `pair` and `stop` trust only while it holds `serve.lock`; a second `serve` exits 3; `pair --json` adds `running: { bind, port, publicUrl } \| null`; `removed-projects.json` there lists what the user removed) (`HOST_WORKSPACE_PORT`, `TESSERACT_HOST_WORKSPACE_PORT`), same bind rules as the host shell daemon; workspace `$XDG_DATA_HOME/tesseract/host-workspace` (default `~/.local/share/…`, `TESSERACT_HOST_WORKSPACE`) whose `projects/<id>` are symlinks to host repositories (`tesseract --unsafe-repo`, §7.1); started detached by the CLI, log `<desktop user data>/logs/host-workspace.log`; paired as a normal `tesseract://pair` connection named `<host> (host)` |
+| Host workspace controller ("direct access", the default machine, ADR 0015) | `tesseract-controller host workspace serve` on the host (no sandbox), `<host Tailscale IPv4>:7702` (`127.0.0.1` without Tailscale; `serve.pid`/`serve.bind` in its data dir record the running one, which `pair` and `stop` trust only while it holds `serve.lock`; a second `serve` exits 3; `pair --json` adds `running: { bind, port, publicUrl } \| null`; `removed-projects.json` there lists what the user removed) (`HOST_WORKSPACE_PORT`, `TESSERACT_HOST_WORKSPACE_PORT`), same bind rules as the host shell daemon; workspace `$XDG_DATA_HOME/tesseract/host-workspace` (default `~/.local/share/…`, `TESSERACT_HOST_WORKSPACE`) whose `projects/<id>` are symlinks to host repositories, linked automatically from Claude Code chats (`TESSERACT_AUTO_PROJECTS`, §4.1, ADR 0018) or by hand (`POST /v1/projects` with `path`; legacy `tesseract --unsafe-repo`, §7.1); phones reach it over Tailscale only; started detached by the CLI, log `<desktop user data>/logs/host-workspace.log`; paired as a normal `tesseract://pair` connection named `<host> (host)` |
 | Headless server install | `~/.tesseract/{bin,sandbox}` (`./setup-server.sh` on the server, or `infra/scripts/deploy-mac` from the dev box); host shell service LaunchAgent `dev.tesseract.host-shell` (logs `~/Library/Logs/Tesseract/`) or systemd user unit `tesseract-host-shell.service` (§7.2) |
 | ADB tunnel | `127.0.0.1:15555` in the sandbox (`DEFAULT_ADB_TUNNEL_PORT`, `TESSERACT_ADB_TUNNEL_PORT`), adb serial `127.0.0.1:15555`; open only while the host emulator is linked and `running` ([app-runs-and-emulator.md](app-runs-and-emulator.md) §2.3). Shared host emulators (`TESSERACT_ANDROID_SHARE_EMULATORS`): `emulator-<n>` → `127.0.0.1:<15555 + 1 + (n − 5554)/2>` (`sharedEmulatorTunnelPort`), e.g. `emulator-5556` → `127.0.0.1:15557` |
 | Host Android emulator | console `5554`, adbd `5555` (`DEFAULT_EMULATOR_PORT`, `TESSERACT_EMULATOR_PORT`); adb serial `127.0.0.1:<bridge port>` in `netns` isolation (`TESSERACT_EMULATOR_ADB_PORT`), `emulator-<port>` for a plain (`none` or adopted non-isolated) emulator |
@@ -174,6 +174,7 @@ controller are upgraded together (renamed deep-link scheme and in-page message n
 | `TESSERACT_RUNTIME` | `sandbox` | `sandbox` \| `host`. `host` (the host workspace controller, §3): `projects/<id>` may be symlinks to any directory, `POST /v1/projects` creates, clones or links real folders (§5) and `/v1/projects/:id/sync*` writes are 400, `DELETE /v1/projects/:id` moves only the link (no sync-back checks); reported as `runtime` on `Health`, `SandboxStatus` and every `Project` |
 | `TESSERACT_LOCAL_SANDBOX_ENV_FILE` | `<desktop user data>/sandbox/.env` (`TESSERACT_USER_DATA`, else `~/.config/Tesseract`, `~/Library/Application Support/Tesseract`, `%APPDATA%\Tesseract`) | `host` runtime: the env file of this computer's sandbox stack, read on each `GET /v1/health` for `localSandbox` |
 | `TESSERACT_PROJECTS_ROOT` | `~/Projects` when it exists, else `~/tesseract` | `host` runtime: absolute folder in which `POST /v1/projects` creates and clones projects (`<root>/<id>`) |
+| `TESSERACT_AUTO_PROJECTS` | on (`host` runtime) | `host` runtime: at start and every 30 s, links the folders Claude Code chats ran in as projects (`source: "claude"`, ADR 0018). For each distinct transcript cwd of every Claude account (`<configDir>/projects/*/*.jsonl` written in the last 30 days, so folders whose chats are all older stay unlinked until Claude is used there again; only the first 64 KiB, each file read once, chat dirs listed again only when their mtime changes) that exists inside the home or `TESSERACT_PROJECTS_ROOT`: skipped when it already belongs to a project (innermost link, or the monorepo root rule of `GET /v1/sessions`); else the nearest folder with `.git` (not above that root, not the home) or the cwd itself is linked as `projects/<id>` (id from the folder name, `-2`, `-3`, … on collision, repositories first then by path), publishing `project.updated`. Never links `/`, the home, the projects root, the workspace, a Claude config dir, a temp dir, a plain folder holding linked projects, or a path in `removed-projects.json`. `0`/`off`/`false`/`no` turns it off; ignored on the `sandbox` runtime |
 | `TESSERACT_HOST` | `0.0.0.0` | bind address |
 | `TESSERACT_PORT` | `7700` | HTTP/WS port (`0` = ephemeral, tests) |
 | `TESSERACT_WORKSPACE` | `/workspace` | workspace root |
@@ -198,9 +199,9 @@ controller are upgraded together (renamed deep-link scheme and in-page message n
 | `SHELL` | `bash` | login shell for `shell` terminals (`$SHELL -l`) |
 | `TESSERACT_STT_ENGINE` | `whisper.cpp` | speech-to-text for `POST /v1/transcriptions`: `whisper.cpp` (local only, never calls a paid API) \| `auto` \| `openai-compatible` \| `none`. `auto` = whisper.cpp when its binary, ffmpeg and a model file exist, else openai-compatible when `TESSERACT_STT_URL` and `TESSERACT_STT_API_KEY` are set, else 503 naming these variables. Checked per request |
 | `TESSERACT_STT_PROFILE` | `eco` | initial resource profile (`off` \| `eco` \| `balanced` \| `performance`, see `GET /v1/stt`); a profile chosen with `PUT /v1/stt` is stored in the database and wins |
-| `TESSERACT_WHISPER_BIN` | `whisper-cli` (image: `/opt/whisper/bin/whisper-cli`) | whisper.cpp CLI |
-| `TESSERACT_WHISPER_MODELS_DIR` | `/opt/whisper/models` | absolute dir the profiles load `ggml-<model>.bin` from |
-| `TESSERACT_WHISPER_MODEL` | — (image: `/opt/whisper/models/ggml-model.bin`) | absolute path of the fallback ggml model, used when the profile's model is missing from `TESSERACT_WHISPER_MODELS_DIR` |
+| `TESSERACT_WHISPER_BIN` | `whisper-cli` (image: `/opt/whisper/bin/whisper-cli`; host workspace: `$XDG_DATA_HOME/tesseract/whisper/bin/whisper-cli` when it exists) | whisper.cpp CLI |
+| `TESSERACT_WHISPER_MODELS_DIR` | `/opt/whisper/models` (host workspace: `$XDG_DATA_HOME/tesseract/whisper/models`, default `~/.local/share/…`) | absolute dir the profiles load `ggml-<model>.bin` from |
+| `TESSERACT_WHISPER_MODEL` | — (image: `/opt/whisper/models/ggml-model.bin`; host workspace: `ggml-model.bin` in `TESSERACT_WHISPER_MODELS_DIR`) | absolute path of the fallback ggml model, used when the profile's model is missing from `TESSERACT_WHISPER_MODELS_DIR` |
 | `TESSERACT_FFMPEG_BIN` | `ffmpeg` | converts audio to 16 kHz mono WAV for whisper.cpp |
 | `TESSERACT_STT_URL` | — | OpenAI-compatible base URL (`http(s)`, no credentials/query), e.g. `https://api.openai.com/v1`, `https://api.groq.com/openai/v1`; the controller posts to `<url>/audio/transcriptions` |
 | `TESSERACT_STT_API_KEY` | — | bearer key for `TESSERACT_STT_URL`; never logged, never passed to children (optional with `TESSERACT_STT_ENGINE=openai-compatible`, e.g. a local server) |
@@ -361,6 +362,7 @@ need no PIN.
 | `TESSERACT_STATE_DIR` | `$XDG_STATE_HOME/tesseract`, else `~/.local/state/tesseract` (Windows `%LOCALAPPDATA%\Tesseract\state`) | sync-back links and snapshots (shared with the GTK app) |
 | `TESSERACT_DESKTOP_URL` / `TESSERACT_TOKEN` / `TESSERACT_DESKTOP_NAME` / `TESSERACT_DESKTOP_PAIRING_URL` | — | connection used when `config.json` has none (url + token both required) |
 | `TESSERACT_DESKTOP_LOG` | `info` | main-process log level `debug\|info\|warn\|error` (`--debug` = `debug`) |
+| `TESSERACT_FEATURES` | — (the `features` key of `config.json`) | comma list of optional features to turn on, app and CLI (§12): `sandbox` (Docker, VM, sandbox, containers, domains, display, Android, sync-back, master host) or `all`; the e2e and snapshot runs set `sandbox` unless it is already set |
 | `TESSERACT_FIXTURES` | — | `1` = renderer runs on fixtures (no controller, no Docker); set by snapshots and e2e |
 | `TESSERACT_SNAPSHOT` | — | `1` = isolated run: no single-instance lock (snapshots, e2e) |
 | `TESSERACT_CONTROLLER_COMMAND` | — | command line for the host shell daemon (§4.3) |
@@ -420,7 +422,7 @@ stamped into the build; the runtime `TESSERACT_ACCOUNT_URL` and the Preferences 
 | GET | `/v1/status` | — | `SandboxStatus` |
 | GET | `/v1/identity` | — | `Identity`: Tailscale viewer, owner, node and tailnet (§5.4); never fails because Tailscale is unreachable, it reports `available: false` and nulls |
 | GET | `/v1/claude/accounts` | — | `ClaudeAccountList { defaultAccountId, accounts: ClaudeAccountProfile[] }`: primary first, then `TESSERACT_CLAUDE_ACCOUNTS` order, then `claude-token` (`kind: "token"`, always `present`/`loggedIn`, `configDir` = the primary's) when a token is stored; the others are `kind: "config_dir"` (clients default a missing `kind` to it); login, account, plan and expiry per dir; never contains a secret |
-| GET | `/v1/claude/commands?projectId=` | — | `ClaudeCommand[]` sorted by name: slash commands Claude Code accepts in the sandbox, for the composers' `/` hints. Built-ins (`CLAUDE_BUILTIN_COMMANDS`), managed skills (`/etc/claude-code/.claude/skills/<n>/SKILL.md`), the selected account's `skills/<n>/SKILL.md` and `commands/**/*.md` (`commands/git/commit.md` → `git:commit`), then the project's `.claude/skills` and `.claude/commands`; same name: project > user > managed > builtin. Frontmatter `name`/`description` (else dir/file name and first body line); `user-invocable: false` skills and names off `CLAUDE_COMMAND_NAME_PATTERN` are skipped; symlinks leaving the root are ignored; cached 10 s. 404 unknown project |
+| GET | `/v1/claude/commands?projectId=` | — | `ClaudeCommand[]` sorted by name: slash commands Claude Code accepts in the sandbox, for the composers' `/` hints. Built-ins (`CLAUDE_BUILTIN_COMMANDS`), managed skills (`/etc/claude-code/.claude/skills/<n>/SKILL.md`), the selected account's `skills/<n>/SKILL.md` and `commands/**/*.md` (`commands/git/commit.md` → `git:commit`), then the project's `.claude/skills` and `.claude/commands`; same name: project > user > managed > builtin. Frontmatter `name`/`description` (else dir/file name and first body line); `user-invocable: false` skills and names off `CLAUDE_COMMAND_NAME_PATTERN` are skipped; symlinks leaving the root are ignored; cached 10 s. 404 unknown project. The desktop follow-up composer adds `/clear` itself (never sent to Claude): it starts a new chat in the same project and can delete every turn of the current one, stopping a running turn first |
 | PUT | `/v1/claude/accounts/default` | `SetDefaultClaudeAccount { accountId }` | `200 ClaudeAccountList`; 404 unknown, 400 not mounted. Used by runs and terminals whose project has no account of its own |
 | PUT | `/v1/claude/token` | `SetClaudeToken { token }` (`claude setup-token`, trimmed, `CLAUDE_OAUTH_TOKEN_PATTERN`) | `200 ClaudeAccountList` with the `claude-token` account; replaces a stored token; 400 malformed. Not added when `TESSERACT_CLAUDE_ACCOUNTS` already has a `token` name. Set from the desktop app's Preferences → Claude |
 | DELETE | `/v1/claude/token` | — | `200 ClaudeAccountList` without `claude-token`; a default of `claude-token` falls back to the primary; projects pinned to it fail like any removed account (503) until they pick another |
@@ -465,10 +467,11 @@ stamped into the build; the runtime `TESSERACT_ACCOUNT_URL` and the Preferences 
 | POST | `/v1/deploys/:id/progress` | `DeployProgress { status: "awaiting_approval" \| "deploying", log? }` | `200 Deploy`; `log` is appended (the stored log keeps the last `LIMITS.maxDeployLogLength` = 64 KiB); 409 for a final deploy; publishes `deploy.updated`. `awaiting_approval` for longer than `LIMITS.deployApprovalTimeoutMs` (30 min) becomes `rejected` |
 | POST | `/v1/deploys/:id/complete` | `CompleteDeploy { status: "deployed" \| "failed" \| "rejected", log?, urls?, error? }` | `200 Deploy`; 409 for a deploy that is already final; publishes `deploy.updated` |
 | POST | `/v1/deploys/:id/cancel` | — | `200 Deploy` (`cancelled`); 409 for a final deploy; publishes `deploy.updated` (the host stops before its next step) |
-| GET | `/v1/issues` | `?projectId=&status=&assignee=` | `Issue[]` in board order (status column, `sortOrder`, then `number` desc), at most `LIMITS.maxIssueList` = 1 000 ([issues.md](issues.md)) |
-| POST | `/v1/projects/:id/issues` | `CreateIssue { title, description?, status?, priority?, assignee?, labels? }` | `201 Issue`; 404 unknown project. `number` is the next per-project sequence (never reused); status defaults to `todo` when assigned to `claude`, else `backlog`; priority `none`; top of its column. An open, non-backlog issue assigned to `claude` starts an agent run at once (`in_progress`); a run that cannot start leaves a `system` comment instead of failing. Publishes `issue.updated` |
+| GET | `/v1/issues` | `?projectId=&status=&assignee=` (`projectId=none`: only issues without a project; omitted: all) | `Issue[]` in board order (status column, `sortOrder`, then `number` desc), at most `LIMITS.maxIssueList` = 1 000 ([issues.md](issues.md)) |
+| POST | `/v1/issues` | `NewIssue` = `CreateIssue & { projectId?: string \| null }` | `201 Issue`; null or omitted `projectId` creates an issue without a project (own number sequence, identifier `ISSUE-<n>`); 404 unknown project; otherwise as `POST /v1/projects/:id/issues` |
+| POST | `/v1/projects/:id/issues` | `CreateIssue { title, description?, status?, priority?, assignee?, assigneeName?, labels? }` | `201 Issue`; 404 unknown project; 400 for `assignee: "person"` without `assigneeName` (1–64 chars, trimmed; forced null for other assignees). `number` is the next per-project sequence (never reused); status defaults to `todo` when assigned to `claude`, else `backlog`; priority `none`; top of its column. An open, non-backlog issue assigned to `claude` starts an agent run at once (`in_progress`); a run that cannot start leaves a `system` comment instead of failing. Publishes `issue.updated` |
 | GET | `/v1/issues/:id` | — | `IssueDetail` (the issue plus its last `LIMITS.maxIssueComments` = 500 comments, oldest first); 404 unknown |
-| PATCH | `/v1/issues/:id` | `UpdateIssue` (any of `title`, `description`, `status`, `priority`, `assignee`, `labels`, `sortOrder`; at least one) | `200 Issue`; a status change without `sortOrder` puts it at the top of the new column; entering `done`/`canceled` sets `completedAt`, leaving clears it. Becoming assigned to Claude, open and not `backlog` starts a run; unassigning Claude or closing cancels a running one. Publishes `issue.updated` |
+| PATCH | `/v1/issues/:id` | `UpdateIssue` (any of `title`, `description`, `status`, `priority`, `assignee`, `assigneeName`, `labels`, `sortOrder`, `projectId`; at least one) | `200 Issue`; a `projectId` change (null: no project; 404 unknown) takes the next number of the target sequence; a status change without `sortOrder` puts it at the top of the new column; entering `done`/`canceled` sets `completedAt`, leaving clears it. Becoming assigned to Claude, open and not `backlog` starts a run; unassigning Claude or closing cancels a running one. Publishes `issue.updated` |
 | DELETE | `/v1/issues/:id` | — | `200 Issue`; cancels its running agent run, deletes its comments; publishes `issue.deleted` |
 | POST | `/v1/issues/:id/comments` | `CreateIssueComment { body, author?: "me" \| "claude" }` | `201 IssueComment` (default author `me`); a `me` comment on an open Claude issue with no running run and a `sessionId` starts a follow-up run resuming that session with the comment as prompt. Publishes `issue.commented` |
 | POST | `/v1/issues/:id/dispatch` | `DispatchIssue { mode?, model?, note? }` (empty body allowed) | `200 Issue`: assigns to `claude` (`backlog` → `todo`) and starts a run now; 409 while one is running or for a closed issue; 503 without `claude` |
@@ -495,7 +498,7 @@ stamped into the build; the runtime `TESSERACT_ACCOUNT_URL` and the Preferences 
 | POST | `/v1/artifacts/:id/taildrop` | `SendArtifact { targetId }` | `Artifact` once LocalAPI `file-put` accepted the file; 503 without the LocalAPI, on the Tesseract Network, or when the push fails, 404 for an unknown target, 403 when tailscaled refuses |
 | GET | `/v1/ports` | — | `ListeningPorts { tailscaleIp, ports: ListeningPort[] }`: TCP ports that visible sandbox processes listen on (not the controller or VNC port), each `{ port, pid, command, processId, projectId, url, dnsUrl }`; `url` is `http://<sandbox Tailscale IPv4>:<port>`, which reaches the port over the tailnet because the userspace sidecar forwards to `127.0.0.1`; both URLs are null without Tailscale |
 | GET | `/v1/usage?days=` | — | `UsageReport { generatedAt, from, to, days, totals, daily, models, projects }` from Claude Code transcripts: `days` 1–90 (default 30) UTC days ending today, `daily` has every day oldest first (zero-filled), `models`/`projects` most tokens first; assistant messages are deduped by message id + request id (also across resumed-session files), `<synthetic>` messages are skipped, only files modified in the range are read; token counts only, no dollar cost; never fails because the directory is missing |
-| GET | `/v1/sessions?limit=&projectId=` | — | `ClaudeSession[]` (default 20, max 200), newest `lastActiveAt` first, across every Claude account (`claudeAccountId`): title (first real prompt, ≤120 chars), preview (last assistant text, ≤160), model, usage (including subagent transcripts), `source` `agent-run`/`terminal`/`cli`, `agentRunId` (newest run with the session id), `terminalId` (running Claude terminal: `$CLAUDE_CONFIG_DIR/sessions/<pid>.json`, else the newest transcript with the terminal's cwd written since it started), `active` (run running or terminal attached); a session a later run resumed (`resumedSessionId`) under a new id is left out, so a chat lists once |
+| GET | `/v1/sessions?limit=&projectId=` | — | `ClaudeSession[]` (default 20, max 200), newest `lastActiveAt` first, across every Claude account (`claudeAccountId`): title (first real prompt, ≤120 chars), preview (last assistant text, ≤160), model, usage (including subagent transcripts), `source` `agent-run`/`terminal`/`cli`, `agentRunId` (newest run with the session id), `terminalId` (running Claude terminal: `$CLAUDE_CONFIG_DIR/sessions/<pid>.json`, else the newest transcript with the terminal's cwd written since it started), `active` (run running or terminal attached), `projectId` (the project around `cwd`: on `host` the innermost link, or the one linked package of a monorepo whose root the chat ran in; with `TESSERACT_AUTO_PROJECTS` every chat folder in an allowed root gets one within 30 s); a session a later run resumed (`resumedSessionId`) under a new id is left out, so a chat lists once |
 | GET | `/v1/sessions/:id/messages` | — | `SessionMessages { sessionId, messages: { id, role: "user"\|"assistant", text, at }[], truncated }`: the conversation's typed prompts and assistant text in full, oldest first, the newest 200 (`truncated` when older ones were left out); tool calls, thinking, subagents and injected context are skipped; unknown id → 404 |
 | GET | `/v1/inbox?limit=&unread=` | — | `Inbox { items: InboxItem[], unreadCount, attentionCount }`, newest `updatedAt` first (default 100, max 500; `unread=1`/`true` → unread only); `attentionCount` = unread `needs_input` + `permission` |
 | POST | `/v1/inbox/read` | `MarkInboxRead { ids: InboxId[] } \| { all: true }` | `200 InboxCounts { unreadCount, attentionCount }`; unknown ids are ignored |
@@ -623,7 +626,12 @@ type Project = { id: string; name: string; path: string; framework: Framework;
                  buildTargets: BuildTarget[]; git: GitSummary | null;
                  confidential: boolean;  // confidential: name is always the id, never package.json's
                  claudeAccountId: string | null;  // null: the default Claude account
-                 runtime: ProjectRuntime };  // host: the agent edits the host repository at `path` directly
+                 runtime: ProjectRuntime;  // host: the agent edits the host repository at `path` directly
+                 kind?: ProjectKind;       // older controllers omit it; unknown values parse as "unknown"
+                 source?: ProjectSource }; // "claude": linked from a Claude Code chat (TESSERACT_AUTO_PROJECTS); older controllers omit it
+type ProjectKind = "expo" | "react-native" | "flutter" | "electron" | "next" | "vite" | "android" | "bun" | "node"
+                 | "python" | "rust" | "go" | "unknown";  // framework, but node → bun (bun lockfile or bunfig.toml), unknown → rust (Cargo.toml) / go (go.mod)
+type ProjectSource = "claude" | "user";
 type ClaudeAccountProfile = { id: string /* "claude" | "claude-<n>" */; primary: boolean; present: boolean /* dir mounted */;
                               loggedIn: boolean; account: ClaudeAccount | null; subscriptionType: string | null;
                               credentialsExpiresAt: string | null; settingsPresent: boolean; configDir: string };
@@ -753,10 +761,10 @@ type Deploy = { id: string /* dep_ */; container: string; app: string /* DEPLOY_
 // Project issues, see issues.md.
 type IssueStatus = "backlog" | "todo" | "in_progress" | "in_review" | "done" | "canceled";  // board order; done/canceled are closed
 type IssuePriority = "none" | "urgent" | "high" | "medium" | "low";
-type IssueAssignee = "me" | "claude";
-type Issue = { id: string /* iss_ */; projectId: string; number: number /* per project, shown as <PROJECT>-<number> */;
+type IssueAssignee = "me" | "claude" | "person";
+type Issue = { id: string /* iss_ */; projectId: string | null /* null: no project */; number: number /* per project, shown by issueIdentifier(): <PROJECT>-<n> or ISSUE-<n> */;
                title: string; description: string /* markdown */; status: IssueStatus; priority: IssuePriority;
-               assignee: IssueAssignee | null; labels: string[]; sortOrder: number /* lower first in its column */;
+               assignee: IssueAssignee | null; assigneeName: string | null /* set iff assignee is "person" */; labels: string[]; sortOrder: number /* lower first in its column */;
                agentRunId: string | null; agentState: AgentRunState | null; sessionId: string | null;
                createdAt: string; updatedAt: string; completedAt: string | null };
 type IssueComment = { id: string /* isc_ */; issueId: string; author: "me" | "claude" | "system"; body: string;
@@ -803,8 +811,8 @@ type ServerEvent =
   | { type: "sync.changed"; projectId: string }  // the sync-back baseline moved (push, ack or get), or (sandbox runtime) a pushed project's files drifted from it: a recursive watch on `projects/` (ignoring `.git`, `node_modules`) re-reads `SyncChanges` 1.5 s after the last edit and publishes when the changed set moved, so clients never poll it
   | { type: "deploy.updated"; deploy: Deploy }  // a deploy was created, claimed, progressed, completed, cancelled or timed out
   | { type: "issue.updated"; issue: Issue }  // created, edited, or moved by its agent run
-  | { type: "issue.deleted"; id: string; projectId: string }  // DELETE /v1/issues/:id or its project was deleted
-  | { type: "issue.commented"; comment: IssueComment; projectId: string }
+  | { type: "issue.deleted"; id: string; projectId: string | null }  // DELETE /v1/issues/:id or its project was deleted
+  | { type: "issue.commented"; comment: IssueComment; projectId: string | null }
   | { type: "app.updated"; run: AppRun };  // an app run changed state
 
 // App runs and the host Android emulator: full rules in app-runs-and-emulator.md
@@ -1057,6 +1065,9 @@ key frame within 10 s), 3 the device is no longer booted.
   Migration 8 adds `settings` (`key`, `value`, `updated_at`), holding `stt.profile`.
   Migration 10 adds `live_activity_tokens` (ActivityKit tokens: `token`, `kind`, `activity_id`, timestamps).
   Migration 11 adds `confidential_projects` (`project_id`, `marked_at`).
+  The latest migration adds `discovered_projects` (`project_id`, `path`, `discovered_at`): projects linked by
+  `TESSERACT_AUTO_PROJECTS`; `Project.source` is `claude` while the link still points at that `path`, and the row is
+  dropped when the project is removed or linked again by hand.
 * Confidential projects: a project whose id is a pseudonym (e.g. `morning-cat`, chosen by
   the desktop client) whose real name never reaches the sandbox. It is marked by
   `CreateProject.confidential` or `POST /v1/projects/:id/sync?confidential=1`; nothing in the
@@ -1080,8 +1091,10 @@ key frame within 10 s), 3 the device is no longer booted.
   host heartbeat of deploy targets (dropped after 60 s). A deploy `claimed` with no progress for
   15 minutes goes back to `pending`; one `awaiting_approval` for 30 minutes becomes `rejected`.
   See [server-containers.md](server-containers.md#sandbox-deploys).
-* Issues: tables `issues` (unique `(project_id, number)`), `issue_comments` and `issue_counters`
-  (`project_id`, `last_number`: the per-project sequence, so numbers are never reused); deleting a
+* Issues: tables `issues` (`project_id` null for issues without a project, `assignee_name`; unique
+  `(IFNULL(project_id, ''), number)`), `issue_comments` and `issue_counters` (`project_id`,
+  `last_number`: the per-project sequence, so numbers are never reused; key `''` is the sequence of the
+  issues without a project); deleting a
   project deletes its issues, comments and sequence. On startup, issues whose agent run is no longer
   `running` in `agent_runs` get its outcome (a run marked `failed` by the restart moves the issue
   back to `todo`). See [issues.md](issues.md).
@@ -1161,10 +1174,10 @@ tesseract-controller hook                          # Claude Code hook: stdin JSO
 tesseract-controller deploy targets [--json]       # GET /v1/deploys/targets: the host and the server containers it accepts deploys for
 tesseract-controller deploy <container> [--dir <path>] [--app <name>] [--port <n>] [--hostname <host>] [--create [--cpus <n>] [--memory <MB>]] [--no-wait] [--json]  # POST /v1/deploys, then wait
 tesseract-controller deploy ls | status <id> | cancel <id> [--json]   # GET /v1/deploys, GET /v1/deploys/:id, POST /v1/deploys/:id/cancel
-tesseract-controller issue list [--project <id>] [--status <s>] [--assignee me|claude] [--json]   # GET /v1/issues
+tesseract-controller issue list [--project <id>|none] [--status <s>] [--assignee me|claude|person] [--json]   # GET /v1/issues
 tesseract-controller issue show [<id>] [--json]   # GET /v1/issues/:id
-tesseract-controller issue create --title <t> [--project <id>] [--description <d>] [--status <s>] [--priority <p>] [--assignee me|claude] [--label <l>]... [--json]   # POST /v1/projects/:id/issues
-tesseract-controller issue update [<id>] [--title <t>] [--description <d>] [--status <s>] [--priority <p>] [--assignee me|claude|none] [--label <l>]... [--json]   # PATCH /v1/issues/:id
+tesseract-controller issue create --title <t> [--project <id>|none] [--description <d>] [--status <s>] [--priority <p>] [--assignee me|claude|person] [--assignee-name <n>] [--label <l>]... [--json]   # POST /v1/issues
+tesseract-controller issue update [<id>] [--title <t>] [--description <d>] [--status <s>] [--priority <p>] [--assignee me|claude|person|none] [--assignee-name <n>] [--project <id>|none] [--label <l>]... [--json]   # PATCH /v1/issues/:id
 tesseract-controller issue comment [<id>] <text | -> [--json]   # POST /v1/issues/:id/comments as `claude`
 tesseract-controller run targets [--project <id>] [--json]   # GET /v1/projects/:id/run-targets (project defaults to the cwd's /workspace/projects/<id>)
 tesseract-controller run <target> [--project <id>] [--port <n>] [--no-wait] [--json]   # POST /v1/projects/:id/app-runs, then poll GET /v1/app-runs/:id until it leaves `starting`; exit 1 when unavailable or it ends failed/stopped/exited
@@ -1205,7 +1218,8 @@ URLs); `failed`, `rejected` and `cancelled` exit non-zero with the error. `--no-
 deploy and returns.
 `issue …` `<id>` (`iss_…`) defaults to `TESSERACT_ISSUE_ID`, which the controller sets on agent runs it starts
 for an issue; `issue comment` always posts as `claude` (text `-` reads stdin); `issue create` defaults
-`--project` to the project of the current directory, then to the project of `TESSERACT_ISSUE_ID`;
+`--project` to the project of the current directory, then to the project of `TESSERACT_ISSUE_ID`, else
+no project (`--project none` forces no project; on `update` it moves the issue);
 `--label` replaces the labels on `update`. Exit codes as for `api`.
 
 ### 7.1 Host `tesseract` CLI
@@ -1217,11 +1231,19 @@ with `xcrun swiftc` only on a macOS host (a warning and no file elsewhere, or wi
 in both arch dirs. It shares `src/core` with the app, so both read the same `config.json`,
 sandbox env file and Android SDK. Every command takes `--json`, `--verbose`, `--help`.
 
+The CLI reads the same optional features as the app (§12: `TESSERACT_FEATURES`, else the `features` key of
+`config.json`). Without the sandbox feature, help lists neither `sandbox`, `containers`, `vm`, `domains`, `android`,
+`sync` nor `--pull`, `--revert`, `--sync-status`, `--get` and the `--device`/`--confidential`/`--dry-run`/`--force`
+options (they still run when called by name), `status` reports only the setup, connection and config file (no Docker
+probe; `docker`, `stack`, `services`, `android` are `null` in `--json`), and `doctor` without arguments checks only
+`tailnet`. `add` and `--sync` still open the folder, and say that it is not needed: folders you chat in with Claude
+Code show up by themselves.
+
 ```
-tesseract status [--json]                                # config, setup progress, connection, Docker, stack, Android
+tesseract status [--json]                                # config, setup progress, connection; with the sandbox feature also Docker, stack, Android
 tesseract open [overview|agents|projects|files|terminals|display|containers|domains]   # start or focus the app (else tesseract://<page>)
 tesseract add [path] [--name <name>] [--qr]              # open a folder as a direct access project (default: the cwd), print the pairing link
-tesseract doctor [docker|image|kvm|sdk|tailnet]... [--json]   # Docker, sandbox image, hardware acceleration, Android SDK; tailnet only when named
+tesseract doctor [docker|image|kvm|sdk|tailnet]... [--json]   # Docker, sandbox image, hardware acceleration, Android SDK; tailnet only when named (without the sandbox feature: tailnet only)
 tesseract sandbox status|up|down [--volumes]|restart [service]|logs [--tail N] [--follow]
 tesseract sandbox build [--with android,flutter,mono,whisper|all|none] [--pull | --existing] [--verbose]
 tesseract sandbox pair [--no-qr]
@@ -1238,7 +1260,7 @@ tesseract vm status|setup|start|stop                    # macOS only: the `tesse
 tesseract domains [ls] | add <hostname> <container> <port> [--https] | rm <hostname|id> | zones | sync | login < token | logout
 tesseract pair [--no-qr]                                 # pairing link + QR for the phone
 tesseract sync [push] [--device NAME [--confidential]] | pull [--device NAME] [--dry-run] [--force] | revert [--force] | status [--device NAME]
-tesseract config path | get [key] [--reveal] | set <key> <value> [--force] | unset <key>
+tesseract config path | get [key] [--reveal] | set <key> <value> [--force] | unset <key>   # `features sandbox` turns the sandbox feature on
 tesseract version | help [command]
 tesseract --sync [--device NAME [--confidential]] | --pull [--device NAME] [--dry-run] [--force] | --revert [--force] | --sync-status [--device NAME]   # GTK-compatible flags
 tesseract --gemini-key=KEY                               # save the Gemini key for voice notes on the sandbox (PUT /v1/stt)
@@ -1426,6 +1448,13 @@ limits from `.env`, explicit `environment` lists (no `env_file`), json-file logs
 
 * Feature module `apps/mobile/src/features/sandbox/` (`api/`, `components/`, `hooks/`,
   `store/`, `types/`, `utils/`) consumes `@tesseract/client`.
+* The phone pairs with the desktop app's direct access host workspace controller (`runtime: "host"`) over
+  Tailscale. Chats are Claude Code sessions from `GET /v1/sessions`, listed on their own and grouped by project
+  (`Project.framework` shown as a badge when present; a session with `projectId: null` groups by its `cwd` folder,
+  else **Other**). There is no sync or link step.
+* Feature flag `EXPO_PUBLIC_TESSERACT_FEATURES` (comma list, build time). `sandbox` is off by default and hides
+  sandbox-only UI: `sandbox/display`, sync and sync-back, the linked emulator and sandbox setup copy in onboarding.
+  It is treated as on while the active machine reports `runtime: "sandbox"`, so existing sandbox pairings keep working.
 * Stores: paired sandboxes (id, name, base URL, active id) in zustand persisted to
   `expo-sqlite/kv-store` (web: `localStorage`); tokens in `expo-secure-store`
   (`WHEN_UNLOCKED_THIS_DEVICE_ONLY`; web: `localStorage`, development only); live link
@@ -1490,15 +1519,30 @@ Runbook: [e2e-testing.md](../runbooks/e2e-testing.md).
 
 The Tesseract desktop app for Linux, macOS and Windows. It is the Electron rebuild of the GTK app in
 `apps/desktop` (same app id `dev.tesseract.Desktop`, same `config.json`, same pages, matched pixel for pixel
-against `docs/electron/reference/`). It talks to the sandbox controller with `@tesseract/client` like the phone,
-and it also sets the machine up: Docker, the sandbox stack and image, the host Android emulator.
+against `docs/electron/reference/`). By default it is a client and manager for **this computer**: it runs the
+direct access host workspace controller (ADR 0015) bound to the Tailscale address, shows the local Claude Code chats
+and accounts (projects come from the chats by themselves, ADR 0018), the host shell and terminals, speech-to-text, and
+pairs phones over Tailscale. It talks to the controller with `@tesseract/client` like the phone.
 Specs and the code conventions: [docs/electron/](../electron/README.md).
+
+**Optional features** (`src/shared/features.ts`). `sandbox` (default **off**) brings back everything container- or
+VM-based: Docker, the macOS Tesseract VM (Colima), the sandbox stack, image and build, server containers, domains, the
+display, the Android emulator, sync-back, the master host, the sandbox tailnet, Docker discovery and the sandbox
+autostart. It is on when `TESSERACT_FEATURES` (a comma list; `all` = every feature) names it, or when the `features`
+key of `config.json` does (Settings › About › Advanced › Sandbox and containers, or `tesseract config set features
+sandbox`); neither can turn a feature off. The main process resolves the flags once after loading the settings
+(`src/main/services/features.ts`), so a change applies on the next launch (Settings offers **Restart**); the renderer
+gets them in `RuntimeInfo.features` (`app:runtime` and the preload's runtime argument; `?features=sandbox` in the
+URL for fixtures and the gallery). With the flag off the app never probes Docker, never offers to install Docker,
+Colima, a VM, the image, the Android SDK, containers, domains or Cloudflare, and the code for them stays in place,
+only unreachable from the UI, the tray, menus and deep links. The rest of §12 describes both; "sandbox feature"
+marks what needs the flag.
 
 ### 12.1 Processes and windows
 
 | Part | What |
 |---|---|
-| Main (`src/main`, ESM) | windows, tray, menu, deep links, updater, IPC handlers (`tesseract:<service>:<method>`, events `tesseract:<service>:event:<event>`); spawns `docker`, `tesseract-controller host serve`, the Android emulator; proxies the renderer's HTTP through `net.fetch` |
+| Main (`src/main`, ESM) | windows, tray, menu, deep links, updater, IPC handlers (`tesseract:<service>:<method>`, events `tesseract:<service>:event:<event>`); spawns `tesseract-controller host serve` / `host workspace serve`, and with the sandbox feature `docker` and the Android emulator; proxies the renderer's HTTP through `net.fetch`. Without the sandbox feature the background work (`lifecycle.start`) of the `docker`, `sandbox`, `containers`, `android`, `syncback` and `masterHost` services, the sandbox autostart and Docker discovery never start; their handlers stay registered |
 | Core (`src/core`, Node only) | docker, sandbox, android, connection, host, syncback, claude, config, paths; shared with the `tesseract` CLI (§7.1), never imports `electron` |
 | Preload (`src/preload`, CJS, sandboxed) | the typed IPC bridge |
 | Renderer (`src/renderer`, React 19, hash router) | the shell, pages, Settings, setup wizard; dev server `http://127.0.0.1:4545` |
@@ -1509,25 +1553,34 @@ lights, drawn window controls on Linux/Windows). Single instance; a second launc
 ### 12.2 Setup wizard
 
 Opens instead of the main window until `onboarding.completedAt` is set, unless a connection or machine other than
-direct access is already configured (file or env). Before opening it, the app runs Docker discovery ([onboarding spec](../electron/spec/onboarding.md) §3.4, 2.5 s
+direct access is already configured (file or env).
+
+Without the sandbox feature the wizard is `welcome` → `account` (optional: sign in with Tailscale) → `claude` → `pair`
+(optional) → `finish`. It runs no Docker discovery and reads no Docker or Android state; `welcome` says that nothing
+isolates Claude and that chats and projects show up by themselves, and has neither **Add a sandbox** nor **Connect to
+an existing Tesseract**; `finish` sums up this computer, Claude Code and the phone. A saved step the flags hide (an
+earlier sandbox setup) resumes at `welcome`; `tesseract://onboarding/<hidden step>` opens the wizard at its saved step.
+
+With the sandbox feature: before opening it, the app runs Docker discovery ([onboarding spec](../electron/spec/onboarding.md) §3.4, 2.5 s
 timeout; off with `TESSERACT_DISABLE_DISCOVERY=1`): a sandbox whose controller answers `/v1/health` is saved as a
 machine (the connection only when there is none) and onboarding is marked complete (`docker`/`sandbox`/`build` done, the rest skipped), so the main
 window opens instead. `welcome` also offers **Connect to an existing Tesseract**: a pairing link or URL + token
 for a sandbox on another computer, checked with `/v1/health` and an authenticated `/v1/status`, then saved; onboarding is
 marked complete (everything but `welcome` skipped) and `sandboxAutostart` turned off, so no Docker is needed
-([onboarding spec](../electron/spec/onboarding.md) §4.1). Default steps: `welcome` → `claude` → `android` (optional) → `pair`
+([onboarding spec](../electron/spec/onboarding.md) §4.1). Default steps: `welcome` → `account` (optional) → `claude` → `android` (optional) → `pair`
 (optional) → `finish`, no Docker. `welcome` states that nothing isolates Claude. **Add a sandbox**, or opening `docker` /
 `sandbox` from Settings, adds both: `welcome` → `docker` → `claude` → `sandbox` (the id `build` is an alias) → ….
 `pair` shows direct access unless the wizard built a sandbox.
 
 | Step | Does |
 |---|---|
-| `docker` | checks the CLI, daemon, Compose, buildx and resources; Podman is reported as unsupported. Install options: macOS Tesseract VM (`colima`, recommended: the `tesseract` Colima VM with Sysbox through Homebrew, ADR 0012; no licence) or Docker Desktop; Windows Docker Desktop (machine or user) or WSL; Linux Docker Engine (convenience script through `pkexec`), Docker Desktop for Linux, `docker`/`kvm` group membership; always a manual path. Starts a stopped engine |
+| `account` | sign in with Tailscale (or a configured Tesseract account), so the phone signed in with the same account finds this computer |
+| `docker` (sandbox feature) | checks the CLI, daemon, Compose, buildx and resources; Podman is reported as unsupported. Install options: macOS Tesseract VM (`colima`, recommended: the `tesseract` Colima VM with Sysbox through Homebrew, ADR 0012; no licence) or Docker Desktop; Windows Docker Desktop (machine or user) or WSL; Linux Docker Engine (convenience script through `pkexec`), Docker Desktop for Linux, `docker`/`kvm` group membership; always a manual path. Starts a stopped engine |
 | `claude` | reads the host's `~/.claude` and `~/.claude-<n>` login state (never secrets); can create the dir |
-| `sandbox` | stack choices (mode `local`/`tailscale`/`host-tailscale`, Tailscale key and tailnet, components `android`/`flutter`/`mono`/`whisper` = the Dockerfile's `WITH_*` args, Whisper models, CPUs, memory, ports, project, image, dind), writes `<userData>/sandbox/.env` (0600), then builds the image from the bundled context with `docker buildx build --progress=rawjson` (or pulls `sandboxImageRef`, or reuses an existing image), runs compose `up`, waits for `/v1/health`, pairs with `tesseract-controller pair --json` |
-| `android` | its own SDK manager: Google's `repository2-3.xml` and `sys-img2-3.xml`, downloads `emulator`, `platform-tools` and one `system-images;android-<api>;google_apis;<abi>` with sha1 checks and license acceptance, unzips into the SDK root, writes the AVD (`<name>.ini` + `config.ini` with the device profile `pixel_5`/`pixel_8`/`medium_phone`/`pixel_tablet` → `hw.device.*`, `hw.lcd.*`, `skin.name`, and internal storage 2–64 GB, default 6 → `disk.dataPartition.size`); checks KVM (Linux x64, `x86_64` images), WHPX (Windows x64) or HVF (macOS, `arm64-v8a` on Apple silicon) with `emulator -accel-check`; Linux and Windows on arm64 are unsupported, and only Linux can link the emulator to the sandbox. The host shell daemon uses this SDK for the host emulator ([app-runs-and-emulator.md](app-runs-and-emulator.md) §2) |
-| `pair` | QR code and link for the phone |
-| `finish` | summary; "start the sandbox with Tesseract" (`sandboxAutostart`, default on): at every launch, also `--hidden`, `compose up -d` for a Tesseract-created stack only (its own env file, matching project, `builtAt` set); skipped when off or already running; Docker unreachable → one notification |
+| `sandbox` (sandbox feature) | stack choices (mode `local`/`tailscale`/`host-tailscale`, Tailscale key and tailnet, components `android`/`flutter`/`mono`/`whisper` = the Dockerfile's `WITH_*` args, Whisper models, CPUs, memory, ports, project, image, dind), writes `<userData>/sandbox/.env` (0600), then builds the image from the bundled context with `docker buildx build --progress=rawjson` (or pulls `sandboxImageRef`, or reuses an existing image), runs compose `up`, waits for `/v1/health`, pairs with `tesseract-controller pair --json` |
+| `android` (sandbox feature) | its own SDK manager: Google's `repository2-3.xml` and `sys-img2-3.xml`, downloads `emulator`, `platform-tools` and one `system-images;android-<api>;google_apis;<abi>` with sha1 checks and license acceptance, unzips into the SDK root, writes the AVD (`<name>.ini` + `config.ini` with the device profile `pixel_5`/`pixel_8`/`medium_phone`/`pixel_tablet` → `hw.device.*`, `hw.lcd.*`, `skin.name`, and internal storage 2–64 GB, default 6 → `disk.dataPartition.size`); checks KVM (Linux x64, `x86_64` images), WHPX (Windows x64) or HVF (macOS, `arm64-v8a` on Apple silicon) with `emulator -accel-check`; Linux and Windows on arm64 are unsupported, and only Linux can link the emulator to the sandbox. The host shell daemon uses this SDK for the host emulator ([app-runs-and-emulator.md](app-runs-and-emulator.md) §2) |
+| `pair` | QR code and link for the host workspace controller (direct access) on its Tailscale address, or the sandbox the wizard built; signed in with Tailscale, the phone with the same login claims it without the code |
+| `finish` | summary; with a sandbox, "start the sandbox with Tesseract" (`sandboxAutostart`, default on): at every launch, also `--hidden`, `compose up -d` for a Tesseract-created stack only (its own env file, matching project, `builtAt` set); skipped when off or already running; Docker unreachable → one notification |
 
 Contract details: [docs/electron/spec/onboarding.md](../electron/spec/onboarding.md).
 
@@ -1535,11 +1588,18 @@ Contract details: [docs/electron/spec/onboarding.md](../electron/spec/onboarding
 
 | What | Values |
 |---|---|
-| Pages (`#/<page>`) | `overview`, `agents`, `projects`, `files`, `terminals`, `display`, `containers` (`#/containers/<name>`), `domains` |
-| Settings (`?preferences=<section>`) | `connection`, `appearance`, `claude`, `host-shell`, `stt`, `sandbox`, `containers`, `android`, `about` |
+| Pages (`#/<page>`) | `overview`, `agents`, `projects`, `files`, `terminals`, `processes`, `shell`; with the sandbox feature also `display`, `containers` (`#/containers/<name>`), `domains`, `emulator` |
+| Settings (`?preferences=<section>`) | `connection`, `account`, `appearance`, `claude`, `host-shell`, `stt`, `about`; with the sandbox feature also `containers`, `sandbox`, `android` |
 | Wizard (`#/onboarding/<step>`) | as §12.2 |
-| Deep links | `tesseract://<page>[?params]`, `tesseract://preferences|settings[/<section>]`, `tesseract://onboarding|setup[/<step>]`, `tesseract://new-conversation`, `pair`, `pair-host`, `refresh`, `rediscover`, `about`; registered only in packaged builds |
+| Deep links | `tesseract://<page>[?params]`, `tesseract://preferences|settings[/<section>]`, `tesseract://onboarding|setup[/<step>]`, `tesseract://new-conversation`, `pair`, `pair-host`, `refresh`, `rediscover` (sandbox feature), `about`; registered only in packaged builds. A link to a page, section, step or command the flags hide only shows the app (a hidden step opens the wizard at its saved step) |
 | Launch flags | `--hidden`, `--page <id>`, `--quit` (ask the running instance to quit), `--debug`; `--sync`, `--pull`, `--revert`, `--sync-status`, `--get` run the CLI (§7.1) and exit |
+
+**Overview** without the sandbox feature is **This computer**: the host controller (status, its address, Tailscale
+sign-in) with **Pair a phone**, the paired phones (`GET /v1/auth/devices` of the active controller), the Claude Code
+accounts of this computer, recent chats grouped by project (with `Project.framework` when the controller reports one)
+and the resources. With the feature it is the sandbox overview (resources, history, display, toolchain). The sidebar
+lists no containers, the Pair dialog has no master host tab, a project has no sync-back tab, display or emulator
+button, and empty states say that chats and projects show up by themselves instead of asking to sync or add them.
 
 ### 12.4 Files
 
@@ -1557,7 +1617,7 @@ Contract details: [docs/electron/spec/onboarding.md](../electron/spec/onboarding
 | Cache (`metrics.json`) | `~/.cache/tesseract-desktop` | `~/Library/Caches/Tesseract` | `%LOCALAPPDATA%\Tesseract\cache` |
 
 `config.json` keys: the GTK ones (`url` (legacy `apiUrl`), `token`, `name`, `pairingUrl`, `appearance`, `zoom`,
-`sidebarWidth`, `host_shell_autostart`) plus `onboarding` (`{ version, step, statuses, completedAt }`),
+`sidebarWidth`, `host_shell_autostart`) plus `features` (comma list of optional features, §12), `onboarding` (`{ version, step, statuses, completedAt }`),
 `sandboxStack`, `sandboxImageRef`, `sandboxAutostart`, `androidSdkRoot`, `androidAvd`, `directAdopted` (true once direct
 access was saved, so it takes over from the local sandbox at most once) and `directNotice` (URL of the local sandbox it
 took over from; dropped when the notice is dismissed or another machine becomes active). Writes are serialized

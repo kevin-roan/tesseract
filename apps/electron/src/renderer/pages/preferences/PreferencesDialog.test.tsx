@@ -67,7 +67,7 @@ describe("PreferencesDialog", () => {
 
   it("falls back to the first section and closes on Escape", async () => {
     renderRoutes(routes, "/overview?preferences=nope");
-    expect(await screen.findByText("Sandbox controller")).toBeTruthy();
+    expect(await screen.findByText("Controller")).toBeTruthy();
     fireEvent.keyDown(window, { key: "Escape" });
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
     expect(screen.getByTestId("location").textContent).toBe("");

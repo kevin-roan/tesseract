@@ -49,7 +49,7 @@ function IssueRow({ issue, onOpen }: { issue: Issue; onOpen(id: string): void })
   return (
     <Row onActivate={() => onOpen(issue.id)} label={`${identifier} ${issue.title}`} className={styles.row}>
       <PriorityIcon priority={issue.priority} />
-      <Text variant="caption" color="text-tertiary" tabular className={styles.rowId}>
+      <Text variant="caption" color="text-tertiary" tabular className={styles.rowId} redact>
         {identifier}
       </Text>
       <StatusIcon status={issue.status} />
@@ -58,7 +58,7 @@ function IssueRow({ issue, onOpen }: { issue: Issue; onOpen(id: string): void })
       </Text>
       <LabelPills labels={issue.labels} className={styles.rowLabels} />
       <AgentIndicator issue={issue} />
-      <AssigneeAvatar assignee={issue.assignee} />
+      <AssigneeAvatar assignee={issue.assignee} name={issue.assigneeName} />
     </Row>
   );
 }

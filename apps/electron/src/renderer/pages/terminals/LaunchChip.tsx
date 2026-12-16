@@ -76,6 +76,7 @@ export function LaunchChip({ icon, label, tooltip, disabled, projects, onLaunch 
                     key={project.id}
                     label={truncateName(project.name || project.id, PICKER_NAME_MAX)}
                     icon={PROJECT_ICON}
+                    redact
                     className={styles.pickerItem}
                     onClick={() => pick(project.id)}
                   />

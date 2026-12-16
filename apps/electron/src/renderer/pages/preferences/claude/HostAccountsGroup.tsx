@@ -13,7 +13,7 @@ export interface HostAccountsGroupProps {
 
 export function HostAccountsGroup({ accounts, firstId, now }: HostAccountsGroupProps) {
   return (
-    <SettingsGroup title={SECTION_LABELS.hostGroup} description={accounts ? SECTION_LABELS.hostDescription : SHARED_LABELS.loading}>
+    <SettingsGroup title={SECTION_LABELS.hostGroup} description={accounts ? SECTION_LABELS.hostDescription : SHARED_LABELS.loading} redactDetails>
       {accounts?.map((account) => (
         <ExpanderRow key={account.id} title={account.id} subtitle={hostAccountSubtitle(account)} defaultExpanded={account.id === firstId}>
           <PropertyList items={hostAccountRows(account, now)} nested />

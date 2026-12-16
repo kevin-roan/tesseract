@@ -1,4 +1,4 @@
-import { ISSUE_PRIORITIES, ISSUE_STATUSES, type IssuePriority, type IssueStatus } from "@tesseract/protocol";
+import { ISSUE_PRIORITIES, ISSUE_STATUSES, type Issue, type IssuePriority, type IssueStatus } from "@tesseract/protocol";
 
 import type { OptionMenuItem } from "@/features/sandbox/components/option-menu";
 import type { PillTab } from "@/components/ui/pill-tabs";
@@ -31,6 +31,12 @@ export const ASSIGNEE_OPTIONS: OptionMenuItem[] = ISSUE_ASSIGNEE_CHOICES.map((ch
   label: ISSUE_ASSIGNEE_LABELS[choice],
   icon: choice === "claude" ? undefined : ISSUE_ASSIGNEE_ICONS[choice],
 }));
+
+/** The assignee options, plus the issue's named person (shown, not pickable) when it is assigned to one. */
+export const assigneeOptions = (issue: Pick<Issue, "assignee" | "assigneeName"> | null): OptionMenuItem[] =>
+  issue?.assignee === "person"
+    ? [...ASSIGNEE_OPTIONS, { id: "person", label: issue.assigneeName ?? ISSUE_ASSIGNEE_LABELS.person, icon: ISSUE_ASSIGNEE_ICONS.person, disabled: true }]
+    : ASSIGNEE_OPTIONS;
 
 export const FILTER_SEGMENTS: PillTab<IssueFilterId>[] = ISSUE_FILTERS.map((filter) => ({
   value: filter,

@@ -26,9 +26,8 @@ import type { EventHub } from "../core/events";
 import type { Logger } from "../core/logger";
 import type { Repositories } from "../db/repositories";
 import type { Config } from "../config";
-import { projectOfPath } from "../core/project-links";
 import { claudeAccountEnv, type ClaudeAccountResolver } from "./claude-accounts";
-import { isDirectory, locateSession, resumeCwd } from "./claude-sessions";
+import { resumeLocation } from "./claude-sessions";
 import { confidentialPrompt, type ConfidentialProjects } from "./confidential";
 import { discoverShells, readShellLog } from "./agent-shells";
 import { AgentStreamParser, toEvent, type AgentEventBody, type AgentStreamResult } from "./agent-stream";
@@ -137,7 +136,7 @@ export class AgentRunService {
       cwd = location.path;
       projectId = location.id;
     }
-    if (input.resumeSessionId !== undefined) ({ cwd, projectId } = this.resumeLocation(input.resumeSessionId, cwd, projectId));
+    if (input.resumeSessionId !== undefined) ({ cwd, projectId } = resumeLocation(this.config, input.resumeSessionId, cwd, projectId));
     const attachments = this.uploads.resolve(input.attachmentIds ?? []);
     const claude = resolveExecutable(this.config.claudeBin);
     if (!claude) throw unavailable(`Claude Code (${this.config.claudeBin}) is not installed ${this.config.runtime === "host" ? "on this computer" : "in this sandbox"}`);
@@ -201,24 +200,6 @@ export class AgentRunService {
     this.logger.info("agent run started", { id: run.id, project: projectId ?? undefined, pid: proc.pid });
     entry.finished = this.watch(entry);
     return { ...run };
-  }
-
-  /**
-   * Claude Code only finds a session to resume under the directory it was started in. A chat begun in a
-   * terminal or on the desktop can live elsewhere than the project the client named, so it continues there.
-   */
-  private resumeLocation(sessionId: string, cwd: string, projectId: string | null): { cwd: string; projectId: string | null } {
-    const location = locateSession(
-      this.config.claudeAccounts.map((account) => account.configDir),
-      sessionId,
-    );
-    if (!location) return { cwd, projectId };
-    const target = resumeCwd(location, cwd);
-    if (target === null) return { cwd, projectId };
-    if (!isDirectory(target)) {
-      throw unavailable(`This chat was started in ${target}, which is not on this ${this.config.runtime === "host" ? "computer" : "sandbox"}. Continue it where it began.`);
-    }
-    return { cwd: target, projectId: projectOfPath(this.config, target) };
   }
 
   private async watch(entry: LiveRun): Promise<AgentRun> {

@@ -47,6 +47,8 @@ export function useTerminalsWorkspace({ titleOf, rowOf }: TerminalsWorkspaceOpti
   const creating = ui((state) => state.creating);
   const confirmId = ui((state) => state.confirmId);
   const setConfirmId = ui((state) => state.setConfirmId);
+  const diffOpen = ui((state) => state.diffOpen);
+  const setDiffOpen = ui((state) => state.setDiffOpen);
 
   const [stageRef, stageSize] = useElementSize<HTMLDivElement>();
   const stageSizeRef = useRef(stageSize);
@@ -92,8 +94,9 @@ export function useTerminalsWorkspace({ titleOf, rowOf }: TerminalsWorkspaceOpti
     creating,
     selectedId,
     attached,
-    toolbarVisible: toolbarSession !== null || layout.collapsed,
+    toolbarVisible: toolbarSession !== null || !layout.docked,
     toolbarSession,
+    diff: toolbarSession && selectedInfo?.projectId ? { projectId: selectedInfo.projectId, open: diffOpen, setOpen: setDiffOpen } : null,
     menus,
     banner,
     onBannerAction,

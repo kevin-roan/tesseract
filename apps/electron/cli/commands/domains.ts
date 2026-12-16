@@ -70,6 +70,7 @@ export const DOMAINS_ACTIONS: Record<string, Action> = {
 export default defineCommand({
   name: "domains",
   trigger: { subcommand: "domains" },
+  feature: "sandbox",
   summary: CLI_LABELS.summary.domains,
   usage: CLI_LABELS.usageLines.domains,
   flags: ["https"],

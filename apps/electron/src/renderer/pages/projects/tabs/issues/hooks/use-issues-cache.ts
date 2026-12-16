@@ -3,7 +3,7 @@ import type { Issue, IssueComment, IssueDetail, UpdateIssue } from "@tesseract/p
 import { useMemo } from "react";
 import { DATA_KEYS, useApiClient } from "../../../../../app/data";
 import { ISSUES_QUERY_KEYS } from "../constants";
-import { appendComment, applyIssuePatch, mergeDetail, patchIssue, removeIssue, upsertIssue } from "../model";
+import { appendComment, applyIssuePatch, inScope, mergeDetail, patchIssue, removeIssue, upsertIssue } from "../model";
 
 export interface IssuesCache {
   find(id: string): Issue | null;
@@ -16,7 +16,7 @@ export interface IssuesCache {
   refreshDetail(id: string): void;
 }
 
-export function useIssuesCache(projectId: string): IssuesCache {
+export function useIssuesCache(projectId: string | null): IssuesCache {
   const queryClient = useQueryClient();
   const baseUrl = useApiClient()?.baseUrl ?? "none";
   return useMemo(() => {
@@ -31,7 +31,7 @@ export function useIssuesCache(projectId: string): IssuesCache {
       list,
       find: (id) => list()?.find((issue) => issue.id === id) ?? null,
       upsert: (issue) => {
-        updateList((issues) => upsertIssue(issues, issue));
+        updateList((issues) => (inScope(issue, projectId) ? upsertIssue(issues, issue) : removeIssue(issues, issue.id)));
         updateDetail(issue.id, (detail) => mergeDetail(detail, issue));
       },
       patch: (id, patch) => {

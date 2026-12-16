@@ -1,3 +1,5 @@
+import { mkdirSync, writeFileSync } from "node:fs";
+import { dirname } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { runCli, tempSandbox, type Sandbox } from "./testing";
 import { CLI_VERSION } from "./version";
@@ -58,5 +60,30 @@ describe("tesseract cli dispatch", () => {
     const { code, err } = await runCli(sandbox, ["sandbox", "explode"]);
     expect(code).toBe(64);
     expect(err[0]).toContain("unknown subcommand: explode");
+  });
+
+  it("hides the sandbox commands and sync-back flags from help without the sandbox feature", async () => {
+    const { code, out } = await runCli({ ...sandbox, env: { ...sandbox.env, TESSERACT_FEATURES: "" } }, []);
+    const help = out.join("\n");
+    expect(code).toBe(0);
+    for (const hidden of ["  sandbox ", "  containers ", "  vm ", "  domains ", "  android ", "  sync ", "--sync-status", "--pull", "--revert", "--device NAME"]) {
+      expect(help).not.toContain(hidden);
+    }
+    expect(help).toContain("  add ");
+    expect(help).toContain("  pair ");
+    expect(help).not.toMatch(/Docker|Colima/);
+  });
+
+  it("lists the sandbox commands with the feature in the settings file", async () => {
+    mkdirSync(dirname(sandbox.configFile), { recursive: true });
+    writeFileSync(sandbox.configFile, JSON.stringify({ features: "sandbox" }));
+    const { out } = await runCli({ ...sandbox, env: { ...sandbox.env, TESSERACT_FEATURES: "" } }, []);
+    expect(out.join("\n")).toContain("  containers ");
+  });
+
+  it("still runs a hidden command by name", async () => {
+    const { code, out } = await runCli({ ...sandbox, env: { ...sandbox.env, TESSERACT_FEATURES: "" } }, ["help", "android"]);
+    expect(code).toBe(0);
+    expect(out.join("\n")).toContain("tesseract android avd create");
   });
 });

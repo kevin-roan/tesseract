@@ -1,6 +1,7 @@
 import { useCallback, useMemo, useState } from "react";
 
 import { useInbox } from "@/features/inbox/hooks/use-inbox";
+import { useProjectFrameworks } from "@/features/sandbox/hooks/use-project-frameworks";
 import { useAgentRuns, useProjects } from "@/features/sandbox/hooks/use-sandbox-queries";
 import { useNow } from "@/hooks/use-now";
 
@@ -8,6 +9,8 @@ import { AGE_REFRESH_MS, CHAT_LIST_LIMIT } from "../utils/constants";
 import { CHATS_TAB_COPY, FILTER_LABELS } from "../utils/content";
 import {
   buildConversations,
+  conversationGroupKey,
+  conversationPlace,
   filterConversations,
   groupConversations,
   NO_PROJECT_KEY,
@@ -23,8 +26,9 @@ export function useConversations() {
   const runs = useAgentRuns();
   const inbox = useInbox();
   const projects = useProjects();
+  const frameworks = useProjectFrameworks();
   const [filter, setFilter] = useState<ConversationFilter>("all");
-  const [grouping, setGrouping] = useState<ConversationGrouping>("date");
+  const [grouping, setGrouping] = useState<ConversationGrouping>("project");
   const [projectId, setProjectId] = useState<string | null>(null);
   const [query, setQuery] = useState("");
   const [searching, setSearching] = useState(false);
@@ -33,14 +37,15 @@ export function useConversations() {
 
   const names = useMemo(() => projectNames(projects.data), [projects.data]);
   const projectName = useCallback((id: string | null) => projectLabel(id, names), [names]);
+  const frameworkOf = useCallback((id: string | null) => (id ? frameworks.get(id) : undefined), [frameworks]);
   const items = useMemo(
     () => buildConversations({ sessions: sessions.data, runs: runs.data, inbox: inbox.data?.items }),
     [sessions.data, runs.data, inbox.data],
   );
   const visible = useMemo(() => filterConversations(items, { filter, projectId, query, projectName }), [items, filter, projectId, query, projectName]);
   const sections = useMemo(
-    () => groupConversations(visible, grouping, projectName, CHATS_TAB_COPY.noProject, now),
-    [visible, grouping, projectName, now],
+    () => groupConversations(visible, grouping, projectName, CHATS_TAB_COPY.noProject, now, frameworkOf),
+    [visible, grouping, projectName, now, frameworkOf],
   );
 
   const filters = useMemo(
@@ -53,14 +58,14 @@ export function useConversations() {
   );
 
   const options = useMemo(() => {
-    const ids = [...new Set(items.map((item) => item.projectId ?? NO_PROJECT_KEY))];
+    const groups = new Map(items.map((item) => [conversationGroupKey(item), item]));
     return [
       { id: "group-date", label: CHATS_TAB_COPY.groupDate, selected: grouping === "date", onPress: () => setGrouping("date") },
       { id: "group-project", label: CHATS_TAB_COPY.groupProject, selected: grouping === "project", onPress: () => setGrouping("project") },
       { id: "project-all", label: CHATS_TAB_COPY.allProjects, selected: projectId === null, onPress: () => setProjectId(null) },
-      ...ids.map((id) => ({
+      ...[...groups].map(([id, item]) => ({
         id: `project-${id}`,
-        label: id === NO_PROJECT_KEY ? CHATS_TAB_COPY.noProject : (projectName(id) ?? id),
+        label: id === NO_PROJECT_KEY ? CHATS_TAB_COPY.noProject : (conversationPlace(item, projectName) ?? id),
         selected: projectId === id,
         onPress: () => setProjectId(id),
       })),
@@ -89,6 +94,7 @@ export function useConversations() {
       void runs.refetch();
     },
     projectName,
+    frameworkOf,
     now,
     filter,
     filters,
@@ -101,7 +107,7 @@ export function useConversations() {
     optionsOpen,
     openOptions: () => setOptionsOpen(true),
     closeOptions: () => setOptionsOpen(false),
-    narrowed: projectId !== null || grouping !== "date",
+    narrowed: projectId !== null || grouping !== "project",
     clear,
   };
 }

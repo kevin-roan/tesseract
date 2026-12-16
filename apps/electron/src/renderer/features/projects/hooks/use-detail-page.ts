@@ -4,7 +4,7 @@ import { useNavigateTo } from "../../../app/navigation";
 import { copyText } from "../../../components/CopyButton";
 import { showToast } from "../../../components/Toast";
 import { DEFAULT_PROJECT_TAB } from "../constants";
-import { detailChips, detailTabs } from "../detail-view";
+import { detailChips, detailProperties, detailTabs } from "../detail-view";
 import { displayButton } from "../emulator";
 import { DETAIL_LABELS } from "../labels";
 import { claudeAccountOptions } from "../model";
@@ -42,6 +42,8 @@ export function useDetailPage({ projectId, initialTab, tabAt, syncCount, refresh
     () => (project ? detailChips({ project, processes: state.processes, builds: state.builds, runs: detail.runs, git: state.git, accounts: state.accounts }) : []),
     [project, state.processes, state.builds, detail.runs, state.git, state.accounts],
   );
+
+  const properties = useMemo(() => detailProperties(chips), [chips]);
 
   const tabs = useMemo(
     () => detailTabs({ processes: state.processes, builds: state.builds, artifacts: state.artifacts, sessions: state.sessions, syncCount, hostRuntime }),
@@ -87,6 +89,7 @@ export function useDetailPage({ projectId, initialTab, tabAt, syncCount, refresh
     setTab,
     tabs,
     chips,
+    properties,
     account,
     accountOptions,
     accountValue: project?.claudeAccountId ?? "",

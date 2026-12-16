@@ -4,6 +4,7 @@ import type { Theme } from "@/theme";
 
 export default function createStyles({ spacing }: Theme) {
   return StyleSheet.create({
-    chips: { flexDirection: "row", flexWrap: "wrap", gap: spacing.sm },
+    titleRow: { flexDirection: "row", alignItems: "center", gap: spacing.md },
+    title: { flex: 1 },
   });
 }

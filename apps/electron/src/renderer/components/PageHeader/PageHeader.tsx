@@ -9,6 +9,7 @@ import styles from "./PageHeader.module.css";
 export interface PageHeaderProps {
   title: string;
   parent?: string | null;
+  redactTitle?: boolean;
   actions?: ReactNode;
   leading?: ReactNode;
   onBack?: () => void;
@@ -23,6 +24,7 @@ export interface PageHeaderProps {
 export function PageHeader({
   title,
   parent = null,
+  redactTitle = false,
   actions,
   leading,
   onBack,
@@ -47,7 +49,7 @@ export function PageHeader({
           <Presence show={Boolean(onBack)} as="span" className={styles.back}>
             <IconButton icon="chevron-left" label={backLabel} onClick={onBack} />
           </Presence>
-          <HeaderTitle title={title} parent={parent} onParentClick={onParentClick} />
+          <HeaderTitle title={title} parent={parent} onParentClick={onParentClick} redact={redactTitle} />
         </div>
       }
       end={actions}

@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { actionFromDeepLink, commandFromDeepLink } from "./deep-link";
+import { ALL_FEATURES, DEFAULT_FEATURES } from "../../shared/features";
+import { actionFromDeepLink, commandFromDeepLink, featureAllowed, gatedAction } from "./deep-link";
 
 describe("actionFromDeepLink", () => {
   it("navigates to pages with their query params", () => {
@@ -60,5 +61,23 @@ describe("actionFromDeepLink", () => {
   it("rejects other schemes and garbage", () => {
     expect(actionFromDeepLink("https://agents")).toBeNull();
     expect(actionFromDeepLink("not a url")).toBeNull();
+  });
+});
+
+describe("gatedAction", () => {
+  it("only shows the app for links into features that are off", () => {
+    const containers = actionFromDeepLink("tesseract://containers")!;
+    expect(gatedAction(containers, DEFAULT_FEATURES)).toEqual({ kind: "show" });
+    expect(gatedAction(containers, ALL_FEATURES)).toEqual(containers);
+    expect(gatedAction(actionFromDeepLink("tesseract://onboarding/docker")!, DEFAULT_FEATURES)).toEqual({ kind: "onboarding" });
+    expect(gatedAction(actionFromDeepLink("tesseract://agents")!, DEFAULT_FEATURES).kind).toBe("command");
+  });
+
+  it("filters preferences sections and sandbox commands", () => {
+    expect(featureAllowed({ type: "preferences", section: "sandbox" }, DEFAULT_FEATURES)).toBe(false);
+    expect(featureAllowed({ type: "preferences", section: "stt" }, DEFAULT_FEATURES)).toBe(true);
+    expect(featureAllowed({ type: "rediscover" }, DEFAULT_FEATURES)).toBe(false);
+    expect(featureAllowed({ type: "rediscover" }, ALL_FEATURES)).toBe(true);
+    expect(featureAllowed({ type: "pair" }, DEFAULT_FEATURES)).toBe(true);
   });
 });

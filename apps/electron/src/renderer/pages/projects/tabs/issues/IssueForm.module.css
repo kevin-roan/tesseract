@@ -96,3 +96,28 @@
 .labelInput:focus {
   outline: none;
 }
+
+.assigneeField {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.nameInput {
+  width: 140px;
+  height: 28px;
+  padding: 0 8px;
+  border: 1px solid var(--to-accent);
+  border-radius: var(--to-radius-sm);
+  background: var(--to-surface);
+  color: var(--to-text);
+  font: inherit;
+  font-size: 12px;
+  outline: 1px solid var(--to-focus-ring);
+  outline-offset: 1px;
+}
+
+.nameInput::placeholder {
+  color: var(--to-text-tertiary);
+}

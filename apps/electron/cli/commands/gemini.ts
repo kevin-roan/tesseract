@@ -24,6 +24,7 @@ export const geminiKeyFlag = defineCommand({
   name: "--gemini-key",
   trigger: { flag: FLAG },
   summary: CLI_LABELS.help.geminiKey,
+  hostSummary: CLI_LABELS.hostHelp.geminiKey,
   usage: [LABELS.usage],
   valueFlags: [FLAG],
   run: (context) => guarded(context, () => run(context)),

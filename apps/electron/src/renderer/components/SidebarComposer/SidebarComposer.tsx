@@ -1,6 +1,9 @@
 import { type ReactNode, type Ref, useId } from "react";
+import type { ComposerVoice } from "../../features/voice";
 import { cx } from "../../lib/cx";
-import { AttachButton, type AttachKind, SendButton, type SlashCommand, SlashHints, useComposerInput, useFileDrop } from "../Composer";
+import { AttachButton, type AttachKind, SendButton, type SlashCommand, SlashHints, useComposerInput, useFileDrop, useRefocusAfter } from "../Composer";
+import { IconButton } from "../IconButton";
+import { RecordingBar } from "../Voice";
 import { ACTION_SIZE, SIDEBAR_COMPOSER_SIZE } from "./constants";
 import { SIDEBAR_COMPOSER_LABELS } from "./labels";
 import { canSendFromSidebar, type PickerProject } from "./model";
@@ -27,6 +30,7 @@ export interface SidebarComposerProps {
   onDropFiles?: (files: File[]) => void;
   slashCommands?: readonly SlashCommand[];
   inputRef?: Ref<HTMLTextAreaElement>;
+  voice?: ComposerVoice;
   className?: string;
 }
 
@@ -45,6 +49,7 @@ export function SidebarComposer({
   onDropFiles,
   slashCommands,
   inputRef,
+  voice,
   className,
 }: SidebarComposerProps) {
   const canSend = canSendFromSidebar({ text: value, online, hasAttachments, attachmentsBlocked });
@@ -63,6 +68,8 @@ export function SidebarComposer({
   });
   const hintsId = useId();
   const drop = useFileDrop(onDropFiles);
+  const recording = voice?.bar ?? null;
+  useRefocusAfter(recording !== null, input.textareaRef);
   const tooltip = online ? SIDEBAR_COMPOSER_LABELS.send : SIDEBAR_COMPOSER_LABELS.offline;
 
   return (
@@ -79,7 +86,8 @@ export function SidebarComposer({
         onPick={input.acceptSlash}
       />
       {tray}
-      <div className={styles.inputArea} onMouseDown={input.onAreaMouseDown}>
+      {recording ? <RecordingBar {...recording} /> : null}
+      <div className={styles.inputArea} hidden={recording !== null} onMouseDown={input.onAreaMouseDown}>
         <textarea
           ref={input.setTextarea}
           className={styles.input}
@@ -92,6 +100,7 @@ export function SidebarComposer({
           aria-activedescendant={input.slash.open ? `${hintsId}-${input.slash.activeIndex}` : undefined}
           onChange={(event) => onChange(event.target.value)}
           onKeyDown={input.onKeyDown}
+          onFocus={voice?.onFocus}
           onPaste={drop.handlers?.onPaste}
         />
         {value === "" ? (
@@ -100,10 +109,11 @@ export function SidebarComposer({
           </span>
         ) : null}
       </div>
-      <div className={styles.footer}>
+      <div className={styles.footer} hidden={recording !== null}>
         {onAttach ? <AttachButton onAttach={onAttach} size={ACTION_SIZE} className={styles.attach} /> : null}
         <ProjectPicker projects={projects} value={projectId} onChange={onProjectChange} />
         <span className={styles.spacer} />
+        {voice ? <IconButton icon="microphone" label={voice.micLabel} shortcut={voice.micShortcut} size={ACTION_SIZE} disabled={voice.micDisabled} onClick={voice.onMic} /> : null}
         <span className={styles.send} title={tooltip}>
           <SendButton label={SIDEBAR_COMPOSER_LABELS.send} tooltip={tooltip} shape="compact" disabled={!canSend} onClick={send} />
         </span>

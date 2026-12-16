@@ -5,7 +5,10 @@ import {
   CreateIssueSchema,
   DispatchIssueSchema,
   isIdOfKind,
+  issueIdentifier,
   IssueQuerySchema,
+  IssueSchema,
+  NewIssueSchema,
   LIMITS,
   restPaths,
   routePatterns,
@@ -24,6 +27,7 @@ const sampleIssue: Issue = {
   status: "todo",
   priority: "high",
   assignee: "claude",
+  assigneeName: null,
   labels: ["ui"],
   sortOrder: -1,
   agentRunId: null,
@@ -57,5 +61,25 @@ describe("issues", () => {
     expect(CreateIssueCommentSchema.safeParse({ body: "hi", author: "system" }).success).toBe(false);
     expect(DispatchIssueSchema.parse({})).toEqual({});
     expect(IssueQuerySchema.safeParse({ status: "doing" }).success).toBe(false);
+  });
+
+  test("issues without a project and assignment to a person", () => {
+    expect(issueIdentifier(sampleIssue)).toBe("MOBILE-12");
+    expect(issueIdentifier({ projectId: null, number: 3 })).toBe("ISSUE-3");
+    expect(issueIdentifier({ projectId: null, number: 3 }, { id: "web" })).toBe("WEB-3");
+    const { assigneeName: _name, ...legacy } = sampleIssue;
+    expect(IssueSchema.parse({ ...legacy, projectId: null })).toMatchObject({ projectId: null, assigneeName: null });
+    expect(IssueQuerySchema.parse({ projectId: "none" })).toEqual({ projectId: "none" });
+    expect(restPaths.issues({ projectId: "none", assignee: "person" })).toBe("/v1/issues?projectId=none&assignee=person");
+    expect(NewIssueSchema.parse({ title: "Loose", projectId: null })).toEqual({ title: "Loose", projectId: null });
+    expect(NewIssueSchema.parse({ title: "Pinned", projectId: "Mobile" })).toMatchObject({ projectId: "mobile" });
+    expect(CreateIssueSchema.parse({ title: "t", assignee: "person", assigneeName: "  Ada  " })).toMatchObject({ assigneeName: "Ada" });
+    expect(CreateIssueSchema.safeParse({ title: "t", assignee: "person" }).success).toBe(false);
+    expect(NewIssueSchema.safeParse({ title: "t", assignee: "person", assigneeName: " " }).success).toBe(false);
+    expect(CreateIssueSchema.safeParse({ title: "t", assignee: "person", assigneeName: "x".repeat(LIMITS.maxIssueAssigneeNameLength + 1) }).success).toBe(false);
+    expect(UpdateIssueSchema.safeParse({ assignee: "person", assigneeName: null }).success).toBe(false);
+    expect(UpdateIssueSchema.parse({ assignee: "person" })).toEqual({ assignee: "person" });
+    expect(UpdateIssueSchema.parse({ projectId: null })).toEqual({ projectId: null });
+    expect(ServerEventSchema.safeParse({ type: "issue.deleted", id: sampleIssue.id, projectId: null }).success).toBe(true);
   });
 });

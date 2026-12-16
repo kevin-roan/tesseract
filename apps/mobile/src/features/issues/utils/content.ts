@@ -13,6 +13,7 @@ import {
   PlusIcon,
   TrashIcon,
   UserCircleIcon,
+  UserIcon,
   WarningIcon,
   XCircleIcon,
   type Icon,
@@ -21,7 +22,7 @@ import {
 import type { HeaderAction } from "@/components/ui/header";
 import type { Tone } from "@/lib/tone";
 
-import type { IssueAssigneeChoice, IssueFilterId } from "./issues";
+import type { IssueAssigneeKind, IssueFilterId } from "./issues";
 
 type ActionTemplate = Omit<HeaderAction, "onPress">;
 
@@ -76,14 +77,16 @@ export const ISSUE_PRIORITY_TONES: Record<IssuePriority, Tone> = {
   low: "neutral",
 };
 
-export const ISSUE_ASSIGNEE_LABELS: Record<IssueAssigneeChoice, string> = {
+export const ISSUE_ASSIGNEE_LABELS: Record<IssueAssigneeKind, string> = {
   me: "Me",
   claude: "Agent",
+  person: "Someone else",
   unassigned: "Unassigned",
 };
 
-export const ISSUE_ASSIGNEE_ICONS: Record<Exclude<IssueAssigneeChoice, "claude">, Icon> = {
+export const ISSUE_ASSIGNEE_ICONS: Record<Exclude<IssueAssigneeKind, "claude">, Icon> = {
   me: UserCircleIcon,
+  person: UserIcon,
   unassigned: CircleDashedIcon,
 };
 

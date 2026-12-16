@@ -1,7 +1,7 @@
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { MotionGlobalConfig } from "motion/react";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
-import { FIXTURE_SHELL_ID, resetFixtureTerminals } from "../../fixtures/terminals/data";
+import { FIXTURE_CLAUDE_ID, FIXTURE_SHELL_ID, resetFixtureTerminals } from "../../fixtures/terminals/data";
 import { SCENARIOS } from "../../fixtures/terminals/http";
 import { terminalSessions } from "../../features/terminals/sessions";
 import { useTerminalsUi } from "../../features/terminals/store";
@@ -119,6 +119,30 @@ describe("TerminalsPage", () => {
     expect(within(dialog).getByText("Claude Code · streaxfit and everything running in it will be terminated.")).toBeTruthy();
     fireEvent.click(within(dialog).getByRole("button", { name: "Terminate & Delete" }));
     await waitFor(() => expect(screen.queryByText("Claude Code · streaxfit")).toBeNull());
+  });
+
+  it("hides and shows the sessions sidebar", async () => {
+    renderPage(`/terminals/${FIXTURE_SHELL_ID}`);
+    await screen.findByText("Live");
+    fireEvent.click(screen.getByRole("button", { name: "Hide sessions" }));
+    await waitFor(() => expect(screen.queryByRole("listbox", { name: "Sessions" })).toBeNull());
+    fireEvent.click(screen.getByRole("button", { name: "Sessions" }));
+    expect(await screen.findByRole("listbox", { name: "Sessions" })).toBeTruthy();
+  });
+
+  it("shows a project session's changes side by side", async () => {
+    renderPage(`/terminals/${FIXTURE_SHELL_ID}`);
+    await screen.findByText("Live");
+    expect(screen.queryByRole("button", { name: "Show changes" })).toBeNull();
+    fireEvent.click(screen.getByText("Claude Code · streaxfit"));
+    await waitFor(() => expect(useTerminalsUi.getState().selectedId).toBe(FIXTURE_CLAUDE_ID));
+    fireEvent.click(await screen.findByRole("button", { name: "Show changes" }));
+    const panel = await screen.findByRole("region", { name: "Changes" });
+    expect(await within(panel).findByText("src/layout.ts")).toBeTruthy();
+    expect(within(panel).getByText("!collaps").tagName).toBe("MARK");
+    expect(within(panel).getByText("dock").tagName).toBe("MARK");
+    fireEvent.keyDown(panel, { key: "Escape" });
+    await waitFor(() => expect(screen.queryByRole("region", { name: "Changes" })).toBeNull());
   });
 
   it("shows the empty sidebar", async () => {

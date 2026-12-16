@@ -1,11 +1,18 @@
 import { z } from "zod";
-import { BUILD_TARGETS, FRAMEWORKS, GIT_REF_PATTERN, GIT_URL_PATTERN, PACKAGE_MANAGERS } from "../constants";
+import { BUILD_TARGETS, FRAMEWORKS, GIT_REF_PATTERN, GIT_URL_PATTERN, PACKAGE_MANAGERS, PROJECT_KINDS, PROJECT_SOURCES } from "../constants";
 import { projectIdFromName } from "../ids";
 import { ProjectRuntimeSchema } from "./system";
 import { NameSchema, ProcessIdSchema, ProjectIdSchema, TimestampSchema } from "./primitives";
 
 export const FrameworkSchema = z.enum(FRAMEWORKS);
 export type Framework = z.infer<typeof FrameworkSchema>;
+
+/** Kinds a newer controller adds read as `unknown`. */
+export const ProjectKindSchema = z.enum(PROJECT_KINDS).catch("unknown");
+export type ProjectKind = z.infer<typeof ProjectKindSchema>;
+
+export const ProjectSourceSchema = z.enum(PROJECT_SOURCES);
+export type ProjectSource = z.infer<typeof ProjectSourceSchema>;
 
 export const PackageManagerSchema = z.enum(PACKAGE_MANAGERS);
 export type PackageManager = z.infer<typeof PackageManagerSchema>;
@@ -46,6 +53,10 @@ export const ProjectSchema = z.object({
   claudeAccountId: z.string().nullable().default(null),
   /** `host`: a direct access project; the agent edits the host repository at `path` directly. Older controllers omit it. */
   runtime: ProjectRuntimeSchema.default("sandbox"),
+  /** What the project is (`bun`, `rust`, `go`, … beyond `framework`). Older controllers omit it. */
+  kind: ProjectKindSchema.optional(),
+  /** `claude`: linked automatically from a Claude Code chat (host runtime); `user`: added by hand. Older controllers omit it. */
+  source: ProjectSourceSchema.optional(),
 });
 export type Project = z.infer<typeof ProjectSchema>;
 

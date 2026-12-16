@@ -113,6 +113,15 @@ export interface PropertyChipModel {
   maxChars?: number;
 }
 
+export type PropertyRowId = "status" | "stack" | "branch" | "changes" | "claude";
+
+export interface PropertyRowModel {
+  id: PropertyRowId;
+  label: string;
+  icon: IconName;
+  chips: PropertyChipModel[];
+}
+
 export interface DisplayButtonModel {
   mode: "display" | "emulator" | "unsupported";
   label: string;

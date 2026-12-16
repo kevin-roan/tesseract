@@ -22,6 +22,14 @@ describe("settings", () => {
     expect(settingsFromConfig(data)).toMatchObject({ appearance: "light", hostShellAutostart: true, zoom: 1 });
   });
 
+  it("stores incognito as a boolean that defaults to off", () => {
+    expect(settingsFromConfig({}).incognito).toBe(false);
+    expect(settingsFromConfig({ incognito: "yes" }).incognito).toBe(false);
+    const data = applySettingsPatch({}, { incognito: true });
+    expect(data).toEqual({ incognito: true });
+    expect(settingsFromConfig(data).incognito).toBe(true);
+  });
+
   it("stores the iOS Simulator switch under host_shell_ios", () => {
     const data = applySettingsPatch({}, { hostShellIos: true });
     expect(data).toEqual({ host_shell_ios: true });
@@ -34,5 +42,12 @@ describe("settings", () => {
     expect(applySettingsPatch({}, { hostTailnet: "off" })).toEqual({ host_tailnet: "off" });
     expect(settingsFromConfig({ host_tailnet: "on" }).hostTailnet).toBe("on");
     expect(settingsFromConfig({ host_tailnet: "maybe" }).hostTailnet).toBe("auto");
+  });
+
+  it("stores the optional features as a normalised list under features", () => {
+    expect(settingsFromConfig({}).features).toBe("");
+    expect(applySettingsPatch({}, { features: "sandbox" })).toEqual({ features: "sandbox" });
+    expect(settingsFromConfig({ features: " Sandbox, nope " }).features).toBe("sandbox");
+    expect(settingsFromConfig({ features: true }).features).toBe("");
   });
 });

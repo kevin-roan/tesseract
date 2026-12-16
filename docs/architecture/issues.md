@@ -1,23 +1,29 @@
 # Issues (project management)
 
-Linear-style issue tracking per project. The user writes issues for a project; an
-issue assigned to **Claude** is worked on by the controller as an agent run in that
-project. Types live in `packages/protocol/src/schemas/issues.ts`, client methods in
+Linear-style issue tracking, per project or without a project. The user writes
+issues; an issue assigned to **Claude** is worked on by the controller as an agent run
+in its project (or in the workspace when it has none). Types live in `packages/protocol/src/schemas/issues.ts`, client methods in
 `packages/client` (`listIssues`, `createIssue`, `getIssue`, `updateIssue`,
 `deleteIssue`, `commentOnIssue`, `dispatchIssue`).
 
 ## Model
 
-- `Issue { id (iss_…), projectId, number, title, description (markdown), status,
-  priority, assignee, labels, sortOrder, agentRunId, agentState, sessionId,
-  createdAt, updatedAt, completedAt }`.
-- `number` is a per-project sequence starting at 1 (never reused); UIs show the
-  identifier `<PROJECT-ID uppercased>-<number>`, e.g. `MOBILE-12`.
+- `Issue { id (iss_…), projectId (null: no project), number, title, description
+  (markdown), status, priority, assignee, assigneeName, labels, sortOrder, agentRunId,
+  agentState, sessionId, createdAt, updatedAt, completedAt }`.
+- `number` is a per-project sequence starting at 1 (never reused); the issues without a
+  project share their own sequence. UIs show `issueIdentifier(issue)` from
+  `@tesseract/protocol`: `<PROJECT-ID uppercased>-<number>` (e.g. `MOBILE-12`), or
+  `ISSUE-<number>` without a project.
+- Moving an issue to another project (or to/from no project) with `PATCH projectId`
+  gives it the next number of the target sequence and puts it at the top of its column.
 - `status`: `backlog | todo | in_progress | in_review | done | canceled` (board
   order). `done`/`canceled` are closed; entering them sets `completedAt`, leaving
   them clears it.
 - `priority`: `none | urgent | high | medium | low`.
-- `assignee`: `me | claude | null`.
+- `assignee`: `me | claude | person | null`. `assigneeName` (trimmed, 1–64 chars) names
+  the person: required when `assignee` is `person`, always null otherwise. A `PATCH`
+  that keeps `person` without `assigneeName` keeps the stored name.
 - `IssueComment { id (isc_…), issueId, author: me | claude | system, body,
   agentRunId, createdAt }` is the activity feed.
 
@@ -25,21 +31,27 @@ project. Types live in `packages/protocol/src/schemas/issues.ts`, client methods
 
 | Method | Path | Body | Response |
 |---|---|---|---|
-| GET | `/v1/issues?projectId=&status=&assignee=` | — | `Issue[]`, ordered by status (board order), `sortOrder`, then `number` desc; at most `LIMITS.maxIssueList` |
-| POST | `/v1/projects/:id/issues` | `CreateIssue` | `201 Issue`; 404 unknown project. Default status `todo` when assigned to Claude, else `backlog`; default priority `none`; `sortOrder` puts it at the top of its column |
+| GET | `/v1/issues?projectId=&status=&assignee=` | — | `Issue[]`, ordered by status (board order), `sortOrder`, then `number` desc; at most `LIMITS.maxIssueList`. `projectId=none` lists the issues without a project; no `projectId` lists every issue |
+| POST | `/v1/issues` | `NewIssue` = `CreateIssue & { projectId?: ProjectId \| null }` | `201 Issue`; `projectId` null or omitted creates an issue without a project; 404 unknown project. Same defaults as below |
+| POST | `/v1/projects/:id/issues` | `CreateIssue { title, description?, status?, priority?, assignee?, assigneeName?, labels? }` | `201 Issue`; 404 unknown project. Default status `todo` when assigned to Claude, else `backlog`; default priority `none`; `sortOrder` puts it at the top of its column; 400 for `person` without `assigneeName` |
 | GET | `/v1/issues/:id` | — | `IssueDetail` (issue + comments oldest first, last `LIMITS.maxIssueComments`) |
-| PATCH | `/v1/issues/:id` | `UpdateIssue` | `200 Issue` |
+| PATCH | `/v1/issues/:id` | `UpdateIssue` (any of `title`, `description`, `status`, `priority`, `assignee`, `assigneeName`, `labels`, `sortOrder`, `projectId`) | `200 Issue`; 404 unknown target project |
 | DELETE | `/v1/issues/:id` | — | `200 Issue`; cancels its running agent run; deletes comments |
 | POST | `/v1/issues/:id/comments` | `CreateIssueComment` | `201 IssueComment` |
 | POST | `/v1/issues/:id/dispatch` | `DispatchIssue` | `200 Issue`: assigns to Claude and starts a run now; 409 while one is running; 409 for a closed issue; 503 without `claude` |
 
 Events on `/v1/events`: `issue.updated { issue }`, `issue.deleted { id, projectId }`,
-`issue.commented { comment, projectId }`. Deleting a project deletes its issues.
+`issue.commented { comment, projectId }` (`projectId` null for issues without a
+project). Deleting a project deletes its issues.
+
+Client: `createIssue(projectId: string | null, body: CreateIssue)` posts to
+`/v1/projects/:id/issues`, or to `/v1/issues` with `projectId: null` when null.
 
 ## Claude automation
 
 The controller (`IssueService`) starts an agent run (`AgentRunService.start`, the
-issue's project as cwd, the project's Claude account) when:
+issue's project as cwd and the project's Claude account; without a project the
+workspace as cwd and the default Claude account, like any run without `projectId`) when:
 
 1. an issue is **created** with `assignee: "claude"` and an open status other than
    `backlog`, or
@@ -78,7 +90,11 @@ Run lifecycle → issue:
 
 `tesseract-controller issue list|show|create|update|comment` talks to the local
 controller. `issue comment <id> <text>` posts as `claude`; `<id>` defaults to
-`$TESSERACT_ISSUE_ID`. Claude can split work into new issues with `issue create`.
+`$TESSERACT_ISSUE_ID`. Claude can split work into new issues with `issue create`
+(`POST /v1/issues`), whose `--project` defaults to the project of the current
+directory, then of `$TESSERACT_ISSUE_ID`, else no project; `--project none` forces no
+project (also for `list` and `update`, which moves the issue). `--assignee person`
+needs `--assignee-name <name>`.
 
 ## UIs
 
@@ -86,6 +102,11 @@ controller. `issue comment <id> <text>` posts as `claude`; `<id>` defaults to
   status, drag to move) and list view, quick create, an issue panel with editable
   title/description, status/priority/assignee/label pickers, "Assign to Claude" /
   "Run Claude now", activity feed with comment composer, and a link to the agent run.
+  The sidebar's machine section also has an "Issues" page (`issues`; deep link params
+  `issueId`, `projectId`, `create`): every issue (`GET /v1/issues`) in a list grouped by
+  status, filtered by project (all / a project / no project) and assignee (all / Claude /
+  me / people). Its create dialog and issue panel add a project picker (including "No
+  project") and the person assignee (free-text name, earlier names suggested).
 - **Mobile** (`apps/mobile`): an "Issues" entry on the project screen: list grouped by
   status with filters (all / Claude / mine), create sheet, issue detail with property
   pickers, assign-to-Claude toggle, activity and comment composer, link to the run.

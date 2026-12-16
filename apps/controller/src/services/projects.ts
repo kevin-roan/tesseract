@@ -54,6 +54,7 @@ export class ProjectService {
     private readonly repos: Repositories,
     private readonly logger: Logger,
     private readonly activeWork: ActiveWork = () => [],
+    private readonly claudeAccountOf: (projectId: string) => string | null = (projectId) => repos.projectClaudeAccount(projectId),
   ) {}
 
   require(id: string): ProjectLocation {
@@ -178,6 +179,7 @@ export class ProjectService {
     const existing = projectLinks(this.config.projectsDir).find((link) => link.path === path);
     if (existing) {
       forgetRemoved(this.config.dataDir, existing);
+      this.repos.forgetDiscovered(existing.id);
       if (input.confidential) this.markConfidential(existing.id);
       return this.created(existing.id);
     }
@@ -193,6 +195,19 @@ export class ProjectService {
       this.unlink(entry);
       throw error;
     }
+  }
+
+  /**
+   * Links a folder a Claude Code chat ran in (host runtime, ADR 0018); the caller has checked it is allowed, not linked
+   * and not removed. Name collisions get `-2`, `-3`, … like `linkFolder`. The removed-projects record is left alone.
+   */
+  async adopt(path: string): Promise<Project> {
+    const id = this.freeId(projectIdFromName(basename(path)) ?? "project");
+    this.link(join(this.config.projectsDir, id), path);
+    this.repos.markDiscovered(id, path, nowIso());
+    const project = await this.get(id);
+    this.hub.publish({ type: "project.updated", project });
+    return project;
   }
 
   private freeId(base: string): string {
@@ -377,6 +392,7 @@ export class ProjectService {
     }
     const trashPath = await this.takeOut(location);
     this.repos.setProjectName(location.id, null, nowIso());
+    this.repos.forgetDiscovered(location.id);
     try {
       await this.syncBack.forget(location.id);
     } catch (error) {
@@ -435,14 +451,16 @@ export class ProjectService {
       name,
       path: location.path,
       framework: facts.framework,
+      kind: facts.kind,
       packageManager: facts.packageManager,
       scripts: facts.scripts,
       dependenciesInstalled: facts.dependenciesInstalled,
       buildTargets: facts.buildTargets,
       git: await this.git.summary(location.path),
       confidential,
-      claudeAccountId: this.repos.projectClaudeAccount(location.id),
+      claudeAccountId: this.claudeAccountOf(location.id),
       runtime: this.config.runtime,
+      source: this.repos.discoveredProjectPath(location.id) === location.path ? "claude" : "user",
     };
   }
 }

@@ -1,9 +1,10 @@
 import type { Issue, IssueStatus } from "@tesseract/protocol";
 import { FieldGroup, FormDialog, TitleEntry } from "../../../../components/FormDialog";
+import type { ProjectRef } from "../../../../features/issues/types";
 import { ClaudeCallout } from "./ClaudeCallout";
 import { CREATE_DIALOG_WIDTH } from "./constants";
 import { useCreateIssue } from "./hooks/use-create-issue";
-import { IssuePickers } from "./IssuePickers";
+import { IssuePickers, ProjectPicker } from "./IssuePickers";
 import { CREATE_LABELS as L } from "./labels";
 import { LabelsEditor } from "./LabelsEditor";
 import type { IssueDraft } from "./types";
@@ -11,21 +12,34 @@ import styles from "./IssueForm.module.css";
 
 export interface CreateIssueDialogProps {
   open: boolean;
-  projectName: string;
+  projectName?: string;
+  projects?: readonly ProjectRef[];
+  initialProjectId: string | null;
   initialStatus: IssueStatus | null;
   labelSuggestions: readonly string[];
+  people: readonly string[];
   onCreate(draft: IssueDraft): Promise<Issue | null>;
   onClose(): void;
 }
 
-export function CreateIssueDialog({ open, projectName, initialStatus, labelSuggestions, onCreate, onClose }: CreateIssueDialogProps) {
-  const form = useCreateIssue(open, initialStatus, onCreate);
+export function CreateIssueDialog({
+  open,
+  projectName,
+  projects,
+  initialProjectId,
+  initialStatus,
+  labelSuggestions,
+  people,
+  onCreate,
+  onClose,
+}: CreateIssueDialogProps) {
+  const form = useCreateIssue(open, initialStatus, initialProjectId, onCreate);
   const { draft, set } = form;
   return (
     <FormDialog
       open={open}
       title={L.title}
-      context={{ label: projectName, icon: "project" }}
+      context={projectName && !projects ? { label: projectName, icon: "project" } : undefined}
       width={CREATE_DIALOG_WIDTH}
       submitLabel={L.create}
       cancelLabel={L.cancel}
@@ -51,12 +65,14 @@ export function CreateIssueDialog({ open, projectName, initialStatus, labelSugge
           onChange={(event) => set.description(event.target.value)}
         />
       </FieldGroup>
-      <ClaudeCallout assigned={draft.assignee === "claude"} hint={form.hint} onChange={set.claude} />
+      <ClaudeCallout assigned={draft.assignee.assignee === "claude"} hint={form.hint} onChange={set.claude} />
       <div className={styles.properties}>
+        {projects ? <ProjectPicker projects={projects} value={draft.projectId} onChange={set.project} /> : null}
         <IssuePickers
           status={form.status}
           priority={draft.priority}
           assignee={draft.assignee}
+          people={people}
           onStatus={set.status}
           onPriority={set.priority}
           onAssignee={set.assignee}

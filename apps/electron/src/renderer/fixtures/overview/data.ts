@@ -1,4 +1,4 @@
-import type { SandboxStatus } from "@tesseract/protocol";
+import type { ControllerDevice, SandboxStatus } from "@tesseract/protocol";
 import { sampleDisplay, sampleStatus } from "@tesseract/protocol/fixtures";
 import type { MetricsCache, MetricsRow } from "../../../shared/contracts/metrics";
 import { FIXTURE_SANDBOX } from "../base/data";
@@ -20,6 +20,10 @@ export const OVERVIEW_FIXTURE = {
   stepS: 5,
   version: 1,
 } as const;
+
+export const OVERVIEW_DEVICES: ControllerDevice[] = [
+  { id: "dev-1", name: "Pixel 9", accountId: "acct-1", service: "host-workspace", createdAt: "2026-10-01T09:00:00Z", lastUsedAt: null },
+];
 
 export const OVERVIEW_TOOLS: SandboxStatus["tools"] = [
   { name: "node", version: "24.1.0" },

@@ -1,5 +1,8 @@
 import { type ReactNode, type Ref, useId } from "react";
+import type { ComposerVoice } from "../../features/voice";
 import { cx } from "../../lib/cx";
+import { IconButton } from "../IconButton";
+import { RecordingBar } from "../Voice";
 import { AttachButton } from "./AttachButton";
 import { ATTACH_BUTTON_SIZE, COMPOSER_SIZE } from "./constants";
 import { type AttachKind, canSubmitComposer, type SlashCommand, type SlashHintsPlacement } from "./model";
@@ -7,6 +10,7 @@ import { SendButton } from "./SendButton";
 import { SlashHints } from "./SlashHints";
 import { useComposerInput } from "./use-composer-input";
 import { useFileDrop } from "./use-file-drop";
+import { useRefocusAfter } from "./use-refocus-after";
 import styles from "./Composer.module.css";
 
 export interface ComposerProps {
@@ -34,6 +38,8 @@ export interface ComposerProps {
   slashPlacement?: SlashHintsPlacement;
   inputRef?: Ref<HTMLTextAreaElement>;
   autoFocus?: boolean;
+  /** Mic button, recording bar and Alt+Space dictation into this composer. */
+  voice?: ComposerVoice;
   className?: string;
 }
 
@@ -62,6 +68,7 @@ export function Composer({
   slashPlacement,
   inputRef,
   autoFocus,
+  voice,
   className,
 }: ComposerProps) {
   const isLocked = locked !== null && locked !== "";
@@ -72,7 +79,9 @@ export function Composer({
   const input = useComposerInput({ value, onChange, onSubmit: submit, minHeight, maxHeight, locked: isLocked, inputRef, slashCommands });
   const drop = useFileDrop(onDropFiles, isLocked);
   const hintsId = useId();
-  const stoppable = busy && onStop !== undefined;
+  const stoppable = onStop !== undefined && (busy || (value.trim() === "" && !hasAttachments));
+  const recording = voice?.bar ?? null;
+  useRefocusAfter(recording !== null, input.textareaRef);
 
   return (
     <div
@@ -89,7 +98,8 @@ export function Composer({
         onPick={input.acceptSlash}
       />
       {tray}
-      <div className={styles.inputArea} onMouseDown={input.onAreaMouseDown}>
+      {recording ? <RecordingBar {...recording} /> : null}
+      <div className={styles.inputArea} hidden={recording !== null} onMouseDown={input.onAreaMouseDown}>
         <textarea
           ref={input.setTextarea}
           className={styles.input}
@@ -104,6 +114,7 @@ export function Composer({
           aria-activedescendant={input.slash.open ? `${hintsId}-${input.slash.activeIndex}` : undefined}
           onChange={(event) => onChange(event.target.value)}
           onKeyDown={input.onKeyDown}
+          onFocus={voice?.onFocus}
           onPaste={drop.handlers?.onPaste}
         />
         {value === "" ? (
@@ -112,22 +123,35 @@ export function Composer({
           </span>
         ) : null}
       </div>
-      {properties ? <div className={styles.properties}>{properties}</div> : null}
-      <div className={styles.bar}>
+      {properties && large ? <div className={styles.properties}>{properties}</div> : null}
+      <div className={styles.bar} hidden={recording !== null}>
         <div className={styles.accessories}>
           {onAttach ? (
             <AttachButton onAttach={onAttach} size={large ? ATTACH_BUTTON_SIZE.large : ATTACH_BUTTON_SIZE.standard} disabled={isLocked} />
           ) : null}
           {accessories}
         </div>
+        {properties && !large ? <div className={styles.tools}>{properties}</div> : null}
         <span className={cx(styles.hint, isLocked && styles.hintLocked)} aria-live="polite">
           {isLocked ? locked : hint}
         </span>
+        {voice ? (
+          <IconButton
+            icon="microphone"
+            label={voice.micLabel}
+            shortcut={voice.micShortcut}
+            size={large ? 32 : 28}
+            disabled={isLocked || voice.micDisabled}
+            onClick={voice.onMic}
+            className={styles.mic}
+          />
+        ) : null}
         <SendButton
           label={sendLabel}
           shape={large ? "pill" : "round"}
           busy={busy}
-          stopLabel={stoppable ? stopLabel ?? sendLabel : undefined}
+          stopping={stoppable}
+          stopLabel={stopLabel ?? sendLabel}
           disabled={stoppable ? false : !canSubmit}
           onClick={stoppable ? onStop : submit}
         />

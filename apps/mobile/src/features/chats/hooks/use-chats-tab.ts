@@ -8,7 +8,6 @@ import { useChatComposer } from "@/features/chat/hooks/use-chat-composer";
 import { useProjectOptions } from "@/features/chat/hooks/use-project-options";
 import { useInbox } from "@/features/inbox/hooks/use-inbox";
 import { INBOX_ROUTE } from "@/features/inbox/utils/constants";
-import { useProjectFrameworks } from "@/features/sandbox/hooks/use-project-frameworks";
 import { useSandboxNavigation } from "@/features/sandbox/hooks/use-sandbox-navigation";
 import { useSandboxProblems } from "@/features/sandbox/hooks/use-sandbox-problems";
 import { useSandboxRefresh } from "@/features/sandbox/hooks/use-sandbox-refresh";
@@ -26,7 +25,6 @@ export function useChatsTab() {
   const list = useConversations();
   const problems = useSandboxProblems(list.error);
   const status = useChatsStatus();
-  const frameworks = useProjectFrameworks();
   const { refreshing, refresh } = useSandboxRefresh();
   const unread = (useInbox().data?.unreadCount ?? 0) > 0;
   const onStarted = useCallback((run: AgentRun) => nav.agentRun(run.id), [nav]);
@@ -57,7 +55,6 @@ export function useChatsTab() {
     clearAll,
     refreshing,
     refresh,
-    framework: (projectId: string | null) => (projectId ? frameworks.get(projectId) : undefined),
     searchAction: list.searching
       ? { icon: XIcon, label: CHATS_TAB_COPY.searchClose }
       : { icon: MagnifyingGlassIcon, label: CHATS_TAB_COPY.searchOpen },

@@ -10,6 +10,7 @@ import {
   computersFromProbes,
   computersOf,
   isTailnetOwner,
+  sortComputers,
   tailnetOwnerId,
 } from "@/features/account-devices/utils/computers";
 import { CLAIM_ERRORS, COMPUTERS_COPY } from "@/features/account-devices/utils/content";
@@ -34,13 +35,15 @@ describe("claim plans", () => {
     expect(claimPlan(null)).toEqual([]);
   });
 
-  it("lists computers only, online sandboxes first", () => {
-    expect(computersOf([offlineServer, deskNode, phoneNode, sandboxNode], null).map((computer) => computer.id)).toEqual(["11", "12", "14"]);
+  it("lists computers only, online desktops before sandboxes unless the sandbox feature is on", () => {
+    expect(computersOf([offlineServer, deskNode, phoneNode, sandboxNode], null).map((computer) => computer.id)).toEqual(["12", "11", "14"]);
+    expect(sortComputers([deskComputer, sandboxComputer, offlineComputer], true).map((computer) => computer.id)).toEqual(["11", "12", "14"]);
   });
 
-  it("auto-connects the first online sandbox, else the first online computer", () => {
-    expect(autoConnectTarget(computersOf([deskNode, sandboxNode], null))?.id).toBe("11");
-    expect(autoConnectTarget([deskComputer, offlineComputer])?.id).toBe("12");
+  it("auto-connects the first online desktop (sandbox with the feature on), else the first online computer", () => {
+    expect(autoConnectTarget(computersOf([deskNode, sandboxNode], null))?.id).toBe("12");
+    expect(autoConnectTarget([sandboxComputer, deskComputer], true)?.id).toBe("11");
+    expect(autoConnectTarget([sandboxComputer, offlineComputer])?.id).toBe("11");
     expect(autoConnectTarget([offlineComputer])).toBeNull();
   });
 });
@@ -50,7 +53,7 @@ describe("tailnet computers", () => {
   const hello = (service: "sandbox" | "host-shell" | "host-workspace", name = "Box") => ({ service, name, version: "1" });
 
   it("makes a sandbox and a host computer from the controllers that answered, with only the steps that exist", () => {
-    const [sandbox, host] = computersFromProbes([
+    const [host, sandbox] = computersFromProbes([
       { peer, host: "box.tail1.ts.net", services: [hello("sandbox", "sandbox"), hello("host-workspace")] },
     ]);
     expect(sandbox).toMatchObject({ id: "n1#sandbox", kind: "sandbox", hostname: "box", accountDeviceId: null });
@@ -158,6 +161,6 @@ describe("one computer with its sandbox", () => {
       { peer: peer("n1", "box"), host: "box.tail1.ts.net", services: [{ service: "sandbox", name: "box", version: "1", sandboxId: "box" }] },
       { peer: peer("n2", "pc"), host: "pc.tail1.ts.net", services: [{ service: "host-workspace", name: "pc", version: "1", localSandbox: "pc-sandbox" }] },
     ]);
-    expect(computers.map(({ id }) => id)).toEqual(["n1", "n2"]);
+    expect(computers.map(({ id }) => id)).toEqual(["n2", "n1"]);
   });
 });

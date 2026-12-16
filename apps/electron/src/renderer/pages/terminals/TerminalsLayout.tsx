@@ -8,6 +8,7 @@ import { DRAWER_VARIANTS, SCRIM_VARIANTS } from "../../features/terminals/motion
 import type { PlaceholderModel, TerminalsEmptyModel } from "../../features/terminals/types";
 import { fade } from "../../theme/motion";
 import { DeleteSessionDialog } from "./DeleteSessionDialog";
+import { DiffPanel } from "./DiffPanel";
 import { SessionsSidebar } from "./SessionsSidebar";
 import { TerminalStage } from "./TerminalStage";
 import { TerminalToolbar } from "./TerminalToolbar";
@@ -30,7 +31,7 @@ export function TerminalsLayout({ page, empty, onEmptyAction, onEmptySecondary, 
     if (kind) void actions.launch({ kind, projectId: null });
   };
 
-  const sidebar = (
+  const sidebar = (onHide: () => void) => (
     <SessionsSidebar
       rows={page.rows}
       count={page.count}
@@ -41,6 +42,7 @@ export function TerminalsLayout({ page, empty, onEmptyAction, onEmptySecondary, 
       onSelect={actions.select}
       onDelete={actions.requestClose}
       onLaunch={(request) => void actions.launch(request)}
+      onHide={onHide}
     />
   );
 
@@ -63,42 +65,46 @@ export function TerminalsLayout({ page, empty, onEmptyAction, onEmptySecondary, 
         ) : (
           <motion.div key="main" className={styles.layer} variants={fade} initial="initial" animate="animate" exit="exit">
             <div className={styles.split} style={layout.measured ? undefined : { visibility: "hidden" }}>
-              {layout.collapsed ? null : (
+              {layout.docked ? (
                 <aside className={styles.sidebar} style={{ width: layout.sidebarWidth }}>
-                  {sidebar}
+                  {sidebar(layout.hideSidebar)}
                 </aside>
-              )}
+              ) : null}
               <section className={styles.content}>
                 {page.toolbarVisible ? (
                   <TerminalToolbar
-                    collapsed={layout.collapsed}
+                    collapsed={!layout.docked}
                     session={page.toolbarSession}
                     menu={page.menus.toolbar}
-                    onToggleSidebar={layout.openDrawer}
+                    diff={page.diff}
+                    onToggleSidebar={layout.showSidebar}
                     onRestart={() => page.selectedId && actions.restart(page.selectedId)}
                     onClose={() => page.selectedId && actions.requestClose(page.selectedId)}
                   />
                 ) : null}
-                <TerminalStage
-                  stageRef={page.stageRef}
-                  attached={page.attached}
-                  selectedId={page.selectedId}
-                  background={page.background}
-                  banner={page.banner}
-                  creating={page.creating}
-                  contextMenu={page.menus.context}
-                  placeholder={placeholder}
-                  onBannerAction={page.onBannerAction}
-                  onPrimary={() => launch(placeholder.primaryKind)}
-                  onSecondary={() => launch(placeholder.secondaryKind)}
-                />
+                <div className={styles.stage}>
+                  <TerminalStage
+                    stageRef={page.stageRef}
+                    attached={page.attached}
+                    selectedId={page.selectedId}
+                    background={page.background}
+                    banner={page.banner}
+                    creating={page.creating}
+                    contextMenu={page.menus.context}
+                    placeholder={placeholder}
+                    onBannerAction={page.onBannerAction}
+                    onPrimary={() => launch(placeholder.primaryKind)}
+                    onSecondary={() => launch(placeholder.secondaryKind)}
+                  />
+                  {page.diff?.open ? <DiffPanel key={page.diff.projectId} projectId={page.diff.projectId} onClose={() => page.diff?.setOpen(false)} /> : null}
+                </div>
               </section>
               <AnimatePresence>
                 {layout.drawerOpen ? (
                   <>
                     <motion.div key="scrim" className={styles.scrim} variants={SCRIM_VARIANTS} initial="hidden" animate="shown" exit="hidden" onClick={layout.closeDrawer} />
                     <motion.aside key="drawer" className={styles.drawer} style={{ width: layout.sidebarWidth }} variants={DRAWER_VARIANTS} initial="hidden" animate="shown" exit="hidden">
-                      {sidebar}
+                      {sidebar(layout.closeDrawer)}
                     </motion.aside>
                   </>
                 ) : null}

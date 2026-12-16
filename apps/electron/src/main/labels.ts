@@ -58,6 +58,7 @@ export const UPDATE_LABELS = {
 export const IPC_LABELS = {
   invalidUrl: "That link is not a valid URL",
   invalidDeviceKind: "That is not a device kind",
+  invalidRunId: "That is not a conversation id",
   invalidDeviceSize: "A device window needs a screen size",
   invalidScreenshot: "A screenshot must be a PNG data URL",
   notDeviceWindow: "Only a device window can do this",
@@ -75,6 +76,7 @@ export const WINDOW_LABELS = {
   main: APP_NAME,
   onboarding: `Set up ${APP_NAME}`,
   device: { android: "Android Emulator", ios: "iOS Simulator" },
+  chat: `Chat · ${APP_NAME}`,
 } as const;
 
 export const LOCAL_COMMAND_LABELS = {

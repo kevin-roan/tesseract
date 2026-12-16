@@ -48,6 +48,25 @@ const sampleLiveActivityToken = {
   updatedAt: "2026-09-30T10:00:00.000Z",
 };
 const TOKEN = "secret-token";
+const sampleIssue = {
+  id: "iss_a1b2c3d4e5",
+  projectId: "mobile",
+  number: 1,
+  title: "Fix",
+  description: "",
+  status: "backlog",
+  priority: "none",
+  assignee: null,
+  assigneeName: null,
+  labels: [],
+  sortOrder: 0,
+  agentRunId: null,
+  agentState: null,
+  sessionId: null,
+  createdAt: "2026-09-30T10:00:00.000Z",
+  updatedAt: "2026-09-30T10:00:00.000Z",
+  completedAt: null,
+};
 
 type Call = { url: string; init: HttpRequestInit };
 
@@ -103,6 +122,24 @@ describe("REST endpoints", () => {
     body?: unknown;
   }> = [
     { name: "createTicket", call: (c) => c.createTicket(), method: "POST", path: "/v1/auth/ticket", response: sampleTicket },
+    {
+      name: "createIssue in a project",
+      call: (c) => c.createIssue("mobile", { title: "Fix" }),
+      method: "POST",
+      path: "/v1/projects/mobile/issues",
+      status: 201,
+      body: { title: "Fix" },
+      response: sampleIssue,
+    },
+    {
+      name: "createIssue without a project",
+      call: (c) => c.createIssue(null, { title: "Fix", assignee: "person", assigneeName: "Ada" }),
+      method: "POST",
+      path: "/v1/issues",
+      status: 201,
+      body: { title: "Fix", assignee: "person", assigneeName: "Ada", projectId: null },
+      response: { ...sampleIssue, projectId: null, assignee: "person", assigneeName: "Ada" },
+    },
     { name: "status", call: (c) => c.status(), method: "GET", path: "/v1/status", response: sampleStatus },
     { name: "context", call: (c) => c.context(), method: "GET", path: "/v1/context", response: sampleContext },
     { name: "identity", call: (c) => c.identity(), method: "GET", path: "/v1/identity", response: sampleIdentity },

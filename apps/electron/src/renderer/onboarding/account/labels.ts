@@ -2,9 +2,9 @@ import type { HostTailnetStatus } from "../../../shared/contracts/tailnet";
 
 export const ACCOUNT_STEP_LABELS = {
   description:
-    "Sign in so your phone finds this computer and its sandbox by itself: install Tesseract on your phone and sign in with the same account. No VPN app, no server address, no QR code.",
+    "Sign in so your phone finds this computer by itself: install Tesseract on your phone and sign in with the same account. No VPN app, no server address, no QR code.",
   tailscaleDescription:
-    "Sign in with Tailscale using Google, Apple, Microsoft or GitHub. Install Tesseract on your phone and sign in with the same account: it finds this computer and its sandbox by itself. No VPN app, no server address, no QR code.",
+    "Sign in with Tailscale using Google, Apple, Microsoft or GitHub. Install Tesseract on your phone and sign in with the same account: it finds this computer by itself. No VPN app, no server address, no QR code.",
   tailscaleTitle: "Sign in with Tailscale",
   tailscaleGroupDescription: "You can skip this and pair your phone with a QR code instead.",
   phoneRow: "On your phone",

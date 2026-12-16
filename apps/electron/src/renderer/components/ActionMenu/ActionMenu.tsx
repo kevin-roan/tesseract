@@ -27,6 +27,7 @@ export function ActionMenu({ anchor, sections, onClose, ariaLabel, ignoreRef }: 
               disabled={entry.disabled}
               selected={entry.checked}
               showCheck={entry.checked !== undefined}
+              redact={entry.redact}
               onClick={() => {
                 onClose();
                 entry.onSelect();

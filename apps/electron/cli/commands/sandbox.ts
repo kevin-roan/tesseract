@@ -204,6 +204,7 @@ export const SANDBOX_ACTIONS: Record<string, Action> = {
 export default defineCommand({
   name: "sandbox",
   trigger: { subcommand: "sandbox" },
+  feature: "sandbox",
   summary: CLI_LABELS.summary.sandbox,
   usage: CLI_LABELS.usageLines.sandbox,
   flags: ["volumes", "follow", "pull", "existing", "no-qr"],

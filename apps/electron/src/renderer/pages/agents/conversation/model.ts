@@ -33,6 +33,7 @@ export interface ConversationNotice {
   icon?: IconName;
   actionLabel?: string;
   onAction?: () => void;
+  onDismiss?: () => void;
 }
 
 export interface HeaderActions {
@@ -92,15 +93,14 @@ export function buildNotices({ link, error, syncReport, items }: NoticeInput, ha
   if (link === "reconnecting") notices.push({ key: "link", message: CONVERSATION_LABELS.reconnecting, tone: "warning" });
   else if (link === "polling") notices.push({ key: "link", message: CONVERSATION_LABELS.polling, tone: "info" });
   if (error) {
-    notices.push({ key: "error", message: error, tone: "danger", actionLabel: CONVERSATION_LABELS.dismiss, onAction: handlers.dismissError });
+    notices.push({ key: "error", message: error, tone: "danger", onDismiss: handlers.dismissError });
   }
   if (syncReport) {
     notices.push({
       key: "sync",
       message: syncReport.message,
       tone: syncReport.tone,
-      actionLabel: CONVERSATION_LABELS.dismiss,
-      onAction: handlers.dismissSync,
+      onDismiss: handlers.dismissSync,
     });
   }
   for (const item of items) {

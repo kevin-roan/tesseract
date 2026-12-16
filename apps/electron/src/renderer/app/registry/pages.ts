@@ -1,9 +1,11 @@
 import { PAGE_IDS, PAGE_SECTIONS, type PageId } from "../../../shared/routes";
+import { pageEnabled, type FeatureFlags } from "../../../shared/features";
 import type { PageDefinition } from "../define";
+import { runtime } from "../runtime";
 
 const modules = import.meta.glob<{ default: PageDefinition }>("../../pages/*/page.ts", { eager: true });
 
-export const PAGES: readonly PageDefinition[] = Object.values(modules)
+const REGISTERED: readonly PageDefinition[] = Object.values(modules)
   .map((module) => module.default)
   .filter((page) => (PAGE_IDS as readonly string[]).includes(page.id))
   .sort(
@@ -12,6 +14,12 @@ export const PAGES: readonly PageDefinition[] = Object.values(modules)
       a.order - b.order ||
       a.title.localeCompare(b.title),
   );
+
+export function featurePages(features: FeatureFlags): readonly PageDefinition[] {
+  return REGISTERED.filter((page) => pageEnabled(page.id, features));
+}
+
+export const PAGES: readonly PageDefinition[] = featurePages(runtime.features);
 
 export function findPage(id: string): PageDefinition | undefined {
   return PAGES.find((page) => page.id === id);

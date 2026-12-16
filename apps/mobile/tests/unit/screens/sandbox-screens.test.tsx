@@ -1,6 +1,6 @@
 import { createRef } from "react";
 import { fireEvent, render, screen } from "@testing-library/react-native";
-import { PlusIcon } from "phosphor-react-native";
+import { CubeIcon, PlusIcon } from "phosphor-react-native";
 import {
   sampleClaudeSession,
   sampleAgentRun,
@@ -99,6 +99,7 @@ jest.mock("@/features/host-shell/components/host-project-account", () => ({
 }));
 const mockIssuesEntry = { openCount: 3, open: jest.fn() };
 jest.mock("@/features/machines/hooks/use-project-runtime", () => ({ useProjectRuntime: () => null }));
+jest.mock("@/features/sandbox/hooks/use-sandbox-runtime", () => ({ useSandboxRuntime: () => ({ onHost: false, badge: undefined, sandbox: true }) }));
 jest.mock("@/features/issues/hooks/use-issues-entry", () => ({ useIssuesEntry: () => mockIssuesEntry }));
 jest.mock("@/features/host-shell/hooks/use-host-project", () => ({
   useHostProject: (id: string, enabled: boolean) => mockHooks.hostProject(id, enabled),
@@ -700,12 +701,10 @@ describe("ProjectScreen", () => {
   const detail = (overrides: object = {}) => ({
     nav: mockNav,
     project: sampleProject,
-    subtitle: "Electron · main · clean",
     isLoading: false,
     error: null,
     retry: jest.fn(),
-    headerActions: [headerAction("Project actions")],
-    actionsMenu: { visible: false, title: "Project actions", options: [], onSelect: jest.fn(), onClose: jest.fn(), onDismissed: jest.fn() },
+    headerActions: [headerAction("Ask AI"), headerAction("Shell")],
     git: sampleGitDetails,
     scripts: [{ script: "start", command: "npm run start", bookmarked: false }],
     toggleBookmark: jest.fn(),
@@ -730,9 +729,10 @@ describe("ProjectScreen", () => {
     downloads: { download: jest.fn(), pendingId: null, error: null },
     sync: syncState(),
     claudeAccount: claudeAccountState(),
-    chips: [
-      { id: "storage", label: "1.5 MB", onPress: jest.fn() },
-      { id: "files", label: "Files", onPress: jest.fn() },
+    properties: [
+      { id: "stack", label: "Stack", icon: CubeIcon, value: "Electron · npm" },
+      { id: "storage", label: "Storage", icon: CubeIcon, value: "1.5 MB", onPress: jest.fn() },
+      { id: "files", label: "Files", icon: CubeIcon, value: "Browse", onPress: jest.fn() },
     ],
     storage: storageState(),
     renameSheet: { visible: false, name: "", setName: jest.fn(), hint: "", error: null, saving: false, save: jest.fn(), close: jest.fn() },
@@ -855,15 +855,18 @@ describe("ProjectScreen", () => {
     expect(state.downloads.download).toHaveBeenCalledWith(sampleArtifact.id);
   });
 
-  it("shows storage and files chips and the storage sheet", async () => {
+  it("shows project properties, header actions and the storage sheet", async () => {
     mockParams = { id: sampleProject.id };
     const state = detail({ storage: storageState({ open: true, clearError: "Stop process dev in project electron-hello first" }) });
     mockHooks.project.mockReturnValue(state);
     await render(<ProjectScreen />);
+    expect(screen.getByText("Electron · npm")).toBeOnTheScreen();
     await fireEvent.press(screen.getByLabelText("1.5 MB"));
-    expect(state.chips[0]!.onPress).toHaveBeenCalled();
-    await fireEvent.press(screen.getAllByLabelText("Files").at(-1)!);
-    expect(state.chips[1]!.onPress).toHaveBeenCalled();
+    expect(state.properties[1]!.onPress).toHaveBeenCalled();
+    await fireEvent.press(screen.getByLabelText("Browse"));
+    expect(state.properties[2]!.onPress).toHaveBeenCalled();
+    await fireEvent.press(screen.getByLabelText("Ask AI"));
+    expect(state.headerActions[0]!.onPress).toHaveBeenCalled();
     expect(screen.getByText("Stop process dev in project electron-hello first")).toBeOnTheScreen();
     expect(screen.getByText("node_modules")).toBeOnTheScreen();
     await fireEvent.press(screen.getByLabelText("Clear Dependencies"));
@@ -939,7 +942,7 @@ describe("ProjectScreen", () => {
     expect(screen.getByText(`account sbx_ws ${sampleProject.id}`)).toBeOnTheScreen();
     await fireEvent.press(screen.getByLabelText("Agent"));
     expect(ready.claude).toHaveBeenCalled();
-    await fireEvent.press(screen.getByLabelText("Shell"));
+    await fireEvent.press(screen.getAllByLabelText("Shell").at(-1)!);
     expect(ready.shell).toHaveBeenCalled();
     await fireEvent.press(screen.getAllByLabelText("Git").at(-1)!);
     expect(git.openMenu).toHaveBeenCalled();

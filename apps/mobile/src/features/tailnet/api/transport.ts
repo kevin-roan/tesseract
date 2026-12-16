@@ -1,6 +1,6 @@
 import type { FetchLike, SocketCloseEvent, SocketConstructor, SocketLike, SocketMessageEvent } from "@tesseract/client";
 
-import { claimOverTailnet, peekTailnetUrl, resolveTailnetUrl } from "../services/tailnet";
+import { claimOverTailnet, closeTailnetForward, peekTailnetUrl, resolveTailnetUrl } from "../services/tailnet";
 
 const CONNECTING = 0;
 const CLOSING = 2;
@@ -12,9 +12,24 @@ const nativeWebSocket = (): SocketConstructor => (globalThis as unknown as { Web
 
 const nativeFetch: FetchLike = (url, init) => (globalThis as unknown as { fetch: FetchLike }).fetch(url, init);
 
-export const tailnetFetch: FetchLike = (url, init) => {
-  const resolved = peekTailnetUrl(url);
-  return resolved !== null ? nativeFetch(resolved, init) : resolveTailnetUrl(url).then((target) => nativeFetch(target, init));
+const IDEMPOTENT_METHODS = new Set(["GET", "HEAD"]);
+
+/**
+ * A loopback forward can die while the node still reports `running` (the app was suspended, the network changed).
+ * The cached port then refuses every request and nothing rebuilds it, so a failed request drops its forward: the next
+ * attempt opens a fresh one. Reads are retried once right away; writes are not, as one may have reached the computer.
+ */
+export const tailnetFetch: FetchLike = async (url, init) => {
+  const cached = peekTailnetUrl(url);
+  if (cached === null) return nativeFetch(await resolveTailnetUrl(url), init);
+  try {
+    return await nativeFetch(cached, init);
+  } catch (error) {
+    if (init.signal.aborted || cached === url) throw error;
+    if (peekTailnetUrl(url) === cached) await closeTailnetForward(url);
+    if (!IDEMPOTENT_METHODS.has(init.method.toUpperCase())) throw error;
+    return nativeFetch(await resolveTailnetUrl(url), init);
+  }
 };
 
 function abortError(): Error {

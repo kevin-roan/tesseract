@@ -5,7 +5,8 @@ import type { BadgeProps } from "@/components/ui/badge";
 
 export const HOST_RUNTIME_COPY = {
   notice: (path: string) => `Agents, scripts and terminals work directly in ${path}.`,
-  emptyProjects: "Open a folder on this computer, clone a repository or create a project.",
+  emptyProjects: "Projects show up on their own from your Claude Code chats on this computer. You can also open a folder.",
+  openFolder: "Open folder",
 } as const;
 
 export const SANDBOX_RUNTIME_COPY = {

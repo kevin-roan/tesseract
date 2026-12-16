@@ -5,6 +5,8 @@ import type { HandlerContext, ServiceModule, ServiceStop } from "./define";
 import { serviceEmitter } from "./events";
 import { isTrustedSender } from "./trust";
 import { createLogger } from "../../../core/log";
+import { serviceEnabled } from "../../../shared/features";
+import { features } from "../../services/features";
 
 const log = createLogger("ipc");
 
@@ -45,7 +47,9 @@ export async function registerIpc(): Promise<() => Promise<void>> {
       });
     }
   }
+  const enabled = features();
   for (const module of serviceModules()) {
+    if (!serviceEnabled(module.service, enabled)) continue;
     try {
       const stop = await module.lifecycle.start?.(serviceEmitter(module.service) as never);
       if (stop) stops.push(stop);

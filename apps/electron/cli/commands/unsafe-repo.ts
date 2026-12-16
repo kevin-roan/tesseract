@@ -63,8 +63,9 @@ export async function runUnsafeRepo(context: CliContext, path = context.cwd): Pr
   return { ...linked, started, logFile: runner.logFile, pairing };
 }
 
-export function unsafeRepoLines(result: UnsafeRepoResult, options: { qr: boolean; color: boolean }): string[] {
+export function unsafeRepoLines(result: UnsafeRepoResult, options: { qr: boolean; color: boolean; automatic?: boolean }): string[] {
   return [
+    ...(options.automatic ? [CLI_LABELS.projectsAutomatic] : []),
     result.created ? LABELS.linked(result.path, result.id) : LABELS.alreadyLinked(result.path, result.id),
     LABELS.warning,
     result.started ? LABELS.started(result.pairing.url, result.logFile) : LABELS.running(result.pairing.url),
@@ -77,7 +78,7 @@ export function unsafeRepoLines(result: UnsafeRepoResult, options: { qr: boolean
 
 async function addProject(context: CliContext, path?: string): Promise<number> {
   const result = await runUnsafeRepo(context, path);
-  emit(context, result, (value) => unsafeRepoLines(value, { qr: context.flags.has("qr"), color: Boolean(context.io.color) }));
+  emit(context, result, (value) => unsafeRepoLines(value, { qr: context.flags.has("qr"), color: Boolean(context.io.color), automatic: !context.features.sandbox }));
   return EXIT.ok;
 }
 
@@ -85,6 +86,7 @@ export const add = defineCommand({
   name: "add",
   trigger: { subcommand: "add" },
   summary: CLI_LABELS.summary.add,
+  hostSummary: CLI_LABELS.hostSummary.add,
   usage: CLI_LABELS.usageLines.add,
   flags: ["qr"],
   valueFlags: ["name"],

@@ -15,9 +15,11 @@ export interface GroupedListProps<T> {
   icon?: IconName | null;
   divided?: boolean;
   className?: string;
+  /** Group titles name projects: blank in incognito. */
+  redactTitles?: boolean;
 }
 
-export function GroupedList<T>({ groups, getKey, renderItem, icon, divided = false, className }: GroupedListProps<T>) {
+export function GroupedList<T>({ groups, getKey, renderItem, icon, divided = false, className, redactTitles = false }: GroupedListProps<T>) {
   const context = useMemo(() => ({ divided }), [divided]);
   let index = 0;
   return (
@@ -25,7 +27,7 @@ export function GroupedList<T>({ groups, getKey, renderItem, icon, divided = fal
       <AnimatedList gap={GROUPED_LIST_GAP} animateOnMount className={cx(styles.groups, className)}>
         {groups.map((group) => (
           <AnimatedListItem key={group.key}>
-            <ListGroup title={group.title} icon={icon} count={group.items.length}>
+            <ListGroup title={group.title} icon={icon} count={group.items.length} redactTitle={redactTitles}>
               <AnimatedList animateOnMount role="list" label={group.title} className={cx(styles.rows, divided && styles.divided)}>
                 {group.items.map((item) => (
                   <AnimatedListItem key={getKey(item)} index={index++} role="listitem">

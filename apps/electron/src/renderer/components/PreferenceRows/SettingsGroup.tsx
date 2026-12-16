@@ -11,13 +11,15 @@ export interface SettingsGroupProps {
   listLabel?: string;
   children?: ReactNode;
   className?: string;
+  /** Row subtitles and values name accounts or projects (emails, paths): blank in incognito. */
+  redactDetails?: boolean;
 }
 
-export function SettingsGroup({ title, description, headerSuffix, actions, listRole, listLabel, children, className }: SettingsGroupProps) {
+export function SettingsGroup({ title, description, headerSuffix, actions, listRole, listLabel, children, className, redactDetails = false }: SettingsGroupProps) {
   const hasRows = Children.toArray(children).length > 0;
   const hasHeader = Boolean(title || description || headerSuffix);
   return (
-    <section className={cx(styles.group, className)}>
+    <section className={cx(styles.group, className)} data-private-details={redactDetails ? "" : undefined}>
       {hasHeader ? (
         <header className={styles.groupHeader}>
           <div className={styles.groupText}>

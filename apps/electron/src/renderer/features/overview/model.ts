@@ -42,7 +42,7 @@ import {
 } from "./labels";
 
 export interface ActivityItem {
-  id: CountKey;
+  id: string;
   icon: IconName;
   label: string;
   value: string;

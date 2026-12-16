@@ -2,7 +2,7 @@ import { act, fireEvent, screen, waitFor, within } from "@testing-library/react"
 import type { Issue, Project } from "@tesseract/protocol";
 import { sampleProject } from "@tesseract/protocol/fixtures";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { findIssue, resetIssuesWorld } from "../../../../fixtures/projects-issues/data";
+import { findIssue, fixtureIssue, resetIssuesWorld } from "../../../../fixtures/projects-issues/data";
 import { httpFixtures } from "../../../../fixtures/registry";
 import { reply, type HttpFixtureRoute } from "../../../../fixtures/types";
 import { fakeHost, renderTab } from "../kit/testing";
@@ -177,8 +177,11 @@ describe("IssuesTab", () => {
     await renderIssues();
     await emit("issue.updated", { issue: { ...current(4), status: "in_progress", agentState: "running", assignee: "claude" } });
     expect(within(card("In Progress", 4)).getByRole("status", { name: "Claude is working" })).toBeTruthy();
-    await emit("issue.updated", { issue: { ...current(1), projectId: "other", status: "todo" } });
+    await emit("issue.updated", { issue: { ...fixtureIssue("other", 1), status: "todo" } });
     expect(card("Done", 1)).toBeTruthy();
+    expect(within(column("Todo")).queryByRole("button", { name: /^OTHER-1 / })).toBeNull();
+    await emit("issue.updated", { issue: { ...current(1), projectId: null } });
+    expect(within(column("Done")).queryByRole("button", { name: /^TESSERACT-1 / })).toBeNull();
     await emit("issue.deleted", { id: issueId(7), projectId: "tesseract" });
     expect(within(column("Backlog")).queryByRole("button", { name: /^TESSERACT-7 / })).toBeNull();
   });

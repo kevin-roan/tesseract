@@ -10,7 +10,7 @@ import { useTailnetStatus } from "@/features/tailnet";
 
 import { runningStatus, sampleSession } from "../account/fixtures";
 import { createTestQueryClient, createWrapper } from "../sandbox/helpers";
-import { deskNode, offlineServer, phoneNode, sandboxComputer, sandboxNode } from "./fixtures";
+import { deskComputer, deskNode, offlineServer, phoneNode, sandboxNode } from "./fixtures";
 
 const mockApi = { devices: jest.fn() };
 
@@ -38,11 +38,11 @@ beforeEach(() => {
 });
 
 describe("useAutoConnect", () => {
-  it("connects the first online sandbox once after sign-in and activates it on a fresh phone", async () => {
+  it("connects the first online desktop once after sign-in and activates it on a fresh phone", async () => {
     const { rerender } = await render();
     await waitFor(() => expect(connect).toHaveBeenCalledTimes(1));
     expect(connect).toHaveBeenCalledWith(
-      { ...sandboxComputer, host: "sandbox.tesseract.internal" },
+      { ...deskComputer, host: "desk.tesseract.internal" },
       { ownerId: "acc_1", credentials: { mode: "account", token: sampleSession.token }, activate: true },
     );
     expect(useClaimsStore.getState().autoConnectedFor).toBe("acc_1");

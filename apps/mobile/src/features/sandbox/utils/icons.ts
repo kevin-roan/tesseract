@@ -42,7 +42,9 @@ const PROJECT_ACTIVITY_ICONS: Record<ProjectActivity, Icon> = {
 
 export const projectActivityIcon = (activity: ProjectActivity): Icon => PROJECT_ACTIVITY_ICONS[activity];
 
-export const frameworkIcon = (framework: Framework): Icon => FRAMEWORK_ICONS[framework];
+/** Any framework string the controller reports; one this app does not know shows a cube. */
+export const frameworkIcon = (framework: string | null | undefined): Icon =>
+  (framework ? FRAMEWORK_ICONS[framework as Framework] : undefined) ?? FRAMEWORK_ICONS.unknown;
 
 export const ResourceIcons = {
   cpu: CpuIcon,

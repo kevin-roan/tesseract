@@ -10,6 +10,8 @@
   position: absolute;
   inset: 0;
   background: var(--to-overlay);
+  -webkit-backdrop-filter: blur(var(--to-overlay-blur));
+  backdrop-filter: blur(var(--to-overlay-blur));
   opacity: 0.5;
 }
 

@@ -1,6 +1,7 @@
 import { ActionButton } from "../../../components/ActionButton";
 import { IconButton } from "../../../components/IconButton";
 import { EntryRow, PreferenceRow, SettingsActions, SettingsGroup } from "../../../components/PreferenceRows";
+import { Private } from "../../../components/Private";
 import { StatusBadge } from "../../../components/StatusBadge";
 import { CONTAINERS_URLS } from "../../../features/containers/constants";
 import { useCloudflareToken } from "../../../features/containers/hooks/use-cloudflare-token";
@@ -37,7 +38,7 @@ export function CloudflareGroup() {
     >
       <PreferenceRow title={L.status} subtitle={cloudflareSummary(cf.cloudflare)} suffix={<StatusBadge label={badge.label} tone={badge.tone} live={connected} />} />
       {connected ? (
-        <PreferenceRow title={L.zones} subtitle={zones.length > 0 ? L.zoneList(zones) : L.noZones} selectable />
+        <PreferenceRow title={L.zones} subtitle={zones.length > 0 ? <Private>{L.zoneList(zones)}</Private> : L.noZones} selectable />
       ) : (
         <EntryRow
           title={L.token}

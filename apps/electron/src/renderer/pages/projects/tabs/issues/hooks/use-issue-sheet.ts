@@ -1,7 +1,8 @@
 import type { Issue, IssuePriority, IssueStatus } from "@tesseract/protocol";
 import { useCallback, useMemo, useState } from "react";
-import { descriptionUpdate, titleUpdate, toAssignee } from "../model";
-import type { AssigneeChoice } from "../types";
+import { assigneeUpdate } from "../../../../../features/issues/model";
+import type { AssigneeValue } from "../../../../../features/issues/types";
+import { descriptionUpdate, titleUpdate } from "../model";
 import type { IssueActions } from "./use-issue-actions";
 import { useIssueDetail } from "./use-issue-detail";
 
@@ -21,8 +22,9 @@ export function useIssueSheet(issue: Issue | null, actions: IssueActions, onClos
       description: (value: string) => issue && update(descriptionUpdate(issue, value)),
       status: (status: IssueStatus) => update({ status }),
       priority: (priority: IssuePriority) => update({ priority }),
-      assignee: (choice: AssigneeChoice) => update({ assignee: toAssignee(choice) }),
+      assignee: (value: AssigneeValue) => update(assigneeUpdate(value)),
       labels: (labels: string[]) => update({ labels }),
+      project: (projectId: string | null) => update({ projectId }),
     };
   }, [id, issue, actions]);
 

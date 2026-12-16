@@ -1,3 +1,4 @@
+import { featureEnabled } from "../../../app/runtime";
 import { useCallback, useState } from "react";
 import { ActionButton } from "../../../components/ActionButton";
 import type { PairTarget } from "../../../components/PairDialog";
@@ -27,8 +28,8 @@ export default function ConnectionPreferences() {
     <PreferencesPage>
       <MachinesGroup />
       <SettingsGroup
-        title={SECTION_LABELS.sandboxGroup}
-        description={SECTION_LABELS.sandboxDescription}
+        title={featureEnabled("sandbox") ? SECTION_LABELS.sandboxGroup : SECTION_LABELS.controllerGroup}
+        description={featureEnabled("sandbox") ? SECTION_LABELS.sandboxDescription : SECTION_LABELS.controllerDescription}
         actions={
           <SettingsActions>
             <ActionButton icon="search" label={SECTION_LABELS.rediscover} disabled={status.discovering} onClick={rediscover} />

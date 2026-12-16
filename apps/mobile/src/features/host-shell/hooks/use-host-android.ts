@@ -8,6 +8,7 @@ import { selectActiveToken, useSandboxStore } from "@/features/sandbox/store/san
 import { useSandboxStatus } from "@/features/sandbox/hooks/use-sandbox-queries";
 import { confirm } from "@/lib/confirm";
 import { resetSettled } from "@/lib/mutations";
+import { sandboxFeature } from "@/lib/features";
 
 import {
   canKillEmulator,
@@ -168,7 +169,7 @@ export function useHostAndroid(enabled: boolean) {
     },
     openStreamSettings: nav.stream,
     sandboxName: sandbox?.name ?? null,
-    linkable: runtime !== "host",
+    linkable: sandboxFeature(runtime),
     canLink: sandbox !== null && sandboxToken !== null,
     linkBlocked: linkBlockedReason(data),
     isolationNotice: data ? isolationNotice(data) : null,

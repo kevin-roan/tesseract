@@ -61,4 +61,31 @@ describe("sidebar model", () => {
     expect(item?.runs[0]?.id).toBe("r6");
     expect(agentsBadge([run("x", null, "running", "2026-10-07T00:00:00Z")], 2)).toBe(3);
   });
+
+  it("folds projects without recent Claude use under older projects, counting Claude Code chats", () => {
+    const items = sidebarProjectItems(
+      [project("cli", "2026-01-01T00:00:00Z"), project("app"), project("stale", "2026-10-07T00:00:00Z"), project("gone")],
+      [run("r1", "app", "succeeded", "2026-10-01T00:00:00Z"), run("r2", "gone", "succeeded", "2026-07-01T00:00:00Z")],
+      NOW,
+      "No project",
+      [
+        { projectId: "cli", lastActiveAt: "2026-10-07T11:00:00Z" },
+        { projectId: "gone", lastActiveAt: "2026-08-01T00:00:00Z" },
+      ],
+    );
+    expect(items.map((item) => [item.id, item.older])).toEqual([
+      ["cli", false],
+      ["app", false],
+      ["gone", true],
+      ["stale", true],
+    ]);
+  });
+
+  it("keeps running projects in view and shows everything when nothing was used lately", () => {
+    const running = sidebarProjectItems([project("old"), project("busy")], [run("r1", "busy", "running", "2026-01-01T00:00:00Z")], NOW);
+    expect(running.find((item) => item.id === "busy")?.older).toBe(false);
+    expect(running.find((item) => item.id === "old")?.older).toBe(true);
+    const fresh = sidebarProjectItems([project("a"), project("b")], [], NOW);
+    expect(fresh.every((item) => !item.older)).toBe(true);
+  });
 });

@@ -21,6 +21,7 @@ function isAction(value: string): value is SyncAction {
 export default defineCommand({
   name: "sync",
   trigger: { subcommand: "sync" },
+  feature: "sandbox",
   summary: CLI_LABELS.summary.sync,
   usage: CLI_LABELS.usageLines.sync,
   flags: ["confidential", "dry-run", "force"],

@@ -1,4 +1,6 @@
 import type { Project } from "@tesseract/protocol";
+import type { CSSProperties } from "react";
+import type { Tone } from "../../theme/colors";
 import { PROJECT_TINTS } from "../../theme/palettes";
 import { FRAMEWORK_LOGOS } from "./constants";
 
@@ -50,6 +52,23 @@ export function projectBadges(projects: readonly Pick<Project, "id" | "framework
     badges[project.id] = { logo: frameworkLogo(project.framework), tint };
   }
   return badges;
+}
+
+export interface RunMark {
+  tone: Tone;
+  badge: Tone | null;
+  live: boolean;
+}
+
+export function runMark(state: string): RunMark {
+  if (state === "running") return { tone: "info", badge: "info", live: true };
+  if (state === "failed") return { tone: "danger", badge: "danger", live: false };
+  if (state === "cancelled") return { tone: "neutral", badge: null, live: false };
+  return { tone: "info", badge: null, live: false };
+}
+
+export function tintStyle(tint: number | null): CSSProperties | undefined {
+  return tint === null ? undefined : ({ "--project-tint": `var(--to-tint-${tint})` } as CSSProperties);
 }
 
 export function projectBadge(projectId: string | null | undefined, badges: Readonly<Record<string, ProjectBadge>>): ProjectBadge {

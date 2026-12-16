@@ -2,7 +2,8 @@ import { describe, expect, it } from "vitest";
 import type { HostInfo, OnboardingState } from "../../shared/contracts/onboarding";
 import type { SetupChoices } from "../../shared/contracts/sandbox";
 import { initialOnboardingState } from "./index";
-import { canonicalStep, nextStep, resolveStatuses } from "./statuses";
+import { ALL_FEATURES, DEFAULT_FEATURES } from "../../shared/features";
+import { canonicalStep, nextStep, onboardingSteps, resolveStatuses, resumableStep } from "./statuses";
 
 const HOST: HostInfo = {
   platform: "linux",
@@ -44,13 +45,30 @@ describe("onboarding statuses", () => {
     expect(resolveStatuses(state({ step: "claude", accountSignedIn: true }), new Set(["account"]), "linux").account).toBe("done");
   });
 
-  it("folds the build step into the sandbox step", () => {
-    expect(canonicalStep("build")).toBe("sandbox");
+  it("runs welcome, account, claude, pair and finish without the sandbox feature", () => {
+    expect(onboardingSteps(DEFAULT_FEATURES)).toEqual(["welcome", "account", "claude", "pair", "finish"]);
     expect(nextStep("welcome")).toBe("account");
     expect(nextStep("account")).toBe("claude");
-    expect(nextStep("claude")).toBe("android");
-    expect(nextStep("sandbox")).toBe("android");
+    expect(nextStep("claude")).toBe("pair");
     expect(nextStep("pair")).toBe("finish");
     expect(nextStep("finish")).toBe("finish");
+  });
+
+  it("resumes a hidden sandbox step at the start", () => {
+    expect(resumableStep("docker")).toBe("welcome");
+    expect(resumableStep("build")).toBe("welcome");
+    expect(resumableStep("claude")).toBe("claude");
+    expect(resumableStep("build", ALL_FEATURES)).toBe("sandbox");
+  });
+
+  it("folds the build step into the sandbox step with the sandbox feature", () => {
+    expect(onboardingSteps(ALL_FEATURES)).toHaveLength(9);
+    expect(canonicalStep("build")).toBe("sandbox");
+    expect(nextStep("welcome", ALL_FEATURES)).toBe("account");
+    expect(nextStep("account", ALL_FEATURES)).toBe("claude");
+    expect(nextStep("claude", ALL_FEATURES)).toBe("android");
+    expect(nextStep("sandbox", ALL_FEATURES)).toBe("android");
+    expect(nextStep("pair", ALL_FEATURES)).toBe("finish");
+    expect(nextStep("finish", ALL_FEATURES)).toBe("finish");
   });
 });
