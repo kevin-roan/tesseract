@@ -43,7 +43,7 @@ describe("inbox routes", () => {
 
   test("constants", () => {
     expect(ID_PREFIXES.inbox).toBe("inb_");
-    expect(INBOX_KINDS).toEqual(["needs_input", "permission", "completed", "failed", "status", "file"]);
+    expect(INBOX_KINDS).toEqual(["needs_input", "permission", "completed", "failed", "status", "file", "verdict"]);
     expect(SERVER_EVENT_TYPES).toContain("inbox.updated");
     expect(LIMITS.defaultInboxList).toBeLessThanOrEqual(LIMITS.maxInboxList);
   });

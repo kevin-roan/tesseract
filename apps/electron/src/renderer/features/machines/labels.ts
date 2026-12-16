@@ -11,6 +11,7 @@ export const MACHINE_LABELS = {
   manage: "Manage…",
   settings: "Connection settings…",
   remove: "Remove this Tesseract",
+  removeNamed: (name: string) => `Remove ${name}`,
   hostLinked: (name: string) => `Host linked: ${name}`,
   noHost: "No host linked",
   status: {

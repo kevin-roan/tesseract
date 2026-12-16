@@ -1,6 +1,7 @@
 import type { AgentRun, ClaudeSession, Project } from "@tesseract/protocol";
 import { runTitle, runTone, workspaceState, type SidebarProjectItem, type SidebarProjectsState } from "../components/Sidebar";
 import { formatRelativeTime } from "../features/agents/format";
+import { isUnseenFinish, type SeenRuns } from "../features/agents/seen-runs";
 import { frameworkLogo } from "../features/agents/tints";
 import { SIDEBAR_MODEL } from "./constants";
 import { SHELL_LABELS } from "./labels";
@@ -33,6 +34,8 @@ interface Bucket {
   commit: number;
 }
 
+const NOTHING_SEEN: SeenRuns = { since: 0, ids: [] };
+
 export type SessionActivity = Pick<ClaudeSession, "projectId" | "lastActiveAt">;
 
 export function sidebarProjectItems(
@@ -41,6 +44,8 @@ export function sidebarProjectItems(
   nowSeconds: number,
   unassignedName: string = SHELL_LABELS.noProject,
   sessions: readonly SessionActivity[] = [],
+  claudeTitles = false,
+  seen: SeenRuns = NOTHING_SEEN,
 ): SidebarProjectItem[] {
   const buckets = new Map<string | null, Bucket>();
   for (const project of projects) {
@@ -95,9 +100,10 @@ export function sidebarProjectItems(
       .slice(0, SIDEBAR_MODEL.runsPerProject)
       .map((run) => ({
         id: run.id,
-        title: runTitle(run.prompt, SHELL_LABELS.untitledRun),
+        title: claudeTitles && run.title ? run.title : runTitle(run.prompt, SHELL_LABELS.untitledRun),
         tone: runTone(run.state),
         running: run.state === "running",
+        unseen: isUnseenFinish(run, seen),
         time: formatRelativeTime(run.startedAt, nowSeconds),
       })),
   }));

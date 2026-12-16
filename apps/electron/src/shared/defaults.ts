@@ -20,4 +20,5 @@ export const DEFAULT_SETTINGS: AppSettings = {
   sandboxAutostart: true,
   features: "",
   incognito: false,
+  claudeChatTitles: true,
 };

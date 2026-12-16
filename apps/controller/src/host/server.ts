@@ -55,7 +55,8 @@ import type { IosScreenRequest } from "./ios/screen";
 import { HostDeviceTokenStore, HostStateStore } from "./state";
 import { HostTerminals } from "./terminals";
 import { HostToolchainSettings, type HostToolchainOptions } from "./toolchain";
-import { hostWorkspaceAccess } from "./workspace";
+import type { LocalLinkDiscovery } from "./android/link";
+import { hostWorkspaceAccess, localWorkspaceLink } from "./workspace";
 
 type WsData = {
   kind: "terminal" | "screen" | "iosScreen";
@@ -79,6 +80,8 @@ export type HostShellOptions = HostAuthOptions & {
   netnsIntervalMs?: number;
   /** The host workspace controller a session may reach (tests replace it); `null` before it was set up. */
   workspace?: () => HostWorkspaceAccess | null;
+  /** The direct-access controller the emulator and Simulator link to while no sandbox link is set; null turns that off. */
+  localLink?: LocalLinkDiscovery | null;
   claims?: DeviceClaimsOptions;
 };
 
@@ -187,8 +190,9 @@ export function startHostShell(config: HostConfig, options: HostShellOptions = {
   const netnsTimer = netnsInterval > 0 ? setInterval(() => void netns.check().catch(() => undefined), netnsInterval) : null;
   netnsTimer?.unref();
   const terminals = new HostTerminals(config.shell, config.home, logger, undefined, options.stopGraceMs, options.claudeBin, () => toolchain.terminalEnv());
-  const android = new HostAndroid(config.android, store, { hostId: config.hostId, version: VERSION }, logger, options.android);
-  const ios = new HostIos(config.ios, store, { hostId: config.hostId, version: VERSION }, logger, options.ios);
+  const localLink = options.localLink === undefined ? () => localWorkspaceLink(process.env) : options.localLink;
+  const android = new HostAndroid(config.android, store, { hostId: config.hostId, version: VERSION }, logger, { localLink, ...options.android });
+  const ios = new HostIos(config.ios, store, { hostId: config.hostId, version: VERSION }, logger, { localLink, ...options.ios });
   const ready = Promise.all([
     android.init().catch((error: unknown) => logger.error("android init failed", { error: errorMessage(error) })),
     ios.init().catch((error: unknown) => logger.error("ios init failed", { error: errorMessage(error) })),

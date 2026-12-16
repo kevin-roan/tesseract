@@ -33,13 +33,19 @@ export const canStopEmulator = (state: EmulatorState): boolean => state === "sta
 /** A live emulator, including one stuck shutting down, can be killed at once. */
 export const canKillEmulator = (state: EmulatorState): boolean => canStopEmulator(state) || state === "stopping";
 
-const isLinkPending = (link: AndroidLinkInfo): boolean => link.configured && !link.connected && link.lastError === null;
+/** A link the host daemon made itself to the direct-access controller on the same computer, used while no sandbox is linked. */
+export const isLocalLink = (link: { local?: boolean } | null | undefined): boolean => link?.local === true;
+
+/** A sandbox link, or a local link that found the controller (`sandboxUrl` stays null while none runs). */
+const isLinkActive = (link: AndroidLinkInfo): boolean => link.configured || (isLocalLink(link) && link.sandboxUrl !== null);
+
+const isLinkPending = (link: AndroidLinkInfo): boolean => isLinkActive(link) && !link.connected && link.lastError === null;
 
 /** Poll fast while the emulator boots or shuts down or the link dials, and slowly while a link exists so retries and drops show up. */
 export function androidPollInterval(status: HostAndroidStatus | undefined): number | false {
   if (!status) return false;
   if (isEmulatorTransitioning(status.emulator.state) || isLinkPending(status.link)) return ANDROID_POLL_INTERVAL_MS;
-  return status.link.configured ? ANDROID_LINK_POLL_INTERVAL_MS : false;
+  return isLinkActive(status.link) ? ANDROID_LINK_POLL_INTERVAL_MS : false;
 }
 
 export function pickAvd(status: HostAndroidStatus | undefined, selected: string | null): string | null {
@@ -81,12 +87,16 @@ export const isLinkedTo = (link: AndroidLinkInfo, sandboxUrl: string | null): bo
   link.configured && link.sandboxUrl !== null && sandboxUrl !== null && trimSlash(link.sandboxUrl) === trimSlash(sandboxUrl);
 
 export function linkBadge(link: AndroidLinkInfo): { label: string; tone: Tone } {
-  if (!link.configured) return { label: ANDROID_COPY.linkStates.none, tone: "neutral" };
+  if (!isLinkActive(link)) return { label: ANDROID_COPY.linkStates.none, tone: "neutral" };
   if (link.connected) return { label: ANDROID_COPY.linkStates.connected, tone: "success" };
   return link.lastError
     ? { label: ANDROID_COPY.linkStates.failed, tone: "danger" }
     : { label: ANDROID_COPY.linkStates.connecting, tone: "warning" };
 }
+
+/** The automatic link: waiting while no direct-access controller runs on the computer, else like any link. */
+export const localLinkBadge = (link: AndroidLinkInfo): { label: string; tone: Tone } =>
+  link.sandboxUrl === null && !link.connected ? { label: ANDROID_COPY.linkStates.waiting, tone: "neutral" } : linkBadge({ ...link, configured: true });
 
 export function emulatorMeta(emulator: EmulatorInfo): string | undefined {
   const parts = [
@@ -102,14 +112,15 @@ export function emulatorMeta(emulator: EmulatorInfo): string | undefined {
 export const isEmulatorUnisolated = (emulator: EmulatorInfo): boolean =>
   (emulator.state === "starting" || emulator.state === "running") && !emulator.isolated;
 
-/** Why the sandbox link is disabled, or null. A host that never isolates (macOS) links whatever emulator runs. */
-export const linkBlockedReason = (status: HostAndroidStatus | undefined): string | null =>
-  status && status.isolation !== "none" && isEmulatorUnisolated(status.emulator) ? ANDROID_COPY.linkBlocked : null;
+/** Why the sandbox link is disabled, or null. A host that never isolates (macOS) links whatever emulator runs; direct access needs no isolation. */
+export const linkBlockedReason = (status: HostAndroidStatus | undefined, direct = false): string | null =>
+  status && !direct && status.isolation !== "none" && isEmulatorUnisolated(status.emulator) ? ANDROID_COPY.linkBlocked : null;
 
 export type IsolationNotice = { title: string; message: string };
 
-/** Warns that isolation is off on the host, or that the running emulator was started outside it. */
-export function isolationNotice(status: HostAndroidStatus): IsolationNotice | null {
+/** Warns that isolation is off on the host, or that the running emulator was started outside it. Only a sandbox cares. */
+export function isolationNotice(status: HostAndroidStatus, direct = false): IsolationNotice | null {
+  if (direct) return null;
   if (status.isolation === "none") return { title: ANDROID_COPY.isolationOffTitle, message: ANDROID_COPY.isolationOff };
   if (isEmulatorUnisolated(status.emulator)) return { title: ANDROID_COPY.notIsolatedTitle, message: ANDROID_COPY.notIsolated };
   return null;

@@ -18,6 +18,8 @@ export interface EmulatorButtonProps {
   report(error: unknown, action?: NoticeAction): void;
   onRun?: (run: AppRun) => void;
   className?: string;
+  showDisplay?: boolean;
+  hostRuntime?: boolean;
 }
 
 export function EmulatorButton({
@@ -30,9 +32,11 @@ export function EmulatorButton({
   report,
   onRun,
   className,
+  showDisplay = true,
+  hostRuntime = false,
 }: EmulatorButtonProps) {
   const navigateTo = useNavigateTo();
-  const launcher = useEmulatorLauncher({ projectId, projectName, report, onRun });
+  const launcher = useEmulatorLauncher({ projectId, projectName, report, onRun, local: hostRuntime });
   const button = useMemo(() => displayButton(runTargets, appRuns, framework, runTargetsError), [runTargets, appRuns, framework, runTargetsError]);
   const { launch } = launcher;
 
@@ -45,6 +49,7 @@ export function EmulatorButton({
     if (target) launch(target);
   }, [button.mode, navigateTo, runTargets, launch]);
 
+  if (button.mode === "display" && !showDisplay) return null;
   return (
     <>
       <ActionButton

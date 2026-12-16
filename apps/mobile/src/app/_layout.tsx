@@ -57,6 +57,9 @@ function RootNavigator() {
           <Stack.Screen name="files" options={{ title: 'Files' }} />
           <Stack.Screen name="chats/index" options={{ title: 'Chats' }} />
           <Stack.Screen name="chats/[id]" options={{ title: 'Continue chat' }} />
+          <Stack.Screen name="verdicts/index" options={{ title: 'Verdicts' }} />
+          <Stack.Screen name="verdicts/[id]" options={{ title: 'Verdict' }} />
+          <Stack.Screen name="verdicts/new" options={{ presentation: 'modal', title: 'New verdict' }} />
           <Stack.Screen name="analytics/index" options={{ title: 'Analytics' }} />
           <Stack.Screen name="analytics/projects/[id]" options={{ title: 'Project usage' }} />
           <Stack.Screen name="island/[action]" options={{ animation: 'none', title: 'Island' }} />

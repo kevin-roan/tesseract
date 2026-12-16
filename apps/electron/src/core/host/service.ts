@@ -283,10 +283,11 @@ export class HostShellService {
     return this.hostCall((client) => client.linkSandbox(body));
   }
 
-  openTerminal(cwd: string, kind: HostTerminalKind = "shell"): Promise<string> {
+  /** `confidential`: the pseudonym of a confidential project, for a `claude` terminal. */
+  openTerminal(cwd: string, kind: HostTerminalKind = "shell", confidential?: string): Promise<string> {
     if (typeof cwd !== "string" || !cwd) throw new HostShellError(HOST_LABELS.noFolder, "invalid_argument");
     return this.hostCall(async (client) => {
-      const request: CreateHostTerminal = { kind, cwd, ...HOST_TERMINAL_GRID };
+      const request: CreateHostTerminal = { kind, cwd, ...HOST_TERMINAL_GRID, ...(kind === "claude" && confidential ? { confidential } : {}) };
       const terminal = await client.createTerminal(request);
       return client.terminalPageUrl(terminal.id);
     });

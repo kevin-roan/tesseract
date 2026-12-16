@@ -6,6 +6,7 @@ import { ConnectionBanner, DirectAccessNotice, GlobalLayer, PageOutlet } from ".
 import { ResizeHandle } from "../components/ResizeHandle";
 import { SplitView } from "../components/SplitView";
 import { ToastHost } from "../components/Toast";
+import { useInboxDesktopNotifications } from "../features/agents/hooks/use-inbox-desktop-notifications";
 import { useMachineScopeRefresh } from "../features/machines";
 import { useVoiceHost } from "../features/voice";
 import { PreferencesDialog } from "../pages/preferences/PreferencesDialog";
@@ -24,6 +25,7 @@ export function Shell() {
   useShellCommands();
   useIncognitoRoot();
   useMachineScopeRefresh();
+  useInboxDesktopNotifications();
   useVoiceHost();
   const backdrop = useBackdrop();
   const collapsed = useCollapsed();

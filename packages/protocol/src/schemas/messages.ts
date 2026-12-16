@@ -4,7 +4,8 @@ import { AgentRunEventSchema, AgentRunSchema, StatusEventSchema } from "./agent"
 import { AppRunSchema } from "./apps";
 import { ArtifactSchema, BuildJobSchema } from "./builds";
 import { LogLineSchema, ProcessInfoSchema, TerminalColsSchema, TerminalInfoSchema, TerminalRowsSchema } from "./processes";
-import { AgentRunIdSchema, ArtifactIdSchema, ExitCodeSchema, IssueIdSchema, ProjectIdSchema } from "./primitives";
+import { AgentRunIdSchema, ArtifactIdSchema, ExitCodeSchema, IssueIdSchema, ProjectIdSchema, VerdictIdSchema } from "./primitives";
+import { VerdictSchema } from "./verdicts";
 import { InboxCountsSchema, InboxItemSchema } from "./inbox";
 import { ProjectSchema } from "./projects";
 import { SttStatusSchema } from "./stt";
@@ -81,6 +82,9 @@ export const ServerEventSchema = z.discriminatedUnion("type", [
   z.object({ type: z.literal("issue.updated"), issue: IssueSchema }),
   z.object({ type: z.literal("issue.deleted"), id: IssueIdSchema, projectId: ProjectIdSchema.nullable() }),
   z.object({ type: z.literal("issue.commented"), comment: IssueCommentSchema, projectId: ProjectIdSchema.nullable() }),
+  /** Created or changed: a chat's status, the state, or an action's progress. */
+  z.object({ type: z.literal("verdict.updated"), verdict: VerdictSchema }),
+  z.object({ type: z.literal("verdict.deleted"), id: VerdictIdSchema }),
 ]);
 export type ServerEvent = z.infer<typeof ServerEventSchema>;
 export type ServerEventType = ServerEvent["type"];

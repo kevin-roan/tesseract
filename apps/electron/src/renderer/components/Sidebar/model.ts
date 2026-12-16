@@ -8,6 +8,7 @@ export interface SidebarRunItem {
   title: string;
   tone: Tone;
   running: boolean;
+  unseen?: boolean;
   time?: string;
 }
 
@@ -43,6 +44,15 @@ export function runTone(state: string | null | undefined): Tone {
     default:
       return "neutral";
   }
+}
+
+export type RunClickIntent = "open" | "toggle" | "range";
+
+/** Plain click opens a run; Ctrl/Cmd-click toggles it in the selection; Shift-click selects a range. */
+export function runClickIntent(event: Pick<MouseEvent, "metaKey" | "ctrlKey" | "shiftKey">): RunClickIntent {
+  if (event.shiftKey) return "range";
+  if (event.metaKey || event.ctrlKey) return "toggle";
+  return "open";
 }
 
 export function countLabel(count: number | null | undefined, max: number = SIDEBAR.countMax): string | null {

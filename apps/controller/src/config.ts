@@ -58,6 +58,8 @@ export type Config = {
   vncPassword: string | null;
   chromiumDebugPort: number;
   claudeBin: string;
+  /** opencode executable; falls back to `$HOME/.opencode/bin/opencode` (its installer's location) when not on PATH. */
+  opencodeBin: string;
   claudePermissionMode: string;
   claudeConfigDir: string;
   /** Claude Code's global config: `$CLAUDE_CONFIG_DIR/.claude.json` when the variable is set, else `$HOME/.claude.json`. */
@@ -447,6 +449,7 @@ export function loadConfig(env: Env = process.env): Config {
     vncPassword: read(env, "TESSERACT_VNC_PASSWORD") ?? null,
     chromiumDebugPort: parsePort(env, "TESSERACT_CHROMIUM_DEBUG_PORT", 9222, false),
     claudeBin: read(env, "TESSERACT_CLAUDE_BIN") ?? "claude",
+    opencodeBin: read(env, "TESSERACT_OPENCODE_BIN") ?? "opencode",
     claudePermissionMode,
     claudeConfigDir,
     claudeGlobalConfig,

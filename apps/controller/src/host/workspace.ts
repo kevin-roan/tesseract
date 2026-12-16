@@ -12,7 +12,10 @@ import { acquireInstanceLock, instanceLockHeld, type InstanceLock } from "../cor
 import { isInside } from "../core/paths";
 import { entryKind, linkTarget, projectLinks, type ProjectLink } from "../core/project-links";
 import { forgetRemoved, wasRemoved } from "../core/removed-projects";
+import { openDatabase } from "../db/database";
+import { Repositories } from "../db/repositories";
 import { startController } from "../server";
+import { nowIso } from "../core/time";
 import { HostConfigError, hostToolPath, tailscaleIpv4, tailscaleServeUrl, validateBind, validatePort } from "./config";
 import type { HostCliIo } from "./cli";
 import { savedToolchainEnv } from "./toolchain";
@@ -25,11 +28,12 @@ export const HOST_WORKSPACE_USAGE = `  tesseract-controller host workspace serve
                                      Tailscale IPv4 (loopback without Tailscale), port ${HOST_WORKSPACE_PORT}; its projects are links to host
                                      repositories and Claude edits them in place; exits ${ALREADY_RUNNING_EXIT} when one is already running (TESSERACT_HOST_WORKSPACE,
                                      TESSERACT_HOST_WORKSPACE_BIND, TESSERACT_HOST_WORKSPACE_PORT, TESSERACT_HOST_WORKSPACE_PUBLIC_URL)
-  tesseract-controller host workspace add [<path>] [--name <name> | --id <id> [--restore]] [--json]
+  tesseract-controller host workspace add [<path>] [--name <name> | --id <id> [--restore]] [--confidential] [--json]
                                      link a host repository (default: the current directory) into the host workspace;
                                      --id links it as <id>, or <id>-2, <id>-3, … when <id> links another existing folder
                                      (the desktop app links each synced project's host copy under the sandbox project's
                                      id); it skips a project the user removed unless --restore is given;
+                                     --confidential marks the linked project confidential (one-way);
                                      --json prints { id, path, created, skipped?: "removed" }
   tesseract-controller host workspace stop [--json]
                                      stop the running host workspace controller (pid file in its data dir);
@@ -272,6 +276,18 @@ export function hostWorkspaceAccess(env: Env): HostWorkspaceAccess | null {
   return { url: pairing.url, token: pairing.token, name: pairing.name, projects: linkedRepositories(config) };
 }
 
+/**
+ * The running host workspace controller as the host daemon links its emulator and Simulator to it: its own listen
+ * address (loopback unless it is bound to the Tailscale IPv4) and token; null while none runs.
+ */
+export function localWorkspaceLink(env: Env): { sandboxUrl: string; token: string } | null {
+  const running = runningWorkspace(loadHostWorkspaceConfig(env, {}, false));
+  if (!running) return null;
+  const config = loadHostWorkspaceConfig(env, { bind: running.bind, port: String(running.port) });
+  const resolved = resolveToken(config, { create: false });
+  return resolved ? { sandboxUrl: localApiUrl(config), token: resolved.token } : null;
+}
+
 /** A service manager or the desktop app starts us with a short PATH: add where Claude Code and Homebrew install their commands. */
 function servePath(env: Env): string {
   const home = env.HOME || homedir();
@@ -359,10 +375,25 @@ function stop(args: string[], io: HostCliIo): number {
   return 0;
 }
 
+function markConfidential(config: Config, projectId: string): void {
+  const db = openDatabase(config.dbPath);
+  try {
+    new Repositories(db).markConfidential(projectId, nowIso());
+  } finally {
+    db.close();
+  }
+}
+
 function add(args: string[], io: HostCliIo): number {
   const { values, positionals } = parseArgs({
     args,
-    options: { name: { type: "string" }, id: { type: "string" }, restore: { type: "boolean", default: false }, json: { type: "boolean", default: false } },
+    options: {
+      name: { type: "string" },
+      id: { type: "string" },
+      restore: { type: "boolean", default: false },
+      confidential: { type: "boolean", default: false },
+      json: { type: "boolean", default: false },
+    },
     allowPositionals: true,
     strict: true,
   });
@@ -372,6 +403,7 @@ function add(args: string[], io: HostCliIo): number {
   ensureDirectories(config);
   const repo = resolve(io.cwd ?? process.cwd(), positionals[0] ?? ".");
   const linked = values.id !== undefined ? linkRepositoryAs(config, repo, values.id, values.restore) : linkRepository(config, repo, values.name);
+  if (values.confidential && !linked.skipped) markConfidential(config, linked.id);
   if (values.json) io.output.out(JSON.stringify(linked));
   else if (linked.skipped) io.output.out(`Skipped ${linked.path}: you removed this project (--restore links it again)`);
   else io.output.out(`${linked.created ? "Linked" : "Already linked"} ${linked.path} as host project ${linked.id}`);

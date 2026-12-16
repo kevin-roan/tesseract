@@ -2,6 +2,7 @@ import { afterAll, afterEach, beforeEach, describe, expect, test } from "bun:tes
 import { mkdirSync, statSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import {
+  buildPairingLink,
   HostHealthSchema,
   HostLockStatusSchema,
   HostSessionSchema,
@@ -20,8 +21,9 @@ import { runCli, type Output } from "../src/cli/commands";
 import { silentLogger } from "../src/core/logger";
 import { HostConfigError, hostToolPath, loadHostConfig, servedUrl, tailscaleBin, validateBind, type HostConfig } from "../src/host/config";
 import { startHostShell, type HostShell } from "../src/host/server";
+import { androidCli, androidLinkTarget } from "../src/host/cli";
 import { HostStateStore } from "../src/host/state";
-import { HOST_CLAUDE, hostClaudeArgv, hostShellEnv } from "../src/host/terminals";
+import { HOST_CLAUDE, hostClaudeArgs, hostClaudeArgv, hostShellEnv } from "../src/host/terminals";
 import { makeTempDir, removeTempDirs, WsClient } from "./helpers";
 
 const PIN = "482913";
@@ -45,7 +47,7 @@ async function start(options: { pin?: boolean; claudeBin?: string; workspace?: (
   config = hostConfig();
   store = new HostStateStore(config.stateDir, config.stateFile);
   if (options.pin !== false) await store.setPin(PIN);
-  shell = startHostShell(config, { logger: silentLogger, now: () => clock, stopGraceMs: 500, claudeBin: options.claudeBin, workspace: options.workspace ?? (() => null) });
+  shell = startHostShell(config, { logger: silentLogger, localLink: null, now: () => clock, stopGraceMs: 500, claudeBin: options.claudeBin, workspace: options.workspace ?? (() => null) });
   base = shell.url.href.replace(/\/$/, "");
   token = store.ensureToken();
 }
@@ -207,7 +209,7 @@ describe("auth", () => {
     expect((await call("GET", "/v1/host/lock", token)).body).toMatchObject({ attemptsLeft: 0, lockedUntil: new Date(firstUntil).toISOString() });
 
     await shell?.stop();
-    shell = startHostShell(config, { logger: silentLogger, now: () => clock });
+    shell = startHostShell(config, { logger: silentLogger, localLink: null, now: () => clock });
     base = shell.url.href.replace(/\/$/, "");
     expect((await call("POST", "/v1/host/unlock", token, { pin: PIN })).status).toBe(403);
 
@@ -351,7 +353,7 @@ describe("claude terminals", () => {
   }
 
   test("run through the user's login shell, falling back to sh for non-POSIX shells", () => {
-    expect(hostClaudeArgv("/usr/bin/zsh")).toEqual(["/usr/bin/zsh", "-ilc", HOST_CLAUDE.script, "claude", "claude", HOST_CLAUDE.missing, HOST_CLAUDE.prompt]);
+    expect(hostClaudeArgv("/usr/bin/zsh")).toEqual(["/usr/bin/zsh", "-ilc", HOST_CLAUDE.script, "claude", "claude", HOST_CLAUDE.missing, "--append-system-prompt", HOST_CLAUDE.prompt]);
     expect(hostClaudeArgv("/opt/homebrew/bin/fish", "/x/claude").slice(0, 2)).toEqual(["/bin/sh", "-ilc"]);
     expect(hostClaudeArgv("bash", "/x/claude")[4]).toBe("/x/claude");
   });
@@ -371,6 +373,28 @@ describe("claude terminals", () => {
     expect(info.title).toEndWith("· repo");
     const socket = await stream(session, info.id);
     await socket.waitFor(() => output(socket).replace(/\r?\n/g, "").includes(`fake-claude in ${folder}: --append-system-prompt ${HOST_CLAUDE.prompt}`), 8_000);
+    await socket.closed;
+  });
+
+  test("a confidential project's claude gets the confidential prompt, no MCP servers and the guard", async () => {
+    const args = hostClaudeArgs("morning-cat");
+    expect(args[0]).toBe("--append-system-prompt");
+    expect(args[1]).toStartWith(HOST_CLAUDE.prompt);
+    expect(args[1]).toContain('Refer to it only as "morning-cat"');
+    expect(args).toContain("--strict-mcp-config");
+    expect(args[args.indexOf("--settings") + 1]).toContain("'guard' '--as' 'morning-cat'");
+    expect(hostClaudeArgv("/bin/bash", "claude", "morning-cat").slice(6)).toEqual(args);
+
+    const bin = join(makeTempDir("claude-bin"), "claude");
+    writeFileSync(bin, '#!/bin/sh\necho "fake-claude mcp=$ENABLE_CLAUDEAI_MCP_SERVERS args=$#"\n', { mode: 0o755 });
+    await start({ claudeBin: bin });
+    const { session } = await unlock();
+    const shell = await call("POST", "/v1/terminals", session, { kind: "shell", confidential: "morning-cat", cols: 80, rows: 24 });
+    expect(shell.status).toBe(400);
+    const created = await call("POST", "/v1/terminals", session, { kind: "claude", cwd: config.home, confidential: "morning-cat", cols: 80, rows: 24 });
+    expect(created.status).toBe(201);
+    const socket = await stream(session, TerminalInfoSchema.parse(created.body).id);
+    await socket.waitFor(() => output(socket).includes(`fake-claude mcp=false args=${args.length}`), 8_000);
     await socket.closed;
   });
 
@@ -443,6 +467,62 @@ describe("host CLI", () => {
     const unknown = capture();
     expect(await runCli(["host", "nope"], { env, output: unknown.output })).toBe(2);
     expect(await runCli(["host", "serve", "--bind", "0.0.0.0"], { env, output: unknown.output })).toBe(2);
+  });
+});
+
+describe("host android link CLI", () => {
+  const capture = () => {
+    const out: string[] = [];
+    const err: string[] = [];
+    const output: Output = { out: (text) => out.push(text), err: (text) => err.push(text) };
+    return { out, err, output };
+  };
+  const setup = () => {
+    const dir = makeTempDir("host-android-cli");
+    const env = { HOME: dir, TESSERACT_HOST_SHELL_DIR: join(dir, "s"), TESSERACT_HOST_SHELL_BIND: "127.0.0.1" };
+    return { env, store: new HostStateStore(join(dir, "s"), join(dir, "s", "state.json")) };
+  };
+  const LINK = buildPairingLink({ url: "https://mac.tail0000.ts.net:8444", token: "a".repeat(43), name: "mac (host)" });
+
+  test("links to the controller of a pairing link after checking it answers", async () => {
+    const { env, store } = setup();
+    const asked: string[] = [];
+    const io = capture();
+    const code = await androidCli(["link", LINK, "--json"], { env, output: io.output, readStdin: async () => "" }, {
+      requestTicket: async (link) => {
+        asked.push(link.sandboxUrl);
+        return "ticket";
+      },
+    });
+    expect(code).toBe(0);
+    expect(asked).toEqual(["https://mac.tail0000.ts.net:8444"]);
+    expect(JSON.parse(io.out[0] ?? "{}")).toEqual({ linked: true, sandboxUrl: "https://mac.tail0000.ts.net:8444", reachable: true });
+    expect(store.read().androidLink).toEqual({ sandboxUrl: "https://mac.tail0000.ts.net:8444", token: "a".repeat(43) });
+
+    const status = capture();
+    expect(await runCli(["host", "android", "status", "--json"], { env, output: status.output })).toBe(0);
+    expect(JSON.parse(status.out[0] ?? "{}")).toEqual({ linked: true, sandboxUrl: "https://mac.tail0000.ts.net:8444" });
+    expect(await runCli(["host", "android", "unlink"], { env, output: capture().output })).toBe(0);
+    expect(store.read().androidLink).toBeNull();
+  });
+
+  test("keeps the link of a controller that does not answer, with a warning", async () => {
+    const { env, store } = setup();
+    const io = capture();
+    expect(await runCli(["host", "android", "link", "http://127.0.0.1:9/", "--token", "tok"], { env, output: io.output })).toBe(0);
+    expect(io.err.join("\n")).toContain("did not answer");
+    expect(store.read().androidLink).toEqual({ sandboxUrl: "http://127.0.0.1:9", token: "tok" });
+  });
+
+  test("rejects a URL without a token, a token next to a link and bad links", async () => {
+    expect(() => androidLinkTarget("https://mac.example:8444", undefined)).toThrow("--token");
+    expect(() => androidLinkTarget(LINK, "tok")).toThrow("already carries one");
+    expect(() => androidLinkTarget("tesseract://pair?url=x", undefined)).toThrow("Invalid pairing link");
+    expect(() => androidLinkTarget("ftp://mac.example", "tok")).toThrow();
+    expect(() => androidLinkTarget("https://user:pw@mac.example", "tok")).toThrow("credentials");
+    const { env } = setup();
+    expect(await runCli(["host", "android"], { env, output: capture().output })).toBe(2);
+    expect(await runCli(["host", "android", "link"], { env, output: capture().output })).toBe(2);
   });
 });
 

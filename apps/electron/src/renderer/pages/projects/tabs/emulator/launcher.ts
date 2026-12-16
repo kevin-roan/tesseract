@@ -19,6 +19,8 @@ export interface SandboxApi {
 export interface SandboxTarget {
   url: string;
   token: string;
+  /** Direct access: the controller on this computer, which the host links by itself. */
+  local?: boolean;
 }
 
 export interface EmulatorRun {
@@ -145,7 +147,7 @@ export async function prepareEmulator({ host, client, sandbox, projectId, target
   }
   onStage("booting");
   await waitFor(
-    settled(host, (status) => emulatorReady(status, sandbox.url)),
+    settled(host, (status) => emulatorReady(status, sandbox)),
     BOOT_TIMEOUT_MS,
     EMULATOR_LABELS.bootTimeout(Math.round(BOOT_TIMEOUT_MS / 60_000)),
     timing,
@@ -158,7 +160,7 @@ export async function prepareEmulator({ host, client, sandbox, projectId, target
       return found !== null && found.available;
     },
     TARGET_TIMEOUT_MS,
-    EMULATOR_LABELS.targetTimeout(Math.round(TARGET_TIMEOUT_MS / 1000)),
+    (sandbox.local ? EMULATOR_LABELS.localTargetTimeout : EMULATOR_LABELS.targetTimeout)(Math.round(TARGET_TIMEOUT_MS / 1000)),
     timing,
     signal,
   );

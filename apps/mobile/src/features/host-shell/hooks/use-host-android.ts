@@ -8,6 +8,7 @@ import { selectActiveToken, useSandboxStore } from "@/features/sandbox/store/san
 import { useSandboxStatus } from "@/features/sandbox/hooks/use-sandbox-queries";
 import { confirm } from "@/lib/confirm";
 import { resetSettled } from "@/lib/mutations";
+import { isHostRuntime } from "@/features/sandbox/utils/runtime";
 import { sandboxFeature } from "@/lib/features";
 
 import {
@@ -17,6 +18,7 @@ import {
   deviceLabel,
   deviceMeta,
   isLinkedTo,
+  isLocalLink,
   isolationNotice,
   linkBlockedReason,
   pickAvd,
@@ -98,7 +100,9 @@ export function useHostAndroid(enabled: boolean) {
   }, [hostUrl, resetStart, resetStop, resetLink, resetUnlink]);
 
   const runtime = useSandboxStatus().data?.runtime;
+  const direct = isHostRuntime(runtime);
   const data = status.data;
+  const localLink = isLocalLink(data?.link);
   const avd = pickAvd(data, selected);
   const avdOptions = useMemo<MenuOption[]>(() => (data?.avds ?? []).map((name) => ({ id: name, label: name })), [data?.avds]);
   const device = pickDevice(data, selectedDevice);
@@ -169,10 +173,12 @@ export function useHostAndroid(enabled: boolean) {
     },
     openStreamSettings: nav.stream,
     sandboxName: sandbox?.name ?? null,
-    linkable: sandboxFeature(runtime),
+    direct,
+    localLink,
+    linkable: !direct && sandboxFeature(runtime),
     canLink: sandbox !== null && sandboxToken !== null,
-    linkBlocked: linkBlockedReason(data),
-    isolationNotice: data ? isolationNotice(data) : null,
+    linkBlocked: linkBlockedReason(data, direct),
+    isolationNotice: data ? isolationNotice(data, direct) : null,
     linkedToActive: data ? isLinkedTo(data.link, sandbox?.baseUrl ?? null) : false,
     link: () => void confirmLink(),
     linking: link.isPending,

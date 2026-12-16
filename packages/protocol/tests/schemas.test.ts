@@ -268,6 +268,11 @@ describe("request schemas", () => {
     roundTrip(StartAgentRunSchema, { prompt: "go on", resumeSessionId: `a${"b".repeat(255)}` });
     expect(StartAgentRunSchema.parse({ prompt: "go on", resumeSessionId: "  sess_1.2  " }).resumeSessionId).toBe("sess_1.2");
     rejects(StartAgentRunSchema, { prompt: "   " });
+    roundTrip(StartAgentRunSchema, { prompt: "go", agent: "opencode", model: "opencode/big-pickle", resumeSessionId: "ses_d804ca063ffe" });
+    roundTrip(StartAgentRunSchema, { prompt: "go", agent: "claude", model: "opus" });
+    rejects(StartAgentRunSchema, { prompt: "go", agent: "opencode", model: "opus" });
+    rejects(StartAgentRunSchema, { prompt: "go", model: "anthropic/claude-sonnet-4-5" });
+    rejects(StartAgentRunSchema, { prompt: "go", agent: "codex" });
     for (const resumeSessionId of ["", "--dangerously-skip-permissions", "-x", ".hidden", "a b", "id;rm", "ü", `a${"b".repeat(256)}`]) {
       rejects(StartAgentRunSchema, { prompt: "go on", resumeSessionId });
     }

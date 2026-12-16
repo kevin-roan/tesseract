@@ -6,16 +6,17 @@ desktop app to the phone: same look, same pages, same controller API. It talks t
 
 - Rules, look and motion: [rewrite.md](../mobile/rewrite.md). Shared components: [kit.md](../mobile/kit.md).
 - A paired controller is a **machine**. `runtime: "host"` is direct access, the default
-  ([ADR 0015](../adr/0015-direct-access-by-default.md)); `runtime: "sandbox"` adds display, sync and the linked emulator.
+  ([ADR 0015](../adr/0015-direct-access-by-default.md)); `runtime: "sandbox"` adds display and sync. The host emulator
+  and iOS Simulator work on both (see [Devices](#devices-host-shell)).
 - A host workspace and the sandbox on the same computer (its `Health.localSandbox`, linked by `useMachineLinks`, or
   when one claim pairs both) are **one computer**: one row in the machine switcher and on Computers, named by the host.
   Each project runs on one side, remembered per project (`project-modes` store): the Projects tab lists every project
   of the computer once, opening one makes its side the active machine, and the project screen has a Sandbox / Host
   switch (a side without the project is disabled; nothing is copied).
 - **Feature flags** (`src/lib/features.ts`): `EXPO_PUBLIC_TESSERACT_FEATURES` is a comma list read at build time.
-  `sandbox` is off by default: sandbox-only UI (display, sync, the linked emulator, sandbox setup copy) shows only when
-  the build lists `sandbox` or the active machine reports `runtime: "sandbox"`, so an existing sandbox pairing keeps
-  working. Computer discovery and auto-connect prefer the desktop over a sandbox unless the flag is on.
+  `sandbox` is off by default: sandbox-only UI (display, sync, linking a sandbox to the host emulator, sandbox setup
+  copy) shows only when the build lists `sandbox` or the active machine reports `runtime: "sandbox"`, so an existing
+  sandbox pairing keeps working. Computer discovery and auto-connect prefer the desktop over a sandbox unless the flag is on.
 - State handling: [ADR 0008](../adr/0008-mobile-server-state-react-query-and-events.md).
 
 ## Source layout
@@ -130,6 +131,27 @@ block it. Routes are split with `Stack.Protected`:
 | `sandbox/terminal/[id]` | xterm page in a WebView (`shell` or `claude`) |
 | `island/[action]`, `island/run/[id]` | targets of `tesseract://island/{open,capture,share}` and `tesseract://island/run/<id>`: dispatch the island action (capture sheet, shared-items attach flow, open the run or the Chats tab) and leave the route at once |
 | `sandbox/display` | sandbox feature only (redirects home on a direct access machine with the flag off). noVNC page in a WebView, loaded only while `display.available` and `display.vnc.available` are true; otherwise it explains whether X or VNC is down and offers **Check again**. The single-use page URL is dropped during an outage so recovery fetches a fresh ticket |
+
+## Devices (host shell)
+
+The host daemon (`features/host-shell`, route `host/index`, the **Devices** row of the Machine tab) shells, starts and
+stops the host Android emulator and iOS Simulator, streams their screens (`host/android`, `host/ios`: touch, keys,
+rotation, fullscreen) and keeps their stream settings (`host/stream`). It works the same on direct access and on a
+sandbox:
+
+- **Which host.** The host shell is paired per machine entry (`useHostStore.hosts[sandboxId]`, by a claim's
+  `host-shell` step or the Host shell QR code). `selectHostOwner` also finds it from the other side of the same computer
+  (`workspaces`: sandbox ↔ host workspace), so a direct-access machine reaches the host paired from its sandbox and back,
+  and switching between the two sides keeps the unlocked session. Unpair forgets that shared entry.
+- **Link.** On direct access the host daemon links the emulator and Simulator to the controller on the same computer by
+  itself (`link.local` in the host Android/iOS status). The device page shows **Linked to this computer** (Waiting while
+  no controller runs) and never asks to link a sandbox; isolation notices and the isolation link block are hidden.
+  On a sandbox the **Sandbox link** card, Link / Unlink and the isolation warnings stay as before (Link stays behind
+  `sandboxFeature`), and a local link is shown next to the Link button.
+- **Run viewers.** App runs with `viewer: "android"` / `"ios"` open the device screens on both runtimes; only `display`
+  runs are dropped on direct access (`isHostViewer`). The project header's emulator action (show, open on emulator,
+  set up) is offered on both, and an unavailable Android or iOS target offers **Set up emulator** / **Set up simulator**,
+  which opens the host page.
 
 ## WebView pages
 

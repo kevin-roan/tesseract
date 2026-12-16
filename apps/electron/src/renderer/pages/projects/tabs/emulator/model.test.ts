@@ -16,7 +16,9 @@ const target = (patch: Partial<RunTargetInfo> = {}): RunTargetInfo => ({
   ...patch,
 });
 
-const SANDBOX = "http://100.64.0.2:7700";
+const SANDBOX_URL = "http://100.64.0.2:7700";
+const SANDBOX = { url: SANDBOX_URL };
+const LOCAL = { url: "http://127.0.0.1:7700", local: true };
 
 const status = (patch: Partial<HostAndroidStatus> = {}, emulator: Partial<HostAndroidStatus["emulator"]> = {}, link: Partial<HostAndroidStatus["link"]> = {}): HostAndroidStatus => ({
   ...sampleHostAndroidStatus,
@@ -82,8 +84,8 @@ describe("host checks", () => {
   });
 
   it("compares sandbox URLs loosely", () => {
-    expect(isLinkedTo({ configured: true, sandboxUrl: " HTTP://100.64.0.2:7700/ ", connected: true, lastError: null }, SANDBOX)).toBe(true);
-    expect(isLinkedTo({ configured: false, sandboxUrl: SANDBOX, connected: true, lastError: null }, SANDBOX)).toBe(false);
+    expect(isLinkedTo({ configured: true, sandboxUrl: " HTTP://100.64.0.2:7700/ ", connected: true, lastError: null, local: false }, SANDBOX_URL)).toBe(true);
+    expect(isLinkedTo({ configured: false, sandboxUrl: SANDBOX_URL, connected: true, lastError: null, local: false }, SANDBOX_URL)).toBe(false);
   });
 });
 
@@ -125,5 +127,27 @@ describe("plan", () => {
     expect(emulatorReady(status(), SANDBOX)).toBe(true);
     expect(emulatorReady(status({}, { isolated: false }), SANDBOX)).toBe(false);
     expect(emulatorReady(status({ isolation: "none" }, { isolated: false }), SANDBOX)).toBe(true);
+  });
+});
+
+describe("plan on direct access", () => {
+  const local = (patch: Partial<HostAndroidStatus> = {}, emulator: Partial<HostAndroidStatus["emulator"]> = {}, link: Record<string, unknown> = {}) =>
+    status(patch, emulator, { configured: false, sandboxUrl: null, local: true, ...link } as Partial<HostAndroidStatus["link"]>);
+
+  it("never links, relinks or restarts: the host links the emulator to this computer", () => {
+    expect(planEmulator(local({}, { isolated: false }, { local: false, connected: false }), LOCAL)).toEqual({ stop: false, avd: null, link: false, replaces: null, blocked: null });
+    expect(planEmulator(status({}, {}, { sandboxUrl: "http://other:7700" }), LOCAL)).toMatchObject({ link: false, replaces: null, stop: false });
+  });
+
+  it("starts the picked AVD when stopped", () => {
+    expect(planEmulator(local({ avds: ["A"] }, { state: "stopped", avd: null }), LOCAL)).toMatchObject({ avd: "A", link: false, stop: false });
+    expect(planEmulator(local({ avds: [] }, { state: "stopped", avd: null }), LOCAL).blocked).toMatch(/no Android virtual device/);
+  });
+
+  it("is ready once the running emulator is linked to this computer", () => {
+    expect(emulatorReady(local({}, { isolated: false }), LOCAL)).toBe(true);
+    expect(emulatorReady(local({}, {}, { connected: false }), LOCAL)).toBe(false);
+    expect(emulatorReady(local({}, {}, { local: false }), LOCAL)).toBe(false);
+    expect(emulatorReady(local({}, { state: "starting" }), LOCAL)).toBe(false);
   });
 });

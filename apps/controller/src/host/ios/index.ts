@@ -14,10 +14,11 @@ import {
 } from "@tesseract/protocol";
 import { conflict, unavailable } from "../../core/errors";
 import type { Logger } from "../../core/logger";
-import type { HostStateStore } from "../state";
+import type { AndroidLinkConfig, HostStateStore } from "../state";
 import type { IosConfig } from "./config";
 import { ensureExpoGo } from "./expo-go";
 import { IosInstalls, type InstallsOptions } from "./installs";
+import type { LocalLinkDiscovery } from "../android/link";
 import { IosLink, type IosLinkOptions } from "./link";
 import { defaultRunner, type CommandRunner, type ProcessSpawner } from "./runner";
 import { approveUrlScheme } from "./scheme-approval";
@@ -34,6 +35,8 @@ export type HostIosOptions = {
   screen?: Omit<IosScreenOptions, "runner" | "spawner">;
   link?: IosLinkOptions;
   installs?: InstallsOptions;
+  /** The direct-access controller on this Mac, linked automatically while no sandbox link is set. */
+  localLink?: LocalLinkDiscovery | null;
 };
 
 const KILL_GRACE_MS = 0;
@@ -45,6 +48,7 @@ export class HostIos {
   readonly link: IosLink;
   readonly installs: IosInstalls;
   private readonly unsubscribe: () => void;
+  private readonly localLink: LocalLinkDiscovery | null;
 
   constructor(
     private readonly config: IosConfig,
@@ -53,6 +57,7 @@ export class HostIos {
     private readonly logger: Logger,
     options: HostIosOptions = {},
   ) {
+    this.localLink = options.localLink ?? null;
     const runner = options.runner ?? defaultRunner;
     const tmpDir = options.tmpDir ?? tmpdir;
     this.simulators = new IosSimulators(config, logger, { ...options.simulator, runner, geometry: (udid) => this.geometry(udid) });
@@ -112,12 +117,16 @@ export class HostIos {
     return device;
   }
 
-  /** Dials the stored link (only when iOS support is on) and starts watching the booted device. */
+  /** Dials the stored link, else the direct-access controller on this Mac (only when iOS support is on), and starts watching the booted device. */
   async init(): Promise<void> {
     if (!this.config.enabled) return;
     this.simulators.start();
-    const stored = this.store.read().iosLink;
-    if (stored) this.link.configure(stored);
+    this.applyLink(this.store.read().iosLink);
+  }
+
+  private applyLink(stored: AndroidLinkConfig | null): void {
+    if (!stored && this.localLink && this.config.enabled) this.link.configureLocal(this.localLink);
+    else this.link.configure(stored);
   }
 
   async status(): Promise<HostIosStatus> {
@@ -158,9 +167,10 @@ export class HostIos {
     return this.link.info();
   }
 
+  /** Back to the automatic local link when there is one. */
   unlinkSandbox(): IosLinkInfo {
     this.store.setIosLink(null);
-    this.link.configure(null);
+    this.applyLink(null);
     return this.link.info();
   }
 

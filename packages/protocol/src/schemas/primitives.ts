@@ -23,6 +23,7 @@ export const IosInstallIdSchema = z.string().regex(idPattern("iosInstall"), "Inv
 export const DeployIdSchema = z.string().regex(idPattern("deploy"), "Invalid deploy id");
 export const IssueIdSchema = z.string().regex(idPattern("issue"), "Invalid issue id");
 export const IssueCommentIdSchema = z.string().regex(idPattern("issueComment"), "Invalid issue comment id");
+export const VerdictIdSchema = z.string().regex(idPattern("verdict"), "Invalid verdict id");
 
 export const PortSchema = z.int().min(1).max(65535);
 export const ByteCountSchema = z.int().nonnegative();

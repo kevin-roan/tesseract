@@ -110,6 +110,10 @@ export const LINK_LABELS = {
   notLinked: "Not linked",
   otherSandbox: "Linked to another sandbox",
   noSandbox: "Connect to a sandbox to link the emulator",
+  localTitle: "Link",
+  local: "Linked to this computer",
+  localDisconnected: "Linking to this computer…",
+  localPending: "Not linked yet",
 } as const;
 
 export const OVERLAY_LABELS = {

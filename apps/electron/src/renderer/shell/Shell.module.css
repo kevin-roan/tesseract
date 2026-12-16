@@ -36,6 +36,17 @@
   padding: 2px 7px 8px;
 }
 
+.footerActions {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 6px;
+}
+
+.footerSpacer {
+  flex: 1;
+}
+
 .workspaceActions {
   display: flex;
   flex: none;

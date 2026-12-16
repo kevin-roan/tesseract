@@ -172,7 +172,8 @@ export type IosLinkStage = z.infer<typeof IosLinkStageSchema>;
 
 /** Host → sandbox text frames on `/v1/ios/link`. */
 export const IosLinkHostMessageSchema = z.discriminatedUnion("type", [
-  z.object({ type: z.literal("hello"), hostId: z.string(), version: z.string() }),
+  /** `local`: the host daemon's automatic link to the direct-access controller on the same Mac (no Metro listeners). */
+  z.object({ type: z.literal("hello"), hostId: z.string(), version: z.string(), local: z.boolean().optional() }),
   /** On connect and on every change; `booted` carries no host error detail. */
   z.object({ type: z.literal("simulator"), available: z.boolean(), booted: SimDeviceSchema.nullable() }),
   /** The Mac listeners for the announced runs (after every `runs`). */
@@ -235,9 +236,13 @@ export type IosLinkRequest = z.infer<typeof IosLinkRequestSchema>;
 export const InstallOnSimulatorSchema = z.object({ artifactId: ArtifactIdSchema });
 export type InstallOnSimulator = z.infer<typeof InstallOnSimulatorSchema>;
 
-/** `GET /v1/ios` of the controller (the sandbox side of the iOS link); `requests` newest first. */
+/**
+ * `GET /v1/ios` of the controller (the sandbox side of the iOS link); `requests` newest first. `local`: the link comes
+ * from this Mac (direct access, `runtime: "host"`): Metro already listens on the Mac, so there are no `tunnels`.
+ */
 export const SandboxIosStatusSchema = z.object({
   linked: z.boolean(),
+  local: z.boolean(),
   hostId: z.string().nullable(),
   available: z.boolean(),
   booted: SimDeviceSchema.nullable(),

@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { AGENT_RUN_MODELS, AGENT_RUN_MODES, AGENT_RUN_STATES, AGENT_SESSION_ID_PATTERN, LIMITS } from "../constants";
+import { AGENT_KINDS, AGENT_RUN_MODELS, AGENT_RUN_MODES, AGENT_RUN_STATES, AGENT_SESSION_ID_PATTERN, DEFAULT_AGENT_KIND, LIMITS, OPENCODE_MODEL_PATTERN } from "../constants";
 import { AgentRunIdSchema, ProjectIdSchema, SequenceSchema, TimestampSchema, UploadIdSchema } from "./primitives";
 import { UploadSchema } from "./uploads";
 
@@ -11,6 +11,22 @@ export type AgentRunMode = z.infer<typeof AgentRunModeSchema>;
 
 export const AgentRunModelSchema = z.enum(AGENT_RUN_MODELS);
 export type AgentRunModel = z.infer<typeof AgentRunModelSchema>;
+
+export const AgentKindSchema = z.enum(AGENT_KINDS);
+export type AgentKind = z.infer<typeof AgentKindSchema>;
+
+export const OpencodeModelSchema = z.string().trim().regex(OPENCODE_MODEL_PATTERN, "Must be an opencode model, provider/model");
+
+/** A Claude model alias, or an opencode `provider/model`. */
+export const AgentModelSchema = z.union([AgentRunModelSchema, OpencodeModelSchema]);
+export type AgentModel = z.infer<typeof AgentModelSchema>;
+
+/** `available` is false when opencode is not installed; `models` lists what `opencode models` reports. */
+export const OpencodeModelListSchema = z.object({
+  available: z.boolean(),
+  models: z.array(z.string()),
+});
+export type OpencodeModelList = z.infer<typeof OpencodeModelListSchema>;
 
 const TokenCountSchema = z.number().int().nonnegative();
 
@@ -29,10 +45,14 @@ export const AgentRunSchema = z.object({
   id: AgentRunIdSchema,
   projectId: ProjectIdSchema.nullable(),
   prompt: z.string(),
+  /** Short title Claude wrote for the chat (`autoTitle`), shared by its follow-ups; null until written or when not asked for. */
+  title: z.string().nullable().default(null),
   /** Permission mode the run was started with; null means the controller default (`TESSERACT_CLAUDE_PERMISSION_MODE`). */
   mode: AgentRunModeSchema.nullable().default(null),
-  /** Model alias the run was started with; null means Claude Code's default for the account. */
-  model: AgentRunModelSchema.nullable().default(null),
+  /** Agent that ran it; older runs are Claude's. */
+  agent: AgentKindSchema.default(DEFAULT_AGENT_KIND),
+  /** Model the run was started with (a Claude alias, or opencode's `provider/model`); null means the agent's default. */
+  model: AgentModelSchema.nullable().default(null),
   attachments: z.array(UploadSchema).default([]),
   sessionId: z.string().nullable(),
   /** Session this run resumed (`resumeSessionId`); links a follow-up to its chat even when Claude reports a new session id. */
@@ -100,8 +120,12 @@ export type AgentShellLog = z.infer<typeof AgentShellLogSchema>;
 export const StartAgentRunSchema = z.object({
   projectId: ProjectIdSchema.optional(),
   prompt: z.string().trim().min(1).max(LIMITS.maxPromptLength),
+  /** Defaults to Claude. A follow-up has to use the agent its chat began with. */
+  agent: AgentKindSchema.optional(),
   mode: AgentRunModeSchema.optional(),
-  model: AgentRunModelSchema.optional(),
+  model: AgentModelSchema.optional(),
+  /** Have Claude write a short title for a new chat; follow-ups keep their chat's title. */
+  autoTitle: z.boolean().optional(),
   /** Uploads (see `POST /v1/uploads`) Claude should read; their sandbox paths are appended to the prompt. */
   attachmentIds: z.array(UploadIdSchema).max(LIMITS.maxRunAttachments).optional(),
   resumeSessionId: z
@@ -109,6 +133,9 @@ export const StartAgentRunSchema = z.object({
     .trim()
     .regex(AGENT_SESSION_ID_PATTERN, "Must be a Claude session id (letters, digits, '.', '_' or '-', starting with a letter or digit)")
     .optional(),
+}).refine((body) => body.model === undefined || (body.agent === "opencode") === OPENCODE_MODEL_PATTERN.test(body.model), {
+  message: "model must be opus, sonnet or haiku for Claude, provider/model for opencode",
+  path: ["model"],
 });
 export type StartAgentRun = z.infer<typeof StartAgentRunSchema>;
 

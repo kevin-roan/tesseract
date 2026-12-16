@@ -38,6 +38,21 @@
   height: 160px;
 }
 
+.open {
+  display: block;
+  width: 100%;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: zoom-in;
+}
+
+.open:focus-visible {
+  outline: 2px solid var(--to-focus-ring);
+  outline-offset: -2px;
+}
+
 .failed {
   border-color: var(--to-danger);
 }

@@ -2,6 +2,7 @@ import type { AgentRun, AgentRunModel, StartAgentRun } from "@tesseract/protocol
 import { useCallback, useState } from "react";
 import { describeError } from "../../../app/connection";
 import { useApiClient } from "../../../app/data";
+import { useSettings } from "../../../app/settings";
 import { showToast } from "../../../components/Toast";
 import { formatLabel, NEW_LABELS } from "../labels";
 import { useAgentsUi } from "../store";
@@ -20,15 +21,17 @@ export interface StartRunInput {
   attachmentIds?: readonly string[];
   resumeSessionId?: string | null;
   model?: AgentRunModel;
+  autoTitle?: boolean;
 }
 
-export function startRunBody({ prompt, projectId, attachmentIds, resumeSessionId, model }: StartRunInput): StartAgentRun {
+export function startRunBody({ prompt, projectId, attachmentIds, resumeSessionId, model, autoTitle }: StartRunInput): StartAgentRun {
   return {
     prompt,
     ...(projectId ? { projectId } : {}),
     ...(attachmentIds && attachmentIds.length ? { attachmentIds: [...attachmentIds] } : {}),
     ...(resumeSessionId ? { resumeSessionId } : {}),
     ...(model ? { model } : {}),
+    ...(autoTitle ? { autoTitle } : {}),
   };
 }
 
@@ -36,6 +39,7 @@ export function useStartRun() {
   const client = useApiClient();
   const cache = useRunsCache();
   const refreshDetails = useRefreshDetails();
+  const { claudeChatTitles } = useSettings();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -46,7 +50,7 @@ export function useStartRun() {
       setBusy(true);
       setError(null);
       try {
-        const run = await client.startAgentRun(startRunBody(input));
+        const run = await client.startAgentRun(startRunBody({ autoTitle: claudeChatTitles, ...input }));
         cache.upsert(run);
         const ui = useAgentsUi.getState();
         if (!input.resumeSessionId) ui.resetDraft();
@@ -63,7 +67,7 @@ export function useStartRun() {
         setBusy(false);
       }
     },
-    [client, cache, refreshDetails],
+    [client, cache, refreshDetails, claudeChatTitles],
   );
 
   return { start, busy, error, ready: client !== null, clearError: useCallback(() => setError(null), []) };

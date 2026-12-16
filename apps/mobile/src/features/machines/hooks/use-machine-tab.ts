@@ -5,6 +5,7 @@ import {
   ClockCounterClockwiseIcon,
   DeviceMobileIcon,
   FilesIcon,
+  GavelIcon,
   GearSixIcon,
   KanbanIcon,
   MonitorIcon,
@@ -30,6 +31,9 @@ import { activityTitle, sandboxSubtitle } from "@/features/sandbox/utils/describ
 import { isActiveProcess } from "@/features/sandbox/utils/projects";
 import { cpuGauge, storageGauge } from "@/features/sandbox/utils/resources";
 import { useSendFile } from "@/features/taildrop";
+import { useVerdictLists } from "@/features/verdicts/hooks/use-verdict-queries";
+import { VERDICT_COPY } from "@/features/verdicts/utils/content";
+import { VERDICTS_ROUTE } from "@/features/verdicts/utils/routes";
 
 import { MACHINE_TAB_COPY } from "../utils/content";
 import { useProcessSheet } from "./use-process-sheet";
@@ -49,6 +53,7 @@ export function useMachineTab() {
   const problems = useSandboxProblems(status.error ?? process.stop.error);
   const { refreshing, refresh } = useSandboxRefresh();
   const runtime = status.data?.runtime;
+  const activeVerdicts = useVerdictLists().active.length;
   const { available: canSendFile, subtitle: sendFileSubtitle, send: sendFile } = useSendFile();
 
   const gauges = useMemo(() => {
@@ -65,6 +70,7 @@ export function useMachineTab() {
     () => [
       { id: "files", title: MACHINE_TAB_COPY.files, icon: FilesIcon, onPress: () => nav.files() },
       { id: "issues", title: MACHINE_TAB_COPY.issues, icon: KanbanIcon, onPress: () => router.push(allIssuesRoute) },
+      { id: "verdicts", title: VERDICT_COPY.entry, subtitle: VERDICT_COPY.entryDetail(activeVerdicts), icon: GavelIcon, onPress: () => router.push(VERDICTS_ROUTE) },
       { id: "analytics", title: MACHINE_TAB_COPY.analytics, icon: ChartBarIcon, onPress: () => router.push("/analytics" as Href) },
       { id: "activity", title: MACHINE_TAB_COPY.activity, subtitle: latest ? activityTitle(latest) : undefined, icon: ClockCounterClockwiseIcon, onPress: nav.activity },
       { id: "claude", title: MACHINE_TAB_COPY.claudeAccounts, icon: SparkleIcon, onPress: nav.claudeAccount },
@@ -74,7 +80,7 @@ export function useMachineTab() {
         : []),
       ...(runtime === "sandbox" ? [{ id: "display", title: MACHINE_TAB_COPY.display, icon: MonitorIcon, onPress: nav.display }] : []),
     ],
-    [nav, host.open, runtime, latest, canSendFile, sendFileSubtitle, sendFile],
+    [nav, host.open, runtime, latest, canSendFile, sendFileSubtitle, sendFile, activeVerdicts],
   );
 
   const actions = useMemo<HeaderAction[]>(

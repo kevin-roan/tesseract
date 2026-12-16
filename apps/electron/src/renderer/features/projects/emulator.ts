@@ -57,4 +57,8 @@ export interface EmulatorButtonSlotProps {
   report(error: unknown, action?: NoticeAction): void;
   onRun?: (run: AppRun) => void;
   className?: string;
+  /** Fall back to the Display button for projects without an Android target (sandbox only). */
+  showDisplay?: boolean;
+  /** Direct access: the host links the emulator to the controller on this computer by itself. */
+  hostRuntime?: boolean;
 }

@@ -1,11 +1,12 @@
 import { parseArgs } from "node:util";
 import { renderANSI } from "uqr";
-import { buildPairingLink, HOST_PAIRING_ACTION, HOST_PIN_PATTERN, parseJsonWith, UpdateAndroidStreamSchema } from "@tesseract/protocol";
+import { buildPairingLink, HOST_PAIRING_ACTION, HOST_PIN_PATTERN, LinkSandboxSchema, parseJsonWith, parsePairingLink, UpdateAndroidStreamSchema } from "@tesseract/protocol";
 import { CliError } from "../cli/local-api";
 import type { Output } from "../cli/output";
 import type { Env } from "../core/exec";
 import { emulatorSerial } from "./android/config";
 import { listAdbDevices } from "./android/devices";
+import { requestTicket } from "./android/link";
 import { HELPER_COMMAND, runEmulatorHelper } from "./android/netns-helper";
 import { HostConfigError, loadHostConfig, tailscaleServeUrl } from "./config";
 import { startHostShell } from "./server";
@@ -35,6 +36,16 @@ export const HOST_USAGE = `  tesseract-controller host serve [--bind <ipv4>] [--
                                      print the Android screen stream settings and the adb devices;
                                      --stdin reads a JSON object of settings to change first;
                                      --json prints { stream, devices }
+  tesseract-controller host android link <tesseract://pair link | controller url> [--token <t>] [--json]
+                                     make this computer the emulator machine of another Tesseract computer: the daemon
+                                     dials that controller (\`host workspace pair\` there prints the link) and tunnels
+                                     its emulator's adb to it, so that computer's Android runs (flutter-android, …)
+                                     install and show here; a running \`host serve\` follows the change; checks the
+                                     controller answers (a warning when not, the link is kept)
+  tesseract-controller host android unlink [--json]
+                                     drop that link (back to this computer's own direct-access controller)
+  tesseract-controller host android status [--json]
+                                     print where the emulator is linked: { linked, sandboxUrl }
 ${HOST_WORKSPACE_USAGE}`;
 
 export type HostCliIo = {
@@ -176,6 +187,78 @@ async function stream(args: string[], io: HostCliIo): Promise<number> {
   return 0;
 }
 
+const ANDROID_USAGE = `Usage:
+  tesseract-controller host android link <tesseract://pair link | controller url> [--token <t>] [--json]
+  tesseract-controller host android unlink [--json]
+  tesseract-controller host android status [--json]`;
+
+/** The controller a `host android link` argument names: a `tesseract://pair` link, or a URL plus `--token`. */
+export function androidLinkTarget(target: string, token: string | undefined): { sandboxUrl: string; token: string } {
+  let candidate: { sandboxUrl: string; token: string | undefined };
+  if (/^tesseract:/i.test(target.trim())) {
+    if (token !== undefined) throw new CliError("--token is only for a controller URL; the pairing link already carries one", 2);
+    const parsed = parsePairingLink(target);
+    if (!parsed.ok) throw new CliError(`Invalid pairing link: ${parsed.error.message}`, 2);
+    candidate = { sandboxUrl: parsed.value.url, token: parsed.value.token };
+  } else {
+    if (!token) throw new CliError("A controller URL needs --token <t> (or pass the tesseract://pair link instead)", 2);
+    candidate = { sandboxUrl: target.trim(), token };
+  }
+  const checked = LinkSandboxSchema.safeParse(candidate);
+  if (!checked.success) throw new CliError(checked.error.issues[0]?.message ?? "Invalid controller URL", 2);
+  return { sandboxUrl: checked.data.sandboxUrl.replace(/\/+$/, ""), token: checked.data.token };
+}
+
+export type AndroidCliDeps = { requestTicket?: (link: { sandboxUrl: string; token: string }) => Promise<string> };
+
+export async function androidCli(args: string[], io: HostCliIo, deps: AndroidCliDeps = {}): Promise<number> {
+  const { values, positionals } = parseArgs({
+    args,
+    options: { token: { type: "string" }, json: { type: "boolean", default: false } },
+    allowPositionals: true,
+    strict: true,
+  });
+  const [action, target, ...extra] = positionals;
+  const settings = config(io.env, {}, false);
+  const store = new HostStateStore(settings.stateDir, settings.stateFile);
+  const done = (value: Record<string, unknown>, text: string[]) => {
+    if (values.json) io.output.out(JSON.stringify(value));
+    else for (const line of text) io.output.out(line);
+    return 0;
+  };
+  switch (action) {
+    case "link": {
+      if (!target || extra.length > 0) throw new CliError(ANDROID_USAGE, 2);
+      const link = androidLinkTarget(target, values.token);
+      let reachable = true;
+      let problem: string | null = null;
+      try {
+        await (deps.requestTicket ?? requestTicket)(link);
+      } catch (error) {
+        reachable = false;
+        problem = error instanceof Error ? error.message : String(error);
+      }
+      store.setAndroidLink(link);
+      if (!reachable) io.output.err(`warning: ${link.sandboxUrl} did not answer (${problem}); the daemon keeps retrying`);
+      return done({ linked: true, sandboxUrl: link.sandboxUrl, reachable }, [
+        `Linked this computer's Android emulator to ${link.sandboxUrl}.`,
+        "A running tesseract-controller host serve connects within seconds; otherwise start it now.",
+      ]);
+    }
+    case "unlink":
+      if (target) throw new CliError(ANDROID_USAGE, 2);
+      store.setAndroidLink(null);
+      return done({ linked: false, sandboxUrl: null }, ["Unlinked: the emulator is no longer shared with another computer."]);
+    case "status": {
+      if (target) throw new CliError(ANDROID_USAGE, 2);
+      const link = store.read().androidLink;
+      return done({ linked: link !== null, sandboxUrl: link?.sandboxUrl ?? null }, [link ? `Linked to ${link.sandboxUrl}` : "Not linked to another computer"]);
+    }
+    default:
+      throw new CliError(ANDROID_USAGE, 2);
+  }
+}
+
 /** Returns the exit code, or null while the daemon runs. */
 export async function hostCli(args: string[], io: HostCliIo): Promise<number | null> {
   const [command, ...rest] = args;
@@ -192,6 +275,8 @@ export async function hostCli(args: string[], io: HostCliIo): Promise<number | n
       return await stream(rest, io);
     case "workspace":
       return hostWorkspaceCli(rest, io);
+    case "android":
+      return await androidCli(rest, io);
     case HELPER_COMMAND:
       try {
         return await runEmulatorHelper(rest);
@@ -199,6 +284,6 @@ export async function hostCli(args: string[], io: HostCliIo): Promise<number | n
         throw new CliError(error instanceof Error ? error.message : String(error), 2);
       }
     default:
-      throw new CliError(`Unknown host command "${command ?? ""}"; expected serve, pin, pair, token, stream or workspace`, 2);
+      throw new CliError(`Unknown host command "${command ?? ""}"; expected serve, pin, pair, token, stream, android or workspace`, 2);
   }
 }

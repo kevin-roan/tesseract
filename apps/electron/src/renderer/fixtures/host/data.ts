@@ -81,7 +81,7 @@ export function shutdownHostSimulator(): HostIosStatus {
 }
 
 export function linkHostSimulator(sandboxUrl: string): IosLinkInfo {
-  ios = { ...ios, link: { configured: true, sandboxUrl, connected: true, lastError: null } };
+  ios = { ...ios, link: { configured: true, sandboxUrl, connected: true, lastError: null, local: false } };
   return ios.link;
 }
 

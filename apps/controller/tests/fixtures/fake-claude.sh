@@ -11,14 +11,25 @@ if [[ "${1:-}" == "--version" ]]; then
 fi
 
 prompt="$(cat)"
+
+if [[ " $* " == *" --no-session-persistence "* ]]; then
+  # Run title call: "untitled…" prompts get no title.
+  case "$prompt" in
+    untitled*) printf '%s\n' '{"type":"result","is_error":false,"result":""}' ;;
+    *) printf '%s\n' '{"type":"result","is_error":false,"result":"\"Fake title for '"${#prompt}"' chars.\""}' ;;
+  esac
+  exit 0
+fi
 session="sess-fake-123"
 args="$*"
 args="${args//\"/}"
+args="${args//\\/}"
+args="${args//$'\n'/ }"
 
 emit() { printf '%s\n' "$1"; }
 
 emit '{"type":"system","subtype":"init","session_id":"'"$session"'","cwd":"'"$PWD"'","model":"claude-test","tools":["Bash"]}'
-emit '{"type":"assistant","message":{"content":[{"type":"text","text":"args: '"${args:0:200}"'"}]},"session_id":"'"$session"'"}'
+emit '{"type":"assistant","message":{"content":[{"type":"text","text":"args: '"${args:0:4000}"'"}]},"session_id":"'"$session"'"}'
 
 case "$prompt" in
   slow*)

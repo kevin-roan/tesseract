@@ -29,6 +29,7 @@ import { expoGoUrl } from "../src/host/ios/expo-go";
 import { ffmpegJpegArgs, freePort, h264StreamArgs, jpegSize, scaleFor, truncateUtf8, videoStreamArgs } from "../src/host/ios/idb";
 import { IosGestures, type IosInput } from "../src/host/ios/input";
 import { INSTALL_MESSAGES, IosInstalls } from "../src/host/ios/installs";
+import type { LocalLinkDiscovery } from "../src/host/android/link";
 import { IosLink, linkSimulatorView } from "../src/host/ios/link";
 import type { CommandRunner, ProcessSpawner, SpawnedProcess } from "../src/host/ios/runner";
 import type { SandboxApi } from "../src/host/ios/sandbox-api";
@@ -1135,7 +1136,7 @@ describe("IosLink", () => {
     await waitFor(() => sandbox.received.some((message) => message.type === "simulator"));
     expect(sandbox.received[0]).toEqual({ type: "hello", hostId: "macbook", version: "0.1.0" });
     expect(sandbox.received.find((message) => message.type === "simulator")).toMatchObject({ booted: { error: "The host simulator reported an error" } });
-    expect(link.info()).toEqual({ configured: true, sandboxUrl: sandbox.url, connected: true, lastError: null });
+    expect(link.info()).toEqual({ configured: true, sandboxUrl: sandbox.url, connected: true, lastError: null, local: false });
 
     const port = await freePort();
     sandbox.send({ type: "runs", runs: [{ port, scheme: "myapp" }] });
@@ -1196,6 +1197,39 @@ describe("IosLink", () => {
     await waitFor(() => link.tunnelInfo()[0]?.error);
     expect(link.tunnelInfo()).toEqual([{ port, listening: false, connections: 0, error: `Port ${port} is already in use on the Mac` }]);
     blocker.close();
+    sandbox.server.stop(true);
+  });
+
+  test("a local link opens no Mac listeners (Metro already listens there) but still opens announced URLs", async () => {
+    const sandbox = fakeSandbox("tok");
+    const opened: string[] = [];
+    const link = new IosLink(
+      { hostId: "h", version: "v", simulator: async () => ({ available: false, booted: null }), openUrl: async (url) => void opened.push(url), install: async () => null },
+      silentLogger,
+      { reconnectMinMs: 20, reconnectMaxMs: 50 },
+    );
+    links.push(link);
+    link.configureLocal(() => ({ sandboxUrl: sandbox.url, token: "tok" }));
+    await waitFor(() => link.info().connected);
+    expect(link.info()).toEqual({ configured: true, sandboxUrl: sandbox.url, connected: true, lastError: null, local: true });
+    expect(sandbox.received[0]).toEqual({ type: "hello", hostId: "h", version: "v", local: true });
+
+    const metro = createServer().listen(0, "127.0.0.1");
+    await new Promise((resolve) => metro.once("listening", resolve));
+    const port = (metro.address() as { port: number }).port;
+    sandbox.send({ type: "runs", runs: [{ port, scheme: null }] });
+    await waitFor(() => sandbox.received.some((message) => message.type === "tunnels"));
+    expect(sandbox.received.filter((message) => message.type === "tunnels").at(-1)).toEqual({ type: "tunnels", tunnels: [] });
+    expect(link.tunnelInfo()).toEqual([]);
+
+    sandbox.send({ type: "openUrl", requestId: "r1", url: `exp://127.0.0.1:${port}` });
+    sandbox.send({ type: "openUrl", requestId: "r2", url: `exp://127.0.0.1:${port + 1}` });
+    await waitFor(() => sandbox.received.filter((message) => message.type === "result").length === 2);
+    const results = Object.fromEntries(sandbox.received.flatMap((message) => (message.type === "result" ? [[message.requestId, message]] : [])));
+    expect(results.r1).toMatchObject({ ok: true });
+    expect(results.r2).toMatchObject({ ok: false, error: IOS_URL_REFUSALS.expHost });
+    expect(opened).toEqual([`exp://127.0.0.1:${port}`]);
+    metro.close();
     sandbox.server.stop(true);
   });
 
@@ -1311,7 +1345,7 @@ describe("host iOS API", () => {
 
   let stateFile = "";
 
-  async function start(ios: IosConfig, mac = fakeMac(), factory?: (events: IosSessionEvents, target: IosScreenTarget) => void): Promise<string> {
+  async function start(ios: IosConfig, mac = fakeMac(), factory?: (events: IosSessionEvents, target: IosScreenTarget) => void, localLink: LocalLinkDiscovery | null = null): Promise<string> {
     const dir = makeTempDir("host-ios");
     const hostConfig: HostConfig = { ...loadHostConfig({ HOME: dir, TESSERACT_HOST_SHELL_DIR: join(dir, "state"), PATH: "" }, { bind: "127.0.0.1", port: "0" }), ios };
     const store = new HostStateStore(hostConfig.stateDir, hostConfig.stateFile);
@@ -1319,6 +1353,7 @@ describe("host iOS API", () => {
     await store.setPin(PIN);
     shell = startHostShell(hostConfig, {
       logger: silentLogger,
+      localLink,
       ios: {
         runner: mac.runner,
         simulator: { watchMs: 0 },
@@ -1370,6 +1405,16 @@ describe("host iOS API", () => {
     expect(status).toMatchObject({ available: false, reasonCode: "disabled", isolation: "none", devices: [], booted: null, installs: [] });
     expect((await call("POST", "/v1/ios/simulator", session, { udid: PHONE })).status).toBe(503);
     expect((await call("POST", "/v1/ios/link", session, { sandboxUrl: "http://100.64.0.2:7700", token: "t" })).status).toBe(503);
+  });
+
+  test("without a sandbox link the Simulator links to the controller on this Mac; a sandbox link overrides it", async () => {
+    const session = await start(config(), fakeMac(), undefined, () => ({ sandboxUrl: "http://127.0.0.1:9", token: "local-secret" }));
+    expect(HostIosStatusSchema.parse((await call("GET", "/v1/ios", session)).body).link).toMatchObject({ configured: true, local: true });
+    const linked = await call("POST", "/v1/ios/link", session, { sandboxUrl: "http://127.0.0.1:8", token: "t" });
+    expect(linked.body).toMatchObject({ configured: true, sandboxUrl: "http://127.0.0.1:8", local: false });
+    const unlinked = await call("DELETE", "/v1/ios/link", session);
+    expect(unlinked.body).toMatchObject({ configured: true, local: true });
+    expect(JSON.stringify(unlinked.body)).not.toContain("local-secret");
   });
 
   test("lists, boots and shuts down; signal is validated; the page is served", async () => {

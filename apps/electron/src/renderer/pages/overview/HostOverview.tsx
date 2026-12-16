@@ -5,16 +5,18 @@ import { Notice } from "../../components/Notice";
 import { OVERVIEW_GAP, PageBody } from "../../components/PageBody";
 import { Section } from "../../components/Section";
 import { useHostOverview } from "../../features/overview/hooks/use-host-overview";
+import { useOverviewChats } from "../../features/overview/hooks/use-overview-chats";
 import { HOST_OVERVIEW_LABELS as L, OVERVIEW_LABELS, SECTION_LABELS } from "../../features/overview/labels";
 import { reveal } from "../../theme/motion";
-import { ActivityList } from "./ActivityList";
+import { ChatsSection } from "./chats/ChatsSection";
 import { OverviewHeader } from "./OverviewHeader";
 import { ResourceGrid } from "./ResourceGrid";
 import styles from "./Overview.module.css";
 
-/** Overview without the sandbox feature: the host controller of this computer, its phones, Claude and recent chats. */
+/** Overview without the sandbox feature: the host controller of this computer, its phones, Claude and chats. */
 export function HostOverview() {
   const overview = useHostOverview();
+  const chats = useOverviewChats();
   const { notice } = overview;
   return (
     <PageBody gap={OVERVIEW_GAP} label={OVERVIEW_LABELS.title}>
@@ -26,6 +28,12 @@ export function HostOverview() {
           </motion.div>
         ) : null}
       </AnimatePresence>
+      {overview.resources ? (
+        <Section title={SECTION_LABELS.resources} variant="overview" className={styles.section}>
+          <ResourceGrid items={overview.resources} />
+        </Section>
+      ) : null}
+      <ChatsSection model={chats} />
       <Section title={L.controller} variant="overview" className={styles.section} trailing={<ActionButton size="sm" icon="smartphone" label={L.pair} onClick={overview.pair} />}>
         <KeyValueList rows={overview.controller} flat />
       </Section>
@@ -53,14 +61,6 @@ export function HostOverview() {
           <KeyValueList rows={overview.claude ?? []} flat redactLabels />
         </Section>
       </div>
-      <Section title={L.recent} variant="overview" className={styles.section} empty={overview.recent.length === 0} emptyLabel={L.recentEmpty}>
-        <ActivityList items={overview.recent} onOpen={overview.openTarget} label={L.recent} />
-      </Section>
-      {overview.resources ? (
-        <Section title={SECTION_LABELS.resources} variant="overview" className={styles.section}>
-          <ResourceGrid items={overview.resources} />
-        </Section>
-      ) : null}
     </PageBody>
   );
 }

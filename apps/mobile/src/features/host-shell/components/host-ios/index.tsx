@@ -9,6 +9,7 @@ import { IOS_COPY, IOS_ICONS, STREAM_COPY } from "../../utils/content";
 import { menuItems } from "../../utils/menu";
 import { simMeta, simStateLabel, simTone } from "../../utils/ios";
 import DeviceCard from "../device-card";
+import LocalLinkCard from "../local-link-card";
 
 export type HostIosProps = {
   ios: HostIosState;
@@ -91,6 +92,7 @@ const HostIos = ({ ios }: HostIosProps) => {
           ) : null}
         </DeviceCard>
       ) : null}
+      {ios.localLink ? <LocalLinkCard kind="ios" link={ios.localLink} /> : null}
       <Menu
         visible={ios.devicePicker.visible}
         title={IOS_COPY.deviceSheetTitle}

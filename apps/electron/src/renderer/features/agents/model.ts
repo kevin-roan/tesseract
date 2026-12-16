@@ -45,6 +45,11 @@ export function runTitle(prompt: string | null | undefined, limit: number = TITL
   return AGENTS_LABELS.untitled;
 }
 
+/** Claude's title for the chat when there is one and `claudeTitles` is on, else the first line of the prompt. */
+export function chatTitle(run: Pick<AgentRun, "prompt" | "title">, claudeTitles: boolean): string {
+  return claudeTitles && run.title ? run.title : runTitle(run.prompt);
+}
+
 export function isFinal(run: Pick<AgentRun, "state"> | null | undefined): boolean {
   return !!run && (FINAL_STATES as readonly string[]).includes(run.state);
 }
@@ -374,10 +379,6 @@ export function attentionMetaParts(item: InboxItem, names: ProjectNames): MetaPa
 export function attentionMeta(item: InboxItem, names: ProjectNames): string {
   const parts = attentionMetaParts(item, names);
   return joinMeta(parts.lead, parts.rest);
-}
-
-export function listWidth(pageWidth: number, bounds: { min: number; fraction: number; max: number }): number {
-  return Math.round(Math.min(bounds.max, Math.max(bounds.min, pageWidth * bounds.fraction)));
 }
 
 /** Composer account choices: `claude-work · me@work.com`, the default marked; accounts without a login can't be picked. */

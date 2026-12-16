@@ -1,6 +1,5 @@
 import { forwardRef, type ButtonHTMLAttributes } from "react";
 import { cx } from "../../lib/cx";
-import { BrandMark } from "../BrandMark";
 import { Icon } from "../Icon";
 import { SIDEBAR } from "./constants";
 import { SIDEBAR_LABELS } from "./labels";
@@ -27,7 +26,6 @@ export const WorkspaceSwitcher = forwardRef<HTMLButtonElement, WorkspaceSwitcher
       aria-haspopup="menu"
       aria-expanded={open}
     >
-      <BrandMark size={SIDEBAR.logoSize} className={styles.brandLogo} />
       <span className={styles.brandName}>{name}</span>
       <span className={styles.switcherCaret}>
         <Icon name="caret-down" size={SIDEBAR.caretSize} />

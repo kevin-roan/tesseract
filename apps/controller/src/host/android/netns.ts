@@ -20,12 +20,7 @@ const POLL_MS = 100;
 const PROBE_TIMEOUT_MS = 2_000;
 const HELPER_WAIT_TENTHS = 100;
 const EMULATOR_COMMANDS = /^(qemu-system|emulator)/;
-const ENTRY = join(import.meta.dir, "..", "..", "index.ts");
-
-/** How this binary re-invokes itself: `bun <src/index.ts>` from a checkout, the executable itself when compiled. */
-export function selfCommand(): string[] {
-  return import.meta.dir.startsWith("/$bunfs") || !existsSync(ENTRY) ? [process.execPath] : [process.execPath, ENTRY];
-}
+export { selfCommand } from "../../core/self-command";
 
 /** `$XDG_RUNTIME_DIR/tesseract`, else a per-user directory under the temp dir. */
 export function runtimeBase(env: Env): string {

@@ -19,6 +19,7 @@ export const CHATS_TAB_COPY = {
   retry: "Retry",
   attention: "needs you",
   delete: "Delete chat",
+  menuHint: "Long press to select, watch with a verdict or delete",
   deleteTitle: "Delete this chat?",
   deleteMessage: "It is removed from this computer and cannot be restored.",
   clearAll: "Delete all chats",

@@ -6,6 +6,7 @@ import type { MenuOption } from "../utils/menu";
 import { confirm } from "@/lib/confirm";
 import { resetSettled } from "@/lib/mutations";
 
+import { isLocalLink } from "../utils/android";
 import { HOST_LOCKED, SIMULATOR_KILL_CONFIRM } from "../utils/content";
 import { describeHostError } from "../utils/errors";
 import { canBootSim, canKillSim, canShutdownSim, iosUnavailableNotice, otherBootedReason, pickSimDevice, simOptionMeta, withDevice } from "../utils/ios";
@@ -78,6 +79,7 @@ export function useHostIos(enabled: boolean) {
     error: failure ? describeHostError(failure) : null,
     refresh: () => void status.refetch(),
     unavailable: data ? iosUnavailableNotice(data) : null,
+    localLink: data !== undefined && isLocalLink(data.link) ? data.link : null,
     device,
     devicePicker: {
       visible: pickerOpen,

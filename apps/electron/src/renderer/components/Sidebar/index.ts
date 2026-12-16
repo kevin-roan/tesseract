@@ -9,6 +9,7 @@ export { SidebarContainers, type SidebarContainersLabels, type SidebarContainers
 export { SidebarRunRow, type SidebarRunRowProps } from "./SidebarRunRow";
 export { SidebarRunList, type SidebarRunListProps } from "./SidebarRunList";
 export { SidebarProjects, type SidebarProjectsLabels, type SidebarProjectsProps } from "./SidebarProjects";
+export { SidebarSelectionBar, type SidebarSelectionBarProps } from "./SidebarSelectionBar";
 export { SidebarStatus, type SidebarStatusProps } from "./SidebarStatus";
 export { SidebarStatusRow, type SidebarStatusRowProps } from "./SidebarStatusRow";
 export { WorkspaceSwitcher, type WorkspaceSwitcherProps } from "./WorkspaceSwitcher";
@@ -16,6 +17,7 @@ export { useDisclosure, type Disclosure, type DisclosureOptions } from "./use-di
 export { useProjectExpansion, type ProjectExpansion } from "./use-project-expansion";
 export {
   countLabel,
+  runClickIntent,
   runTitle,
   runTone,
   workspaceState,
@@ -24,6 +26,7 @@ export {
   type SidebarContainersState,
   type SidebarProjectItem,
   type SidebarProjectsState,
+  type RunClickIntent,
   type SidebarRunItem,
 } from "./model";
 export { SIDEBAR_LABELS } from "./labels";

@@ -16,6 +16,7 @@ import type {
 import { storeAppRun } from "@/features/app-runs/api/cache";
 import { storeInboxEvent } from "@/features/inbox/api/cache";
 import { applyIssueEvent } from "@/features/issues/api/cache";
+import { applyVerdictEvent } from "@/features/verdicts/api/cache";
 
 import { ACTIVITY_LIMIT } from "../utils/constants";
 import { prependCapped, removeByIds, upsertById, type UpsertPlacement } from "../utils/collections";
@@ -164,6 +165,9 @@ export function applyServerEvent(queryClient: QueryClient, sandboxId: string, ev
     case "issue.deleted":
     case "issue.commented":
       return applyIssueEvent(queryClient, sandboxId, event);
+    case "verdict.updated":
+    case "verdict.deleted":
+      return applyVerdictEvent(queryClient, sandboxId, event);
     case "hello":
     case "ping":
       return;

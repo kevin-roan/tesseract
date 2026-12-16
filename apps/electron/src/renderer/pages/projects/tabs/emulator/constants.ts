@@ -8,4 +8,5 @@ export const SESSION_REQUIRED_DETAIL = "pin-session";
 import type { OnboardingStepId, PreferencesSectionId } from "../../../../../shared/routes";
 
 export const HOST_SHELL_SECTION: PreferencesSectionId = "host-shell";
+export const ANDROID_SECTION: PreferencesSectionId = "android";
 export const ANDROID_ONBOARDING_STEP: OnboardingStepId = "android";

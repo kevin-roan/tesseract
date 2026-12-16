@@ -20,11 +20,9 @@ export interface AgentsUiState {
   projectFilter: string;
   view: DetailView;
   selectedRunId: string | null;
-  sidebarOpen: boolean;
   draft: NewDraft;
   focusToken: number;
   selectToken: number;
-  revealToken: number;
   pendingDelete: PendingDelete | null;
 }
 
@@ -34,8 +32,6 @@ export interface AgentsUiActions {
   select(runId: string): void;
   openNew(draft?: Partial<NewDraft>): void;
   closeDetail(): void;
-  setSidebarOpen(open: boolean): void;
-  revealList(): void;
   setDraft(patch: Partial<NewDraft>): void;
   resetDraft(): void;
   setPendingDelete(pending: PendingDelete | null): void;
@@ -48,11 +44,9 @@ export const INITIAL_AGENTS_UI: AgentsUiState = {
   projectFilter: ALL_PROJECTS_KEY,
   view: "empty",
   selectedRunId: null,
-  sidebarOpen: true,
   draft: EMPTY_DRAFT,
   focusToken: 0,
   selectToken: 0,
-  revealToken: 0,
   pendingDelete: null,
 };
 
@@ -69,8 +63,6 @@ export const useAgentsUi = create<AgentsUiState & AgentsUiActions>((set) => ({
       focusToken: state.focusToken + 1,
     })),
   closeDetail: () => set({ view: "empty", selectedRunId: null }),
-  setSidebarOpen: (open) => set({ sidebarOpen: open }),
-  revealList: () => set((state) => ({ sidebarOpen: true, revealToken: state.revealToken + 1 })),
   setDraft: (patch) => set((state) => ({ draft: { ...state.draft, ...patch } })),
   resetDraft: () => set((state) => ({ draft: { ...EMPTY_DRAFT, model: state.draft.model } })),
   setPendingDelete: (pendingDelete) => set({ pendingDelete }),

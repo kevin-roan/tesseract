@@ -8,6 +8,12 @@ import { overrideIpcFixtures } from "../../fixtures/registry";
 import { renderRoutes } from "../../test/render";
 import EmulatorPage from "./EmulatorPage";
 
+const runtime = vi.hoisted(() => ({ host: false }));
+vi.mock("../../app/connection", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../../app/connection")>()),
+  useHostRuntime: () => runtime.host,
+}));
+
 let host: HostShellState;
 let android: HostAndroidStatus;
 let ios: HostIosStatus;
@@ -176,5 +182,43 @@ describe("EmulatorPage", () => {
     fireEvent.click(await screen.findByRole("radio", { name: "iOS" }));
     expect(await screen.findByText("No iOS Simulator on this host")).toBeTruthy();
     expect(screen.getByText(/needs a Mac/)).toBeTruthy();
+  });
+
+  describe("on direct access", () => {
+    beforeEach(() => {
+      runtime.host = true;
+    });
+    afterEach(() => {
+      runtime.host = false;
+    });
+    const localLink = { configured: false, sandboxUrl: "http://127.0.0.1:7700", connected: true, lastError: null, local: true };
+
+    it("shows the emulator linked to this computer without a link button", async () => {
+      android = { ...withState("running"), link: localLink };
+      renderPage();
+      expect(await screen.findByText("Linked to this computer")).toBeTruthy();
+      expect(screen.queryByText("Sandbox link")).toBeNull();
+      expect(screen.queryByRole("button", { name: "Link to sandbox" })).toBeNull();
+      expect(screen.queryByRole("button", { name: "Link again" })).toBeNull();
+    });
+
+    it("shows the Simulator linked to this computer", async () => {
+      ios = { ...withSim("booted"), link: localLink };
+      renderPage();
+      fireEvent.click(await screen.findByRole("radio", { name: "iOS" }));
+      await waitFor(() => expect(screen.getAllByText("Linked to this computer").length).toBeGreaterThan(0));
+    });
+
+    it("keeps the stream settings", async () => {
+      renderPage();
+      fireEvent.click(await screen.findByRole("button", { name: "Stream" }));
+      expect(((await screen.findByLabelText("Max frame rate")) as HTMLInputElement).value).toBe("60");
+    });
+  });
+
+  it("offers the sandbox link off direct access", async () => {
+    android = { ...withState("running"), link: { configured: false, sandboxUrl: null, connected: false, lastError: null, local: false } };
+    renderPage();
+    expect(await screen.findByText("Sandbox link")).toBeTruthy();
   });
 });

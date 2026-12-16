@@ -15,25 +15,30 @@ import {
   SidebarNavRow,
   SidebarProjects,
   SidebarSection,
-  SidebarStatusRow,
+  SidebarSelectionBar,
   WorkspaceSwitcher,
 } from "../components/Sidebar";
+import { VERDICT_ICON } from "../features/verdicts/constants";
+import { SELECTION_LABELS } from "../features/verdicts/labels";
 import { SidebarComposer } from "../components/SidebarComposer";
 import { Titlebar } from "../components/Titlebar";
 import { pageKeyOf } from "../app/feedback";
 import { AttachmentChip, AttachmentTray } from "../components/Composer";
 import { useComposerProject } from "./hooks/use-composer-project";
-import { useAccountMenu } from "./hooks/use-account-menu";
 import { useHistoryNav } from "./hooks/use-history-nav";
 import { useMachineTitle } from "./hooks/use-machine-title";
 import { useMainMenu } from "./hooks/use-main-menu";
 import { useSidebarComposer } from "./hooks/use-sidebar-composer";
 import { useSidebarContainers } from "./hooks/use-sidebar-containers";
 import { useSidebarProjects } from "./hooks/use-sidebar-projects";
+import { useProjectMenu } from "./hooks/use-project-menu";
+import { useSidebarVerdicts } from "./hooks/use-sidebar-verdicts";
+import { RenameProjectDialog } from "../pages/projects/dialogs/RenameProjectDialog";
+import { RemoveProjectDialog } from "../pages/projects/dialogs/RemoveProjectDialog";
 import { useSidebarVisibility } from "./hooks/use-sidebar-visibility";
 import { openShellDialog } from "./hooks/use-shell-dialogs";
 import { SHELL_LABELS } from "./labels";
-import { MACHINE_LABELS } from "../features/machines";
+import { openMachineDialog, useMachines } from "../features/machines";
 import { useComposerVoice } from "../features/voice";
 import { useSlashCommands } from "../features/agents/hooks/use-slash-commands";
 import { withAppCommands } from "../features/agents/slash-commands";
@@ -85,7 +90,6 @@ function SidebarHeader({ collapsed }: ShellSidebarProps) {
           onClick={(event) => menu.toggle(event.currentTarget)}
         />
         <div className={styles.workspaceActions}>
-          <IconButton icon="smartphone" label={SHELL_LABELS.pairPhone} onClick={() => openShellDialog("pair")} />
           <IconButton icon="search" label={SHELL_LABELS.search} onClick={() => openConversationSearch()} />
           <IconButton icon="compose" label={SHELL_LABELS.compose} variant="filled" onClick={() => navigateTo("agents", { new: true })} />
         </div>
@@ -102,6 +106,7 @@ function SidebarHeader({ collapsed }: ShellSidebarProps) {
         machines={menu.machines}
         sections={menu.sections}
         onSwitch={menu.switchTo}
+        onRemove={(id) => openMachineDialog({ kind: "remove", id })}
         onClose={menu.menu.close}
         ariaLabel={SHELL_LABELS.menu.label}
         ignoreRef={switcher}
@@ -118,8 +123,8 @@ function SidebarFooter({ collapsed }: ShellSidebarProps) {
   const slashCommands = useMemo(() => withAppCommands(claudeCommands), [claudeCommands]);
   const view = useConnectionView();
   const { projects } = useSidebarProjects();
-  const account = useAccountMenu();
-  const statusRow = useRef<HTMLButtonElement>(null);
+  const { openAdd } = useMachines();
+  const { openPreferences } = usePreferencesRoute();
   return (
     <>
       <SidebarComposer
@@ -151,15 +156,13 @@ function SidebarFooter({ collapsed }: ShellSidebarProps) {
           </AttachmentTray>
         }
       />
-      <SidebarStatusRow
-        ref={statusRow}
-        title={view.title}
-        detail={view.detail}
-        tooltip={view.tooltip}
-        open={account.open}
-        onClick={(event) => (account.open ? account.close() : account.openBelow(event.currentTarget))}
-      />
-      <ActionMenu anchor={account.anchor} sections={account.sections} onClose={account.close} ariaLabel={MACHINE_LABELS.menuLabel} ignoreRef={statusRow} />
+      <div className={styles.footerActions}>
+        <IconButton icon="smartphone" label={SHELL_LABELS.pairPhone} onClick={() => openShellDialog("pair")} />
+        <IconButton icon="connection" label={SHELL_LABELS.footer.manage} onClick={() => openPreferences("connection")} />
+        <IconButton icon="add" label={SHELL_LABELS.footer.add} onClick={openAdd} />
+        <span className={styles.footerSpacer} />
+        <IconButton icon="settings" label={SHELL_LABELS.footer.settings} onClick={() => openPreferences()} />
+      </div>
     </>
   );
 }
@@ -205,6 +208,16 @@ export function ShellSidebar({ collapsed }: ShellSidebarProps) {
     navigateTo("agents", id ? { new: true, projectId: id } : { new: true });
   };
   const createProject = () => navigateTo("projects", { create: true });
+  const openRun = (runId: string) => navigateTo("agents", { runId });
+  const verdicts = useSidebarVerdicts(sidebar.items, openRun);
+  const projectMenu = useProjectMenu({
+    projects: sidebar.projects,
+    online: sidebar.online,
+    onOpen: openProject,
+    onNewConversation: newConversation,
+    onVerdict: verdicts.forRunning,
+    runningIn: verdicts.runningIn,
+  });
   return (
     <Sidebar header={<SidebarHeader collapsed={collapsed} />} footer={<SidebarFooter collapsed={collapsed} />}>
       <SidebarNav>
@@ -217,7 +230,9 @@ export function ShellSidebar({ collapsed }: ShellSidebarProps) {
                 icon={page.icon}
                 href={`#${ROUTE.page(page.id)}`}
                 selected={page.id === current}
-                count={page.id === "agents" ? sidebar.agentsCount : page.id === "processes" ? processesCount : null}
+                count={
+                  page.id === "agents" ? sidebar.agentsCount : page.id === "processes" ? processesCount : page.id === "verdicts" ? verdicts.activeCount : null
+                }
                 onClick={(event) => {
                   event.preventDefault();
                   navigateTo(page.id);
@@ -238,11 +253,35 @@ export function ShellSidebar({ collapsed }: ShellSidebarProps) {
           labels={SHELL_LABELS.projectStates}
           onOpenProject={openProject}
           onNewConversation={newConversation}
-          onOpenRun={(runId) => navigateTo("agents", { runId })}
+          onOpenRun={openRun}
           onCreateProject={createProject}
+          onProjectMenu={projectMenu.openFor}
+          onSelectRun={verdicts.selection.select}
+          onRunMenu={verdicts.runMenu.openFor}
+          checkedRuns={verdicts.selection.checked}
+        />
+        <ActionMenu anchor={verdicts.runMenu.anchor} sections={verdicts.runMenu.sections} onClose={verdicts.runMenu.close} ariaLabel={verdicts.runMenu.ariaLabel} />
+        <ActionMenu anchor={projectMenu.anchor} sections={projectMenu.sections} onClose={projectMenu.close} ariaLabel={projectMenu.ariaLabel} />
+        {projectMenu.target ? (
+          <RenameProjectDialog open={projectMenu.renameOpen} project={projectMenu.target} onRenamed={() => {}} onClose={projectMenu.closeRename} />
+        ) : null}
+        <RemoveProjectDialog
+          prompt={projectMenu.removal.prompt}
+          open={projectMenu.removal.open}
+          onConfirm={() => void projectMenu.removal.confirm()}
+          onClose={projectMenu.removal.cancel}
         />
       </SidebarSection>
       {featureEnabled("sandbox") ? <ContainersSection /> : null}
+      <SidebarSelectionBar
+        summary={verdicts.selection.summary}
+        label={SELECTION_LABELS.label}
+        actionLabel={SELECTION_LABELS.createVerdict}
+        actionIcon={VERDICT_ICON}
+        onAction={verdicts.selection.createVerdict}
+        clearLabel={SELECTION_LABELS.clear}
+        onClear={verdicts.selection.clear}
+      />
     </Sidebar>
   );
 }

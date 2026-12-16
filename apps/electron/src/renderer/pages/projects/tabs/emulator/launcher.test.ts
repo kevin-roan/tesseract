@@ -122,6 +122,43 @@ describe("prepareEmulator", () => {
   });
 });
 
+describe("prepareEmulator on direct access", () => {
+  const LOCAL = { url: "http://127.0.0.1:7700", token: "t", local: true };
+  const linked = { ...ready, link: { configured: false, sandboxUrl: null, connected: true, lastError: null, local: true } } as HostAndroidStatus;
+
+  it("starts the emulator and waits for the host to link it to this computer", async () => {
+    const host = fakeHost([stopped, ready, linked]);
+    const stages: string[] = [];
+    await prepareEmulator({
+      host,
+      client: sandbox(),
+      sandbox: LOCAL,
+      projectId: "p",
+      target: "expo-android",
+      plan: { stop: false, avd: "Pixel", link: false, replaces: null, blocked: null },
+      onStage: (stage) => stages.push(stage),
+      timing: fakeTiming(),
+    });
+    expect(stages).toEqual(["starting", "booting"]);
+    expect(host.calls).toEqual(["start:Pixel"]);
+  });
+
+  it("times out when this computer's controller never offers the target", async () => {
+    await expect(
+      prepareEmulator({
+        host: fakeHost([linked]),
+        client: sandbox([], [{ ...target, available: false }]),
+        sandbox: LOCAL,
+        projectId: "p",
+        target: "expo-android",
+        plan: { stop: false, avd: null, link: false, replaces: null, blocked: null },
+        onStage: vi.fn(),
+        timing: fakeTiming(),
+      }),
+    ).rejects.toThrow("Tesseract did not pick up the emulator within 60 seconds");
+  });
+});
+
 describe("hostAndroid", () => {
   it("wraps host failures and flags auth errors", async () => {
     const host = hostAndroid({

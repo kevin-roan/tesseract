@@ -16,6 +16,8 @@ export default function createStyles({ spacing, gutter, maxContentWidth }: Theme
       paddingBottom: spacing.base,
     },
     footer: { gap: spacing.md },
+    brief: { flexDirection: "row", alignItems: "center", gap: spacing.sm },
+    briefText: { flexShrink: 1 },
     jump: { position: "absolute", right: spacing.md, bottom: spacing.sm },
   });
 }

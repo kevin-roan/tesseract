@@ -7,9 +7,10 @@ import type { DisplayButtonModel } from "../../../features/projects/types";
 
 export interface DetailActionsProps {
   hostRuntime?: boolean;
-  /** The display and emulator buttons; off on direct access and without the sandbox feature. */
+  /** The fallback display button; off on direct access and without the sandbox feature. */
   showDisplay?: boolean;
   display: DisplayButtonModel;
+  /** The emulator button, shown in place of the display button (also on direct access). */
   displaySlot: ReactNode;
   hostSlot?: ReactNode;
   onClaudeTerminal(): void;
@@ -32,16 +33,17 @@ export function DetailActions({
       <ActionGroup label={hostRuntime ? DETAIL_LABELS.directGroup : DETAIL_LABELS.sandboxGroup} icon={hostRuntime ? PROJECTS_ICONS.folder : PROJECTS_ICONS.sandbox}>
         <ActionButton size="sm" icon={PROJECTS_ICONS.terminal} label={DETAIL_LABELS.claudeTerminal} onClick={onClaudeTerminal} />
         <ActionButton size="sm" icon={PROJECTS_ICONS.terminal} label={DETAIL_LABELS.shell} onClick={onShell} />
-        {!showDisplay ? null : displaySlot ?? (
-          <ActionButton
-            size="sm"
-            icon={display.icon}
-            label={display.label}
-            disabled={display.disabled}
-            tooltip={display.tooltip ?? undefined}
-            onClick={onDisplay}
-          />
-        )}
+        {displaySlot ??
+          (showDisplay ? (
+            <ActionButton
+              size="sm"
+              icon={display.icon}
+              label={display.label}
+              disabled={display.disabled}
+              tooltip={display.tooltip ?? undefined}
+              onClick={onDisplay}
+            />
+          ) : null)}
       </ActionGroup>
       {hostSlot}
     </>

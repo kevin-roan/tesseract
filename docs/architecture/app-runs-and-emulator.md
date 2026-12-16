@@ -114,7 +114,7 @@ AppRun {
   error: string | null,
   startedAt, readyAt: string | null, endedAt: string | null,
 }
-StartAppRun { target, port? }
+StartAppRun { target, port?, reversePorts?: Port[] }   // reversePorts: §1.5, at most 32
 AppRunActionRequest { action }
 ```
 
@@ -158,7 +158,7 @@ AppRunActionRequest { action }
 |---|---|---|---|
 | GET | `/v1/projects/:id/run-targets` | — | `RunTargetInfo[]` (only targets offered for the project); 404 unknown project |
 | GET | `/v1/app-runs` | `?projectId=` | `AppRun[]` newest first |
-| POST | `/v1/projects/:id/app-runs` | `StartAppRun` | `201 AppRun`; 400 target not offered; 503 target unavailable (message = `reason`); 409 port taken or a run of the same target for that project is `starting`/`ready` |
+| POST | `/v1/projects/:id/app-runs` | `StartAppRun` | `201 AppRun`; 400 target not offered or an invalid `tesseract.json` (§1.5); 503 target unavailable (message = `reason`) or a failed `adb reverse`; 409 port taken or a run of the same target for that project is `starting`/`ready` |
 | GET | `/v1/app-runs/:id` | — | `AppRun` |
 | DELETE | `/v1/app-runs/:id` | — | `AppRun` after its processes stopped |
 | POST | `/v1/app-runs/:id/actions` | `AppRunActionRequest` | `200 AppRun`; 409 as above; 502 when the action failed (message) |
@@ -171,6 +171,26 @@ Events: `{ type: "app.updated", run: AppRun }` on every state change.
 `reload` connects to `ws://127.0.0.1:$P/message` and sends
 `{"version":2,"method":"reload"}` (the dev menu's broadcast), closing after send. 502
 when the socket cannot be opened within 3 s.
+
+### 1.5 Backend ports of Android runs (`adb reverse`)
+
+The app on the emulator cannot reach the controller's computer by its own addresses: an isolated emulator's egress
+is filtered, and with a remote emulator machine (§2.6) `10.0.2.2` is that other machine. So `*-android` runs forward
+ports through adb instead: before the app is installed (after the emulator booted, for a deferred run) the controller
+runs `adb -s <run serial> reverse tcp:P tcp:P` for each port, and the app's `localhost:P` reaches `127.0.0.1:P` on
+the controller's computer (the sandbox, or the host in direct access).
+
+Ports come from `tesseract.json` (`PROJECT_RUN_CONFIG_FILE`) in the run's folder and in the project root, then
+`StartAppRun.reversePorts`, without duplicates, at most 32 (`MAX_REVERSE_PORTS`):
+
+```json
+{ "android": { "reversePorts": [8080] } }
+```
+
+Other keys are ignored (`ProjectRunConfigSchema` is loose). Unparsable JSON or an invalid port is 400 naming the
+field; a failing `adb reverse` refuses the run with 503 `adb reverse tcp:P failed on <serial>: <adb's error>` (a deferred
+run fails with that error). The forwards are not removed when the run ends; they last until adb disconnects the device.
+CLI: `tesseract-controller run <target> --reverse <port>` (repeatable).
 
 ## 2. Android emulator on the host
 
@@ -469,6 +489,24 @@ Android page's script (`device.ts`) with `data-device="ios"`, so both use `Devic
 `POST /v1/ios/installs`, `WS /v1/ios/link`, `WS /v1/ios/link/streams/:id`, `services/ios-link.ts`) and runs
 `expo-ios` (§1.1). Rules, the iOS link protocol and what is still unverified on a real Mac:
 [ios-simulator-macos.md](ios-simulator-macos.md).
+
+### 2.6 Emulator on another computer
+
+The link (§2.3) is a URL and a token, so the host daemon need not run on the controller's computer: a second machine
+(e.g. a Linux box next to a Mac running Tesseract) can own the emulator, while builds, `flutter run`, the backend and
+everything else stay on the controller's computer. Only adb bytes cross (APK install, Flutter's VM-service forward,
+`adb reverse` back to the backend, §1.5).
+
+On the emulator machine: `tesseract-controller host android link <tesseract://pair link>` (the link
+`tesseract-controller host workspace pair` prints on the controller's computer; or `<url> --token <t>`) saves
+`androidLink` in the host state after checking that `POST /v1/auth/ticket` answers (a warning, not a refusal, when it
+does not), then `tesseract-controller host serve` dials it. A daemon that already runs picks up a link written by
+`host android link` / `host android unlink` from the state directory watch (the same watch as stream settings),
+without a restart. `host android status [--json]` prints `{ linked, sandboxUrl }`.
+
+The remote link replaces the controller's local link (direct access: the host daemon on the controller's own
+computer, close code 4000 `replaced`), which then stays down until that daemon restarts, which takes the link back.
+The token is the controller's full API token: give it only to machines you trust.
 
 ## 3. Mobile
 

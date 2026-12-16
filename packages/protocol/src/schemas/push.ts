@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { INBOX_KINDS } from "../constants";
-import { ArtifactIdSchema, InboxIdSchema, TimestampSchema } from "./primitives";
+import { ArtifactIdSchema, InboxIdSchema, TimestampSchema, VerdictIdSchema } from "./primitives";
 
 export const PUSH_PLATFORMS = ["ios", "android"] as const;
 export const PushPlatformSchema = z.enum(PUSH_PLATFORMS);
@@ -36,6 +36,8 @@ export const PushDataSchema = z.object({
   itemId: InboxIdSchema,
   kind: z.enum(INBOX_KINDS),
   artifactId: ArtifactIdSchema.nullable(),
+  /** Set on `verdict` items: the verdict to open. */
+  verdictId: VerdictIdSchema.nullable().default(null),
 });
 export type PushData = z.infer<typeof PushDataSchema>;
 

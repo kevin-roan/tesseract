@@ -10,6 +10,7 @@ import { useSandboxNavigation } from "@/features/sandbox/hooks/use-sandbox-navig
 import { useProjects } from "@/features/sandbox/hooks/use-sandbox-queries";
 import { useSandboxRefresh } from "@/features/sandbox/hooks/use-sandbox-refresh";
 import { describeError } from "@/features/sandbox/utils/errors";
+import { useVerdictNavigation } from "@/features/verdicts/hooks/use-verdict-navigation";
 
 import {
   ALL_INBOX_PROJECTS,
@@ -26,6 +27,7 @@ import { useInbox, useMarkInboxRead } from "./use-inbox";
 export function useInboxScreen() {
   const nav = useSandboxNavigation();
   const chats = useChatNavigation();
+  const verdicts = useVerdictNavigation();
   const { sandbox, hydrated } = useSandboxClient();
   const inbox = useInbox();
   const projects = useProjects();
@@ -48,13 +50,14 @@ export function useInboxScreen() {
   const go = useCallback(
     (target: InboxTarget | null) => {
       if (!target) return;
-      if (target.kind === "file") nav.files(target.id);
+      if (target.kind === "verdict") verdicts.open(target.id);
+      else if (target.kind === "file") nav.files(target.id);
       else if (target.kind === "agentRun") nav.agentRun(target.id);
       else if (target.kind === "terminal") nav.terminal(target.id);
       else if (target.kind === "chat") chats.resume(target.id);
       else nav.project(target.id);
     },
-    [nav, chats],
+    [nav, chats, verdicts],
   );
 
   const open = useCallback(

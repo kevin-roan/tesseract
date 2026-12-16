@@ -146,7 +146,7 @@ export function buildTimeline(run: AgentRun | null, events: readonly AgentRunEve
     const lastText = [...items].reverse().find((entry) => entry.kind === "text")?.text ?? "";
     const result = (run.result ?? "").trim();
     const extra = result && !lastText.includes(result) && result !== (run.error ?? "").trim() ? result : "";
-    items.push(item(`outcome-${run.state}`, "outcome", { text: extra, state: run.state, error: run.error, startedAt: run.startedAt, endedAt: run.endedAt }));
+    items.push(item(`outcome-${run.state}`, "outcome", { text: extra, result: result || lastText || null, state: run.state, error: run.error, startedAt: run.startedAt, endedAt: run.endedAt }));
   }
   return items;
 }

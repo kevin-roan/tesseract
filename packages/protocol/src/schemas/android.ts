@@ -37,11 +37,16 @@ export const EmulatorInfoSchema = z.object({
 });
 export type EmulatorInfo = z.infer<typeof EmulatorInfoSchema>;
 
+/**
+ * The host daemon's link to a controller. `local`: the automatic link to the direct-access controller on this computer
+ * (used while no sandbox link is configured; `sandboxUrl` is the controller URL it found, null while none runs).
+ */
 export const AndroidLinkInfoSchema = z.object({
   configured: z.boolean(),
   sandboxUrl: z.string().nullable(),
   connected: z.boolean(),
   lastError: z.string().nullable(),
+  local: z.boolean(),
 });
 export type AndroidLinkInfo = z.infer<typeof AndroidLinkInfoSchema>;
 
@@ -144,16 +149,21 @@ export const SharedEmulatorSchema = z.object({
 });
 export type SharedEmulator = z.infer<typeof SharedEmulatorSchema>;
 
-/** A shared host emulator as the sandbox sees it: `adbSerial` is its tunnel `127.0.0.1:<port>`. */
+/** A shared host emulator as the sandbox sees it: `adbSerial` is its tunnel `127.0.0.1:<port>` (its host serial on a local link). */
 export const SandboxSharedEmulatorSchema = SharedEmulatorSchema.extend({
   adbSerial: z.string(),
   adbConnected: z.boolean(),
 });
 export type SandboxSharedEmulator = z.infer<typeof SandboxSharedEmulatorSchema>;
 
-/** `GET /v1/android` of the controller; `shared`: other host emulators tunnelled besides the host emulator. */
+/**
+ * `GET /v1/android` of the controller; `shared`: other host emulators tunnelled besides the host emulator. `local`: the
+ * link comes from this computer (direct access, `runtime: "host"`): no tunnels, `adbSerial` and the shared emulators'
+ * `adbSerial` are the host serials themselves (`emulator-5554`).
+ */
 export const SandboxAndroidStatusSchema = z.object({
   linked: z.boolean(),
+  local: z.boolean(),
   hostId: z.string().nullable(),
   emulator: EmulatorInfoSchema.nullable(),
   adbSerial: z.string().nullable(),
@@ -164,7 +174,8 @@ export type SandboxAndroidStatus = z.infer<typeof SandboxAndroidStatusSchema>;
 
 /** Host → sandbox text frames on `/v1/android/link`. */
 export const AndroidLinkHostMessageSchema = z.discriminatedUnion("type", [
-  z.object({ type: z.literal("hello"), hostId: z.string(), version: z.string() }),
+  /** `local`: the host daemon's automatic link to the direct-access controller on the same computer. */
+  z.object({ type: z.literal("hello"), hostId: z.string(), version: z.string(), local: z.boolean().optional() }),
   z.object({ type: z.literal("emulator"), emulator: EmulatorInfoSchema }),
   /** The other emulators the host shares (on connect and on every change; empty when sharing is off). */
   z.object({ type: z.literal("devices"), devices: z.array(SharedEmulatorSchema).max(LIMITS.maxSharedEmulators) }),

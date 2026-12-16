@@ -51,6 +51,7 @@ function ProjectDetailView({ projectId, initialTab, tabAt, onBack, onRemoved }: 
   const refreshSync = useSyncRefresh();
   const page = useDetailPage({ projectId, initialTab, tabAt, syncCount, refreshSync, onRemoved });
   const sandboxUi = !page.hostRuntime && featureEnabled("sandbox");
+  const devicesUi = sandboxUi || page.hostRuntime;
   const { detail, project } = page;
   const visible = useWindowVisible();
   const host = useTabHost(projectId, detail, visible);
@@ -105,7 +106,7 @@ function ProjectDetailView({ projectId, initialTab, tabAt, onBack, onRemoved }: 
                   onAsk={page.actions.ask}
                   onCopyPath={page.copyPath}
                   onRename={page.openRename}
-                  onDelete={page.removal.start}
+                  onDelete={() => void page.removal.start()}
                   onError={detail.report}
                 >
                   <DetailActions
@@ -113,8 +114,10 @@ function ProjectDetailView({ projectId, initialTab, tabAt, onBack, onRemoved }: 
                     showDisplay={sandboxUi}
                     display={page.display}
                     displaySlot={
-                      EmulatorButtonSlot && sandboxUi ? (
+                      EmulatorButtonSlot && devicesUi ? (
                         <EmulatorButtonSlot
+                          showDisplay={sandboxUi}
+                          hostRuntime={page.hostRuntime}
                           projectId={project.id}
                           projectName={page.title}
                           framework={project.framework}
@@ -126,7 +129,7 @@ function ProjectDetailView({ projectId, initialTab, tabAt, onBack, onRemoved }: 
                         />
                       ) : null
                     }
-                    hostSlot={sandboxUi ? <HostRepoActions projectId={project.id} projectName={page.title} report={detail.report} /> : null}
+                    hostSlot={sandboxUi ? <HostRepoActions projectId={project.id} projectName={page.title} confidential={project.confidential} report={detail.report} /> : null}
                     onClaudeTerminal={() => terminalPanel.openKind("claude")}
                     onShell={() => terminalPanel.openKind("shell")}
                     onDisplay={page.runDisplay}

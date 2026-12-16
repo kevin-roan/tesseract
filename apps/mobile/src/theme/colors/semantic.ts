@@ -53,6 +53,20 @@ const graphite = {
   infoMuted: l.blueMuted,
   infoSolid: l.blue,
 
+  /** GitHub-style diff colors (lines, gutters, changed words, hunk headers). */
+  diffAddBg: 'rgba(46, 160, 67, 0.15)',
+  diffAddGutter: 'rgba(63, 185, 80, 0.3)',
+  diffAddWord: 'rgba(46, 160, 67, 0.4)',
+  diffAddFg: '#3FB950',
+  diffDelBg: 'rgba(248, 81, 73, 0.1)',
+  diffDelGutter: 'rgba(248, 81, 73, 0.3)',
+  diffDelWord: 'rgba(248, 81, 73, 0.4)',
+  diffDelFg: '#F85149',
+  diffHunkBg: 'rgba(56, 139, 253, 0.1)',
+  diffHunkGutter: 'rgba(56, 139, 253, 0.25)',
+  diffHunkFg: '#8B949E',
+  diffEmptyBg: 'rgba(110, 118, 129, 0.1)',
+
   notification: l[500],
   textOnNotification: Palette.white,
 
@@ -114,6 +128,19 @@ const graphiteLight: Record<keyof typeof graphite, string> = {
   info: ll.blue,
   infoMuted: ll.blueMuted,
   infoSolid: l.blue,
+
+  diffAddBg: '#DAFBE1',
+  diffAddGutter: '#ACEEBB',
+  diffAddWord: '#ACEEBB',
+  diffAddFg: '#1A7F37',
+  diffDelBg: '#FFEBE9',
+  diffDelGutter: '#FFCECB',
+  diffDelWord: 'rgba(255, 129, 130, 0.4)',
+  diffDelFg: '#D1242F',
+  diffHunkBg: '#DDF4FF',
+  diffHunkGutter: 'rgba(84, 174, 255, 0.4)',
+  diffHunkFg: '#59636E',
+  diffEmptyBg: 'rgba(234, 238, 242, 0.5)',
 
   notification: l[500],
   textOnNotification: Palette.white,

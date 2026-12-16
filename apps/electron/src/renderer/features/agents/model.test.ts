@@ -4,6 +4,7 @@ import { describe, expect, it } from "vitest";
 import { runTitle as timelineRunTitle } from "../../pages/agents/timeline/run-info";
 import {
   accountPickerOptions,
+  chatTitle,
   chunked,
   deleteBodies,
   attentionForRun,
@@ -16,7 +17,6 @@ import {
   headerMeta,
   isFollowUp,
   listPlaceholder,
-  listWidth,
   previousRun,
   projectOptions,
   rowActions,
@@ -29,7 +29,6 @@ import {
   terminalSessions,
   upsertRun,
 } from "./model";
-import { LIST_WIDTH } from "./constants";
 import { crc32, projectBadge, projectBadges, projectTint, runMark, tintStyle } from "./tints";
 
 const run = (patch: Partial<AgentRun>): AgentRun => ({ ...sampleAgentRun, state: "succeeded", archivedAt: null, ...patch });
@@ -37,6 +36,14 @@ const item = (patch: Partial<InboxItem>): InboxItem => ({ ...sampleInboxItem, ..
 const names = { tesseract: "tesseract" };
 
 import { ALL_PROJECTS_KEY, NO_PROJECT_KEY } from "./constants";
+
+describe("chatTitle", () => {
+  it("uses Claude's title when on and present, else the prompt", () => {
+    expect(chatTitle(run({ prompt: "fix the **build**", title: "Fix CI build" }), true)).toBe("Fix CI build");
+    expect(chatTitle(run({ prompt: "fix the **build**", title: "Fix CI build" }), false)).toBe("fix the build");
+    expect(chatTitle(run({ prompt: "fix the **build**", title: null }), true)).toBe("fix the build");
+  });
+});
 
 describe("runTitle", () => {
   it("takes the first non-empty line and strips markdown noise", () => {
@@ -184,12 +191,6 @@ describe("glyphs, badges and sessions", () => {
 
   it("lists project options with No project first, sorted by name", () => {
     expect(projectOptions([{ id: "b", name: "beta" }, { id: "a", name: "Alpha" }]).map((o) => o.label)).toEqual(["No project", "Alpha", "beta"]);
-  });
-
-  it("clamps the list width", () => {
-    expect(listWidth(500, LIST_WIDTH)).toBe(350);
-    expect(listWidth(1050, LIST_WIDTH)).toBe(378);
-    expect(listWidth(2000, LIST_WIDTH)).toBe(400);
   });
 });
 

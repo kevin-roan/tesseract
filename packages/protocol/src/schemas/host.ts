@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { HOST_PIN_PATTERN, HOST_SHELL_SERVICE, PROTOCOL_VERSION } from "../constants";
-import { TimestampSchema } from "./primitives";
+import { ProjectIdSchema, TimestampSchema } from "./primitives";
 import { DeployContainerNameSchema } from "./deploys";
 import { CreateTerminalSchema } from "./processes";
 import { AbsoluteHostPathSchema } from "./projects";
@@ -43,10 +43,12 @@ export type HostLock = z.infer<typeof HostLockSchema>;
 /**
  * `POST /v1/terminals` on the host shell; `cwd` is an absolute host folder (a project's host copy) and defaults to the home folder.
  * `container` opens a root login shell in the server container `tesseract-ct-<container>` on this host instead (kind `shell`, no `cwd`).
+ * `confidential` (kind `claude` only) is the pseudonym of a confidential project: Claude gets the confidential prompt and guard.
  */
 export const CreateHostTerminalSchema = CreateTerminalSchema.omit({ resumeSessionId: true, forkSession: true }).extend({
   cwd: z.string().min(1).max(4096).optional(),
   container: DeployContainerNameSchema.optional(),
+  confidential: ProjectIdSchema.optional(),
 });
 export type CreateHostTerminal = z.infer<typeof CreateHostTerminalSchema>;
 

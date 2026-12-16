@@ -11,6 +11,7 @@ import { hostCli, HOST_USAGE } from "../host/cli";
 import { VERSION } from "../version";
 import { api, API_USAGE, redactVncPasswords } from "./api";
 import { deploy, DEPLOY_USAGE } from "./deploy";
+import { guard } from "./guard";
 import { hook } from "./hook";
 import { issue, ISSUE_USAGE } from "./issue";
 import { RUN_USAGE, runCommand } from "./run";
@@ -38,6 +39,9 @@ Usage:
   ${ISSUE_USAGE}
   ${RUN_USAGE}
   tesseract-controller hook             forward a Claude Code hook (JSON on stdin) to the inbox; silent, always exits 0
+  tesseract-controller guard [--as <pseudonym>]
+                                     PreToolUse hook of a confidential project's Claude: exits 2 (reason on stderr) for
+                                     claude.ai connector tools and outbound calls naming the project, a remote or an author
   tesseract-controller tesseract --get [--force] [--json]
                                      what the sandbox's /usr/local/bin/tesseract runs (only --get; --sync is the
                                      host CLI's): in a project folder, bring in the changes made on the linked
@@ -213,6 +217,7 @@ export async function runCli(argv: string[], io: CliIo = {}): Promise<number | n
     return 0;
   }
   if (command === "hook") return hook(io.env ?? process.env, io.readStdin ?? readProcessStdin);
+  if (command === "guard") return guard(rest, io.env ?? process.env, io.readStdin ?? readProcessStdin, output);
   try {
     if (command === "host") return await hostCli(rest, { env: io.env ?? process.env, output, readStdin: io.readStdin ?? readProcessStdin, readSecret: io.readSecret, cwd: io.cwd });
     const config = loadConfig(io.env ?? process.env);

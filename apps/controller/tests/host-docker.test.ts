@@ -35,7 +35,7 @@ async function start(): Promise<void> {
   };
   const store = new HostStateStore(config.stateDir, config.stateFile);
   await store.setPin(PIN);
-  shell = startHostShell(config, { logger: silentLogger, stopGraceMs: 500, workspace: () => null, docker: { bin } });
+  shell = startHostShell(config, { logger: silentLogger, localLink: null, stopGraceMs: 500, workspace: () => null, docker: { bin } });
   base = shell.url.href.replace(/\/$/, "");
   token = store.ensureToken();
 }

@@ -10,9 +10,9 @@ describe("registries", () => {
     expect(featurePages(ALL_FEATURES).map((page) => page.id)).toEqual([...PAGE_IDS]);
   });
 
-  it("shows only the host pages by default", () => {
+  it("shows only the host pages and the emulator by default", () => {
     expect(PAGES.map((page) => page.id)).toEqual(featurePages(DEFAULT_FEATURES).map((page) => page.id));
-    expect(PAGES.map((page) => page.id)).toEqual(["overview", "agents", "projects", "issues", "files", "terminals", "processes", "shell"]);
+    expect(PAGES.map((page) => page.id)).toEqual(["overview", "agents", "verdicts", "projects", "issues", "files", "terminals", "processes", "shell", "emulator"]);
   });
 
   it("registers every onboarding step in order with the sandbox feature", () => {
@@ -27,7 +27,7 @@ describe("registries", () => {
     expect(featurePreferencesSections(ALL_FEATURES).map((section) => section.id)).toEqual([...PREFERENCES_SECTION_IDS]);
   });
 
-  it("hides the containers, sandbox and Android preferences by default", () => {
-    expect(PREFERENCES_SECTIONS.map((section) => section.id)).toEqual(["connection", "account", "appearance", "claude", "host-shell", "stt", "about"]);
+  it("hides the containers and sandbox preferences by default", () => {
+    expect(PREFERENCES_SECTIONS.map((section) => section.id)).toEqual(["connection", "account", "appearance", "claude", "host-shell", "stt", "android", "about"]);
   });
 });

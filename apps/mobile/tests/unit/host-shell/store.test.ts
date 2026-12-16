@@ -1,7 +1,7 @@
 import { AppState } from "react-native";
 
 import { useHostSessionStore } from "@/features/host-shell/store/host-session-store";
-import { useHostStore } from "@/features/host-shell/store/host-store";
+import { selectHost, selectHostOwner, selectHostToken, useHostStore } from "@/features/host-shell/store/host-store";
 import { HOST_STORE_NAME, LEGACY_HOST_TOKEN_KEY } from "@/features/host-shell/utils/constants";
 import { hostSessionKey, hostTokenKey } from "@/features/host-shell/utils/pairing";
 import { useSandboxStore } from "@/features/sandbox/store/sandbox-store";
@@ -21,7 +21,7 @@ beforeEach(async () => {
   resetSecure();
   resetKv();
   useSandboxStore.setState({ sandboxes: [sandbox("sbx_a"), sandbox("sbx_b")], activeId: "sbx_a", tokens: {}, hydrated: true });
-  useHostStore.setState({ hosts: {}, tokens: {}, hydrated: false });
+  useHostStore.setState({ hosts: {}, workspaces: {}, tokens: {}, hydrated: false });
 });
 
 afterEach(() => {
@@ -190,6 +190,34 @@ describe("host store", () => {
     await pairDesk();
     await useHostStore.getState().forget("sbx_a");
     expect(useHostStore.getState()).toMatchObject({ hosts: {}, tokens: {} });
+    expect(dumpSecure()[hostTokenKey("sbx_a")]).toBeUndefined();
+  });
+
+  it("finds the host of a computer from either side, sandbox or direct access", async () => {
+    await pairDesk();
+    useHostStore.getState().linkWorkspace("sbx_a", "sbx_b");
+    const state = useHostStore.getState();
+    expect(selectHostOwner(state, "sbx_a")).toBe("sbx_a");
+    expect(selectHostOwner(state, "sbx_b")).toBe("sbx_a");
+    expect(selectHost(state, "sbx_b")).toMatchObject({ baseUrl: HOST.baseUrl });
+    expect(selectHostToken(state, "sbx_b")).toBe("host-token");
+    expect(selectHostOwner(state, "sbx_c")).toBeNull();
+    expect(selectHostOwner(state, null)).toBeNull();
+
+    useHostStore.setState({ hosts: { sbx_b: OTHER }, tokens: { sbx_b: "token-b" } });
+    expect(selectHostOwner(useHostStore.getState(), "sbx_a")).toBe("sbx_b");
+  });
+
+  it("keeps the host session when switching between the sides of one computer, and unpairs the shared host", async () => {
+    jest.spyOn(global, "fetch").mockResolvedValue(new Response(null, { status: 204 }));
+    await pairDesk();
+    useHostStore.getState().linkWorkspace("sbx_a", "sbx_b");
+    useHostSessionStore.getState().start({ session: "hss_1", expiresAt: inMinutes(15) });
+    useSandboxStore.getState().setActive("sbx_b");
+    expect(useHostSessionStore.getState().current?.session).toBe("hss_1");
+
+    await useHostStore.getState().unpair();
+    expect(useHostStore.getState().hosts).toEqual({});
     expect(dumpSecure()[hostTokenKey("sbx_a")]).toBeUndefined();
   });
 });

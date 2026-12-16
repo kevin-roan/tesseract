@@ -3,7 +3,7 @@ import { sampleAppRun, sampleHostAndroidStatus, sampleHostIosStatus, sampleSimDe
 import { describe, expect, it } from "vitest";
 import { INITIAL_SCREEN } from "./constants";
 import { ANDROID_LABELS, IOS_LABELS } from "./labels";
-import { androidSnapshot, canStart, canStop, iosSnapshot, isLinkedTo, linkBadge, liveDeviceKinds, pickTarget, screenLive, screenOverlay } from "./model";
+import { androidSnapshot, canStart, canStop, deviceLink, iosSnapshot, isLinkedTo, isLocalLink, linkBadge, localLinkBadge, liveDeviceKinds, pickTarget, screenLive, screenOverlay } from "./model";
 
 const running = androidSnapshot({
   ...sampleHostAndroidStatus,
@@ -34,11 +34,28 @@ describe("emulator model", () => {
   });
 
   it("describes the sandbox link", () => {
-    const link = { configured: true, sandboxUrl: "http://100.64.0.2:7700/", connected: true, lastError: null };
+    const link = { configured: true, sandboxUrl: "http://100.64.0.2:7700/", connected: true, lastError: null, local: false };
     expect(isLinkedTo(link, "http://100.64.0.2:7700")).toBe(true);
     expect(linkBadge(link, "http://100.64.0.2:7700")).toEqual({ label: "Connected", tone: "success" });
     expect(linkBadge(link, "http://other:7700").tone).toBe("warning");
     expect(linkBadge({ ...link, configured: false }, null).label).toBe("Not linked");
+  });
+
+  it("shows the automatic link to this computer on direct access, without a link button", () => {
+    const local = { configured: false, sandboxUrl: "http://127.0.0.1:7700", connected: true, lastError: null, local: true };
+    expect(isLocalLink(local)).toBe(true);
+    expect(localLinkBadge(local)).toEqual({ label: "Linked to this computer", tone: "success" });
+    expect(localLinkBadge({ ...local, connected: false }).tone).toBe("warning");
+    expect(localLinkBadge({ ...local, local: false }).label).toBe("Not linked yet");
+    const view = deviceLink({ ...running, link: local }, true, "http://127.0.0.1:7700", () => undefined);
+    expect(view).toMatchObject({ title: "Link", badge: { label: "Linked to this computer" }, linked: true, run: null });
+    expect(deviceLink({ ...running, available: false, link: local }, true, null, null)).toBeNull();
+  });
+
+  it("keeps the sandbox link and its button off direct access", () => {
+    const link = { configured: true, sandboxUrl: "http://other:7700", connected: true, lastError: null, local: false };
+    const run = () => undefined;
+    expect(deviceLink({ ...running, link }, false, "http://100.64.0.2:7700", run)).toMatchObject({ title: "Sandbox link", linked: false, run, hasSandbox: true });
   });
 
   it("overlays the screen until it streams", () => {

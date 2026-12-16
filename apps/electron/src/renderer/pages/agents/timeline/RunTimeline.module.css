@@ -163,6 +163,22 @@
   gap: 12px;
 }
 
+.footer {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.replyCopy {
+  background: transparent;
+  color: var(--to-text-tertiary);
+}
+
+.replyCopy:hover {
+  color: var(--to-text);
+}
+
 .preWrap.preWrap {
   white-space: pre-wrap;
 }

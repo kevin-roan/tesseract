@@ -167,6 +167,7 @@ function requireTerminalRequest(request: HostTerminalRequest): Required<HostTerm
     title: typeof request.title === "string" && request.title ? request.title : request.projectId,
     kind: hostTerminalKind(request.kind),
     host: request.host === "master" ? "master" : "local",
+    confidential: request.confidential === true,
   };
 }
 
@@ -205,9 +206,10 @@ function abortProxy(id: string): void {
   inflight.delete(id);
 }
 
-async function hostPathOf(projectId: string): Promise<string> {
+async function hostLinkOf(projectId: string): Promise<{ hostPath: string; confidential: boolean }> {
   try {
-    return (await requireLink(syncLinks(), projectId)).hostPath;
+    const link = await requireLink(syncLinks(), projectId);
+    return { hostPath: link.hostPath, confidential: link.confidential };
   } catch (error) {
     throw new HostShellError(error instanceof Error ? error.message : HOST_LABELS.noFolder, "not_found");
   }
@@ -222,14 +224,16 @@ async function masterTerminalPlace(projectId: string): Promise<{ shell: HostShel
 
 async function openTerminal(input: HostTerminalRequest): Promise<void> {
   const request = requireTerminalRequest(input);
-  const place = request.host === "master" ? await masterTerminalPlace(request.projectId) : { shell: host(), hostPath: await hostPathOf(request.projectId) };
-  const url = await place.shell.openTerminal(place.hostPath, request.kind);
+  const place = request.host === "master" ? { ...(await masterTerminalPlace(request.projectId)), confidential: false } : { shell: host(), ...(await hostLinkOf(request.projectId)) };
+  const confidential = request.confidential || place.confidential ? request.projectId : undefined;
+  const url = await place.shell.openTerminal(place.hostPath, request.kind, confidential);
   await createHostTerminalWindow(url, HOST_LABELS.terminalTitle[request.kind](request.title));
 }
 
 async function openWorkspace(projectId: unknown): Promise<HostWorkspaceTarget> {
   if (!isPlainProjectId(projectId)) throw new HostShellError(HOST_LABELS.noFolder, "invalid_argument");
-  return hostWorkspace().open({ projectId, hostPath: await hostPathOf(projectId) });
+  const link = await hostLinkOf(projectId);
+  return hostWorkspace().open({ projectId, hostPath: link.hostPath, ...(link.confidential ? { confidential: true } : {}) });
 }
 
 export function applyAndroidSdkChange(): Promise<HostShellState | null> {

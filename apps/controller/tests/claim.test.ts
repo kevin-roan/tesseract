@@ -284,7 +284,7 @@ describe("host shell claim", () => {
     const config = { ...loadHostConfig({ HOME: dir, TESSERACT_HOST_SHELL_DIR: join(dir, "state"), SHELL: "/bin/sh", ...env }, { bind: "127.0.0.1", port: "0" }), shell: ["/bin/sh"] };
     const store = new HostStateStore(config.stateDir, config.stateFile);
     await store.setPin(PIN);
-    host = startHostShell(config, { logger: silentLogger, stopGraceMs: 500, workspace: () => null });
+    host = startHostShell(config, { logger: silentLogger, localLink: null, stopGraceMs: 500, workspace: () => null });
     base = host.url.href.replace(/\/$/, "");
     hostToken = store.ensureToken();
   }

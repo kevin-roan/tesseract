@@ -28,7 +28,7 @@ type PushMessage = {
   data: PushData;
 };
 
-const PUSH_KINDS: readonly InboxKind[] = ["completed", "failed", "needs_input", "permission", "file"];
+const PUSH_KINDS: readonly InboxKind[] = ["completed", "failed", "needs_input", "permission", "file", "verdict"];
 const OUTCOME_KINDS: readonly InboxKind[] = ["completed", "failed"];
 const CHUNK_SIZE = 100;
 const DEFAULT_TIMEOUT_MS = 10_000;
@@ -91,9 +91,10 @@ export class PushService {
   }
 
   /**
-   * Pushes unread `completed`, `failed`, `needs_input`, `permission` and `file` items. The inbox bumps
+   * Pushes unread `completed`, `failed`, `needs_input`, `permission`, `file` and `verdict` items. The inbox bumps
    * one item for the Stop hook(s) and the run's end, so the outcome of an agent run is pushed once
-   * (within `runDedupeMs`); any other item pushed within `dedupeMs` is skipped.
+   * (within `runDedupeMs`); any other item pushed within `dedupeMs` is skipped. A verdict bumps one item
+   * with a new title per step, so only a repeat of the same title is skipped.
    */
   follow(hub: EventHub): () => void {
     return hub.subscribe((event) => {
@@ -108,8 +109,9 @@ export class PushService {
     for (const [key, until] of this.recent) if (now >= until) this.recent.delete(key);
     const perRun = item.agentRunId !== null && OUTCOME_KINDS.includes(item.kind);
     const runKey = perRun ? `${item.id}:${item.agentRunId}` : null;
-    if (this.recent.has(item.id) || (runKey !== null && this.recent.has(runKey))) return false;
-    this.recent.set(item.id, now + this.dedupeMs);
+    const key = item.kind === "verdict" ? `${item.id}:${item.title}` : item.id;
+    if (this.recent.has(key) || (runKey !== null && this.recent.has(runKey))) return false;
+    this.recent.set(key, now + this.dedupeMs);
     if (runKey !== null) this.recent.set(runKey, now + this.runDedupeMs);
     return true;
   }
@@ -118,7 +120,7 @@ export class PushService {
     const url = this.config.push.url;
     const devices = this.repos.pushDevices();
     if (url === null || devices.length === 0) return;
-    const data: PushData = { url: "/inbox", sandboxId: this.config.sandboxId, itemId: item.id, kind: item.kind, artifactId: item.artifactId };
+    const data: PushData = { url: "/inbox", sandboxId: this.config.sandboxId, itemId: item.id, kind: item.kind, artifactId: item.artifactId, verdictId: item.verdictId };
     const messages: PushMessage[] = devices.map((device) => ({
       to: device.token,
       ...pushText(item, device.platform),

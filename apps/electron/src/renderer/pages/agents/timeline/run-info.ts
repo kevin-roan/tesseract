@@ -6,6 +6,7 @@ import type { TimelineItem } from "./model";
 
 export { formatBytes } from "../../../features/agents/format";
 export {
+  chatTitle,
   isFinal,
   plainText,
   previousRun,

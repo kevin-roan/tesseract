@@ -336,6 +336,31 @@ const MIGRATIONS: readonly string[] = [
   CREATE INDEX issues_by_agent_run ON issues (agent_run_id);
   CREATE INDEX issues_by_agent_state ON issues (agent_state);
   `,
+  `
+  ALTER TABLE agent_runs ADD COLUMN title TEXT;
+  `,
+  `
+  CREATE TABLE verdicts (
+    id TEXT PRIMARY KEY,
+    name TEXT NOT NULL,
+    chats TEXT NOT NULL,
+    notify TEXT NOT NULL,
+    actions TEXT NOT NULL,
+    action_results TEXT NOT NULL,
+    require_success INTEGER NOT NULL,
+    state TEXT NOT NULL,
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL,
+    completed_at TEXT
+  );
+  CREATE INDEX verdicts_by_state ON verdicts (state, created_at);
+
+  ALTER TABLE inbox ADD COLUMN verdict_id TEXT;
+  CREATE INDEX inbox_by_verdict ON inbox (verdict_id);
+  `,
+  `
+  ALTER TABLE agent_runs ADD COLUMN agent TEXT;
+  `,
 ];
 
 export const SCHEMA_VERSION = MIGRATIONS.length;

@@ -100,7 +100,7 @@ function harness(): Harness {
     projects,
     {} as DisplayService,
     android,
-    { unavailableReason: () => null, setRuns: () => {}, tunnel: () => null, openUrl: async () => { throw new Error("unused"); }, bootedUdid: null } as unknown as IosRunLink,
+    { unavailableReason: () => null, setRuns: () => {}, tunnel: () => null, openUrl: async () => { throw new Error("unused"); }, bootedUdid: null, local: false } as unknown as IosRunLink,
     identity as unknown as IdentityService,
     silentLogger,
   );

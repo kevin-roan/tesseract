@@ -82,6 +82,7 @@ describe("chat screens", () => {
     await waitFor(() => expect(result.current.runId).toBe("run_resumed"));
     expect(fake.startAgentRun).toHaveBeenCalledWith({
       prompt: "Keep going",
+      agent: "claude",
       mode: "bypassPermissions",
       projectId: sampleProject.id,
       resumeSessionId: id,

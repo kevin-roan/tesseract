@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { APP_RUN_ACTIONS, APP_RUN_STATES, APP_VIEWER_KINDS, RUN_TARGETS } from "../constants";
+import { APP_RUN_ACTIONS, APP_RUN_STATES, APP_VIEWER_KINDS, MAX_REVERSE_PORTS, RUN_TARGETS } from "../constants";
 import { AppRunIdSchema, PortSchema, ProcessIdSchema, ProjectIdSchema, TimestampSchema } from "./primitives";
 
 export const RunTargetSchema = z.enum(RUN_TARGETS);
@@ -62,11 +62,22 @@ export const AppRunSchema = z.object({
 });
 export type AppRun = z.infer<typeof AppRunSchema>;
 
+/** Ports an `*-android` run forwards from the emulator to the controller's computer (`adb reverse tcp:P tcp:P`). */
+export const ReversePortsSchema = z.array(PortSchema).max(MAX_REVERSE_PORTS);
+
 export const StartAppRunSchema = z.object({
   target: RunTargetSchema,
   port: PortSchema.optional(),
+  /** Added to the ports of the project's `tesseract.json` (`android.reversePorts`); ignored by other targets. */
+  reversePorts: ReversePortsSchema.optional(),
 });
 export type StartAppRun = z.infer<typeof StartAppRunSchema>;
+
+/** `tesseract.json` (`PROJECT_RUN_CONFIG_FILE`) in a project; unknown keys are kept for later use. */
+export const ProjectRunConfigSchema = z.looseObject({
+  android: z.looseObject({ reversePorts: ReversePortsSchema.optional() }).optional(),
+});
+export type ProjectRunConfig = z.infer<typeof ProjectRunConfigSchema>;
 
 export const AppRunActionRequestSchema = z.object({ action: AppRunActionSchema });
 export type AppRunActionRequest = z.infer<typeof AppRunActionRequestSchema>;

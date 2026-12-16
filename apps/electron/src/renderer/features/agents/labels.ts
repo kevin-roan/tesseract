@@ -152,6 +152,9 @@ export const CONVERSATION_LABELS = {
   switchToCliFork: "Continue a copy of this session in the Claude CLI; the running agent keeps its own",
   switchToCliResume: "Continue this conversation in the Claude CLI",
   switchToCliFailed: "Couldn't open the Claude CLI: {error}",
+  openShell: "Shell",
+  openShellTooltip: "Open a shell in this project's folder",
+  openShellFailed: "Couldn't open a shell: {error}",
   download: "Download",
   reload: "Reload",
   loading: "Loading conversation…",
@@ -186,6 +189,7 @@ export const CONVERSATION_LABELS = {
   resultCancelled: "Run cancelled",
   copyCode: "Copy",
   codeCopied: "Copied to clipboard",
+  copyReply: "Copy reply",
 } as const;
 
 export const TIME_LABELS = {
@@ -254,4 +258,8 @@ export const SLASH_TAG_LABELS = {
   command: "command",
   user: "user",
   project: "project",
+} as const;
+
+export const DESKTOP_NOTIFICATION_LABELS = {
+  appName: "Tesseract",
 } as const;

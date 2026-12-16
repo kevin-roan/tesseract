@@ -132,6 +132,17 @@ export interface BadgeModel {
   tone: Tone;
 }
 
+export interface DeviceLinkModel {
+  title: string;
+  badge: BadgeModel;
+  url: string | null;
+  error: string | null;
+  /** Nothing to do: linked, or linked automatically (direct access). */
+  linked: boolean;
+  run: (() => void) | null;
+  hasSandbox: boolean;
+}
+
 export interface OverlayModel {
   title: string;
   message: string | null;

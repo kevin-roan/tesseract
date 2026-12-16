@@ -23,6 +23,8 @@ export type Conversation = {
   terminal: boolean;
   searchText: string;
   target: SessionTarget;
+  /** The chat's latest Claude run, which a verdict can watch; null for chats started outside Tesseract. */
+  runId: string | null;
   /** What deleting this chat removes on the computer. */
   removal: { sessionIds: string[]; runIds: string[] };
 };
@@ -129,6 +131,7 @@ export function buildConversations({ sessions = [], runs = [], inbox = [] }: Con
       terminal: session.terminalId !== null,
       searchText: [session.title, session.preview, run?.prompt].filter(Boolean).join(" ").toLowerCase(),
       target: run ? { kind: "agentRun", id: run.id } : sessionTarget(session),
+      runId: run?.id ?? session.agentRunId,
       removal: { sessionIds: [session.sessionId], runIds: run ? [run.id] : [] },
     });
   }
@@ -148,6 +151,7 @@ export function buildConversations({ sessions = [], runs = [], inbox = [] }: Con
       terminal: false,
       searchText: run.prompt.toLowerCase(),
       target: { kind: "agentRun", id: run.id },
+      runId: run.id,
       removal: { sessionIds: run.sessionId ? [run.sessionId] : [], runIds: [run.id] },
     });
   }

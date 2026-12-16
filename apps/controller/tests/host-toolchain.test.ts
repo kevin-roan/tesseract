@@ -99,7 +99,7 @@ describe("/v1/android/toolchain", () => {
     const config = { ...loadHostConfig(env, { bind: "127.0.0.1", port: "0" }, true, "linux"), shell: ["/bin/sh"] };
     const store = new HostStateStore(config.stateDir, config.stateFile);
     await store.setPin(PIN);
-    shell = startHostShell(config, { logger: silentLogger, workspace: () => null, toolchain: { env, platform: "linux" } });
+    shell = startHostShell(config, { logger: silentLogger, localLink: null, workspace: () => null, toolchain: { env, platform: "linux" } });
     const base = shell.url.href.replace(/\/$/, "");
     const token = store.ensureToken();
     const unlocked = await fetch(`${base}/v1/host/unlock`, {

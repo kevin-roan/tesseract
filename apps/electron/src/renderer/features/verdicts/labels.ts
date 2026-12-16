@@ -1,0 +1,148 @@
+import type { VerdictActionState, VerdictChatStatus, VerdictState } from "@tesseract/protocol";
+import type { ActionPreset, NotifyKey } from "./types";
+
+export const VERDICTS_LABELS = {
+  title: "Verdicts",
+  listLabel: "Verdicts",
+  newVerdict: "New verdict",
+  refresh: "Refresh",
+  loading: "Loading verdicts…",
+  errorTitle: "Couldn't load verdicts",
+  retry: "Try again",
+  empty: {
+    title: "No verdicts yet",
+    message: "Select chats in the sidebar (Ctrl or Cmd-click, Shift-click for a range) and create a verdict to watch them and act once they all finish.",
+  },
+  sections: { active: "Active", finished: "Finished" },
+  progress: (finished: number, total: number) => `${finished}/${total} finished`,
+  attentionCount: (count: number) => (count === 1 ? "1 needs you" : `${count} need you`),
+  failedCount: (count: number) => `${count} failed`,
+  chats: "Chats",
+  actions: "Then",
+  noActions: "No follow-up actions: only notifications.",
+  requireSuccess: "Only if every chat succeeds",
+  openChat: (title: string) => `Open ${title}`,
+  runNow: "Run now",
+  runNowTooltip: "Run the actions now, without waiting for the chats",
+  cancel: "Stop watching",
+  delete: "Delete",
+  edit: "Edit…",
+  deleteConfirm: {
+    heading: (name: string) => `Delete “${name}”?`,
+    body: "The chats keep running; only the verdict and its results go away.",
+    confirm: "Delete",
+    cancel: "Keep",
+  },
+  failed: (error: string) => `Verdict: ${error}`,
+  created: (name: string) => `Watching “${name}”`,
+} as const;
+
+export const VERDICT_STATE_LABELS: Record<VerdictState, string> = {
+  watching: "Watching",
+  acting: "Running actions",
+  done: "Done",
+  failed: "Failed",
+  cancelled: "Stopped",
+};
+
+export const CHAT_STATUS_LABELS: Record<VerdictChatStatus, string> = {
+  running: "Running",
+  attention: "Needs you",
+  succeeded: "Succeeded",
+  failed: "Failed",
+  cancelled: "Cancelled",
+};
+
+export const ACTION_STATE_LABELS: Record<VerdictActionState, string> = {
+  pending: "Pending",
+  running: "Running",
+  succeeded: "Done",
+  failed: "Failed",
+  skipped: "Skipped",
+};
+
+export const VERDICT_FORM_LABELS = {
+  createTitle: "New verdict",
+  editTitle: "Edit verdict",
+  create: "Create verdict",
+  save: "Save",
+  cancel: "Cancel",
+  name: "Name",
+  namePlaceholder: "Verdict name",
+  chats: "Chats",
+  addChat: "Add a chat…",
+  noChats: "Pick at least one chat.",
+  removeChat: (title: string) => `Remove ${title}`,
+  notify: "Notify me when",
+  notifyOptions: {
+    attention: "A chat needs me",
+    failure: "A chat fails",
+    eachFinished: "Each chat finishes",
+    allFinished: "All finish",
+  } satisfies Record<NotifyKey, string>,
+  actions: "Then, once all finish",
+  actionsHint: "Run in order; a failing action skips the rest.",
+  requireSuccess: "Only if every chat succeeded",
+  addAction: "Add",
+  presets: {
+    commit: "Commit",
+    push: "Push",
+    pull: "Pull",
+    build: "Build",
+    command: "Run command",
+    prompt: "Ask Claude",
+  } satisfies Record<ActionPreset, string>,
+  moveUp: "Move up",
+  moveDown: "Move down",
+  removeAction: "Remove action",
+  commitMessage: "Commit message (optional: summarises the chats)",
+  buildTarget: "Build target",
+  noBuildTargets: "This project has no build targets.",
+  buildProfile: "Profile",
+  command: "Command, e.g. bun run electron:dist",
+  prompt: "What should Claude do?",
+  project: "Actions run in",
+  noProject: "Pick a project for the actions",
+  errors: {
+    command: "Enter a command.",
+    prompt: "Enter a prompt.",
+    target: "Pick a build target.",
+    project: "Pick the project the actions run in.",
+    name: "Enter a name.",
+  },
+  defaultName: (count: number, project: string | null) => {
+    const chats = count === 1 ? "1 chat" : `${count} chats`;
+    return project ? `${project} · ${chats}` : chats;
+  },
+  untitledChat: "Untitled conversation",
+} as const;
+
+export const VERDICT_ACTION_LABELS = {
+  git: { commit: "Commit", push: "Push", pull: "Pull" },
+  build: "Build",
+  command: "Run",
+  prompt: "Ask Claude",
+  summary: (lead: string, detail: string | null) => (detail ? `${lead} · ${detail}` : lead),
+} as const;
+
+export const SELECTION_LABELS = {
+  count: (count: number) => (count === 1 ? "1 selected" : `${count} selected`),
+  createVerdict: "Create verdict",
+  clear: "Clear",
+  label: "Selected chats",
+} as const;
+
+export const RUN_MENU_LABELS = {
+  label: (title: string) => `${title} actions`,
+  open: "Open conversation",
+  select: "Add to selection",
+  deselect: "Remove from selection",
+  verdictSelection: (count: number) => `Create verdict for ${count} chats…`,
+  verdictOne: "Create verdict…",
+  verdictRunning: "Verdict for running chats…",
+} as const;
+
+export const VERDICT_PALETTE_LABELS = {
+  create: "New verdict…",
+  keywords: ["verdict", "watch", "monitor", "chats", "parallel"],
+} as const;

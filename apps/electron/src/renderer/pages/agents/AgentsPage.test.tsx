@@ -61,13 +61,10 @@ function captureStarts(): StartAgentRun[] {
 }
 
 describe("AgentsPage", () => {
-  it("lists conversations with meta and shows the empty detail", async () => {
+  it("shows the empty detail without a conversation list", async () => {
     renderRoutes(ROUTES, "/agents");
-    expect(await screen.findByText("yes write this down to artiftecutre", {}, SLOW)).toBeTruthy();
-    const list = screen.getByRole("listbox", { name: "Conversations" });
-    expect(within(list).getAllByText("tesseract").length).toBeGreaterThan(0);
-    expect(within(list).getAllByText("327k tokens · follow-up").length).toBeGreaterThan(0);
-    expect(screen.getByText("No conversation selected")).toBeTruthy();
+    expect(await screen.findByText("No conversation selected", {}, SLOW)).toBeTruthy();
+    expect(screen.queryByRole("listbox", { name: "Conversations" })).toBeNull();
   });
 
   it("opens the new conversation view and fills a suggestion without sending", async () => {
@@ -140,20 +137,13 @@ describe("AgentsPage", () => {
       },
     });
     renderRoutes(ROUTES, "/agents");
-    await screen.findByText("yes write this down to artiftecutre", {}, SLOW);
-    fireEvent.click(screen.getByRole("button", { name: MANAGE_LABELS.more }));
+    const more = await screen.findByRole("button", { name: MANAGE_LABELS.more }, SLOW);
+    await waitFor(() => expect((more as HTMLButtonElement).disabled).toBe(false), SLOW);
+    fireEvent.click(more);
     fireEvent.click(await screen.findByRole("menuitem", { name: MANAGE_LABELS.deleteAll }));
     const pending = useAgentsUi.getState().pendingDelete;
     expect(pending?.body).toEqual({ ids: pending?.ids });
     expect(pending?.ids.length).toBeGreaterThan(0);
-  });
-
-  it("shows archived runs behind a clearable filter chip", async () => {
-    renderRoutes(ROUTES, "/agents?filter=archived");
-    expect(await screen.findByText("try this again", {}, SLOW)).toBeTruthy();
-    fireEvent.click(screen.getByRole("button", { name: "Clear filter" }));
-    await waitFor(() => expect(useAgentsUi.getState().filter).toBe("all"));
-    expect(await screen.findByText("yes write this down to artiftecutre")).toBeTruthy();
   });
 
   it("opens the floating conversation search", async () => {
@@ -166,21 +156,5 @@ describe("AgentsPage", () => {
     fireEvent.change(input, { target: { value: "zzz-nothing" } });
     expect(await within(dialog).findByText("No results for “zzz-nothing”")).toBeTruthy();
     usePaletteStore.getState().close();
-  });
-
-  it("renders attention cards, terminal sessions and marks items read", async () => {
-    useScenario(SCENARIOS.attention);
-    renderRoutes(ROUTES, "/agents");
-    const section = await screen.findByRole("region", { name: "Needs you" }, SLOW);
-    expect(within(section).getByText("Claude needs your input")).toBeTruthy();
-    expect(await screen.findByText("Refactor the receipt printer driver")).toBeTruthy();
-    fireEvent.click(within(section).getAllByRole("button", { name: "Mark as read" })[0]!);
-    await waitFor(() => expect(screen.queryByText("Claude needs your input")).toBeNull());
-  });
-
-  it("shows the empty list placeholder", async () => {
-    useScenario(SCENARIOS.empty);
-    renderRoutes(ROUTES, "/agents");
-    expect(await screen.findByText("No conversations yet", {}, SLOW)).toBeTruthy();
   });
 });

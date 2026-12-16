@@ -17,6 +17,8 @@ export interface AppSettings {
   features: string;
   /** Hides project names, paths and account emails on screen (not real privacy: data and requests are unchanged). */
   incognito: boolean;
+  /** Chats are named by a short title Claude writes (one small Haiku call per new chat) instead of the first line of the prompt. */
+  claudeChatTitles: boolean;
 }
 
 export interface AppPaths {

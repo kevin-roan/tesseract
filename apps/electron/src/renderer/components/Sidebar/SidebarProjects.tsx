@@ -1,7 +1,8 @@
 import { useState } from "react";
+import type { MenuPoint } from "../ActionMenu";
 import { AnimatedList, AnimatedListItem } from "../AnimatedList";
 import { Crossfade } from "../Presence";
-import type { SidebarProjectItem, SidebarProjectsState } from "./model";
+import type { RunClickIntent, SidebarProjectItem, SidebarProjectsState } from "./model";
 import { projectKey } from "./model";
 import { SIDEBAR_LABELS } from "./labels";
 import { SidebarProjectRow } from "./SidebarProjectRow";
@@ -25,6 +26,13 @@ export interface SidebarProjectsProps {
   onNewConversation?: (id: string | null) => void;
   onOpenRun?: (id: string) => void;
   onCreateProject?: () => void;
+  /** Opens the project's context menu; the unassigned bucket has none. */
+  onProjectMenu?: (id: string, point: MenuPoint) => void;
+  /** Ctrl/Cmd-click toggles a run in the selection; Shift-click selects a range within its project. */
+  onSelectRun?: (id: string, intent: Exclude<RunClickIntent, "open">, ordered: readonly string[]) => void;
+  onRunMenu?: (id: string, point: MenuPoint) => void;
+  /** Runs in the multi-selection. */
+  checkedRuns?: ReadonlySet<string>;
 }
 
 export function SidebarProjects({
@@ -35,6 +43,10 @@ export function SidebarProjects({
   onNewConversation,
   onOpenRun,
   onCreateProject,
+  onProjectMenu,
+  onSelectRun,
+  onRunMenu,
+  checkedRuns,
 }: SidebarProjectsProps) {
   const expansion = useProjectExpansion(items);
   const [showOlder, setShowOlder] = useState(false);
@@ -62,8 +74,9 @@ export function SidebarProjects({
                     onOpen={id !== null && onOpenProject ? () => onOpenProject(id) : undefined}
                     onNew={onNewConversation ? () => onNewConversation(id) : undefined}
                     onToggle={() => expansion.toggle(id)}
+                    onMenu={id !== null && onProjectMenu ? (point) => onProjectMenu(id, point) : undefined}
                   >
-                    <SidebarRunList runs={item.runs} onOpenRun={onOpenRun} />
+                    <SidebarRunList runs={item.runs} onOpenRun={onOpenRun} onSelectRun={onSelectRun} onRunMenu={onRunMenu} checked={checkedRuns} />
                   </SidebarProjectRow>
                 </AnimatedListItem>
               );

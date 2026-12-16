@@ -3,7 +3,7 @@ export const ANDROID_SETTINGS_LABELS = {
   refresh: "Refresh",
   devices: {
     title: "Virtual devices",
-    description: "Emulators on this computer that the sandbox can run Android builds on.",
+    description: "Emulators on this computer that Tesseract runs Android builds on.",
     empty: "No virtual devices yet",
     emptySubtitle: "Pick a system image below to create one.",
     subtitle: (image: string, abi: string | null) => (abi ? `${image} · ${abi}` : image),

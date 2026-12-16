@@ -71,6 +71,7 @@ import {
   ClaudeAccountListSchema,
   ClaudeLimitsSchema,
   ClaudeCommandListSchema,
+  OpencodeModelListSchema,
   ClaudeAuthStatusSchema,
   ClaudeImportResultSchema,
   ClaudeSessionListSchema,
@@ -82,6 +83,8 @@ import {
   IssueCommentSchema,
   IssueDetailSchema,
   IssueListSchema,
+  VerdictListSchema,
+  VerdictSchema,
   IssueSchema,
   DisplayStatusSchema,
   errorCodeForStatus,
@@ -186,6 +189,10 @@ import {
   type IssueComment,
   type IssueDetail,
   type IssueFilter,
+  type CreateVerdict,
+  type UpdateVerdict,
+  type Verdict,
+  type VerdictFilter,
   type UpdateIssue,
   type DisplayStatus,
   type EventsClientMessage,
@@ -200,6 +207,7 @@ import {
   type ClaudeAccountList,
   type ClaudeLimits,
   type ClaudeCommand,
+  type OpencodeModelList,
   type ClaudeAuthStatus,
   type SetClaudeToken,
   type SetDefaultClaudeAccount,
@@ -463,6 +471,10 @@ export class TesseractClient {
     return this.request("GET", restPaths.claudeCommands(query), { read: json(ClaudeCommandListSchema), options });
   }
 
+  opencodeModels(options?: RequestOptions): Promise<OpencodeModelList> {
+    return this.request("GET", restPaths.opencodeModels(), { read: json(OpencodeModelListSchema), options });
+  }
+
   setDefaultClaudeAccount(body: SetDefaultClaudeAccount, options?: RequestOptions): Promise<ClaudeAccountList> {
     return this.request("PUT", restPaths.claudeDefaultAccount(), { read: json(ClaudeAccountListSchema), body, options });
   }
@@ -695,6 +707,36 @@ export class TesseractClient {
   /** Starts Claude on the issue (assigning it to `claude`); 409 while a run for it is still running. */
   dispatchIssue(id: string, body: DispatchIssue = {}, options?: RequestOptions): Promise<Issue> {
     return this.request("POST", restPaths.issueDispatch(id), { read: json(IssueSchema), body, options });
+  }
+
+  listVerdicts(filter?: VerdictFilter, options?: RequestOptions): Promise<Verdict[]> {
+    return this.request("GET", restPaths.verdicts(filter), { read: json(VerdictListSchema), options });
+  }
+
+  createVerdict(body: CreateVerdict, options?: RequestOptions): Promise<Verdict> {
+    return this.request("POST", restPaths.verdicts(), { read: json(VerdictSchema), body, options });
+  }
+
+  getVerdict(id: string, options?: RequestOptions): Promise<Verdict> {
+    return this.request("GET", restPaths.verdict(id), { read: json(VerdictSchema), options });
+  }
+
+  /** Only while `watching`; 409 otherwise. */
+  updateVerdict(id: string, body: UpdateVerdict, options?: RequestOptions): Promise<Verdict> {
+    return this.request("PATCH", restPaths.verdict(id), { read: json(VerdictSchema), body, options });
+  }
+
+  cancelVerdict(id: string, options?: RequestOptions): Promise<Verdict> {
+    return this.request("POST", restPaths.verdictCancel(id), { read: json(VerdictSchema), options });
+  }
+
+  /** Runs the actions now, without waiting for the chats; 409 unless `watching`. */
+  runVerdict(id: string, options?: RequestOptions): Promise<Verdict> {
+    return this.request("POST", restPaths.verdictRun(id), { read: json(VerdictSchema), options });
+  }
+
+  deleteVerdict(id: string, options?: RequestOptions): Promise<Verdict> {
+    return this.request("DELETE", restPaths.verdict(id), { read: json(VerdictSchema), options });
   }
 
   listProcesses(filter?: ProjectFilter, options?: RequestOptions): Promise<ProcessInfo[]> {

@@ -2,6 +2,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useCallback, useMemo, useState } from "react";
 import { describeError } from "../../../../../app/connection";
 import { DATA_KEYS, useApiClient, useApiQuery } from "../../../../../app/data";
+import { useSettings } from "../../../../../app/settings";
 import type { ChoiceOption } from "../../../../../components/ChoiceDropdown";
 import { DEFAULT_MODEL_KEY } from "../../../../../features/agents/constants";
 import { useAgentAttachments, type AgentAttachments } from "../../../../../features/agents/hooks/use-attachments";
@@ -39,6 +40,7 @@ export interface HostChatAccount {
 export function useHostChat(projectId: string): HostChat {
   const client = useApiClient();
   const queryClient = useQueryClient();
+  const { claudeChatTitles } = useSettings();
   const [runId, setRunId] = useState<string | null>(null);
   const [prompt, setPrompt] = useState("");
   const [model, setModel] = useState<ModelKey>(DEFAULT_MODEL_KEY);
@@ -48,7 +50,7 @@ export function useHostChat(projectId: string): HostChat {
   const runs = useApiQuery([...HOST_CHAT_RUNS_KEY, projectId], (api, signal) => api.listAgentRuns({ projectId }, { signal }), {
     refetchInterval: HOST_CHAT_REFRESH_MS,
   });
-  const options = useMemo(() => hostChatOptions(runs.data), [runs.data]);
+  const options = useMemo(() => hostChatOptions(runs.data, claudeChatTitles), [runs.data, claudeChatTitles]);
   const project = useApiQuery([...HOST_CHAT_PROJECT_KEY, projectId], (api, signal) => api.getProject(projectId, { signal }));
   const accounts = useApiQuery(HOST_CHAT_ACCOUNTS_KEY, (api, signal) => api.claudeAccounts({ signal }));
   const [accountBusy, setAccountBusy] = useState(false);
@@ -89,6 +91,7 @@ export function useHostChat(projectId: string): HostChat {
           projectId,
           ...(attachments.uploadIds.length ? { attachmentIds: attachments.uploadIds } : {}),
           ...(runModel(model) ? { model: runModel(model) } : {}),
+          ...(claudeChatTitles ? { autoTitle: true } : {}),
         });
         attachments.clear();
         setPrompt("");
@@ -100,7 +103,7 @@ export function useHostChat(projectId: string): HostChat {
         setBusy(false);
       }
     },
-    [client, busy, attachments, projectId, model, queryClient],
+    [client, busy, attachments, projectId, model, queryClient, claudeChatTitles],
   );
 
   return {

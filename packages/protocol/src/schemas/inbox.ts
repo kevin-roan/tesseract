@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { INBOX_KINDS, LIMITS } from "../constants";
-import { AgentRunIdSchema, ArtifactIdSchema, InboxIdSchema, ProjectIdSchema, TerminalIdSchema, TimestampSchema } from "./primitives";
+import { AgentRunIdSchema, ArtifactIdSchema, InboxIdSchema, ProjectIdSchema, TerminalIdSchema, TimestampSchema, VerdictIdSchema } from "./primitives";
 
 export const InboxKindSchema = z.enum(INBOX_KINDS);
 export type InboxKind = z.infer<typeof InboxKindSchema>;
@@ -20,6 +20,8 @@ export const InboxItemSchema = z.object({
   terminalId: TerminalIdSchema.nullable(),
   /** Set on `file` items: the shared artifact to download. */
   artifactId: ArtifactIdSchema.nullable(),
+  /** Set on `verdict` items: the verdict that reported. */
+  verdictId: VerdictIdSchema.nullable().default(null),
   createdAt: TimestampSchema,
   /** Bumped when a repeat of the same unread item (same kind + session) arrives instead of adding a new one. */
   updatedAt: TimestampSchema,

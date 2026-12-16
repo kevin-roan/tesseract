@@ -3,6 +3,7 @@ import { memo } from "react";
 import { MarkdownView } from "../../../components/MarkdownView";
 import { CONVERSATION_LABELS } from "../../../features/agents/labels";
 import { PromptCard } from "./PromptCard";
+import { ReplyCopy } from "./ReplyCopy";
 import styles from "./RunTimeline.module.css";
 
 export interface EarlierTurnProps {
@@ -23,6 +24,7 @@ function EarlierTurnView({ run }: EarlierTurnProps) {
           copiedLabel={CONVERSATION_LABELS.codeCopied}
         />
       ) : null}
+      <ReplyCopy text={run.result} />
     </div>
   );
 }

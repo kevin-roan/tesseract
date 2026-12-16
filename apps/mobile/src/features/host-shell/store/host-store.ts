@@ -67,7 +67,8 @@ export const useHostStore = create<HostStore>()(
           await api.persist.rehydrate();
           const tokens = await readTokens(Object.keys(get().hosts));
           const { activeId } = useSandboxStore.getState();
-          if (activeId && tokens[activeId]) await useHostSessionStore.getState().restore(activeId);
+          const owner = selectHostOwner(get(), activeId);
+          if (activeId && owner && tokens[owner]) await useHostSessionStore.getState().restore(activeId);
           set({ tokens, hydrated: true });
         })().finally(() => {
           hydration = null;
@@ -88,7 +89,8 @@ export const useHostStore = create<HostStore>()(
       unpair: async () => {
         const { activeId } = useSandboxStore.getState();
         useHostSessionStore.getState().clear();
-        if (activeId) await get().forget(activeId);
+        const owner = selectHostOwner(get(), activeId) ?? activeId;
+        if (owner) await get().forget(owner);
       },
 
       forget: async (sandboxId) => {
@@ -118,8 +120,23 @@ export const useHostStore = create<HostStore>()(
   ),
 );
 
-export const selectHost = (state: HostStore, sandboxId: string | null): PairedHost | null =>
-  (sandboxId ? state.hosts[sandboxId] : undefined) ?? null;
+/**
+ * The entry the host shell of `sandboxId` is saved under: its own, else the other side of the same computer (a sandbox
+ * and its host workspace share one host daemon), so direct access finds the host paired from the sandbox and back.
+ */
+export function selectHostOwner(state: Pick<HostStore, "hosts" | "workspaces">, sandboxId: string | null): string | null {
+  if (!sandboxId) return null;
+  if (state.hosts[sandboxId]) return sandboxId;
+  const workspaces = state.workspaces ?? {};
+  const workspace = workspaces[sandboxId];
+  if (workspace && state.hosts[workspace]) return workspace;
+  return Object.keys(workspaces).find((id) => workspaces[id] === sandboxId && state.hosts[id] !== undefined) ?? null;
+}
+
+export const selectHost = (state: HostStore, sandboxId: string | null): PairedHost | null => {
+  const owner = selectHostOwner(state, sandboxId);
+  return (owner ? state.hosts[owner] : undefined) ?? null;
+};
 
 export const selectWorkspaceId = (state: HostStore, sandboxId: string | null): string | null =>
   (sandboxId ? state.workspaces?.[sandboxId] : undefined) ?? null;
@@ -128,15 +145,19 @@ const NO_WORKSPACES: Record<string, string> = {};
 
 export const selectWorkspaceIds = (state: HostStore): Record<string, string> => state.workspaces ?? NO_WORKSPACES;
 
-export const selectHostToken = (state: HostStore, sandboxId: string | null): string | null =>
-  (sandboxId ? state.tokens[sandboxId] : undefined) ?? null;
+export const selectHostToken = (state: HostStore, sandboxId: string | null): string | null => {
+  const owner = selectHostOwner(state, sandboxId);
+  return (owner ? state.tokens[owner] : undefined) ?? null;
+};
 
 useSandboxStore.subscribe((state, previous) => {
   if (state.activeId === previous.activeId) return;
   const { current, clear } = useHostSessionStore.getState();
   if (!current) return;
-  clear();
   const hosts = useHostStore.getState();
+  const owner = selectHostOwner(hosts, previous.activeId);
+  if (owner !== null && owner === selectHostOwner(hosts, state.activeId)) return;
+  clear();
   const host = selectHost(hosts, previous.activeId);
   const token = selectHostToken(hosts, previous.activeId);
   if (host && token) getHostClient(host.baseUrl, token).lock(current.session).catch(() => undefined);

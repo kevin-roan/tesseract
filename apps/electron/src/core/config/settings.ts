@@ -36,6 +36,7 @@ export const SETTINGS_KEYS = {
   sandboxAutostart: "sandboxAutostart",
   features: FEATURES_SETTINGS_KEY,
   incognito: "incognito",
+  claudeChatTitles: "claudeChatTitles",
 } as const satisfies Record<keyof AppSettings, string>;
 
 function isNumber(value: unknown): value is number {
@@ -63,6 +64,7 @@ export function settingsFromConfig(data: ConfigData): AppSettings {
   const sandboxAutostart = data[SETTINGS_KEYS.sandboxAutostart];
   const hostTailnet = data[SETTINGS_KEYS.hostTailnet];
   const features = data[SETTINGS_KEYS.features];
+  const claudeChatTitles = data[SETTINGS_KEYS.claudeChatTitles];
   return {
     appearance: APPEARANCES.includes(appearance as Appearance) ? (appearance as Appearance) : DEFAULT_SETTINGS.appearance,
     zoom: isNumber(zoom) ? clampZoom(zoom) : DEFAULT_SETTINGS.zoom,
@@ -74,6 +76,7 @@ export function settingsFromConfig(data: ConfigData): AppSettings {
     sandboxAutostart: typeof sandboxAutostart === "boolean" ? sandboxAutostart : DEFAULT_SETTINGS.sandboxAutostart,
     features: formatFeatureList(resolveFeatures({ settings: typeof features === "string" ? features : null })),
     incognito: data[SETTINGS_KEYS.incognito] === true,
+    claudeChatTitles: typeof claudeChatTitles === "boolean" ? claudeChatTitles : DEFAULT_SETTINGS.claudeChatTitles,
   };
 }
 

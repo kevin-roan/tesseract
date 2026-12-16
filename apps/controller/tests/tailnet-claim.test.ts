@@ -334,7 +334,7 @@ describe("host shell tailnet claim", () => {
     expect(config.tailnet.socket).toBe(socket);
     const store = new HostStateStore(config.stateDir, config.stateFile);
     await store.setPin(PIN);
-    host = startHostShell(config, { logger: silentLogger, stopGraceMs: 500, workspace: () => null });
+    host = startHostShell(config, { logger: silentLogger, localLink: null, stopGraceMs: 500, workspace: () => null });
     return { base: host.url.href.replace(/\/$/, ""), hostToken: store.ensureToken() };
   }
 
@@ -367,7 +367,7 @@ describe("host shell tailnet claim", () => {
     const loaded = loadHostConfig({ HOME: dir, TESSERACT_HOST_SHELL_DIR: join(dir, "state"), SHELL: "/bin/sh" }, { bind: "127.0.0.1", port: "0" });
     const config = { ...loaded, shell: ["/bin/sh"], tailnet: { ...loaded.tailnet, socket: join(dir, "missing.sock"), cli } };
     await new HostStateStore(config.stateDir, config.stateFile).setPin(PIN);
-    host = startHostShell(config, { logger: silentLogger, stopGraceMs: 500, workspace: () => null });
+    host = startHostShell(config, { logger: silentLogger, localLink: null, stopGraceMs: 500, workspace: () => null });
     const claimed = await claimOk(host.url.href.replace(/\/$/, ""));
     expect(claimed.name).toBe(hostname());
   });

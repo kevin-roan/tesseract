@@ -5,6 +5,9 @@ import {
   DEFAULT_STOP_SIGNAL,
   isFinalAppRunState,
   LIMITS,
+  MAX_REVERSE_PORTS,
+  PROJECT_RUN_CONFIG_FILE,
+  ProjectRunConfigSchema,
   RUN_TARGET_ACTIONS,
   RUN_TARGET_DEFAULT_PORTS,
   RUN_TARGET_VIEWERS,
@@ -70,6 +73,8 @@ const EXPO_ANDROID_BUNDLED = "Android Bundled";
 const READY_TIMEOUT_MESSAGE = "Did not become ready within 15 minutes";
 const DAEMON_LINE = /^\[\{.*\}\]$/;
 const EXPO_SLUG = /^[a-z0-9][a-z0-9-]*$/i;
+const RUN_CONFIG_MAX_BYTES = 64 * 1024;
+const ADB_REVERSE_TIMEOUT_MS = 15_000;
 
 export type AppRunOptions = {
   readyTimeoutMs?: number;
@@ -79,7 +84,7 @@ export type AppRunOptions = {
 };
 
 /** What `*-ios` runs need from the iOS link (`IosLinkService`). */
-export type IosRunLink = Pick<IosLinkService, "unavailableReason" | "setRuns" | "tunnel" | "openUrl" | "bootedUdid">;
+export type IosRunLink = Pick<IosLinkService, "unavailableReason" | "setRuns" | "tunnel" | "openUrl" | "bootedUdid" | "local">;
 
 type Command = string[];
 
@@ -96,6 +101,8 @@ type Pending = { resolve: (value: unknown) => void; reject: (error: Error) => vo
 type LiveRun = {
   run: AppRun;
   cwd: string;
+  /** `adb reverse` ports of an `*-android` run, set up on the emulator before the app is installed. */
+  reversePorts: number[];
   facts: ProjectFacts;
   pids: number[];
   stopRequested: boolean;
@@ -113,6 +120,33 @@ type LiveRun = {
 type DaemonMessage = { id?: unknown; event?: unknown; params?: Record<string, unknown>; result?: unknown; error?: unknown };
 
 const badGateway = (message: string) => new HttpError("unavailable", message, 502);
+
+/**
+ * `android.reversePorts` of the `tesseract.json` files in `dirs` (the run's folder and the project root), then
+ * `requested`, without duplicates. An unreadable file is a 400 so the user sees it instead of a silent no-op.
+ */
+export function androidReversePorts(dirs: readonly string[], requested: readonly number[] = []): number[] {
+  const ports = new Set<number>();
+  for (const dir of new Set(dirs)) {
+    const file = readRegularFile(join(dir, PROJECT_RUN_CONFIG_FILE), { maxBytes: RUN_CONFIG_MAX_BYTES, followSymlinks: true });
+    if (!file) continue;
+    let json: unknown;
+    try {
+      json = JSON.parse(file.content);
+    } catch {
+      throw badRequest(`${PROJECT_RUN_CONFIG_FILE} is not valid JSON`);
+    }
+    const parsed = ProjectRunConfigSchema.safeParse(json);
+    if (!parsed.success) {
+      const issue = parsed.error.issues[0];
+      throw badRequest(`${PROJECT_RUN_CONFIG_FILE}: ${issue?.path.join(".") || "(root)"}: ${issue?.message ?? "invalid"}`);
+    }
+    for (const port of parsed.data.android?.reversePorts ?? []) ports.add(port);
+  }
+  for (const port of requested) ports.add(port);
+  if (ports.size > MAX_REVERSE_PORTS) throw badRequest(`At most ${MAX_REVERSE_PORTS} reverse ports per run`);
+  return [...ports];
+}
 
 /** The `<pm> run <script>` command; npm and bun need `--` before script arguments, pnpm and yarn pass them as is. */
 export function packageScriptCommand(pm: PackageManager | null, script: string, args: string[] = []): Command {
@@ -267,6 +301,8 @@ export class AppRunService {
     const { facts, dir } = source;
     const reason = await this.unavailableReason(target, facts);
     if (reason) throw unavailable(reason);
+    const cwd = dir ? join(location.path, dir) : location.path;
+    const reversePorts = ANDROID_TARGETS.has(target) ? androidReversePorts([cwd, location.path], input.reversePorts) : [];
     if (ANDROID_TARGETS.has(target)) await this.android.ensureConnected();
     const active = [...this.runs.values()].find(
       (live) => live.run.projectId === location.id && live.run.target === target && !isFinalAppRunState(live.run.state),
@@ -293,7 +329,8 @@ export class AppRunService {
         readyAt: null,
         endedAt: null,
       },
-      cwd: dir ? join(location.path, dir) : location.path,
+      cwd,
+      reversePorts,
       facts,
       pids: [],
       stopRequested: false,
@@ -314,7 +351,10 @@ export class AppRunService {
     try {
       live.run.port = await this.choosePort(target, input.port, live.run.id);
       if (isFinalAppRunState(live.run.state)) return this.snapshot(live);
-      if (!deferred) plans = await this.plan(live);
+      if (!deferred) {
+        await this.reversePorts(live);
+        plans = await this.plan(live);
+      }
     } catch (error) {
       this.runs.delete(live.run.id);
       throw error;
@@ -330,9 +370,28 @@ export class AppRunService {
     return this.snapshot(live);
   }
 
+  /**
+   * `adb reverse tcp:P tcp:P` on the run's emulator for every reverse port: the app's `localhost:P` reaches port P on
+   * this computer through adb, also when the emulator is on another computer (remote link, §2.3) or network-isolated.
+   */
+  private async reversePorts(live: LiveRun): Promise<void> {
+    if (live.reversePorts.length === 0) return;
+    const serial = this.android.runSerial;
+    for (const port of live.reversePorts) {
+      const result = await run([this.config.adbBin, "-s", serial, "reverse", `tcp:${port}`, `tcp:${port}`], { timeoutMs: ADB_REVERSE_TIMEOUT_MS });
+      if (!result.ok) {
+        const detail = (result.stderr || result.error || result.stdout).trim();
+        throw unavailable(`adb reverse tcp:${port} failed on ${serial}${detail ? `: ${detail}` : ""}`);
+      }
+    }
+    this.logger.info("android ports reversed", { id: live.run.id, serial, ports: live.reversePorts.join(",") });
+  }
+
   private async startAfterEmulator(live: LiveRun, projectId: string): Promise<void> {
     try {
       await this.android.ensureEmulator();
+      if (isFinalAppRunState(live.run.state)) return;
+      await this.reversePorts(live);
       if (isFinalAppRunState(live.run.state)) return;
       this.spawnPlans(live, projectId, await this.plan(live));
     } catch (error) {
@@ -633,13 +692,15 @@ export class AppRunService {
 
   /**
    * Once Metro listens and the host reported its Mac listener, asks the host to open `exp://127.0.0.1:<port>` in Expo Go.
-   * A taken Mac port or a refused / failed open fails the run.
+   * A taken Mac port or a refused / failed open fails the run. A local link has no listener: Metro runs on the Mac itself.
    */
   private async openOnSimulator(live: LiveRun, port: number): Promise<boolean> {
     if (live.failure || !(await this.portOpen(port))) return false;
-    const tunnel = this.ios.tunnel(port);
-    if (tunnel?.error) return this.failStarting(live, tunnel.error);
-    if (!tunnel?.listening) return false;
+    if (!this.ios.local) {
+      const tunnel = this.ios.tunnel(port);
+      if (tunnel?.error) return this.failStarting(live, tunnel.error);
+      if (!tunnel?.listening) return false;
+    }
     const result = await this.ios.openUrl(`exp://127.0.0.1:${port}`, expoSdkVersion(live.cwd) ?? undefined);
     if (result.state === "failed") return this.failStarting(live, `Could not open the app on the Simulator: ${result.error ?? "unknown error"}`);
     return live.run.state === "starting";

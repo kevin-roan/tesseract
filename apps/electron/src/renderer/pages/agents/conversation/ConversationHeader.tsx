@@ -10,6 +10,12 @@ import type { HeaderActions, ManageAction } from "./model";
 import { RunStateGlyph } from "./RunStateGlyph";
 import styles from "./Conversation.module.css";
 
+interface HeaderLaunch {
+  tooltip: string;
+  busy: boolean;
+  open(): void;
+}
+
 export interface ConversationHeaderProps {
   run: AgentRun | null;
   title: string;
@@ -20,7 +26,8 @@ export interface ConversationHeaderProps {
   sync?: ReactNode;
   onStop(): void;
   onOpenTerminal(terminalId: string): void;
-  cli?: { tooltip: string; busy: boolean; open(): void } | null;
+  cli?: HeaderLaunch | null;
+  shell?: HeaderLaunch | null;
   onManage(action: ManageAction): void;
 }
 
@@ -35,6 +42,7 @@ export function ConversationHeader({
   onStop,
   onOpenTerminal,
   cli,
+  shell,
   onManage,
 }: ConversationHeaderProps) {
   const menu = useActionMenu();
@@ -66,6 +74,9 @@ export function ConversationHeader({
         ) : null}
         {terminalId ? (
           <IconButton icon="terminal" label={CONVERSATION_LABELS.openTerminal} onClick={() => onOpenTerminal(terminalId)} />
+        ) : null}
+        {shell ? (
+          <ActionButton label={CONVERSATION_LABELS.openShell} icon="terminal" variant="secondary" tooltip={shell.tooltip} disabled={shell.busy} onClick={shell.open} />
         ) : null}
         {cli && !terminalId ? (
           <ActionButton label={CONVERSATION_LABELS.switchToCli} icon="terminal" variant="secondary" tooltip={cli.tooltip} disabled={cli.busy} onClick={cli.open} />

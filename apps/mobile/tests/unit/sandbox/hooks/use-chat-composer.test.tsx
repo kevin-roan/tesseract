@@ -47,6 +47,7 @@ const fake = {
   listAgentRuns: jest.fn(),
   status: jest.fn(),
   getProjectGit: jest.fn(),
+  opencodeModels: jest.fn(),
 };
 const mockLibrary = ImagePicker.launchImageLibraryAsync as jest.Mock;
 const started: AgentRun = { ...sampleAgentRun, id: "run_next" };
@@ -68,6 +69,7 @@ beforeEach(() => {
   fake.listAgentRuns.mockReset().mockResolvedValue([]);
   fake.status.mockReset().mockResolvedValue(sampleStatus);
   fake.getProjectGit.mockReset().mockResolvedValue(sampleGitDetails);
+  fake.opencodeModels.mockReset().mockResolvedValue({ available: true, models: ["anthropic/claude-sonnet-4-5", "opencode/big-pickle"] });
   useQueueStore.setState({ queues: {} });
   mockLibrary.mockReset().mockResolvedValue({ canceled: true, assets: null });
   resetAudio();
@@ -113,7 +115,7 @@ describe("useChatComposer", () => {
 
     await waitFor(() => expect(onStarted).toHaveBeenCalledWith(started));
     expect(fake.createProject).toHaveBeenCalledWith({ name: "fix-the-build" });
-    expect(fake.startAgentRun).toHaveBeenCalledWith({ prompt: "fix the build", mode: "bypassPermissions", projectId: "fix-the-build" });
+    expect(fake.startAgentRun).toHaveBeenCalledWith({ prompt: "fix the build", agent: "claude", mode: "bypassPermissions", projectId: "fix-the-build" });
     await waitFor(() => expect(result.current.text).toBe(""));
     expect(result.current.error).toBeNull();
   });
@@ -133,7 +135,7 @@ describe("useChatComposer", () => {
     await act(async () => result.current.send());
     await waitFor(() => expect(onStarted).toHaveBeenCalled());
     expect(fake.startAgentRun).toHaveBeenCalledWith(
-      { prompt: "continue", mode: "plan", projectId: "electron-hello", resumeSessionId: "sess-1" }
+      { prompt: "continue", agent: "claude", mode: "plan", projectId: "electron-hello", resumeSessionId: "sess-1" }
     );
   });
 
@@ -221,7 +223,7 @@ describe("useChatComposer", () => {
 
     await waitFor(() => expect(onStarted).toHaveBeenCalled());
     expect(fake.createProject).toHaveBeenCalledWith({ name: "My Site" });
-    expect(fake.startAgentRun).toHaveBeenCalledWith({ prompt: "Where is it running?", mode: "bypassPermissions", projectId: "My Site" });
+    expect(fake.startAgentRun).toHaveBeenCalledWith({ prompt: "Where is it running?", agent: "claude", mode: "bypassPermissions", projectId: "My Site" });
     expect(result.current.newProject.visible).toBe(false);
   });
 
@@ -235,7 +237,51 @@ describe("useChatComposer", () => {
 
     await waitFor(() => expect(onStarted).toHaveBeenCalled());
     expect(fake.createProject).not.toHaveBeenCalled();
-    expect(fake.startAgentRun).toHaveBeenCalledWith({ prompt: "hello", mode: "bypassPermissions" });
+    expect(fake.startAgentRun).toHaveBeenCalledWith({ prompt: "hello", agent: "claude", mode: "bypassPermissions" });
+  });
+
+  it("switches a new chat to opencode with its own models, dropping the Claude model and account", async () => {
+    const onStarted = jest.fn();
+    const { result } = await render({ defaultProjectId: "electron-hello", onStarted });
+
+    expect(result.current.agent).toMatchObject({ id: "claude", fixed: false });
+    expect(fake.opencodeModels).not.toHaveBeenCalled();
+    await act(async () => result.current.model.select("opus"));
+    expect(result.current.model.value).toBe("opus");
+
+    await act(async () => result.current.openSheet("agent"));
+    expect(result.current.sheet).toBe("agent");
+    await act(async () => result.current.agent.select("opencode"));
+    expect(result.current.sheet).toBeNull();
+    expect(result.current.agent.id).toBe("opencode");
+    expect(result.current.account).toBeNull();
+    expect(result.current.model.value).toBeNull();
+    await waitFor(() => expect(result.current.model.options.map((option) => option.id)).toEqual(["default", "anthropic/claude-sonnet-4-5", "opencode/big-pickle"]));
+
+    await act(async () => result.current.model.select("opus"));
+    expect(result.current.model.value).toBeNull();
+    await act(async () => result.current.model.select("opencode/big-pickle"));
+    expect(result.current.model).toMatchObject({ id: "opencode/big-pickle", label: "big-pickle" });
+
+    await act(async () => result.current.setText("hello"));
+    await act(async () => result.current.send());
+    await waitFor(() => expect(onStarted).toHaveBeenCalled());
+    expect(fake.startAgentRun).toHaveBeenCalledWith({ prompt: "hello", agent: "opencode", mode: "bypassPermissions", model: "opencode/big-pickle", projectId: "electron-hello" });
+  });
+
+  it("keeps a follow-up on the agent and model its chat started with", async () => {
+    const onStarted = jest.fn();
+    const { result } = await render({ resumeSessionId: "ses_abc", defaultAgent: "opencode", defaultModel: "opencode/big-pickle", onStarted });
+
+    expect(result.current.agent).toMatchObject({ id: "opencode", fixed: true });
+    await act(async () => result.current.agent.select("claude"));
+    expect(result.current.agent.id).toBe("opencode");
+    expect(result.current.model.value).toBe("opencode/big-pickle");
+
+    await act(async () => result.current.setText("more"));
+    await act(async () => result.current.send());
+    await waitFor(() => expect(onStarted).toHaveBeenCalled());
+    expect(fake.startAgentRun).toHaveBeenCalledWith({ prompt: "more", agent: "opencode", mode: "bypassPermissions", model: "opencode/big-pickle", resumeSessionId: "ses_abc" });
   });
 
   it("keeps the draft when the project question is dismissed", async () => {
@@ -276,7 +322,7 @@ describe("useChatComposer", () => {
 
     await waitFor(() => expect(fake.startAgentRun).toHaveBeenCalled());
     expect(fake.createProject).not.toHaveBeenCalled();
-    expect(fake.startAgentRun).toHaveBeenCalledWith({ prompt: "continue", mode: "bypassPermissions", resumeSessionId: "sess-1" });
+    expect(fake.startAgentRun).toHaveBeenCalledWith({ prompt: "continue", agent: "claude", mode: "bypassPermissions", resumeSessionId: "sess-1" });
   });
 
   it("uploads picked photos after the attach sheet closes and sends them with a default prompt", async () => {
@@ -305,7 +351,7 @@ describe("useChatComposer", () => {
     await act(async () => result.current.newProject.create());
     await waitFor(() => expect(onStarted).toHaveBeenCalled());
     expect(fake.startAgentRun).toHaveBeenCalledWith(
-      { prompt: "Take a look at this image.", mode: "bypassPermissions", attachmentIds: [sampleUpload.id], projectId: "take-a-look-at-this-image" }
+      { prompt: "Take a look at this image.", agent: "claude", mode: "bypassPermissions", attachmentIds: [sampleUpload.id], projectId: "take-a-look-at-this-image" }
     );
     await waitFor(() => expect(result.current.attachments.items).toEqual([]));
   });
@@ -366,7 +412,7 @@ describe("useChatComposer", () => {
     await act(async () => result.current.send());
     await waitFor(() => expect(onStarted).toHaveBeenCalledWith(started));
     expect(fake.startAgentRun).toHaveBeenCalledWith(
-      { prompt: "Edited transcript", mode: "bypassPermissions", attachmentIds: [sampleUpload.id], projectId: "electron-hello" },
+      { prompt: "Edited transcript", agent: "claude", mode: "bypassPermissions", attachmentIds: [sampleUpload.id], projectId: "electron-hello" },
     );
   });
 
@@ -547,6 +593,7 @@ describe("useAgentRunScreen", () => {
     expect(fake.startAgentRun).toHaveBeenCalledWith(
       {
         prompt: "and now the mac build",
+        agent: "claude",
         mode: sampleAgentRun.mode,
         model: sampleAgentRun.model,
         projectId: sampleAgentRun.projectId,
@@ -567,6 +614,7 @@ describe("useAgentRunScreen", () => {
     await waitFor(() =>
       expect(fake.startAgentRun).toHaveBeenCalledWith({
         prompt: sampleAgentRun.prompt,
+        agent: "claude",
         mode: sampleAgentRun.mode,
         model: sampleAgentRun.model,
         projectId: sampleAgentRun.projectId,
@@ -602,6 +650,7 @@ describe("useAgentRunScreen", () => {
     await waitFor(() =>
       expect(fake.startAgentRun).toHaveBeenCalledWith({
         prompt: "also fix the header\n\none more",
+        agent: "claude",
         mode: sampleAgentRun.mode,
         model: sampleAgentRun.model,
         projectId: sampleAgentRun.projectId,

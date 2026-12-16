@@ -12,7 +12,7 @@ import {
   APP_RUN_A11Y,
   APP_RUN_TONES,
   APP_RUNS_COPY,
-  EMULATOR_ACTION_LABELS,
+  DEVICE_SETUP_LABELS,
   OPEN_ICON,
   OPEN_LABELS,
   RUN_ACTION_ICONS,
@@ -62,7 +62,7 @@ const AppRunCard = ({
   const active = run ? isActiveAppRun(run) : false;
   const openable = run ? openPlanFor(run) !== null : false;
   const reason = info && !info.available ? info.reason : null;
-  const needsEmulator = viewer === "android" && info !== null && !info.available && !active && onSetupEmulator !== undefined;
+  const setupLabel = info !== null && !info.available && !active && onSetupEmulator !== undefined ? DEVICE_SETUP_LABELS[viewer] : undefined;
   const note = run?.error ?? (run && isUnreachable(run) ? APP_RUNS_COPY.unreachable : null) ?? (active ? null : reason);
   const badge = run
     ? { label: stateLabel(run.state), tone: APP_RUN_TONES[run.state] }
@@ -90,14 +90,14 @@ const AppRunCard = ({
               accessibilityLabel={APP_RUN_A11Y.start(label)}
             />
           )}
-          {needsEmulator ? (
+          {setupLabel ? (
             <Button
-              label={EMULATOR_ACTION_LABELS.setup}
-              icon={VIEWER_ICONS.android}
+              label={setupLabel}
+              icon={VIEWER_ICONS[viewer]}
               variant="secondary"
               size="sm"
               onPress={onSetupEmulator}
-              accessibilityLabel={APP_RUN_A11Y.labelled(EMULATOR_ACTION_LABELS.setup, label)}
+              accessibilityLabel={APP_RUN_A11Y.labelled(setupLabel, label)}
             />
           ) : null}
           {openable ? (

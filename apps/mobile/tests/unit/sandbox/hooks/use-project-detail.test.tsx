@@ -8,6 +8,7 @@ import {
   sampleGitDetails,
   sampleProcess,
   sampleProject,
+  sampleRunTargets,
   sampleSyncChanges,
 } from "@tesseract/protocol/fixtures";
 
@@ -51,6 +52,8 @@ const fake = {
   ports: jest.fn(),
   syncChanges: jest.fn(),
   syncRequests: jest.fn(),
+  listRunTargets: jest.fn(),
+  listAppRuns: jest.fn(),
 };
 const started: ProcessInfo = { ...sampleProcess, id: "prc_new", name: "start" };
 const queuedBuild: BuildJob = { ...sampleBuild, id: "bld_new", state: "queued" };
@@ -87,6 +90,8 @@ beforeEach(() => {
   });
   fake.syncChanges.mockReset().mockResolvedValue(sampleSyncChanges);
   fake.syncRequests.mockReset().mockResolvedValue([]);
+  fake.listRunTargets.mockReset().mockResolvedValue([]);
+  fake.listAppRuns.mockReset().mockResolvedValue([]);
   MockClient.mockReset().mockImplementation(() => fake);
 });
 
@@ -279,6 +284,19 @@ describe("useProjectDetail", () => {
       [{ pathname: "/sandbox/terminal/[id]", params: { id: "new", kind: "claude", projectId: sampleProject.id } }],
       [{ pathname: "/sandbox/agent/[id]", params: { id: "new", projectId: sampleProject.id } }],
     ]);
+  });
+
+  it("keeps the emulator runs and the emulator action on direct access, without the sandbox display", async () => {
+    fake.getProject.mockResolvedValue({ ...sampleProject, runtime: "host" });
+    fake.listRunTargets.mockResolvedValue(sampleRunTargets);
+    const { result } = await renderDetail();
+    await waitFor(() => expect(result.current.appRuns.entries.length).toBeGreaterThan(0));
+
+    const viewers = result.current.appRuns.entries.map((entry) => entry.viewer);
+    expect(viewers).toContain("android");
+    expect(viewers).not.toContain("display");
+    expect(result.current.headerActions.find((entry) => entry.id === "emulator")).toMatchObject({ label: "Set up emulator" });
+    expect(result.current.offerDisplay).toBe(false);
   });
 
   it("lists the project's websites and opens them in the system browser", async () => {

@@ -18,7 +18,7 @@ import {
 } from "@tesseract/protocol";
 import { errorMessage } from "../../core/errors";
 import type { Logger } from "../../core/logger";
-import { redactUrl, requestTicket, toWs, trimSlash, withoutTicket } from "../android/link";
+import { LINK_MESSAGES, redactUrl, requestTicket, resolveSource, retryDelay, sourceOf, toWs, withoutTicket, type LinkSource, type LocalLinkDiscovery } from "../android/link";
 import type { AndroidLinkConfig } from "../state";
 import { sandboxApi, type SandboxApi } from "./sandbox-api";
 
@@ -71,9 +71,11 @@ export function linkSimulatorView(device: SimDevice | null): SimDevice | null {
 /**
  * The host side of the iOS link: one WebSocket to the sandbox (`/v1/ios/link`), typed requests from it, and the
  * reverse Metro tunnel: a Mac loopback listener per announced run whose connections each become a
- * `WS /v1/ios/link/streams/:id?port=` to the sandbox. The host always dials out.
+ * `WS /v1/ios/link/streams/:id?port=` to the sandbox. The host always dials out. A local link (the direct-access
+ * controller on this Mac) opens no listeners: Metro itself listens on those ports here.
  */
 export class IosLink {
+  private source: LinkSource | null = null;
   private config: AndroidLinkConfig | null = null;
   private socket: WebSocket | null = null;
   private connected = false;
@@ -107,7 +109,7 @@ export class IosLink {
   }
 
   info(): IosLinkInfo {
-    return { configured: this.config !== null, sandboxUrl: this.config?.sandboxUrl ?? null, connected: this.connected, lastError: this.lastError };
+    return { configured: this.source !== null, sandboxUrl: this.config?.sandboxUrl ?? null, connected: this.connected, lastError: this.lastError, local: this.source?.local ?? false };
   }
 
   tunnelInfo(): IosTunnel[] {
@@ -121,11 +123,21 @@ export class IosLink {
   }
 
   configure(config: AndroidLinkConfig | null): void {
+    this.use(sourceOf(config));
+  }
+
+  /** Links to the direct-access controller on this Mac, looking for it again on every retry. */
+  configureLocal(discover: LocalLinkDiscovery): void {
+    this.use({ local: true, discover });
+  }
+
+  private use(source: LinkSource | null): void {
     this.close();
-    this.config = config ? { sandboxUrl: trimSlash(config.sandboxUrl), token: config.token } : null;
+    this.source = source;
+    this.config = source && !source.local ? source.config : null;
     this.lastError = null;
     this.attempt = 0;
-    if (this.config) void this.dial(this.generation);
+    if (this.source) void this.dial(this.generation);
   }
 
   simulatorChanged(available: boolean, booted: SimDevice | null): void {
@@ -139,6 +151,7 @@ export class IosLink {
 
   async shutdown(): Promise<void> {
     this.close();
+    this.source = null;
     this.config = null;
     await this.closeTunnels();
   }
@@ -171,8 +184,14 @@ export class IosLink {
   }
 
   private async dial(generation: number): Promise<void> {
-    const config = this.config;
-    if (!config || generation !== this.generation) return;
+    const source = this.source;
+    if (!source || generation !== this.generation) return;
+    const config = resolveSource(source);
+    this.config = config;
+    if (!config) {
+      this.retry(generation, LINK_MESSAGES.noLocalController);
+      return;
+    }
     let ticket: string;
     try {
       ticket = await requestTicket(config);
@@ -196,7 +215,7 @@ export class IosLink {
       this.lastError = null;
       this.attempt = 0;
       this.logger.info("ios link connected", { sandbox: redactUrl(config.sandboxUrl) });
-      this.send({ type: "hello", hostId: this.target.hostId, version: this.target.version });
+      this.send({ type: "hello", hostId: this.target.hostId, version: this.target.version, ...(source.local ? { local: true } : {}) });
       this.send({ type: "tunnels", tunnels: this.tunnelInfo() });
       void this.target.simulator().then(({ available, booted }) => {
         if (generation === this.generation) this.simulatorChanged(available, booted);
@@ -205,7 +224,7 @@ export class IosLink {
     socket.addEventListener("message", (event) => {
       if (generation !== this.generation || typeof event.data !== "string") return;
       const parsed = parseJsonWith(IosLinkSandboxMessageSchema, event.data);
-      if (parsed.ok) this.receive(config, parsed.value, generation);
+      if (parsed.ok) this.receive(config, source.local, parsed.value, generation);
     });
     socket.addEventListener("error", () => {
       failure ??= "Could not reach the sandbox link";
@@ -226,23 +245,27 @@ export class IosLink {
   }
 
   private retry(generation: number, message: string): void {
-    if (generation !== this.generation || !this.config) return;
+    if (generation !== this.generation || !this.source) return;
+    const repeated = this.lastError === message;
     this.lastError = message;
-    const delay = Math.min(this.reconnectMinMs * 2 ** this.attempt, this.reconnectMaxMs);
+    const delay = retryDelay(this.source, this.attempt, this.reconnectMinMs, this.reconnectMaxMs);
     this.attempt += 1;
-    this.logger.warn("ios link down; retrying", { error: message, delayMs: delay });
+    this.logger[repeated ? "debug" : "warn"]("ios link down; retrying", { error: message, delayMs: delay });
     this.timer = setTimeout(() => {
       this.timer = null;
       void this.dial(generation);
     }, delay);
   }
 
-  private receive(config: AndroidLinkConfig, message: IosLinkSandboxMessage, generation: number): void {
+  private receive(config: AndroidLinkConfig, local: boolean, message: IosLinkSandboxMessage, generation: number): void {
     switch (message.type) {
       case "ping":
         return this.send({ type: "pong" });
       case "runs":
-        void this.applyRuns(config, message.runs, generation);
+        if (local) {
+          this.runs = message.runs;
+          this.send({ type: "tunnels", tunnels: [] });
+        } else void this.applyRuns(config, message.runs, generation);
         return;
       case "openUrl": {
         const refusal = iosOpenUrlRefusal(message.url, this.runs);

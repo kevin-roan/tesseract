@@ -3,12 +3,27 @@ import { existsSync, lstatSync, mkdirSync, readFileSync, realpathSync, rmSync, s
 import { createServer } from "node:net";
 import { join } from "node:path";
 import { TesseractClient } from "@tesseract/client";
-import { CreateProjectResponseSchema, DeletedProjectSchema, type HostFolders, type RuntimeList } from "@tesseract/protocol";
+import {
+  AppRunSchema,
+  CreateProjectResponseSchema,
+  DeletedProjectSchema,
+  SandboxAndroidStatusSchema,
+  SandboxIosStatusSchema,
+  type AppRun,
+  type EmulatorInfo,
+  type HostFolders,
+  type IosLinkSandboxMessage,
+  type RunTargetInfo,
+  type RuntimeList,
+  type SimDevice,
+} from "@tesseract/protocol";
 import { runCli } from "../src/cli/commands";
 import { loadConfig } from "../src/config";
 import { projectOfPath } from "../src/core/project-links";
-import { loadHostWorkspaceConfig } from "../src/host/workspace";
-import { makeTempDir, removeTempDirs, startTestController, TEST_TOKEN, waitFor, writeFiles, type TestController } from "./helpers";
+import { hostWorkspaceAccess, loadHostWorkspaceConfig, localWorkspaceLink } from "../src/host/workspace";
+import { ANDROID_LINK_MESSAGES } from "../src/services/android-link";
+import { IOS_SANDBOX_MESSAGES } from "../src/services/ios-link";
+import { installFixture, makeTempDir, removeTempDirs, startTestController, TEST_TOKEN, waitFor, writeFiles, type TestController, type WsClient } from "./helpers";
 
 let t: TestController;
 let sandbox: TestController;
@@ -238,11 +253,13 @@ describe("without Tailscale", () => {
       return JSON.parse(lines[0]!) as { localUrl: string };
     };
     expect((await pair()).localUrl).toBe(`http://127.0.0.1:${port}`);
+    expect(localWorkspaceLink(env)).toBeNull();
 
     const child = Bun.spawn([process.execPath, join(import.meta.dir, "..", "src", "index.ts"), "host", "workspace", "serve"], { env, stdout: "ignore", stderr: "pipe" });
     try {
       await waitFor(async () => (await fetch(`http://127.0.0.1:${port}/v1/health`)).ok, 15_000);
       expect((await pair()).localUrl).toBe(`http://127.0.0.1:${port}`);
+      expect(localWorkspaceLink(env)).toEqual({ sandboxUrl: `http://127.0.0.1:${port}`, token: hostWorkspaceAccess(env)!.token });
       expect(await runCli(["host", "workspace", "stop", "--json"], { env, output: { out: () => {}, err: () => {} } })).toBe(0);
       expect(await child.exited).toBe(0);
     } finally {
@@ -250,4 +267,125 @@ describe("without Tailscale", () => {
       rmSync(bare, { recursive: true, force: true });
     }
   }, 30_000);
+});
+
+describe("emulator and Simulator on direct access", () => {
+  const EMULATOR: EmulatorInfo = {
+    state: "running",
+    avd: "Pixel_9",
+    serial: "emulator-5554",
+    managed: true,
+    isolated: false,
+    width: 1080,
+    height: 2400,
+    startedAt: "2026-12-01T10:00:00.000Z",
+    error: null,
+  };
+  const BOOTED: SimDevice = { udid: "A1B2C3D4-E5F6-4789-A0B1-C2D3E4F5A6B7", name: "iPhone 17", runtime: "iOS 26.0", state: "booted", widthPt: 402, heightPt: 874, scale: 3, error: null };
+  let host: TestController;
+  let adbDir: string;
+  let tunnelPort: number;
+  const sockets: WsClient[] = [];
+
+  const target = async (name: string) => (await host.json<RunTargetInfo[]>("GET", "/v1/projects/expo/run-targets")).body.find((entry) => entry.target === name)!;
+  const runOf = async (id: string) => (await host.json<AppRun>("GET", `/v1/app-runs/${id}`)).body;
+  const ready = (id: string) => waitFor(async () => ((await runOf(id)).state === "ready" ? runOf(id) : null), 15_000);
+  const adbCalls = () => (existsSync(join(adbDir, "adb.log")) ? readFileSync(join(adbDir, "adb.log"), "utf8") : "");
+  async function link(path: string, local = true): Promise<WsClient> {
+    const socket = await host.socket(path);
+    sockets.push(socket);
+    socket.send({ type: "hello", hostId: "this-mac", version: "1.0.0", ...(local ? { local: true } : {}) });
+    return socket;
+  }
+
+  beforeAll(async () => {
+    const repo = realpathSync(makeTempDir("direct-expo"));
+    writeFiles(repo, {
+      "package.json": JSON.stringify({ name: "expo", dependencies: { expo: "54.0.0" } }),
+      "bun.lock": "{}",
+      "node_modules/expo/package.json": JSON.stringify({ name: "expo", version: "54.0.3" }),
+    });
+    mkdirSync(join(repo, "node_modules", ".bin"), { recursive: true });
+    installFixture(join(repo, "node_modules", ".bin"), "fake-expo.ts", "expo");
+    adbDir = makeTempDir("direct-adb");
+    const probe = Bun.listen({ hostname: "127.0.0.1", port: 0, socket: { data() {} } });
+    tunnelPort = probe.port;
+    probe.stop(true);
+    host = await startTestController({
+      workspace: join(makeTempDir("direct-devices"), "ws"),
+      env: { TESSERACT_RUNTIME: "host", HOME: home, TESSERACT_ADB: installFixture(adbDir, "fake-adb.sh", "adb"), TESSERACT_ADB_TUNNEL_PORT: String(tunnelPort), TESSERACT_EMULATOR_ALLOW_UNISOLATED: "0" },
+      controller: { androidLink: { pingIntervalMs: 100, reconnectIntervalMs: 300 }, appRuns: { readyPollMs: 50 } },
+    });
+    mkdirSync(host.config.projectsDir, { recursive: true });
+    symlinkSync(repo, join(host.config.projectsDir, "expo"));
+  });
+
+  afterAll(async () => {
+    for (const socket of sockets) socket.close();
+    await host.stop();
+  });
+
+  test("before the host daemon links, the run targets say what to do on this computer", async () => {
+    expect(await target("expo-android")).toMatchObject({ available: false, reason: ANDROID_LINK_MESSAGES.notLinkedLocal });
+    expect(await target("expo-ios")).toMatchObject({ available: false, reason: IOS_SANDBOX_MESSAGES.notLinkedLocal });
+  });
+
+  test("a local Android link uses the emulator's own serial: no tunnel, no isolation, started on request", async () => {
+    const android = await link("/v1/android/link");
+    android.send({ type: "emulator", emulator: { ...EMULATOR, state: "stopped", serial: null } });
+    await waitFor(async () => (await target("expo-android")).available);
+
+    const started = await host.json<AppRun>("POST", "/v1/projects/expo/app-runs", { target: "expo-android" });
+    expect(started.status).toBe(201);
+    const request = await android.waitFor<{ type: string; requestId: string }>((message) => message.type === "start");
+    android.send({ type: "started", requestId: request.requestId, ok: true, error: null });
+    writeFileSync(join(adbDir, "adb.devices"), "emulator-5554\n");
+    android.send({ type: "emulator", emulator: EMULATOR });
+    const run = await ready(started.body.id);
+    expect(run.viewer).toEqual({ kind: "android", serial: "emulator-5554" });
+    const logs = JSON.stringify((await host.json("GET", `/v1/processes/${run.processIds[0]}/logs`)).body);
+    expect(logs).toContain("ANDROID_SERIAL: emulator-5554");
+
+    const status = SandboxAndroidStatusSchema.parse((await host.json("GET", "/v1/android")).body);
+    expect(status).toEqual({ linked: true, local: true, hostId: "this-mac", emulator: EMULATOR, adbSerial: "emulator-5554", adbConnected: true, shared: [] });
+    expect(adbCalls()).not.toContain("connect");
+    const tunnel = await Bun.connect({ hostname: "127.0.0.1", port: tunnelPort, socket: { data() {} } }).then(
+      (socket) => (socket.end(), true),
+      () => false,
+    );
+    expect(tunnel).toBe(false);
+    await host.json("DELETE", `/v1/app-runs/${run.id}`);
+
+    android.send({ type: "emulator", emulator: { ...EMULATOR, state: "stopped" } });
+    android.send({ type: "devices", devices: [{ serial: "emulator-5556", model: "Pixel Tablet" }] });
+    writeFileSync(join(adbDir, "adb.devices"), "emulator-5556\n");
+    const shared = await waitFor(async () => {
+      const body = SandboxAndroidStatusSchema.parse((await host.json("GET", "/v1/android")).body);
+      return body.shared.length ? body : null;
+    });
+    expect(shared).toMatchObject({ local: true, adbSerial: null, shared: [{ serial: "emulator-5556", adbSerial: "emulator-5556", adbConnected: true }] });
+  });
+
+  test("a local iOS link opens runs on the Simulator without Mac listeners", async () => {
+    const ios = await link("/v1/ios/link");
+    await ios.waitFor((message: { type: string }) => message.type === "runs");
+    ios.send({ type: "simulator", available: true, booted: BOOTED });
+    await waitFor(async () => (await target("expo-ios")).available);
+
+    const run = AppRunSchema.parse((await host.json("POST", "/v1/projects/expo/app-runs", { target: "expo-ios" })).body);
+    const open = await ios.waitFor<IosLinkSandboxMessage>((message) => message.type === "openUrl", 15_000);
+    expect(open).toMatchObject({ url: `exp://127.0.0.1:${run.port}` });
+    ios.send({ type: "result", requestId: (open as { requestId: string }).requestId, ok: true, error: null });
+    expect((await ready(run.id)).viewer).toEqual({ kind: "ios", udid: BOOTED.udid });
+    expect(SandboxIosStatusSchema.parse((await host.json("GET", "/v1/ios")).body)).toMatchObject({ linked: true, local: true, tunnels: [], runs: [{ port: run.port }] });
+    await host.json("DELETE", `/v1/app-runs/${run.id}`);
+  });
+
+  test("a link from another computer is not local, even on a host-runtime controller", async () => {
+    const android = await link("/v1/android/link", false);
+    android.send({ type: "emulator", emulator: EMULATOR });
+    await waitFor(async () => (await host.json<{ hostId: string | null; emulator: EmulatorInfo | null }>("GET", "/v1/android")).body.emulator?.state === "running");
+    expect(SandboxAndroidStatusSchema.parse((await host.json("GET", "/v1/android")).body)).toMatchObject({ local: false, adbSerial: `127.0.0.1:${tunnelPort}` });
+    expect(await target("expo-android")).toMatchObject({ available: false, reason: ANDROID_LINK_MESSAGES.notIsolated });
+  });
 });

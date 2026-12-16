@@ -1,4 +1,4 @@
-import { AGENT_RUN_MODELS, type AgentRunModel } from "@tesseract/protocol";
+import { AGENT_RUN_MODELS, OPENCODE_MODEL_PATTERN, type AgentRunModel } from "@tesseract/protocol";
 import { BrainIcon, CpuIcon, FeatherIcon, LightningIcon, type Icon } from "phosphor-react-native";
 
 import type { ComposerOption } from "./options";
@@ -48,4 +48,30 @@ export function isAgentModel(value: string): value is AgentRunModel {
 
 export function modelId(model: AgentRunModel | null): AgentModelId {
   return model ?? DEFAULT_MODEL_ID;
+}
+
+export const OPENCODE_MODEL_SHEET = {
+  title: "Select model",
+  footnote: "Models opencode can use on this computer. Default uses opencode's own setting.",
+} as const;
+
+const OPENCODE_DEFAULT_OPTION: ComposerOption = {
+  id: DEFAULT_MODEL_ID,
+  label: "Default",
+  description: "The model opencode is set to.",
+  icon: CpuIcon,
+};
+
+/** `anthropic/claude-sonnet-4-5` → `claude-sonnet-4-5`, under its provider. */
+export function opencodeModelOption(model: string): ComposerOption {
+  const [provider, ...rest] = model.split("/");
+  return { id: model, label: rest.join("/") || model, description: provider };
+}
+
+export function opencodeModelOptions(models: readonly string[]): ComposerOption[] {
+  return [OPENCODE_DEFAULT_OPTION, ...models.map(opencodeModelOption)];
+}
+
+export function isOpencodeModel(value: string): boolean {
+  return OPENCODE_MODEL_PATTERN.test(value);
 }
