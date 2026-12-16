@@ -23,6 +23,8 @@ import {
 export interface WorkspaceLink {
   projectId: string;
   hostPath: string;
+  /** Marks the linked project confidential in the host workspace controller (one-way). */
+  confidential?: boolean;
 }
 
 export interface HostWorkspaceDeps {
@@ -53,7 +55,7 @@ function servesEnv(running: RunningWorkspace | undefined, env: NodeJS.ProcessEnv
 export class HostWorkspaceService {
   private pairing: WorkspacePairing | null = null;
   private checkedAt = 0;
-  private linked = new Map<string, LinkedRepo>();
+  private linked = new Map<string, LinkedRepo & { confidential?: boolean }>();
   private envChanged = false;
   private publicUrl: string | null = null;
   private launched = false;
@@ -123,11 +125,14 @@ export class HostWorkspaceService {
     this.envChanged = false;
   }
 
-  private async link(runner: WorkspaceRunner, { projectId, hostPath }: WorkspaceLink, restore = false): Promise<string> {
+  private async link(runner: WorkspaceRunner, { projectId, hostPath, confidential }: WorkspaceLink, restore = false): Promise<string> {
     const known = this.linked.get(projectId);
-    const result = known?.path === hostPath && !restore ? known : await linkRepo(runner, hostPath, { id: projectId, ...(restore ? { restore } : {}) });
+    const result =
+      known?.path === hostPath && !restore && (known.confidential || !confidential)
+        ? known
+        : await linkRepo(runner, hostPath, { id: projectId, ...(restore ? { restore } : {}), ...(confidential ? { confidential } : {}) });
     if (result.skipped) throw new IpcError("not_found", HOST_WORKSPACE_LABELS.removed(projectId));
-    this.linked.set(projectId, { ...result, path: hostPath });
+    this.linked.set(projectId, { ...result, path: hostPath, confidential: confidential === true || known?.confidential === true });
     return result.id;
   }
 

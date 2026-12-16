@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import type { HTMLAttributes, ReactNode } from "react";
 import { cx } from "../../lib/cx";
 import { Text } from "../Text";
 import styles from "./Sidebar.module.css";
@@ -14,6 +14,8 @@ export interface SidebarItemRowProps {
   selected?: boolean;
   onActivate?: () => void;
   className?: string;
+  /** Context-menu handlers (`useContextMenu`) for the whole row. */
+  menuHandlers?: Pick<HTMLAttributes<HTMLDivElement>, "onContextMenu" | "onKeyDown" | "onPointerDown" | "onPointerMove" | "onPointerUp" | "onPointerCancel">;
 }
 
 export function SidebarItemRow({
@@ -27,11 +29,10 @@ export function SidebarItemRow({
   selected = false,
   onActivate,
   className,
+  menuHandlers,
 }: SidebarItemRowProps) {
   return (
-    <div
-      className={cx(styles.sideRow, selected && styles.sideRowSelected, className)}
-    >
+    <div className={cx(styles.sideRow, selected && styles.sideRowSelected, className)} {...menuHandlers}>
       <button
         type="button"
         className={styles.sideMain}

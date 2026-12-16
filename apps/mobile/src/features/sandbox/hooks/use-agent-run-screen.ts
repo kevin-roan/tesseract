@@ -85,6 +85,7 @@ export function useAgentRunScreen(runId: string, switchRun?: (id: string) => voi
     defaultProjectId: run?.projectId ?? null,
     resumeSessionId: run?.sessionId ?? null,
     defaultMode: run?.mode ?? null,
+    defaultAgent: run?.agent ?? null,
     defaultModel: run?.model ?? null,
     locked: running || !run?.sessionId,
     onQueue: running ? queue : undefined,
@@ -170,6 +171,7 @@ export function useAgentRunScreen(runId: string, switchRun?: (id: string) => voi
     badge: run ? { label: stateLabel(run.state), tone: agentRunTone(run.state) } : undefined,
     result,
     brief: run && !running ? runBrief(run) : null,
+    reply: run && !running ? run.result?.trim() || replyText : null,
     canContinue: Boolean(run && !running && run.sessionId),
     /** Shown while Claude works too, so the next message can be drafted; sending waits for the run to end. */
     showComposer: Boolean(run && (running || run.sessionId)),

@@ -17,11 +17,12 @@ import styles from "./HostRepoActions.module.css";
 export interface HostRepoActionsProps {
   projectId: string;
   projectName: string;
+  confidential?: boolean;
   report(error: unknown, action?: NoticeAction): void;
 }
 
-export function HostRepoActions({ projectId, projectName, report }: HostRepoActionsProps) {
-  const repo = useHostRepo({ projectId, projectName, report });
+export function HostRepoActions({ projectId, projectName, confidential, report }: HostRepoActionsProps) {
+  const repo = useHostRepo({ projectId, projectName, confidential, report });
   const menu = useActionMenu();
   const gitRef = useRef<HTMLButtonElement>(null);
   const toggle = () => {

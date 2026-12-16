@@ -5,6 +5,7 @@ import type { AgentRun } from "@tesseract/protocol";
 import Markdown from "@/components/markdown";
 import { useThemeStyles } from "@/hooks/use-theme-styles";
 
+import ReplyCopy from "../reply-copy";
 import RunMessage from "../run-message";
 import createStyles from "./styles";
 
@@ -21,6 +22,7 @@ const EarlierTurn = ({ run }: EarlierTurnProps) => {
     <View style={styles.turn}>
       <RunMessage run={run} />
       {reply ? <Markdown color={run.result ? "bubbleAssistantText" : "danger"}>{reply}</Markdown> : null}
+      <ReplyCopy text={run.result} />
     </View>
   );
 };

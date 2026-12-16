@@ -53,7 +53,7 @@ export const HOST_SCREEN = {
 export const HOST_QR = {
   title: "Scan the host code",
   footer: `${PAIRING_SCHEME}://${HOST_PAIRING_ACTION}`,
-  promptMessage: "Scan the QR code printed by `bun run host pair` on the host.",
+  promptMessage: "Scan the Host shell code from the desktop app's pairing dialog, or the one printed by `bun run host pair` on the host.",
 } as const;
 
 export const HOST_PAIRING_FIELDS: PairingFieldsContent = {
@@ -64,7 +64,7 @@ export const HOST_PAIRING_FIELDS: PairingFieldsContent = {
   },
   token: {
     label: "Host token",
-    hint: "Printed by `bun run host pair` on the host.",
+    hint: "In the desktop app's pairing dialog (Host shell), or printed by `bun run host pair`.",
     placeholder: "Host token",
   },
   name: {
@@ -138,7 +138,7 @@ export const ANDROID_COPY = {
     "The host runs the emulator with TESSERACT_EMULATOR_ISOLATION=none (always on macOS), so the guest can reach the host's loopback services, LAN and tailnet. Sandbox runs still use it.",
   linkBlocked: "Linking is disabled while the emulator is not isolated; start it from the app.",
   unavailable: "The Android emulator is not available on this host.",
-  linkStates: { none: "Not linked", connected: "Connected", connecting: "Connecting", failed: "Disconnected" },
+  linkStates: { none: "Not linked", connected: "Connected", connecting: "Connecting", failed: "Disconnected", waiting: "Waiting" },
   retry: "Retry",
   screenCardTitle: "Screen sharing",
   noDevice: "No device",
@@ -146,6 +146,15 @@ export const ANDROID_COPY = {
   deviceSheetTitle: "Device",
   deviceFootnote: "Devices from `adb devices` on the host. The host streams H.264 when this phone can decode it.",
   deviceKinds: { emulator: "Emulator", genymotion: "Genymotion", network: "Wi-Fi", usb: "USB" },
+} as const;
+
+export const LOCAL_LINK_COPY = {
+  title: "Linked to this computer",
+  subtitle: "Automatic with direct access",
+  messages: {
+    android: "Runs of this computer's projects use this emulator. There is nothing to link.",
+    ios: "Runs of this computer's projects install on this Simulator. There is nothing to link.",
+  },
 } as const;
 
 export const HOST_DEVICE_COPY = {

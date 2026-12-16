@@ -90,6 +90,18 @@ regex-multiplying every `px` in the stylesheet — in Electron use `webContents.
 | `info` | `--to-info` | `#4EA7FC` | `#1F6FCB` |
 | `infoMuted` | `--to-info-muted` | `#122233` | `#E5F1FE` |
 | `infoSolid` | `--to-info-solid` | `#4EA7FC` | `#4EA7FC` |
+| `diffAddBg` | `--to-diff-add-bg` | `rgba(46, 160, 67, 0.15)` | `#DAFBE1` |
+| `diffAddGutter` | `--to-diff-add-gutter` | `rgba(63, 185, 80, 0.3)` | `#ACEEBB` |
+| `diffAddWord` | `--to-diff-add-word` | `rgba(46, 160, 67, 0.4)` | `#ACEEBB` |
+| `diffAddFg` | `--to-diff-add-fg` | `#3FB950` | `#1A7F37` |
+| `diffDelBg` | `--to-diff-del-bg` | `rgba(248, 81, 73, 0.1)` | `#FFEBE9` |
+| `diffDelGutter` | `--to-diff-del-gutter` | `rgba(248, 81, 73, 0.3)` | `#FFCECB` |
+| `diffDelWord` | `--to-diff-del-word` | `rgba(248, 81, 73, 0.4)` | `rgba(255, 129, 130, 0.4)` |
+| `diffDelFg` | `--to-diff-del-fg` | `#F85149` | `#D1242F` |
+| `diffHunkBg` | `--to-diff-hunk-bg` | `rgba(56, 139, 253, 0.1)` | `#DDF4FF` |
+| `diffHunkGutter` | `--to-diff-hunk-gutter` | `rgba(56, 139, 253, 0.25)` | `rgba(84, 174, 255, 0.4)` |
+| `diffHunkFg` | `--to-diff-hunk-fg` | `#8B949E` | `#59636E` |
+| `diffEmptyBg` | `--to-diff-empty-bg` | `rgba(110, 118, 129, 0.1)` | `rgba(234, 238, 242, 0.5)` |
 | `notification` | `--to-notification` | `#5E6AD2` | `#5E6AD2` |
 | `textOnNotification` | `--to-text-on-notification` | `#ffffff` | `#ffffff` |
 | `bubbleUser` | `--to-bubble-user` | `#1A1A1B` | `#EEEEF0` |

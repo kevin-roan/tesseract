@@ -1,11 +1,11 @@
 import { useMemo, useRef } from "react";
-import { ActionMenu, Floating, MenuItem, useActionMenu, type MenuSections } from "../../components/ActionMenu";
+import { ActionMenu, useActionMenu, type MenuSections } from "../../components/ActionMenu";
 import { openConversationSearch } from "../../app/palette";
 import { IconButton } from "../../components/IconButton";
-import { AGENT_FILTERS, ALL_PROJECTS_KEY } from "../../features/agents/constants";
+import { ALL_PROJECTS_KEY } from "../../features/agents/constants";
 import { useAgentRuns, useArchivedRuns } from "../../features/agents/hooks/use-agent-runs";
 import { useRunActions } from "../../features/agents/hooks/use-run-actions";
-import { FILTER_LABELS, LIST_LABELS, MANAGE_LABELS } from "../../features/agents/labels";
+import { LIST_LABELS, MANAGE_LABELS } from "../../features/agents/labels";
 import { bulkActions } from "../../features/agents/model";
 import { useAgentsUi } from "../../features/agents/store";
 import styles from "./AgentsPage.module.css";
@@ -16,9 +16,7 @@ export function HeaderActions() {
   const { runs } = useAgentRuns();
   const archived = useArchivedRuns(archivedView);
   const actions = useRunActions();
-  const filterMenu = useActionMenu();
   const manageMenu = useActionMenu();
-  const filterRef = useRef<HTMLSpanElement | null>(null);
   const manageRef = useRef<HTMLSpanElement | null>(null);
 
   const sections = useMemo<MenuSections>(() => {
@@ -36,32 +34,6 @@ export function HeaderActions() {
   return (
     <div className={styles.headerActions}>
       <IconButton icon="search" label={LIST_LABELS.searchToggle} onClick={() => openConversationSearch()} />
-      <span ref={filterRef} className={styles.anchor}>
-        <IconButton
-          icon="filter"
-          label={LIST_LABELS.filter}
-          aria-haspopup="menu"
-          aria-expanded={filterMenu.open}
-          checked={filterMenu.open}
-          onClick={(event) => (filterMenu.open ? filterMenu.close() : filterMenu.openBelow(event.currentTarget))}
-        />
-      </span>
-      <Floating open={filterMenu.open} anchor={filterMenu.anchor} onClose={filterMenu.close} ariaLabel={LIST_LABELS.filter} ignoreRef={filterRef}>
-        {AGENT_FILTERS.map((filter) => (
-          <MenuItem
-            key={filter}
-            role="menuitemradio"
-            aria-checked={ui.filter === filter}
-            label={FILTER_LABELS[filter]}
-            selected={ui.filter === filter}
-            showCheck
-            onClick={() => {
-              filterMenu.close();
-              ui.setFilter(filter);
-            }}
-          />
-        ))}
-      </Floating>
       <span ref={manageRef} className={styles.anchor}>
         <IconButton
           icon="more"
@@ -75,7 +47,6 @@ export function HeaderActions() {
       </span>
       <ActionMenu anchor={manageMenu.anchor} sections={sections} onClose={manageMenu.close} ariaLabel={MANAGE_LABELS.more} ignoreRef={manageRef} />
       <IconButton icon="compose" label={LIST_LABELS.new} onClick={() => ui.openNew()} />
-      <IconButton icon="sidebar" label={LIST_LABELS.toggle} checked={ui.sidebarOpen} onClick={() => ui.setSidebarOpen(!ui.sidebarOpen)} />
     </div>
   );
 }

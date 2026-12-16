@@ -73,6 +73,29 @@ describe("headless runs", () => {
     expect(done.projectId).toBeNull();
   });
 
+  test("autoTitle has Claude title new chats; follow-ups keep their chat's title", async () => {
+    const plain = await startRun({ prompt: "hello there" });
+    expect(plain.title).toBeNull();
+
+    const first = await startRun({ prompt: "make the sidebar nicer", autoTitle: true });
+    const titled = await waitFor(async () => {
+      const detail = AgentRunSchema.parse((await t.json("GET", `/v1/agent/runs/${first.id}`)).body);
+      return detail.title && detail.state !== "running" ? detail : null;
+    }, 10_000);
+    expect(titled.title).toBe("Fake title for 22 chars");
+
+    const followUp = await startRun({ prompt: "and the header", resumeSessionId: titled.sessionId!, autoTitle: true });
+    expect(followUp.title).toBe("Fake title for 22 chars");
+
+    const untitled = await startRun({ prompt: "untitled please", autoTitle: true });
+    await waitFor(async () => {
+      const detail = AgentRunSchema.parse((await t.json("GET", `/v1/agent/runs/${untitled.id}`)).body);
+      return detail.state === "running" ? null : detail;
+    }, 10_000);
+    await Bun.sleep(200);
+    expect(AgentRunSchema.parse((await t.json("GET", `/v1/agent/runs/${untitled.id}`)).body).title).toBeNull();
+  });
+
   test("runs in a confidential project, resumed or not, get the confidential system prompt", async () => {
     t.controller.services.projects.markConfidential("morning-cat");
     for (const extra of [{}, { resumeSessionId: "sess-old" }]) {
@@ -82,7 +105,10 @@ describe("headless runs", () => {
         return detail.state === "running" ? null : detail;
       }, 10_000);
       const args = done.events.flatMap((event) => (event.kind === "text" && event.text.startsWith("args:") ? [event.text] : []))[0];
-      expect(args).toContain("--append-system-prompt This project is confidential and known only by the pseudonym morning-cat.");
+      expect(args).toContain("--append-system-prompt CONFIDENTIALITY MODE: this project is highly confidential. Refer to it only as morning-cat.");
+      expect(args).toContain("--strict-mcp-config");
+      expect(args).toContain("PreToolUse");
+      expect(args).toContain("guard' '--as' 'morning-cat'");
     }
   });
 

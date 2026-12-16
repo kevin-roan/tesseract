@@ -1,6 +1,7 @@
 import { useCallback } from "react";
 import { describeError } from "../../../app/connection";
 import { useApiClient } from "../../../app/data";
+import { useSettings } from "../../../app/settings";
 import { showToast } from "../../../components/Toast";
 import { ipc } from "../../../lib/ipc";
 import { formatLabel, NEW_LABELS, NEW_WINDOW_LABELS } from "../labels";
@@ -13,13 +14,14 @@ export function useStartInChatWindow() {
   const client = useApiClient();
   const cache = useRunsCache();
   const refreshDetails = useRefreshDetails();
+  const { claudeChatTitles } = useSettings();
 
   return useCallback(
     async (input: StartRunInput): Promise<boolean> => {
       if (!client) return false;
       let runId: string;
       try {
-        const run = await client.startAgentRun(startRunBody(input));
+        const run = await client.startAgentRun(startRunBody({ autoTitle: claudeChatTitles, ...input }));
         cache.upsert(run);
         refreshDetails();
         runId = run.id;
@@ -35,6 +37,6 @@ export function useStartInChatWindow() {
       }
       return true;
     },
-    [client, cache, refreshDetails],
+    [client, cache, refreshDetails, claudeChatTitles],
   );
 }

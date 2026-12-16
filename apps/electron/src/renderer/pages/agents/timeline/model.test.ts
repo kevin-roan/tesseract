@@ -104,6 +104,12 @@ describe("buildTimeline", () => {
     expect(buildTimeline(run({ state: "failed", result: "boom", error: "boom" }), []).at(-1)).toMatchObject({ text: "", error: "boom" });
   });
 
+  it("keeps the reply to copy on the outcome", () => {
+    expect(buildTimeline(run({ result: "Done." }), [text(1, "All good. Done.")]).at(-1)?.result).toBe("Done.");
+    expect(buildTimeline(run({ result: null }), [text(1, "All good")]).at(-1)?.result).toBe("All good");
+    expect(buildTimeline(run({ state: "cancelled", result: null }), []).at(-1)?.result).toBeNull();
+  });
+
   it("ends a running run on a live activity that keeps its key", () => {
     const waiting = buildTimeline(run({ state: "running" }), [text(1, "On it")]);
     expect(waiting.map((entry) => entry.kind)).toEqual(["prompt", "text", "activity"]);

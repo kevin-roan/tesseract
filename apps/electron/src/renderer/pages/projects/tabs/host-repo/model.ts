@@ -1,6 +1,6 @@
 import type { AgentRun } from "@tesseract/protocol";
 import type { ChoiceOption } from "../../../../components/ChoiceDropdown";
-import { runTitle } from "../../../../features/agents/model";
+import { chatTitle } from "../../../../features/agents/model";
 import { HOST_TERMINAL_KINDS, type HostShellState, type HostTerminalKind } from "../../../../../shared/contracts/hostShell";
 import type { MasterHostState } from "../../../../../shared/contracts/masterHost";
 import type { HostGitAction, SyncLinkSummary } from "../../../../../shared/contracts/syncback";
@@ -122,7 +122,7 @@ export function masterTerminalButton(id: HostTerminalKind, hostPath: string, mac
 
 export const NEW_CHAT = "new";
 
-export function hostChatOptions(runs: readonly AgentRun[] | undefined, limit = 30): ChoiceOption[] {
+export function hostChatOptions(runs: readonly AgentRun[] | undefined, claudeTitles = false, limit = 30): ChoiceOption[] {
   const recent = [...(runs ?? [])].sort((a, b) => b.startedAt.localeCompare(a.startedAt)).slice(0, limit);
-  return [{ id: NEW_CHAT, label: L.newChat }, ...recent.map((run) => ({ id: run.id, label: runTitle(run.prompt) }))];
+  return [{ id: NEW_CHAT, label: L.newChat }, ...recent.map((run) => ({ id: run.id, label: chatTitle(run, claudeTitles) }))];
 }

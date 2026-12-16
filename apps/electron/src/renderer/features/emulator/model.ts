@@ -2,7 +2,7 @@ import { RUN_TARGET_VIEWERS, type AndroidLinkInfo, type AppRun, type HostAndroid
 import { LIVE_APP_RUN_STATES } from "../projects/constants";
 import { EMULATOR_TONES, SCREEN_STATUS_TONES, SIM_EMULATOR_STATES } from "./constants";
 import { EMULATOR_STATE_LABELS, IOS_UNAVAILABLE_LABELS, LINK_LABELS, OVERLAY_LABELS, SCREEN_STATUS_LABELS } from "./labels";
-import type { BadgeModel, DeviceKindId, DeviceLabels, DeviceSnapshot, OverlayModel, ScreenState } from "./types";
+import type { BadgeModel, DeviceKindId, DeviceLabels, DeviceLinkModel, DeviceSnapshot, OverlayModel, ScreenState } from "./types";
 
 export function androidSnapshot(status: HostAndroidStatus): DeviceSnapshot {
   const { emulator } = status;
@@ -85,10 +85,38 @@ export function isLinkedTo(link: AndroidLinkInfo | null, sandboxUrl: string | nu
   return Boolean(link?.configured && link.sandboxUrl && sandboxUrl && trimUrl(link.sandboxUrl) === trimUrl(sandboxUrl));
 }
 
+/** Linked automatically to the direct-access controller on this computer (missing from older hosts). */
+export function isLocalLink(link: AndroidLinkInfo | null): boolean {
+  return link?.local === true;
+}
+
+export function localLinkBadge(link: AndroidLinkInfo | null): BadgeModel {
+  if (!isLocalLink(link)) return { label: LINK_LABELS.localPending, tone: "neutral" };
+  return link?.connected ? { label: LINK_LABELS.local, tone: "success" } : { label: LINK_LABELS.localDisconnected, tone: "warning" };
+}
+
 export function linkBadge(link: AndroidLinkInfo | null, sandboxUrl: string | null): BadgeModel {
   if (!link?.configured) return { label: LINK_LABELS.notLinked, tone: "neutral" };
   if (sandboxUrl && !isLinkedTo(link, sandboxUrl)) return { label: LINK_LABELS.otherSandbox, tone: "warning" };
   return link.connected ? { label: LINK_LABELS.connected, tone: "success" } : { label: LINK_LABELS.disconnected, tone: "warning" };
+}
+
+/** The toolbar's link group: the sandbox link with its button, or on direct access the automatic link to this computer. */
+export function deviceLink(snapshot: DeviceSnapshot | null, hostRuntime: boolean, sandboxUrl: string | null, run: (() => void) | null): DeviceLinkModel | null {
+  const link = snapshot?.available ? snapshot.link : null;
+  if (!link) return null;
+  if (hostRuntime) {
+    return { title: LINK_LABELS.localTitle, badge: localLinkBadge(link), url: null, error: link.lastError, linked: true, run: null, hasSandbox: false };
+  }
+  return {
+    title: LINK_LABELS.title,
+    badge: linkBadge(link, sandboxUrl),
+    url: link.sandboxUrl,
+    error: link.lastError,
+    linked: isLinkedTo(link, sandboxUrl) && link.connected,
+    run,
+    hasSandbox: sandboxUrl !== null,
+  };
 }
 
 export function screenOverlay(snapshot: DeviceSnapshot | null, screen: ScreenState, labels: DeviceLabels): OverlayModel | null {

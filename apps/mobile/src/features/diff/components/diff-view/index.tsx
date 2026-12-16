@@ -43,8 +43,8 @@ const Row = memo(function Row({ row, onToggle }: { row: DiffRow; onToggle: (path
             {file.oldPath ? `${file.oldPath} → ${file.path}` : file.path}
           </Text>
           <View style={styles.stats}>
-            {file.added > 0 ? <Text variant="caption" color="success" tabular>{`+${file.added}`}</Text> : null}
-            {file.removed > 0 ? <Text variant="caption" color="danger" tabular>{`−${file.removed}`}</Text> : null}
+            {file.added > 0 ? <Text variant="caption" color="diffAddFg" tabular>{`+${file.added}`}</Text> : null}
+            {file.removed > 0 ? <Text variant="caption" color="diffDelFg" tabular>{`−${file.removed}`}</Text> : null}
           </View>
         </Pressable>
       );
@@ -58,17 +58,19 @@ const Row = memo(function Row({ row, onToggle }: { row: DiffRow; onToggle: (path
     case "hunk":
       return (
         <View style={styles.hunk}>
-          <Text variant="code" color="accentStrong" numberOfLines={1}>{row.header}</Text>
+          <Text variant="code" color="diffHunkFg" numberOfLines={1}>{row.header}</Text>
         </View>
       );
     case "line": {
       const { line } = row;
       const marker = line.kind === "add" ? "+" : line.kind === "del" ? "−" : " ";
-      const tone = line.kind === "add" ? "success" : line.kind === "del" ? "danger" : "textTertiary";
+      const tone = line.kind === "add" ? "diffAddFg" : line.kind === "del" ? "diffDelFg" : "textTertiary";
+      const gutter = line.kind === "add" ? styles.addGutter : line.kind === "del" ? styles.delGutter : null;
+      const numberColor = line.kind === "ctx" ? "textTertiary" : "textSecondary";
       return (
         <View style={[styles.line, line.kind === "add" && styles.add, line.kind === "del" && styles.del]}>
-          <Text variant="code" color="textTertiary" style={styles.number} tabular>{line.kind === "add" ? "" : line.old}</Text>
-          <Text variant="code" color="textTertiary" style={styles.number} tabular>{line.kind === "del" ? "" : line.new}</Text>
+          <Text variant="code" color={numberColor} style={[styles.number, gutter]} tabular>{line.kind === "add" ? "" : line.old}</Text>
+          <Text variant="code" color={numberColor} style={[styles.number, gutter]} tabular>{line.kind === "del" ? "" : line.new}</Text>
           <Text variant="code" color={tone} style={styles.marker}>{marker}</Text>
           <Text variant="code" style={styles.text}>{line.text}</Text>
         </View>

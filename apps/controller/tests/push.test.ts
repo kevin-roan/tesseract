@@ -112,7 +112,7 @@ describe("inbox pushes", () => {
     const [request] = expo.sent;
     expect(request?.url).toBe(PUSH_URL);
     expect(request?.headers.get("authorization")).toBe("Bearer expo-secret");
-    const data: PushData = { url: "/inbox", sandboxId: "test-sandbox", itemId: item.id, kind: "completed", artifactId: null };
+    const data: PushData = { url: "/inbox", sandboxId: "test-sandbox", itemId: item.id, kind: "completed", artifactId: null, verdictId: null };
     expect(PushDataSchema.parse(request?.messages[0]?.data)).toEqual(data);
     const common = { sound: "default", priority: "high", channelId: "inbox", data };
     expect(request?.messages).toEqual([
@@ -134,6 +134,32 @@ describe("inbox pushes", () => {
     await waitFor(() => expo.sent.length === 2);
     await Bun.sleep(20);
     expect(expo.sent.map((request) => request.messages[0]?.subtitle)).toEqual(["Completed", "Needs your permission"]);
+  });
+
+  test("verdict items bump one item per verdict, push each new step and carry the verdict id", async () => {
+    const expo = fakeExpo();
+    const c = await start(expo.fetch);
+    await register(c, IOS, "ios");
+    const { inbox } = c.controller.services;
+    const verdictId = "vrd_0123456789";
+    const first = inbox.add({ kind: "verdict", title: "Bugs: needs attention", body: "Fix A", verdictId });
+    const repeat = inbox.add({ kind: "verdict", title: "Bugs: needs attention", body: "Fix B", verdictId });
+    const next = inbox.add({ kind: "verdict", title: "Bugs: all chats finished", body: "2 chats finished", verdictId });
+    const other = inbox.add({ kind: "verdict", title: "Other: done", body: "", verdictId: "vrd_abcdefghij" });
+    expect([repeat.id, next.id]).toEqual([first.id, first.id]);
+    expect(other.id).not.toBe(first.id);
+
+    await waitFor(() => expo.sent.length === 3);
+    await Bun.sleep(20);
+    expect(expo.sent.map((request) => request.messages[0]?.subtitle)).toEqual(["Bugs: needs attention", "Bugs: all chats finished", "Other: done"]);
+    expect(PushDataSchema.parse(expo.sent[1]?.messages[0]?.data)).toEqual({
+      url: "/inbox",
+      sandboxId: "test-sandbox",
+      itemId: first.id,
+      kind: "verdict",
+      artifactId: null,
+      verdictId,
+    });
   });
 
   test("a run's outcome is pushed once even when Claude stops again after the dedupe window", async () => {

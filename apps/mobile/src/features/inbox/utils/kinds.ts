@@ -3,6 +3,7 @@ import {
   ChatCircleDotsIcon,
   CheckCircleIcon,
   FileArrowDownIcon,
+  GavelIcon,
   InfoIcon,
   ShieldWarningIcon,
   XCircleIcon,
@@ -20,6 +21,7 @@ const KIND_META: Record<InboxKind, InboxKindMeta> = {
   failed: { icon: XCircleIcon, tone: "danger", label: "Failed" },
   status: { icon: InfoIcon, tone: "info", label: "Update" },
   file: { icon: FileArrowDownIcon, tone: "info", label: "Shared a file" },
+  verdict: { icon: GavelIcon, tone: "info", label: "Verdict" },
 };
 
 export const inboxKindMeta = (kind: InboxKind): InboxKindMeta => KIND_META[kind];

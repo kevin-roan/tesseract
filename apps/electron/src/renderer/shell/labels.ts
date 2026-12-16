@@ -4,6 +4,11 @@ export const SHELL_LABELS = {
   appName: "Tesseract",
   search: "Search conversations",
   pairPhone: "Pair a phone",
+  footer: {
+    manage: "Manage Tesseracts",
+    add: "Add Tesseract",
+    settings: "Settings",
+  },
   compose: "New conversation (Ctrl+N)",
   projects: "Projects",
   newProject: "New project",
@@ -46,6 +51,14 @@ export const SHELL_LABELS = {
     rediscover: "Rediscover Sandbox",
     about: "About Tesseract",
     quit: "Quit",
+  },
+  projectMenu: {
+    label: (name: string) => `${name} actions`,
+    open: "Open project",
+    newConversation: "New conversation",
+    rename: "Rename…",
+    remove: "Remove from Tesseract…",
+    delete: "Delete from sandbox…",
   },
   about: {
     title: "About Tesseract",

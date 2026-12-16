@@ -76,3 +76,10 @@ export const CLAUDE_TOASTS = {
   tokenFailed: (error: string) => `Couldn't save the Claude token: ${error}`,
   tokenClearFailed: (error: string) => `Couldn't remove the Claude token: ${error}`,
 } as const;
+
+export const CHAT_TITLE_LABELS = {
+  title: "Chats",
+  description: "How new chats are named in the sidebar and the chat list.",
+  claudeTitles: "Titles written by Claude",
+  claudeTitlesSubtitle: "A short title from Claude Haiku for each new chat (one small request). Off: the first line of the prompt.",
+} as const;

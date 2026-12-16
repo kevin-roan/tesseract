@@ -196,11 +196,11 @@
 }
 
 .added {
-  color: var(--to-success);
+  color: var(--to-diff-add-fg);
 }
 
 .removed {
-  color: var(--to-danger);
+  color: var(--to-diff-del-fg);
 }
 
 .diffBody {
@@ -230,17 +230,17 @@
 }
 
 .line[data-kind="add"] {
-  background: var(--to-success-muted);
+  background: var(--to-diff-add-bg);
 }
 
 .line[data-kind="del"] {
-  background: var(--to-danger-muted);
+  background: var(--to-diff-del-bg);
 }
 
 .line[data-kind="hunk"] {
   margin-top: 4px;
-  background: var(--to-info-muted);
-  color: var(--to-info);
+  background: var(--to-diff-hunk-bg);
+  color: var(--to-diff-hunk-fg);
 }
 
 .gutter {
@@ -254,8 +254,19 @@
   user-select: none;
 }
 
+.line[data-kind="add"] .gutter {
+  color: var(--to-text-secondary);
+  background: var(--to-diff-add-gutter);
+}
+
+.line[data-kind="del"] .gutter {
+  color: var(--to-text-secondary);
+  background: var(--to-diff-del-gutter);
+}
+
 .line[data-kind="hunk"] .gutter {
-  color: var(--to-info);
+  color: var(--to-diff-hunk-fg);
+  background: var(--to-diff-hunk-gutter);
 }
 
 .sign {
@@ -267,11 +278,11 @@
 }
 
 .line[data-kind="add"] .sign {
-  color: var(--to-success);
+  color: var(--to-diff-add-fg);
 }
 
 .line[data-kind="del"] .sign {
-  color: var(--to-danger);
+  color: var(--to-diff-del-fg);
 }
 
 .lineText {

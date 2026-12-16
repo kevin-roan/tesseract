@@ -26,6 +26,7 @@ import type {
   ClaudeAuthStatus,
   ClaudeAccountList,
   Inbox,
+  Verdict,
   InboxItem,
   ListeningPorts,
   LogLine,
@@ -325,6 +326,8 @@ export const sampleAgentRun: AgentRun = {
   id: "run_q1w2e3r4t5",
   projectId: "electron-hello",
   prompt: "Build the Windows installer",
+  agent: "claude",
+  title: null,
   mode: "bypassPermissions",
   model: "opus",
   attachments: [sampleUpload],
@@ -433,6 +436,7 @@ export const sampleInboxItem: InboxItem = {
   agentRunId: null,
   terminalId: "trm_9x8y7z6w5v",
   artifactId: null,
+  verdictId: null,
   createdAt: TS,
   updatedAt: "2026-09-23T10:02:00.000Z",
   readAt: null,
@@ -547,6 +551,7 @@ export const sampleAndroidLink: AndroidLinkInfo = {
   sandboxUrl: "http://100.64.0.2:7700",
   connected: true,
   lastError: null,
+  local: false,
 };
 
 export const sampleHostAndroidStatus: HostAndroidStatus = {
@@ -568,6 +573,7 @@ export const sampleHostAndroidStatus: HostAndroidStatus = {
 
 export const sampleSandboxAndroidStatus: SandboxAndroidStatus = {
   linked: true,
+  local: false,
   hostId: "workstation",
   emulator: sampleEmulator,
   adbSerial: "127.0.0.1:15555",
@@ -616,6 +622,7 @@ export const sampleHostIosStatus: HostIosStatus = {
 
 export const sampleSandboxIosStatus: SandboxIosStatus = {
   linked: true,
+  local: false,
   hostId: "macbook",
   available: true,
   booted: sampleSimDevice,
@@ -643,4 +650,43 @@ export const sampleIosAppRun: AppRun = {
   target: "expo-ios",
   port: 8081,
   viewer: { kind: "ios", udid: sampleSimDevice.udid },
+};
+
+export const sampleVerdict: Verdict = {
+  id: "vrd_0123456789",
+  name: "Sidebar bugs",
+  chats: [
+    {
+      agentRunId: "run_2b8d4f6h0j",
+      sessionId: "5b0f6a3e-2c1d-4e8f-9a7b-1c2d3e4f5a6b",
+      projectId: "electron-hello",
+      title: "Right click on a chat does nothing",
+      status: "succeeded",
+      detail: "Fixed the context menu.",
+      updatedAt: TS,
+    },
+    {
+      agentRunId: "run_3c9e5g7i1k",
+      sessionId: null,
+      projectId: "electron-hello",
+      title: "Notifications are missing",
+      status: "attention",
+      detail: "Claude needs your permission to use Bash",
+      updatedAt: TS,
+    },
+  ],
+  notify: { attention: true, failure: true, eachFinished: false, allFinished: true },
+  actions: [
+    { kind: "git", action: "commit", message: "fix: sidebar bugs" },
+    { kind: "command", command: "bun run electron:dist" },
+  ],
+  actionResults: [
+    { state: "pending", detail: null, refId: null, startedAt: null, endedAt: null },
+    { state: "pending", detail: null, refId: null, startedAt: null, endedAt: null },
+  ],
+  requireSuccess: true,
+  state: "watching",
+  createdAt: TS,
+  updatedAt: TS,
+  completedAt: null,
 };

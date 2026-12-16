@@ -14,6 +14,7 @@ export function useRetryAgentRun(run: AgentRun | undefined, onStarted: (run: Age
     mutate(
       {
         prompt: run.prompt,
+        agent: run.agent,
         ...(run.mode ? { mode: run.mode } : {}),
         ...(run.model ? { model: run.model } : {}),
         ...(run.projectId ? { projectId: run.projectId } : {}),

@@ -52,6 +52,7 @@ export function markItemsRead(items: readonly InboxItem[], ids: readonly string[
 }
 
 export type InboxTarget =
+  | { kind: "verdict"; id: string }
   | { kind: "file"; id: string }
   | { kind: "agentRun"; id: string }
   | { kind: "terminal"; id: string }
@@ -59,8 +60,9 @@ export type InboxTarget =
   | { kind: "project"; id: string };
 
 export function inboxTarget(
-  item: Pick<InboxItem, "artifactId" | "agentRunId" | "terminalId" | "sessionId" | "projectId">,
+  item: Pick<InboxItem, "artifactId" | "agentRunId" | "terminalId" | "sessionId" | "projectId"> & Partial<Pick<InboxItem, "verdictId">>,
 ): InboxTarget | null {
+  if (item.verdictId) return { kind: "verdict", id: item.verdictId };
   if (item.artifactId) return { kind: "file", id: item.artifactId };
   if (item.agentRunId) return { kind: "agentRun", id: item.agentRunId };
   if (item.terminalId) return { kind: "terminal", id: item.terminalId };

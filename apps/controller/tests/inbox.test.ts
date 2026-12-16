@@ -37,6 +37,8 @@ function endedRun(overrides: Partial<AgentRun> = {}): AgentRun {
     id: "run_abc",
     projectId: "app",
     prompt: "fix the tests",
+    agent: "claude",
+    title: null,
     mode: null,
     model: null,
     attachments: [],

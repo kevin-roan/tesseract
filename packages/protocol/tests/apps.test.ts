@@ -98,7 +98,7 @@ describe("android", () => {
   test("status round-trips", () => {
     roundTrip(HostAndroidStatusSchema, sampleHostAndroidStatus);
     roundTrip(SandboxAndroidStatusSchema, sampleSandboxAndroidStatus);
-    roundTrip(SandboxAndroidStatusSchema, { linked: false, hostId: null, emulator: null, adbSerial: null, adbConnected: false, shared: [] });
+    roundTrip(SandboxAndroidStatusSchema, { linked: false, local: false, hostId: null, emulator: null, adbSerial: null, adbConnected: false, shared: [] });
     rejects(HostAndroidStatusSchema, { ...sampleHostAndroidStatus, emulator: { ...sampleHostAndroidStatus.emulator, state: "booting" } });
   });
 

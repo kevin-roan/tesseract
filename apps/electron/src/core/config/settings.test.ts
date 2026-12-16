@@ -22,6 +22,14 @@ describe("settings", () => {
     expect(settingsFromConfig(data)).toMatchObject({ appearance: "light", hostShellAutostart: true, zoom: 1 });
   });
 
+  it("stores Claude chat titles as a boolean that defaults to on", () => {
+    expect(settingsFromConfig({}).claudeChatTitles).toBe(true);
+    expect(settingsFromConfig({ claudeChatTitles: "no" }).claudeChatTitles).toBe(true);
+    const data = applySettingsPatch({}, { claudeChatTitles: false });
+    expect(data).toEqual({ claudeChatTitles: false });
+    expect(settingsFromConfig(data).claudeChatTitles).toBe(false);
+  });
+
   it("stores incognito as a boolean that defaults to off", () => {
     expect(settingsFromConfig({}).incognito).toBe(false);
     expect(settingsFromConfig({ incognito: "yes" }).incognito).toBe(false);

@@ -14,8 +14,10 @@ import { useSandboxRefresh } from "@/features/sandbox/hooks/use-sandbox-refresh"
 
 import { CHATS_TAB_COPY } from "../utils/content";
 import type { Conversation } from "../utils/conversations";
+import { useChatMenu } from "./use-chat-menu";
 import { useChatRemoval } from "./use-chat-removal";
 import { useChatNavigation } from "./use-chat-navigation";
+import { useChatSelection } from "./use-chat-selection";
 import { useChatsStatus } from "./use-chats-status";
 import { useConversations } from "./use-conversations";
 
@@ -33,7 +35,15 @@ export function useChatsTab() {
   const removal = useChatRemoval();
   const { removeAll } = removal;
   const clearAll = useCallback(() => removeAll(list.visible), [removeAll, list.visible]);
-  const open = useCallback((item: Conversation) => openTarget(item.target), [openTarget]);
+  const selection = useChatSelection(list.items);
+  const menu = useChatMenu({ selection, remove: removal.remove });
+  const { active: selecting, toggle } = selection;
+  const { open: openMenu } = menu;
+  const open = useCallback(
+    (item: Conversation) => (selecting ? toggle(item) : openTarget(item.target)),
+    [selecting, toggle, openTarget],
+  );
+  const longPress = useCallback((item: Conversation) => (selecting ? toggle(item) : openMenu(item)), [selecting, toggle, openMenu]);
 
   const actions = useMemo<HeaderAction[]>(
     () => [
@@ -51,7 +61,9 @@ export function useChatsTab() {
     composer,
     actions,
     open,
-    remove: removal.remove,
+    longPress,
+    selection,
+    menu,
     clearAll,
     refreshing,
     refresh,

@@ -29,6 +29,7 @@ export type InboxEntry = {
   agentRunId?: string | null;
   terminalId?: string | null;
   artifactId?: string | null;
+  verdictId?: string | null;
 };
 
 export type InboxLink = { sessionId: string | null; agentRunId: string | null };
@@ -46,7 +47,7 @@ const isTruthy = (flag: InboxQuery["unread"]) => flag === "1" || flag === "true"
  * Notifications for the phone. A repeat of an unread item (same kind and session or agent run)
  * bumps it instead of adding a row; `completed` and `failed` count as the same kind so a run's
  * outcome and the Stop hook of its session end up in one item. `file` items are never bumped:
- * every shared file gets its own row.
+ * every shared file gets its own row. `verdict` items bump the unread item of the same verdict.
  */
 export class InboxService {
   private readonly runningRuns = new Set<string>();
@@ -61,7 +62,9 @@ export class InboxService {
   add(entry: InboxEntry): InboxItem {
     const now = nowIso();
     const link: InboxLink = { sessionId: entry.sessionId ?? null, agentRunId: entry.agentRunId ?? null };
-    const existing = this.repos.unreadInboxFor(dedupeKinds(entry.kind), link)[0];
+    const verdictId = entry.verdictId ?? null;
+    const existing =
+      entry.kind === "verdict" ? (verdictId === null ? undefined : (this.repos.unreadVerdictItem(verdictId) ?? undefined)) : this.repos.unreadInboxFor(dedupeKinds(entry.kind), link)[0];
     const previous = existing ?? (link.sessionId ? this.repos.latestInboxForSession(link.sessionId) : null);
     const item: InboxItem = {
       id: existing?.id ?? createId("inbox"),
@@ -73,6 +76,7 @@ export class InboxService {
       agentRunId: link.agentRunId ?? existing?.agentRunId ?? null,
       terminalId: entry.terminalId ?? previous?.terminalId ?? null,
       artifactId: entry.artifactId ?? existing?.artifactId ?? null,
+      verdictId: verdictId ?? existing?.verdictId ?? null,
       createdAt: existing?.createdAt ?? now,
       updatedAt: now,
       readAt: null,

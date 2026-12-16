@@ -50,7 +50,7 @@ export function DeviceToolbar({ view }: DeviceToolbarProps) {
       {link ? (
         <div className={styles.group}>
           <Text variant="caption" color="text-tertiary">
-            {LINK_LABELS.title}
+            {link.title}
           </Text>
           <StatusBadge label={link.badge.label} tone={link.badge.tone} />
           {link.linked ? null : (

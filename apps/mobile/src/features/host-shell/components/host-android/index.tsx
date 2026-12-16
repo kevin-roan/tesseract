@@ -10,6 +10,7 @@ import { deviceLabel, deviceMeta, emulatorMeta, emulatorTone, linkBadge } from "
 import { ANDROID_COPY, ANDROID_ICONS, STREAM_COPY } from "../../utils/content";
 import { menuItems } from "../../utils/menu";
 import DeviceCard from "../device-card";
+import LocalLinkCard from "../local-link-card";
 
 export type HostAndroidProps = {
   android: HostAndroidState;
@@ -19,6 +20,17 @@ const HostAndroid = ({ android }: HostAndroidProps) => {
   const { status } = android;
   const emulator = status?.emulator;
   const link = status?.link;
+  const linkButton =
+    android.linkedToActive || !android.linkable ? null : (
+      <Button
+        label={android.sandboxName ? `${ANDROID_COPY.link}: ${android.sandboxName}` : ANDROID_COPY.link}
+        icon={ANDROID_ICONS.link}
+        size="sm"
+        loading={android.linking}
+        disabled={!android.canLink || android.linkBlocked !== null}
+        onPress={android.link}
+      />
+    );
 
   return (
     <ListSection title={ANDROID_COPY.title} variant="plain" loading={android.loading} testID="host-android">
@@ -94,7 +106,8 @@ const HostAndroid = ({ android }: HostAndroidProps) => {
           />
         </DeviceCard>
       ) : null}
-      {status && link && (android.linkable || link.configured) ? (
+      {status && link && android.localLink ? <LocalLinkCard kind="android" link={link}>{linkButton}</LocalLinkCard> : null}
+      {status && link && !android.localLink && (android.linkable || link.configured) ? (
         <DeviceCard
           icon={ANDROID_ICONS.link}
           title={ANDROID_COPY.linkTitle}
@@ -102,18 +115,9 @@ const HostAndroid = ({ android }: HostAndroidProps) => {
           monoSubtitle={link.sandboxUrl !== null}
           badge={linkBadge(link)}
           error={link.lastError}
-          note={link.lastError ? null : (android.linkBlocked ?? (android.canLink ? ANDROID_COPY.linkMessage : ANDROID_COPY.noSandbox))}
+          note={link.lastError || android.direct ? null : (android.linkBlocked ?? (android.canLink ? ANDROID_COPY.linkMessage : ANDROID_COPY.noSandbox))}
         >
-          {android.linkedToActive || !android.linkable ? null : (
-            <Button
-              label={android.sandboxName ? `${ANDROID_COPY.link}: ${android.sandboxName}` : ANDROID_COPY.link}
-              icon={ANDROID_ICONS.link}
-              size="sm"
-              loading={android.linking}
-              disabled={!android.canLink || android.linkBlocked !== null}
-              onPress={android.link}
-            />
-          )}
+          {linkButton}
           {link.configured ? (
             <Button
               label={ANDROID_COPY.unlink}

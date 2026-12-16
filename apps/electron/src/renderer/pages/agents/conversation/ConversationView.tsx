@@ -47,6 +47,7 @@ export function ConversationView(props: ConversationViewProps) {
         onStop={header.requestStop}
         onOpenTerminal={header.openTerminal}
         cli={scoped ? null : header.cli}
+        shell={scoped ? null : header.shell}
         onManage={header.manage}
       />
       <ConversationNotices notices={model.notices} />

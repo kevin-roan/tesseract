@@ -6,14 +6,16 @@ import type { Output } from "./output";
 import { projectFromCwd } from "./tesseract";
 
 export const RUN_USAGE = `tesseract-controller run targets [--project <id>] [--json]
-  tesseract-controller run <target> [--project <id>] [--port <n>] [--no-wait] [--json]
+  tesseract-controller run <target> [--project <id>] [--port <n>] [--reverse <port>]... [--no-wait] [--json]
   tesseract-controller run list [--project <id>] [--json]
   tesseract-controller run stop <app_…>
                                      run the project's app on a device the app can show: the linked host iOS
                                      Simulator (expo-ios), the host Android emulator (expo-android, rn-android,
                                      flutter-android), the phone (expo-device) or the web/display targets; waits
                                      until it is ready (or failed), prints where it shows; <id> defaults to the
-                                     project of the current folder`;
+                                     project of the current folder; --reverse (Android targets) forwards the
+                                     emulator's localhost:<port> to this computer (adb reverse), added to the
+                                     project's tesseract.json android.reversePorts`;
 
 const DEFAULT_WAIT_MS = 10 * 60_000;
 const POLL_MS = 2_000;
@@ -84,6 +86,7 @@ export async function runCommand(config: Config, args: string[], output: Output,
     options: {
       project: { type: "string" },
       port: { type: "string" },
+      reverse: { type: "string", multiple: true },
       "no-wait": { type: "boolean", default: false },
       json: { type: "boolean", default: false },
     },
@@ -117,11 +120,16 @@ export async function runCommand(config: Config, args: string[], output: Output,
   const id = project(config, values.project, options.cwd);
   const port = values.port === undefined ? undefined : Number(values.port);
   if (port !== undefined && (!Number.isInteger(port) || port < 1 || port > 65535)) throw new CliError(`--port must be a port number, got ${values.port}`, 2);
+  const reversePorts = (values.reverse ?? []).map((value) => {
+    const reverse = Number(value);
+    if (!Number.isInteger(reverse) || reverse < 1 || reverse > 65535) throw new CliError(`--reverse must be a port number, got ${value}`, 2);
+    return reverse;
+  });
   const targets = (await callLocalApi<RunTargetInfo[]>(config, "GET", restPaths.projectRunTargets(id))) ?? [];
   const target = targets.find((item) => item.target === action);
   if (!target) throw new CliError(`${id} has no ${action} target. ${formatTargets(id, targets)}`);
   if (!target.available) throw new CliError(`${action} is not available for ${id}: ${target.reason ?? "unavailable"}`);
-  const started = await callLocalApi<AppRun>(config, "POST", restPaths.projectAppRuns(id), { target: action, ...(port ? { port } : {}) });
+  const started = await callLocalApi<AppRun>(config, "POST", restPaths.projectAppRuns(id), { target: action, ...(port ? { port } : {}), ...(reversePorts.length ? { reversePorts } : {}) });
   if (!started) throw new CliError("Empty response when starting the run");
   const run = values["no-wait"] ? started : await waitForRun(config, started, options);
   print(run, formatRun(run));

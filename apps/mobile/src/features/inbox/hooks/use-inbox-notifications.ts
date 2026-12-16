@@ -4,6 +4,7 @@ import { router, usePathname, type Href } from "expo-router";
 
 import { useSandboxNavigation } from "@/features/sandbox/hooks/use-sandbox-navigation";
 import { useSandboxStore } from "@/features/sandbox/store/sandbox-store";
+import { verdictRoute } from "@/features/verdicts/utils/routes";
 
 import { findPushSandbox } from "../api/push";
 import { prepareNotifications, subscribeNotificationTaps } from "../notifications";
@@ -35,7 +36,8 @@ export function useInboxNotifications(): void {
         .then((target) => {
           if (!active) return;
           if (target && target !== useSandboxStore.getState().activeId) setActive(target);
-          if (data.artifactId) nav.files(data.artifactId);
+          if (data.verdictId) router.push(verdictRoute(data.verdictId));
+          else if (data.artifactId) nav.files(data.artifactId);
           else if (pathRef.current !== INBOX_ROUTE) router.push(INBOX_ROUTE as Href);
         });
     });

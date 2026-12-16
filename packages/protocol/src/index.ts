@@ -21,6 +21,7 @@ export * from "./schemas/inbox";
 export * from "./schemas/sync";
 export * from "./schemas/deploys";
 export * from "./schemas/issues";
+export * from "./schemas/verdicts";
 export * from "./schemas/push";
 export * from "./schemas/island";
 export * from "./schemas/builds";

@@ -17,8 +17,9 @@ import type { Logger } from "../core/logger";
 import type { Repositories } from "../db/repositories";
 import type { Config } from "../config";
 import { claudeAccountEnv, type ClaudeAccountResolver } from "./claude-accounts";
+import { claudeHookArgs } from "./claude-hook-settings";
 import { resumeLocation } from "./claude-sessions";
-import { confidentialPrompt, type ConfidentialProjects } from "./confidential";
+import { CONFIDENTIAL_CLAUDE_ENV, confidentialClaudeArgs, type ConfidentialProjects } from "./confidential";
 
 export type TerminalClient = {
   send(message: TerminalServerMessage): void;
@@ -105,9 +106,9 @@ export class TerminalService {
       if (input.resumeSessionId !== undefined) ({ cwd, projectId } = resumeLocation(this.config, input.resumeSessionId, cwd, projectId));
       const claude = resolveExecutable(this.config.claudeBin);
       if (!claude) throw unavailable(`Claude Code (${this.config.claudeBin}) is not installed ${this.config.runtime === "host" ? "on this computer" : "in this sandbox"}`);
-      const confidential = projectId !== null && this.projects.isConfidential(projectId) ? ["--append-system-prompt", confidentialPrompt(projectId)] : [];
-      argv = [claude, ...confidential, ...claudeResumeArgs(input)];
-      env = claudeAccountEnv(this.accounts.resolve(projectId, input.resumeSessionId), env);
+      const confidential = projectId !== null && this.projects.isConfidential(projectId) ? projectId : null;
+      argv = [claude, ...claudeHookArgs(this.config, undefined, confidential), ...(confidential ? confidentialClaudeArgs(confidential) : []), ...claudeResumeArgs(input)];
+      env = claudeAccountEnv(this.accounts.resolve(projectId, input.resumeSessionId), confidential ? { ...env, ...CONFIDENTIAL_CLAUDE_ENV } : env);
     }
 
     const info: TerminalInfo = {

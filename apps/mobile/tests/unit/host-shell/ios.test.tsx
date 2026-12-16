@@ -8,7 +8,7 @@ import { useHostIos, type HostIosState } from "@/features/host-shell/hooks/use-h
 import { useHostSessionStore } from "@/features/host-shell/store/host-session-store";
 import { useHostStore } from "@/features/host-shell/store/host-store";
 import { IOS_POLL_INTERVAL_MS } from "@/features/host-shell/utils/constants";
-import { IOS_COPY, SIMULATOR_KILL_CONFIRM } from "@/features/host-shell/utils/content";
+import { IOS_COPY, LOCAL_LINK_COPY, SIMULATOR_KILL_CONFIRM } from "@/features/host-shell/utils/content";
 import {
   canBootSim,
   canKillSim,
@@ -120,6 +120,7 @@ const iosState = (status: HostIosStatus | undefined, overrides: Partial<HostIosS
   error: null,
   refresh: jest.fn(),
   unavailable: status ? iosUnavailableNotice(status) : null,
+  localLink: null,
   device: pickSimDevice(status, null),
   devicePicker: { visible: false, options: [], open: jest.fn(), close: jest.fn(), select: jest.fn() },
   blocked: null,
@@ -165,6 +166,15 @@ describe("HostIos", () => {
     expect(ios.boot).toHaveBeenCalled();
     expect(screen.queryByText(IOS_COPY.forceKill)).toBeNull();
     expect(screen.queryByText(IOS_COPY.openScreen)).toBeNull();
+  });
+
+  it("shows the automatic link to this computer on direct access", async () => {
+    const link = { ...sampleHostIosStatus.link, configured: false, local: true, sandboxUrl: "http://127.0.0.1:7700", connected: false, lastError: null };
+    await render(<HostIos ios={iosState({ ...sampleHostIosStatus, link }, { localLink: link })} />);
+
+    expect(screen.getByText(LOCAL_LINK_COPY.title)).toBeOnTheScreen();
+    expect(screen.getByText(LOCAL_LINK_COPY.messages.ios)).toBeOnTheScreen();
+    expect(screen.getByText("Connecting")).toBeOnTheScreen();
   });
 
   it("shows why the simulator is unavailable instead of the device card", async () => {
@@ -246,6 +256,17 @@ describe("useHostIos", () => {
 
     result.current.openStreamSettings();
     expect(mockRouter.push).toHaveBeenLastCalledWith({ pathname: "/host/stream", params: { kind: "ios" } });
+  });
+
+  it("reports the automatic link of a direct-access computer, and only that one", async () => {
+    const link = { ...sampleHostIosStatus.link, configured: false, local: true };
+    session.hostIosStatus.mockResolvedValueOnce({ ...sampleHostIosStatus, link });
+    const { result } = await mount();
+    await waitFor(() => expect(result.current.localLink).toEqual(link));
+
+    session.hostIosStatus.mockResolvedValueOnce(sampleHostIosStatus);
+    await act(async () => result.current.refresh());
+    await waitFor(() => expect(result.current.localLink).toBeNull());
   });
 
   it("drops the session when the host rejects it", async () => {

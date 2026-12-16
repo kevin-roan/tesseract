@@ -16,7 +16,7 @@ import {
   type Upload,
 } from "@tesseract/protocol";
 import { badRequest, notFound, unavailable } from "../core/errors";
-import { childEnv, resolveExecutable } from "../core/exec";
+import { childEnv, resolveExecutable, type Env } from "../core/exec";
 import { LineSplitter } from "../core/line-splitter";
 import { locateConfiguredProject } from "../core/paths";
 import { describeLeftovers, reapGroup, terminateGroup } from "../core/process-group";
@@ -27,13 +27,23 @@ import type { Logger } from "../core/logger";
 import type { Repositories } from "../db/repositories";
 import type { Config } from "../config";
 import { claudeAccountEnv, type ClaudeAccountResolver } from "./claude-accounts";
+import { claudeHookArgs } from "./claude-hook-settings";
 import { resumeLocation } from "./claude-sessions";
-import { confidentialPrompt, type ConfidentialProjects } from "./confidential";
+import { CONFIDENTIAL_CLAUDE_ENV, confidentialClaudeArgs, type ConfidentialProjects } from "./confidential";
 import { discoverShells, readShellLog } from "./agent-shells";
-import { AgentStreamParser, toEvent, type AgentEventBody, type AgentStreamResult } from "./agent-stream";
+import { AgentStreamParser, toEvent, type AgentEventBody, type AgentStreamResult, type AgentStreamUpdate } from "./agent-stream";
+import { OpencodeStreamParser } from "./opencode-stream";
+import { opencodeArgs, resolveOpencode } from "./opencode";
+import { generateRunTitle } from "./run-titles";
 import type { UploadService } from "./uploads";
 
 export type AgentEventListener = (event: AgentRunEvent) => void;
+
+type StreamParser = {
+  parseLine(line: string): AgentStreamUpdate | null;
+  /** For agents without a final result message: the result once the process exited. */
+  finish?(): { events: AgentEventBody[]; result: AgentStreamResult } | null;
+};
 
 type TrackedShell = AgentShell & { logPath: string };
 
@@ -71,7 +81,8 @@ export type ClaudeArgsOptions = {
   model?: string;
   attachments?: readonly Upload[];
   uploadsDir?: string;
-  appendSystemPrompt?: string;
+  /** The pseudonym of a confidential project: adds `confidentialClaudeArgs`. */
+  confidential?: string;
 };
 
 /** Audio is left out: its transcript already is the prompt, the recording is only kept for replay. */
@@ -100,7 +111,7 @@ export function claudeArgs(prompt: string, permissionMode: string, options: Clau
     permissionMode,
     ...(options.model ? ["--model", options.model] : []),
     ...(readable.length > 0 && options.uploadsDir ? ["--add-dir", options.uploadsDir] : []),
-    ...(options.appendSystemPrompt ? ["--append-system-prompt", options.appendSystemPrompt] : []),
+    ...(options.confidential ? confidentialClaudeArgs(options.confidential) : []),
     ...(options.resumeSessionId ? ["--resume", options.resumeSessionId] : []),
   ];
   return { argv, stdin: `${prompt}${attachmentBlock(readable)}` };
@@ -125,6 +136,7 @@ export class AgentRunService {
   ) {}
 
   start(input: StartAgentRun, options: AgentRunStartOptions = {}): AgentRun {
+    if (input.agent === "opencode") return this.startOpencode(input, options);
     if (input.resumeSessionId !== undefined && !AGENT_SESSION_ID_PATTERN.test(input.resumeSessionId)) {
       throw badRequest("resumeSessionId must be a Claude session id (letters, digits, '.', '_' or '-')");
     }
@@ -141,11 +153,14 @@ export class AgentRunService {
     const claude = resolveExecutable(this.config.claudeBin);
     if (!claude) throw unavailable(`Claude Code (${this.config.claudeBin}) is not installed ${this.config.runtime === "host" ? "on this computer" : "in this sandbox"}`);
     const account = this.accounts.resolve(projectId, input.resumeSessionId);
+    const confidential = projectId !== null && this.projects.isConfidential(projectId) ? projectId : null;
 
     const run: AgentRun = {
       id: createId("agentRun"),
       projectId,
       prompt: input.prompt,
+      title: input.resumeSessionId !== undefined ? this.repos.chatTitle(input.resumeSessionId) : null,
+      agent: "claude",
       mode: input.mode ?? null,
       model: input.model ?? null,
       attachments,
@@ -165,14 +180,14 @@ export class AgentRunService {
       model: input.model,
       attachments,
       uploadsDir: this.uploads.root,
-      appendSystemPrompt: projectId !== null && this.projects.isConfidential(projectId) ? confidentialPrompt(projectId) : undefined,
+      confidential: confidential ?? undefined,
     });
     const { CLAUDECODE: _nested, ...env } = childEnv();
     let proc: LiveRun["proc"];
     try {
-      proc = Bun.spawn([claude, ...argv], {
+      proc = Bun.spawn([claude, ...claudeHookArgs(this.config, undefined, confidential), ...argv], {
         cwd,
-        env: { ...claudeAccountEnv(account, env), ...options.env, TESSERACT_AGENT_RUN_ID: run.id },
+        env: { ...claudeAccountEnv(account, env), ...options.env, ...(confidential ? CONFIDENTIAL_CLAUDE_ENV : {}), TESSERACT_AGENT_RUN_ID: run.id },
         stdin: "pipe",
         stdout: "pipe",
         stderr: "pipe",
@@ -181,6 +196,69 @@ export class AgentRunService {
     } catch (error) {
       throw unavailable(`Could not start Claude Code: ${error instanceof Error ? error.message : String(error)}`);
     }
+    const entry = this.launch(run, proc, stdin, new AgentStreamParser());
+    if (input.autoTitle && run.title === null) void this.writeTitle(run.id, claude, input.prompt, claudeAccountEnv(account, env), confidential !== null);
+    return { ...run };
+  }
+
+  /** opencode keeps its own sessions and accounts: no Claude account, hooks or transcript lookup. */
+  private startOpencode(input: StartAgentRun, options: AgentRunStartOptions): AgentRun {
+    if (input.resumeSessionId !== undefined && !AGENT_SESSION_ID_PATTERN.test(input.resumeSessionId)) {
+      throw badRequest("resumeSessionId must be an opencode session id");
+    }
+    let cwd = this.config.workspace;
+    let projectId: string | null = null;
+    if (input.projectId !== undefined) {
+      const location = locateConfiguredProject(this.config, input.projectId);
+      if (!location.exists) throw notFound(`Project ${location.id} not found`);
+      cwd = location.path;
+      projectId = location.id;
+    }
+    if (projectId !== null && this.projects.isConfidential(projectId)) throw badRequest("Confidential projects run with Claude Code only");
+    const opencode = resolveOpencode(this.config);
+    if (!opencode) throw unavailable(`opencode (${this.config.opencodeBin}) is not installed ${this.config.runtime === "host" ? "on this computer" : "in this sandbox"}`);
+    const attachments = this.uploads.resolve(input.attachmentIds ?? []);
+    const mode = input.mode ?? "bypassPermissions";
+    const run: AgentRun = {
+      id: createId("agentRun"),
+      projectId,
+      prompt: input.prompt,
+      title: input.resumeSessionId !== undefined ? this.repos.chatTitle(input.resumeSessionId) : null,
+      agent: "opencode",
+      mode,
+      model: input.model ?? null,
+      attachments,
+      sessionId: input.resumeSessionId ?? null,
+      resumedSessionId: input.resumeSessionId ?? null,
+      claudeAccountId: null,
+      state: "running",
+      startedAt: nowIso(),
+      endedAt: null,
+      usage: null,
+      result: null,
+      error: null,
+      archivedAt: null,
+    };
+    const { argv, stdin } = opencodeArgs(input.prompt, mode, { dir: cwd, resumeSessionId: input.resumeSessionId, model: input.model, attachments });
+    const { CLAUDECODE: _nested, ...env } = childEnv();
+    let proc: LiveRun["proc"];
+    try {
+      proc = Bun.spawn([opencode, ...argv], {
+        cwd,
+        env: { ...env, ...options.env, PWD: cwd, TESSERACT_AGENT_RUN_ID: run.id },
+        stdin: "pipe",
+        stdout: "pipe",
+        stderr: "pipe",
+        detached: true,
+      });
+    } catch (error) {
+      throw unavailable(`Could not start opencode: ${error instanceof Error ? error.message : String(error)}`);
+    }
+    this.launch(run, proc, stdin, new OpencodeStreamParser());
+    return { ...run };
+  }
+
+  private launch(run: AgentRun, proc: LiveRun["proc"], stdin: string, parser: StreamParser): LiveRun {
     proc.stdin.write(stdin);
     void proc.stdin.end();
 
@@ -197,13 +275,27 @@ export class AgentRunService {
     };
     this.live.set(run.id, entry);
     this.commit(run);
-    this.logger.info("agent run started", { id: run.id, project: projectId ?? undefined, pid: proc.pid });
-    entry.finished = this.watch(entry);
-    return { ...run };
+    this.logger.info("agent run started", { id: run.id, agent: run.agent, project: run.projectId ?? undefined, pid: proc.pid });
+    entry.finished = this.watch(entry, parser);
+    return entry;
   }
 
-  private async watch(entry: LiveRun): Promise<AgentRun> {
-    const parser = new AgentStreamParser();
+  private async writeTitle(id: string, claude: string, prompt: string, env: Env, confidential: boolean): Promise<void> {
+    let title: string | null = null;
+    try {
+      title = await generateRunTitle(claude, prompt, env, confidential);
+    } catch (error) {
+      this.logger.debug("run title failed", { id, error });
+    }
+    if (!title) return;
+    const entry = this.live.get(id);
+    const run = entry ? entry.run : this.repos.agentRuns.get(id);
+    if (!run || run.title !== null) return;
+    run.title = title;
+    this.commit(run);
+  }
+
+  private async watch(entry: LiveRun, parser: StreamParser): Promise<AgentRun> {
     let reported: () => void = () => {};
     const resulted = new Promise<void>((resolve) => (reported = resolve));
     const stdout = this.readLines(entry.proc.stdout, new LineSplitter({ maxLineChars: MAX_NDJSON_LINE_CHARS, collapseCarriageReturns: false }), (line) => {
@@ -237,6 +329,11 @@ export class AgentRunService {
       });
     }
     await Promise.race([Promise.all([stdout, stderr]), Bun.sleep(READER_GRACE_MS)]);
+    const finished = !entry.result && !entry.cancelRequested ? parser.finish?.() : null;
+    if (finished) {
+      for (const body of finished.events) this.emit(entry, body);
+      entry.result = finished.result;
+    }
     return this.settle(entry);
   }
 
@@ -266,11 +363,11 @@ export class AgentRunService {
       run.state = result.isError ? "failed" : "succeeded";
       run.result = result.result;
       run.usage = result.usage;
-      run.error = result.isError ? (result.result ?? result.subtype ?? "Claude reported an error") : null;
+      run.error = result.isError ? (result.result ?? result.subtype ?? `${run.agent === "opencode" ? "opencode" : "Claude"} reported an error`) : null;
     } else {
       run.state = "failed";
       const stderrTail = entry.stderr.toArray().join("\n").trim();
-      run.error = stderrTail || `Claude Code exited with code ${proc.exitCode ?? proc.signalCode ?? "unknown"} without a result`;
+      run.error = stderrTail || `${run.agent === "opencode" ? "opencode" : "Claude Code"} exited with code ${proc.exitCode ?? proc.signalCode ?? "unknown"} without a result`;
     }
     if (entry.cancelRequested || !result) this.emit(entry, { kind: "system", text: run.state === "cancelled" ? "Run cancelled" : `Run failed: ${run.error}` });
     this.live.delete(run.id);

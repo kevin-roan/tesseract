@@ -25,6 +25,7 @@ import { registerSyncRoutes } from "./routes/sync";
 import { registerSystemRoutes } from "./routes/system";
 import { registerTerminalRoutes } from "./routes/terminals";
 import { registerUploadRoutes } from "./routes/uploads";
+import { registerVerdictRoutes } from "./routes/verdicts";
 
 export const MAX_BODY_BYTES = 1024 * 1024;
 
@@ -92,6 +93,7 @@ export function createApp(services: Services): Hono {
   registerAgentRoutes(app, services);
   registerInboxRoutes(app, services);
   registerIssueRoutes(app, services);
+  registerVerdictRoutes(app, services);
   registerPushRoutes(app, services);
   registerUploadRoutes(app, services);
   registerAppRoutes(app, services);

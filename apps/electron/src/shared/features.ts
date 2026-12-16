@@ -4,8 +4,8 @@ import type { OnboardingStepId, PageId, PreferencesSectionId } from "./routes";
 /**
  * Optional feature sets (blueprint §12, docs/architecture/electron-desktop.md). Off by default: the desktop is a
  * client for the host workspace controller on this computer. `sandbox` brings back Docker, the VM (Colima),
- * the sandbox image and build, containers, domains, the display, the Android emulator, sync-back, the master host
- * and the sandbox tailnet.
+ * the sandbox image and build, containers, domains, the display, the Android setup wizard step, sync-back, the master
+ * host and the sandbox tailnet. The Emulator page, device windows and Settings › Android work without it (direct access).
  */
 export const FEATURE_IDS = ["sandbox"] as const;
 export type FeatureId = (typeof FEATURE_IDS)[number];
@@ -18,11 +18,11 @@ export const DEFAULT_FEATURES: FeatureFlags = { sandbox: false };
 export const ALL_FEATURES: FeatureFlags = { sandbox: true };
 
 export const FEATURE_PAGES: Readonly<Record<FeatureId, readonly PageId[]>> = {
-  sandbox: ["containers", "domains", "display", "emulator"],
+  sandbox: ["containers", "domains", "display"],
 };
 
 export const FEATURE_PREFERENCES: Readonly<Record<FeatureId, readonly PreferencesSectionId[]>> = {
-  sandbox: ["containers", "sandbox", "android"],
+  sandbox: ["containers", "sandbox"],
 };
 
 export const FEATURE_ONBOARDING_STEPS: Readonly<Record<FeatureId, readonly OnboardingStepId[]>> = {
@@ -31,7 +31,7 @@ export const FEATURE_ONBOARDING_STEPS: Readonly<Record<FeatureId, readonly Onboa
 
 /** Services whose background work (lifecycle.start) only runs with the feature on; their handlers stay registered. */
 export const FEATURE_SERVICES: Readonly<Record<FeatureId, readonly ServiceName[]>> = {
-  sandbox: ["docker", "sandbox", "containers", "android", "syncback", "masterHost"],
+  sandbox: ["docker", "sandbox", "containers", "syncback", "masterHost"],
 };
 
 export function isFeatureId(value: string): value is FeatureId {

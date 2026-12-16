@@ -159,8 +159,10 @@ describe("UsageService", () => {
 
   const run = (overrides: Partial<AgentRun>): AgentRun => ({
     id: "run_aaaaaaaaaa",
+    agent: "claude",
     projectId: "site",
     prompt: "p",
+    title: null,
     mode: null,
     model: null,
     attachments: [],

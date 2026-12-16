@@ -117,7 +117,7 @@ describe("adb devices parsing", () => {
 
 describe("android link", () => {
   test("status and run target availability follow the link", async () => {
-    expect(await status()).toEqual({ linked: false, hostId: null, emulator: null, adbSerial: null, adbConnected: false, shared: [] });
+    expect(await status()).toEqual({ linked: false, local: false, hostId: null, emulator: null, adbSerial: null, adbConnected: false, shared: [] });
     expect(await targetReason()).toBe("Link the host Android emulator first");
 
     const socket = await link(STOPPED);
@@ -133,7 +133,7 @@ describe("android link", () => {
     socket.send({ type: "emulator", emulator: RUNNING });
     const serial = `127.0.0.1:${tunnelPort}`;
     await waitFor(async () => (await status()).adbConnected && (await status()).emulator?.isolated === true);
-    expect(await status()).toEqual({ linked: true, hostId: "host-1", emulator: RUNNING, adbSerial: serial, adbConnected: true, shared: [] });
+    expect(await status()).toEqual({ linked: true, local: false, hostId: "host-1", emulator: RUNNING, adbSerial: serial, adbConnected: true, shared: [] });
     expect(adbCalls()).toContain(`connect ${serial}`);
     expect(await targetReason()).toBeNull();
     await socket.waitFor((message: { type?: string }) => message.type === "ping");
@@ -335,7 +335,7 @@ describe("android link", () => {
 
     newer.close();
     await waitFor(async () => !(await status()).linked);
-    expect(await status()).toEqual({ linked: false, hostId: null, emulator: null, adbSerial: null, adbConnected: false, shared: [] });
+    expect(await status()).toEqual({ linked: false, local: false, hostId: null, emulator: null, adbSerial: null, adbConnected: false, shared: [] });
     await waitFor(() => adbCalls().filter((call) => call === `disconnect ${serial}`).length === 2);
     const refused = await Bun.connect({ hostname: "127.0.0.1", port: tunnelPort, socket: { data() {} } }).then(
       () => false,

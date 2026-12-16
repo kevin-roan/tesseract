@@ -85,6 +85,7 @@ export function useConversations() {
 
   return {
     sections,
+    items,
     visible,
     empty: items.length === 0,
     loading: sessions.isLoading || runs.isLoading,

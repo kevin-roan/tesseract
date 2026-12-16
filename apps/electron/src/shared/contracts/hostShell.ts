@@ -40,6 +40,8 @@ export interface HostTerminalRequest {
   kind?: HostTerminalKind;
   /** `master`: in the project's folder on the active server's master host. Default: its sync-back copy on this computer. */
   host?: HostTerminalTarget;
+  /** A confidential project: Claude knows it only by `projectId` and runs with the confidential prompt and guard. */
+  confidential?: boolean;
 }
 
 /** A sandbox project's host copy in the host workspace controller (`tesseract-controller host workspace serve`). */

@@ -51,7 +51,8 @@ export function hostWorkspace(): HostWorkspaceService {
       logFile: join(app.getPath("userData"), ...HOST_WORKSPACE.logFile),
       managed: () => serviceManaged(process.env),
     }),
-    links: async () => [...(await syncLinks().links()).values()].map(({ projectId, hostPath }) => ({ projectId, hostPath })),
+    links: async () =>
+      [...(await syncLinks().links()).values()].map(({ projectId, hostPath, confidential }) => ({ projectId, hostPath, ...(confidential ? { confidential } : {}) })),
     tailnetUp: async () => Boolean(await tailscaleIpv4({ run: runCommand }, effectiveEnv()).catch(() => "")),
     warn: (message) => log.warn(message),
   });

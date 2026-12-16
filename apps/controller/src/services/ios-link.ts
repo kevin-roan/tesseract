@@ -38,6 +38,8 @@ export type IosLinkOptions = {
   streamBufferBytes?: number;
   maxStreams?: number;
   connect?: TcpConnector;
+  /** A `runtime: "host"` controller: a link from the host daemon on this Mac (`hello.local`) counts as local. */
+  hostRuntime?: boolean;
 };
 
 export const IOS_SANDBOX_MESSAGES = {
@@ -50,6 +52,9 @@ export const IOS_SANDBOX_MESSAGES = {
   streamNotRun: (port: number) => `Port ${port} is not the Metro port of a running iOS app run`,
   tooManyStreams: "Too many iOS tunnel streams are open",
   metroUnreachable: (port: number) => `Nothing is listening on port ${port} in the sandbox`,
+  notLinkedLocal: "The iOS Simulator on this Mac is not connected yet; is the Tesseract host service running?",
+  notAvailableLocal: "The iOS Simulator is not available on this Mac",
+  notBootedLocal: "Boot a Simulator on this Mac",
 } as const;
 
 type Pending = { record: IosLinkRequest; resolve: (record: IosLinkRequest) => void; timer: ReturnType<typeof setTimeout> };
@@ -57,6 +62,8 @@ type Pending = { record: IosLinkRequest; resolve: (record: IosLinkRequest) => vo
 type Link = {
   session: IosLinkSession;
   hostId: string | null;
+  /** The host daemon on this Mac linked a `runtime: "host"` controller: no Metro tunnels. */
+  local: boolean;
   available: boolean;
   booted: SimDevice | null;
   tunnels: IosTunnel[];
@@ -118,6 +125,7 @@ export class IosLinkService {
   private readonly streamBufferBytes: number;
   private readonly maxStreams: number;
   private readonly connect: TcpConnector;
+  private readonly hostRuntime: boolean;
   private closed = false;
 
   constructor(
@@ -129,12 +137,14 @@ export class IosLinkService {
     this.streamBufferBytes = options.streamBufferBytes ?? STREAM_BUFFER_BYTES;
     this.maxStreams = options.maxStreams ?? LIMITS.maxIosStreams;
     this.connect = options.connect ?? bunTcpConnector;
+    this.hostRuntime = options.hostRuntime ?? false;
   }
 
   status(): SandboxIosStatus {
     const link = this.link;
     return {
       linked: link !== null,
+      local: link?.local ?? false,
       hostId: link?.hostId ?? null,
       available: link?.available ?? false,
       booted: link?.booted ?? null,
@@ -147,10 +157,15 @@ export class IosLinkService {
   /** Why `*-ios` targets cannot run now, or null when they can. */
   unavailableReason(): string | null {
     const link = this.link;
-    if (!link) return IOS_SANDBOX_MESSAGES.notLinked;
-    if (!link.available) return IOS_SANDBOX_MESSAGES.notAvailable;
-    if (link.booted?.state !== "booted") return IOS_SANDBOX_MESSAGES.notBooted;
+    if (!link) return this.hostRuntime ? IOS_SANDBOX_MESSAGES.notLinkedLocal : IOS_SANDBOX_MESSAGES.notLinked;
+    if (!link.available) return link.local ? IOS_SANDBOX_MESSAGES.notAvailableLocal : IOS_SANDBOX_MESSAGES.notAvailable;
+    if (link.booted?.state !== "booted") return link.local ? IOS_SANDBOX_MESSAGES.notBootedLocal : IOS_SANDBOX_MESSAGES.notBooted;
     return null;
+  }
+
+  /** Whether the current link is local: Metro listens on this Mac already, so runs need no tunnel. */
+  get local(): boolean {
+    return this.link?.local ?? false;
   }
 
   get bootedUdid(): string | null {
@@ -174,7 +189,7 @@ export class IosLinkService {
 
   /** Asks the host to open `url` on the booted device; resolves with the finished request (`failed` with `error` on refusal). */
   openUrl(url: string, expoSdkVersion?: string): Promise<IosLinkRequest> {
-    const refusal = this.link ? iosOpenUrlRefusal(url, this.runs) : IOS_SANDBOX_MESSAGES.notLinked;
+    const refusal = this.link ? iosOpenUrlRefusal(url, this.runs) : this.notLinked();
     const record = this.record("openUrl", url, null);
     if (refusal) return Promise.resolve(this.finish(record, refusal, null));
     return this.dispatch(record, { type: "openUrl", requestId: record.id, url, ...(expoSdkVersion ? { expoSdkVersion } : {}) });
@@ -182,7 +197,7 @@ export class IosLinkService {
 
   /** Sends an `install` of a sandbox artifact; returns the `running` request at once (503 without a link). */
   install(artifactId: string): IosLinkRequest {
-    if (!this.link) throw unavailable(IOS_SANDBOX_MESSAGES.notLinked);
+    if (!this.link) throw unavailable(this.notLinked());
     const record = this.record("install", null, artifactId);
     void this.dispatch(record, { type: "install", requestId: record.id, artifactId });
     return { ...record };
@@ -198,7 +213,7 @@ export class IosLinkService {
       this.logger.info("ios link replaced", { hostId: previous.hostId ?? undefined });
     }
     const ping = setInterval(() => this.send(session, { type: "ping" }), this.pingIntervalMs);
-    this.link = { session, hostId: null, available: false, booted: null, tunnels: [], ping };
+    this.link = { session, hostId: null, local: false, available: false, booted: null, tunnels: [], ping };
     this.send(session, { type: "runs", runs: this.runs });
     return session;
   }
@@ -215,7 +230,8 @@ export class IosLinkService {
     switch (message.type) {
       case "hello":
         link.hostId = message.hostId;
-        this.logger.info("ios link connected", { hostId: message.hostId, version: message.version });
+        link.local = this.hostRuntime && message.local === true;
+        this.logger.info("ios link connected", { hostId: message.hostId, version: message.version, local: link.local });
         return;
       case "simulator":
         link.available = message.available;
@@ -319,6 +335,10 @@ export class IosLinkService {
     }
   }
 
+  private notLinked(): string {
+    return this.hostRuntime ? IOS_SANDBOX_MESSAGES.notLinkedLocal : IOS_SANDBOX_MESSAGES.notLinked;
+  }
+
   private record(type: IosLinkRequest["type"], url: string | null, artifactId: string | null): IosLinkRequest {
     const record: IosLinkRequest = {
       id: createId("iosRequest"),
@@ -348,7 +368,7 @@ export class IosLinkService {
 
   private dispatch(record: IosLinkRequest, message: IosLinkSandboxMessage): Promise<IosLinkRequest> {
     const link = this.link;
-    if (!link) return Promise.resolve(this.finish(record, IOS_SANDBOX_MESSAGES.notLinked, null));
+    if (!link) return Promise.resolve(this.finish(record, this.notLinked(), null));
     return new Promise((resolve) => {
       const timer = setTimeout(() => {
         const pending = this.pending.get(record.id);

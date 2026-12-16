@@ -24,6 +24,7 @@ function run(id: string, projectId: string | null, state: AgentRun["state"], sta
     id,
     projectId,
     prompt: `\n  ${id} prompt\nsecond line`,
+    title: null,
     mode: null,
     model: null,
     attachments: [],
@@ -52,6 +53,14 @@ describe("sidebar model", () => {
     expect(items[0]?.running).toBe(1);
     expect(items[0]?.runs[0]).toMatchObject({ title: "r1 prompt", tone: "info", running: true });
     expect(items[2]?.runs.map((entry) => entry.id)).toEqual(["r2", "r3"]);
+  });
+
+  it("shows Claude's title only when Claude titles are on", () => {
+    const titled = { ...run("r1", "alpha", "succeeded", "2026-10-07T11:00:00Z"), title: "Port the sidebar" };
+    expect(sidebarProjectItems([project("alpha")], [titled], NOW)[0]?.runs[0]?.title).toBe("r1 prompt");
+    expect(sidebarProjectItems([project("alpha")], [titled], NOW, "No project", [], true)[0]?.runs[0]?.title).toBe("Port the sidebar");
+    const untitled = run("r2", "alpha", "succeeded", "2026-10-07T11:00:00Z");
+    expect(sidebarProjectItems([project("alpha")], [untitled], NOW, "No project", [], true)[0]?.runs[0]?.title).toBe("r2 prompt");
   });
 
   it("caps the runs per project and counts the agents badge", () => {
@@ -87,5 +96,13 @@ describe("sidebar model", () => {
     expect(running.find((item) => item.id === "old")?.older).toBe(true);
     const fresh = sidebarProjectItems([project("a"), project("b")], [], NOW);
     expect(fresh.every((item) => !item.older)).toBe(true);
+  });
+
+  it("marks finished runs the user has not opened yet", () => {
+    const done = { ...run("done", "alpha", "succeeded", "2026-10-07T10:00:00Z"), endedAt: "2026-10-07T11:00:00Z" };
+    const opened = { ...run("opened", "alpha", "succeeded", "2026-10-07T09:00:00Z"), endedAt: "2026-10-07T11:00:00Z" };
+    const seen = { since: Date.parse("2026-10-07T00:00:00Z"), ids: ["opened"] };
+    const [item] = sidebarProjectItems([project("alpha")], [done, opened, run("live", "alpha", "running", "2026-10-07T11:30:00Z")], NOW, undefined, [], false, seen);
+    expect(Object.fromEntries(item?.runs.map((entry) => [entry.id, entry.unseen]) ?? [])).toEqual({ live: false, done: true, opened: false });
   });
 });

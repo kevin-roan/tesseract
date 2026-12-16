@@ -3,6 +3,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { describeError } from "../../../app/connection";
 import { useApiClient, useApiQuery } from "../../../app/data";
 import { useNavigateTo } from "../../../app/navigation";
+import { useSettings } from "../../../app/settings";
 import { copyText } from "../../../components/CopyButton";
 import { showToast } from "../../../components/Toast";
 import { AGENTS_QUERY_KEYS } from "../../../features/agents/constants";
@@ -14,9 +15,10 @@ import { useNow } from "../../../features/agents/hooks/use-now";
 import { DEFAULT_MODE, modelKey, runModel, type ModelKey } from "../../../features/agents/model";
 import { combineQueued, mergeDraft, useQueuedMessages, useQueueStore } from "../../../features/agents/queue-store";
 import { ATTENTION_LABELS, CONVERSATION_LABELS, formatLabel, NEW_LABELS } from "../../../features/agents/labels";
+import { useMarkSeen } from "../../../features/agents/seen-store";
 import { useTerminalsCache } from "../../../features/terminals/hooks/use-terminals-list";
 import { estimateGrid } from "../../../features/terminals/model";
-import { earlierRuns, isRunning, projectName, runTitle, type NameLookup } from "../timeline/run-info";
+import { chatTitle, earlierRuns, isRunning, projectName, type NameLookup } from "../timeline/run-info";
 import { HEADER_TICK_MS, IDLE_TICK_MS } from "./constants";
 import {
   buildNotices,
@@ -58,11 +60,17 @@ export function useConversation(props: ConversationViewProps) {
     onSyncReport,
   } = props;
   const client = useApiClient();
+  const { claudeChatTitles } = useSettings();
   const startInWindow = useStartInChatWindow();
   const navigate = useNavigateTo();
   const feed = useRunFeed(runId, knownRun, active, onRunChanged);
   const run = feed.run;
   const running = isRunning(run);
+  const seenIds = useMemo(
+    () => (run ? [...earlierRuns(run, allRuns).map((turn) => turn.id), ...(running ? [] : [run.id])] : NO_ITEMS),
+    [run, allRuns, running],
+  );
+  useMarkSeen(seenIds, active);
   const now = useNow(running ? HEADER_TICK_MS : IDLE_TICK_MS, active);
 
   const projects = useApiQuery(AGENTS_QUERY_KEYS.projects, (api, signal) => api.listProjects({ signal }), {
@@ -82,6 +90,7 @@ export function useConversation(props: ConversationViewProps) {
   const [confirmStop, setConfirmStop] = useState(false);
   const [stopping, setStopping] = useState(false);
   const [openingCli, setOpeningCli] = useState(false);
+  const [openingShell, setOpeningShell] = useState(false);
   const [clearOpen, setClearOpen] = useState(false);
   const runActions = useRunActions();
   const [chosenModel, setChosenModel] = useState<ModelKey | null>(null);
@@ -175,6 +184,22 @@ export function useConversation(props: ConversationViewProps) {
       )
       .finally(() => setOpeningCli(false));
   }, [client, openTerminal, run?.projectId, run?.sessionId, run?.state, terminals]);
+
+  const openShell = useCallback(() => {
+    if (!client || !run?.projectId) return;
+    setOpeningShell(true);
+    client
+      .createTerminal({ kind: "shell", ...estimateGrid(0, 0), projectId: run.projectId })
+      .then(
+        (terminal) => {
+          setErrorNotice(null);
+          terminals.upsertTerminal(terminal);
+          openTerminal(terminal.id);
+        },
+        (error: unknown) => setErrorNotice(formatLabel(CONVERSATION_LABELS.openShellFailed, { error: describeError(error) })),
+      )
+      .finally(() => setOpeningShell(false));
+  }, [client, openTerminal, run?.projectId, terminals]);
 
   const manage = useCallback(
     (action: ManageAction) => {
@@ -345,7 +370,7 @@ export function useConversation(props: ConversationViewProps) {
     names,
     running,
     header: {
-      title: run ? runTitle(run.prompt) : "",
+      title: run ? chatTitle(run, claudeChatTitles) : "",
       project: run ? projectName(run.projectId, names) : "",
       actions: headerActions(run, sessions),
       sections,
@@ -354,6 +379,7 @@ export function useConversation(props: ConversationViewProps) {
       cli: run?.sessionId
         ? { tooltip: running ? CONVERSATION_LABELS.switchToCliFork : CONVERSATION_LABELS.switchToCliResume, busy: openingCli, open: switchToCli }
         : null,
+      shell: run?.projectId ? { tooltip: CONVERSATION_LABELS.openShellTooltip, busy: openingShell, open: openShell } : null,
       manage,
       requestStop: () => setConfirmStop(true),
     },

@@ -1,6 +1,7 @@
 import { CpuIcon, SparkleIcon } from "phosphor-react-native";
 
 import type { ChatComposerState } from "@/features/chat/hooks/use-chat-composer";
+import { AGENT_OPTIONS, AGENT_SHEET } from "@/features/chat/utils/agents";
 import { AGENT_MODEL_OPTIONS, AGENT_MODEL_SHEET } from "@/features/chat/utils/models";
 import { AGENT_MODE_OPTIONS, AGENT_MODE_SHEET } from "@/features/chat/utils/modes";
 import { ATTACH_OPTIONS } from "@/features/attachments/utils/sources";
@@ -28,13 +29,24 @@ export function chatComposerState({ voice, attachments, newProject, ...overrides
       sheet: AGENT_MODE_SHEET,
       select: jest.fn(),
     },
+    agent: {
+      id: "claude",
+      label: "Claude",
+      description: "Claude Code, with your Claude accounts.",
+      icon: SparkleIcon,
+      options: AGENT_OPTIONS,
+      sheet: AGENT_SHEET,
+      fixed: false,
+      unavailable: false,
+      select: jest.fn(),
+    },
     model: {
       id: "default",
       label: "Default",
-      description: "The model the Claude account is set to.",
       icon: CpuIcon,
       options: AGENT_MODEL_OPTIONS,
       sheet: AGENT_MODEL_SHEET,
+      value: null,
       select: jest.fn(),
     },
     account: null,

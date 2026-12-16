@@ -1,7 +1,9 @@
 import { readConfig, updateConfig } from "../../core/config";
 import { createLogger } from "../../core/log";
 import {
+  claimMasterHost,
   dropMasterHost,
+  MASTER_HOST_CLAIM_RETRY_MS,
   hostRoute,
   MASTER_HOST_LABELS,
   parseMasterHostFolder,
@@ -30,12 +32,38 @@ function activeMachine(snapshot: ConnectionSnapshot): SavedMachine | null {
   return snapshot.machines.find((item) => item.active) ?? null;
 }
 
+/** Last claim attempt per machine; a claim in flight or a recent failure is not retried. */
+const claimAttempts = new Map<string, number>();
+
+/**
+ * No host shell is linked to a remote machine yet: pair with the one on the same computer by this computer's tailnet
+ * identity (as the phone does), in the background. On success the route follows through `publishConnectionChanged`.
+ */
+function autoLinkHost(apiUrl: string): void {
+  const last = claimAttempts.get(apiUrl);
+  if (last !== undefined && Date.now() - last < MASTER_HOST_CLAIM_RETRY_MS) return;
+  claimAttempts.set(apiUrl, Date.now());
+  void claimMasterHost(apiUrl)
+    .then(async (host) => {
+      if (!host) return;
+      const data = await readConfig(mainContext().configFile);
+      if (readMasterHost(data, apiUrl, tokenCipher)) return;
+      await updateConfig(mainContext().configFile, (next) => rememberMasterHost(next, apiUrl, host, sealer()));
+      log.info(`linked the host shell of ${apiUrl} by tailnet claim`);
+      claimAttempts.delete(apiUrl);
+      await publishConnectionChanged();
+    })
+    .catch((error: unknown) => log.info(`host shell claim for ${apiUrl} failed: ${error instanceof Error ? error.message : String(error)}`));
+}
+
 export async function activeHostRoute(snapshot?: ConnectionSnapshot): Promise<HostRoute> {
   const current = snapshot ?? (await connectionSnapshot());
   const active = activeMachine(current);
   if (!active || active.local) return hostRoute(active, null);
   const data = await readConfig(mainContext().configFile);
-  return hostRoute(active, readMasterHost(data, active.apiUrl, tokenCipher));
+  const route = hostRoute(active, readMasterHost(data, active.apiUrl, tokenCipher));
+  if (route.kind === "unlinked") autoLinkHost(active.apiUrl);
+  return route;
 }
 
 async function state(snapshot?: ConnectionSnapshot): Promise<MasterHostState> {

@@ -483,6 +483,8 @@ describe("without Claude", () => {
       id,
       projectId: "app",
       prompt: "p",
+      title: null,
+      agent: "claude",
       mode: null,
       model: null,
       attachments: [],

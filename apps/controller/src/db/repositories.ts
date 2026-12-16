@@ -1,10 +1,11 @@
 import type { Database, SQLQueryBindings } from "bun:sqlite";
-import { ISSUE_NO_PROJECT, ISSUE_STATUSES } from "@tesseract/protocol";
+import { DEFAULT_AGENT_KIND, ISSUE_NO_PROJECT, ISSUE_STATUSES } from "@tesseract/protocol";
 import type {
   AgentRun,
   AgentRunEvent,
   AgentRunMode,
-  AgentRunModel,
+  AgentModel,
+  AgentKind,
   AgentRunState,
   AgentRunUsage,
   Artifact,
@@ -43,6 +44,12 @@ import type {
   TerminalState,
   Upload,
   UploadKind,
+  Verdict,
+  VerdictAction,
+  VerdictActionResult,
+  VerdictChat,
+  VerdictNotify,
+  VerdictState,
 } from "@tesseract/protocol";
 
 type Row = Record<string, unknown>;
@@ -215,6 +222,7 @@ export class Repositories {
   readonly deploys: Table<Deploy>;
   readonly issues: Table<Issue>;
   readonly issueComments: Table<IssueComment>;
+  readonly verdicts: Table<Verdict>;
 
   constructor(private readonly db: Database) {
     this.processes = new Table<ProcessInfo>(
@@ -356,6 +364,8 @@ export class Repositories {
         id: (r) => r.id,
         project_id: (r) => r.projectId,
         prompt: (r) => r.prompt,
+        title: (r) => r.title,
+        agent: (r) => r.agent,
         mode: (r) => r.mode,
         model: (r) => r.model,
         attachments: (r) => (r.attachments.length > 0 ? JSON.stringify(r.attachments) : null),
@@ -377,8 +387,10 @@ export class Repositories {
         id: text(row, "id"),
         projectId: textOrNull(row, "project_id"),
         prompt: text(row, "prompt"),
+        title: textOrNull(row, "title"),
         mode: textOrNull(row, "mode") as AgentRunMode | null,
-        model: textOrNull(row, "model") as AgentRunModel | null,
+        agent: (textOrNull(row, "agent") ?? DEFAULT_AGENT_KIND) as AgentKind,
+        model: textOrNull(row, "model") as AgentModel | null,
         attachments: jsonList<Upload>(row, "attachments"),
         sessionId: textOrNull(row, "session_id"),
         resumedSessionId: textOrNull(row, "resumed_session_id"),
@@ -407,6 +419,7 @@ export class Repositories {
         agent_run_id: (i) => i.agentRunId,
         terminal_id: (i) => i.terminalId,
         artifact_id: (i) => i.artifactId,
+        verdict_id: (i) => i.verdictId,
         created_at: (i) => i.createdAt,
         updated_at: (i) => i.updatedAt,
         read_at: (i) => i.readAt,
@@ -421,6 +434,7 @@ export class Repositories {
         agentRunId: textOrNull(row, "agent_run_id"),
         terminalId: textOrNull(row, "terminal_id"),
         artifactId: textOrNull(row, "artifact_id"),
+        verdictId: textOrNull(row, "verdict_id"),
         createdAt: text(row, "created_at"),
         updatedAt: text(row, "updated_at"),
         readAt: textOrNull(row, "read_at"),
@@ -576,6 +590,55 @@ export class Repositories {
       issueCommentFromRow,
       "created_at",
     );
+
+    this.verdicts = new Table<Verdict>(
+      db,
+      "verdicts",
+      {
+        id: (v) => v.id,
+        name: (v) => v.name,
+        chats: (v) => JSON.stringify(v.chats),
+        notify: (v) => JSON.stringify(v.notify),
+        actions: (v) => JSON.stringify(v.actions),
+        action_results: (v) => JSON.stringify(v.actionResults),
+        require_success: (v) => (v.requireSuccess ? 1 : 0),
+        state: (v) => v.state,
+        created_at: (v) => v.createdAt,
+        updated_at: (v) => v.updatedAt,
+        completed_at: (v) => v.completedAt,
+      },
+      (row) => ({
+        id: text(row, "id"),
+        name: text(row, "name"),
+        chats: jsonList<VerdictChat>(row, "chats"),
+        notify: JSON.parse(text(row, "notify")) as VerdictNotify,
+        actions: jsonList<VerdictAction>(row, "actions"),
+        actionResults: jsonList<VerdictActionResult>(row, "action_results"),
+        requireSuccess: num(row, "require_success") === 1,
+        state: text(row, "state") as VerdictState,
+        createdAt: text(row, "created_at"),
+        updatedAt: text(row, "updated_at"),
+        completedAt: textOrNull(row, "completed_at"),
+      }),
+      "created_at",
+    );
+  }
+
+  /** Runs of a chat, newest first: the ones in the session and the follow-ups that resumed it. */
+  agentRunsOfSession(sessionId: string): AgentRun[] {
+    return this.agentRuns.where("session_id = ? OR resumed_session_id = ?", sessionId, sessionId);
+  }
+
+  unreadVerdictItem(verdictId: string): InboxItem | null {
+    return this.inbox.where("read_at IS NULL AND kind = 'verdict' AND verdict_id = ?", verdictId)[0] ?? null;
+  }
+
+  /** Deletes the verdict and clears `verdict_id` on the inbox items it sent. */
+  deleteVerdict(id: string): Verdict | null {
+    return this.db.transaction(() => {
+      this.db.query("UPDATE inbox SET verdict_id = NULL WHERE verdict_id = ?").run(id);
+      return this.verdicts.delete("id = ?", id)[0] ?? null;
+    })();
   }
 
   /** Next issue number of a project, or of the project-less issues (null); numbers of deleted issues are never handed out again. */
@@ -865,6 +928,16 @@ export class Repositories {
       .query<{ event: string }, [string]>("SELECT event FROM agent_run_events WHERE run_id = ? ORDER BY seq")
       .all(runId)
       .map((row) => JSON.parse(row.event) as AgentRunEvent);
+  }
+
+  /** Title of the newest titled run in a Claude session, i.e. the chat's title. */
+  chatTitle(sessionId: string): string | null {
+    const row = this.db
+      .query<{ title: string }, [string, string]>(
+        "SELECT title FROM agent_runs WHERE (session_id = ? OR resumed_session_id = ?) AND title IS NOT NULL ORDER BY started_at DESC LIMIT 1",
+      )
+      .get(sessionId, sessionId);
+    return row?.title ?? null;
   }
 
   agentRunList(filter: { projectId?: string; archived: boolean }): AgentRun[] {

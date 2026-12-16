@@ -43,7 +43,6 @@ export function applyAgentsParams(params: AgentsParams, start: (input: StartRunI
   }
   if (isFilter(params.filter)) {
     ui.setFilter(params.filter);
-    ui.revealList();
   }
 }
 

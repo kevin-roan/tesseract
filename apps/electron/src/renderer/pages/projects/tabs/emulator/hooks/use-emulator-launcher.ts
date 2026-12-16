@@ -5,11 +5,12 @@ import type { HostShellState } from "../../../../../../shared/contracts/hostShel
 import { describeError, NotConfiguredError } from "../../../../../app/connection";
 import { useApiClient, useConnectionSnapshot } from "../../../../../app/data";
 import { usePreferencesRoute } from "../../../../../app/navigation";
+import { findOnboardingStep } from "../../../../../app/registry/onboarding";
 import { showToast } from "../../../../../components/Toast";
 import { ipc } from "../../../../../lib/ipc";
 import type { NoticeAction } from "../../../../../features/projects/types";
 import { useConfirm, type ConfirmState } from "../../kit";
-import { ANDROID_DEVICE_WINDOW, ANDROID_ONBOARDING_STEP, HOST_SHELL_SECTION } from "../constants";
+import { ANDROID_DEVICE_WINDOW, ANDROID_ONBOARDING_STEP, ANDROID_SECTION, HOST_SHELL_SECTION } from "../constants";
 import { EMULATOR_LABELS } from "../labels";
 import { hostAndroid, HostRequestError, prepareEmulator, runOnEmulator, type EmulatorRun } from "../launcher";
 import { confirmSteps, hostBlocker, hostFixable, hostUnlocked, planEmulator, type ConfirmStep, type EmulatorPlan, type EmulatorStage } from "../model";
@@ -20,6 +21,8 @@ export interface EmulatorLauncherOptions {
   projectName: string;
   report(error: unknown, action?: NoticeAction): void;
   onRun?: (run: AppRun) => void;
+  /** Direct access: the host links the emulator to the controller on this computer by itself, so nothing is linked here. */
+  local?: boolean;
 }
 
 export interface EmulatorLauncher {
@@ -40,7 +43,7 @@ const host = hostAndroid({
   linkSandbox: (url, token) => ipc.hostShell.linkSandbox(url, token),
 });
 
-export function useEmulatorLauncher({ projectId, projectName, report, onRun }: EmulatorLauncherOptions): EmulatorLauncher {
+export function useEmulatorLauncher({ projectId, projectName, report, onRun, local = false }: EmulatorLauncherOptions): EmulatorLauncher {
   const client = useApiClient();
   const token = useConnectionSnapshot().data?.config?.token ?? null;
   const queryClient = useQueryClient();
@@ -50,8 +53,8 @@ export function useEmulatorLauncher({ projectId, projectName, report, onRun }: E
   const [unlockOpen, setUnlockOpen] = useState(false);
   const retry = useRef<(() => void) | null>(null);
   const mounted = useRef(true);
-  const latest = useRef({ report, onRun, projectName, client, token });
-  latest.current = { report, onRun, projectName, client, token };
+  const latest = useRef({ report, onRun, projectName, client, token, local });
+  latest.current = { report, onRun, projectName, client, token, local };
 
   useEffect(() => {
     mounted.current = true;
@@ -107,7 +110,7 @@ export function useEmulatorLauncher({ projectId, projectName, report, onRun }: E
 
   const prepare = useCallback(
     (target: RunTargetInfo, plan: EmulatorPlan) => {
-      const { client, token } = latest.current;
+      const { client, token, local } = latest.current;
       if (client === null || token === null) {
         failed(new NotConfiguredError());
         return;
@@ -118,12 +121,17 @@ export function useEmulatorLauncher({ projectId, projectName, report, onRun }: E
         if (stage !== "booting") showToast(label);
       };
       void run(async () => {
-        await prepareEmulator({ host, client, sandbox: { url: client.baseUrl, token }, projectId, target: target.target, plan, onStage });
+        await prepareEmulator({ host, client, sandbox: { url: client.baseUrl, token, local }, projectId, target: target.target, plan, onStage });
         return runOnEmulator(client, projectId, target.target);
       });
     },
     [projectId, run, setBusy, failed],
   );
+
+  const openSetup = useCallback(() => {
+    if (findOnboardingStep(ANDROID_ONBOARDING_STEP)) void ipc.window.openOnboarding(ANDROID_ONBOARDING_STEP);
+    else openPreferences(ANDROID_SECTION);
+  }, [openPreferences]);
 
   const confirmThen = useCallback(
     (steps: ConfirmStep[], proceed: () => void) => {
@@ -189,18 +197,15 @@ export function useEmulatorLauncher({ projectId, projectName, report, onRun }: E
         failed(new NotConfiguredError());
         return;
       }
-      const plan = planEmulator(status, client.baseUrl);
+      const plan = planEmulator(status, { url: client.baseUrl, local: latest.current.local });
       if (plan.blocked !== null) {
-        const setup =
-          plan.blocked === EMULATOR_LABELS.noAvd
-            ? { label: EMULATOR_LABELS.setupEmulator, run: () => void ipc.window.openOnboarding(ANDROID_ONBOARDING_STEP) }
-            : undefined;
+        const setup = plan.blocked === EMULATOR_LABELS.noAvd ? { label: EMULATOR_LABELS.setupEmulator, run: openSetup } : undefined;
         say(EMULATOR_LABELS.unavailable(plan.blocked), setup);
         return;
       }
       confirmThen(confirmSteps(plan), () => prepare(target, plan));
     },
-    [queryClient, say, openPreferences, setBusy, failed, confirmThen, prepare],
+    [queryClient, say, openPreferences, openSetup, setBusy, failed, confirmThen, prepare],
   );
 
   const launch = useCallback(

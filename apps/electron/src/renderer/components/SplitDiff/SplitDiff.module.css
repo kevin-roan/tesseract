@@ -13,8 +13,8 @@
 
 .hunk {
   padding: 4px 12px;
-  color: var(--to-text-secondary);
-  background: var(--to-info-muted);
+  color: var(--to-diff-hunk-fg);
+  background: var(--to-diff-hunk-bg);
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
@@ -38,19 +38,27 @@
   border-left: 1px solid var(--to-divider);
 }
 
-.number[data-kind="del"],
 .text[data-kind="del"] {
-  background: var(--to-danger-muted);
+  background: var(--to-diff-del-bg);
 }
 
-.number[data-kind="add"],
+.number[data-kind="del"] {
+  color: var(--to-text-secondary);
+  background: var(--to-diff-del-gutter);
+}
+
 .text[data-kind="add"] {
-  background: var(--to-success-muted);
+  background: var(--to-diff-add-bg);
+}
+
+.number[data-kind="add"] {
+  color: var(--to-text-secondary);
+  background: var(--to-diff-add-gutter);
 }
 
 .number[data-kind="empty"],
 .text[data-kind="empty"] {
-  background: var(--to-surface-sunken);
+  background: var(--to-diff-empty-bg);
 }
 
 .changed {
@@ -59,9 +67,9 @@
 }
 
 .text[data-kind="del"] .changed {
-  background: color-mix(in srgb, var(--to-danger) 30%, transparent);
+  background: var(--to-diff-del-word);
 }
 
 .text[data-kind="add"] .changed {
-  background: color-mix(in srgb, var(--to-success) 30%, transparent);
+  background: var(--to-diff-add-word);
 }

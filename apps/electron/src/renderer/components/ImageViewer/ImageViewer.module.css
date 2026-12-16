@@ -1,0 +1,43 @@
+.layer {
+  position: fixed;
+  inset: 0;
+  z-index: 300;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 56px 48px;
+  background: rgb(0 0 0 / 0.82);
+  -webkit-backdrop-filter: blur(var(--to-overlay-blur));
+  backdrop-filter: blur(var(--to-overlay-blur));
+  outline: none;
+}
+
+.image {
+  max-width: 100%;
+  max-height: 100%;
+  object-fit: contain;
+  border-radius: var(--to-radius-md);
+  box-shadow: var(--to-shadow-level3);
+  user-select: none;
+}
+
+.layer .close {
+  position: absolute;
+  top: 16px;
+  right: 16px;
+  background: rgb(255 255 255 / 0.14);
+  color: #ffffff;
+}
+
+.caption {
+  position: absolute;
+  bottom: 18px;
+  left: 50%;
+  max-width: 70%;
+  overflow: hidden;
+  color: rgb(255 255 255 / 0.8);
+  font: 400 13px/18px var(--to-font-sans);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  transform: translateX(-50%);
+}

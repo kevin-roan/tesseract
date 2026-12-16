@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { existsSync, mkdirSync, readFileSync, symlinkSync } from "node:fs";
 import { join } from "node:path";
-import { CreateProjectResponseSchema, GitDetailsSchema, ProjectListSchema, ProjectSchema, type Project } from "@tesseract/protocol";
+import { CreateProjectResponseSchema, GitDetailsSchema, GitDiffSchema, ProjectListSchema, ProjectSchema, type Project } from "@tesseract/protocol";
 import { parseStatus } from "../src/services/git";
 import { detectProject } from "../src/services/project-detect";
 import { makeTempDir, removeTempDirs, startTestController, waitFor, writeFiles, type TestController } from "./helpers";
@@ -254,5 +254,38 @@ describe("REST", () => {
     expect(created.status).toBe(201);
     expect(CreateProjectResponseSchema.parse(created.body).project).toMatchObject({ id: "quiet-heron", name: "quiet-heron", confidential: true });
     expect(t.controller.services.projects.isConfidential("quiet-heron")).toBe(true);
+  });
+
+  test("a confidential project named like its repository gets a neutral id instead", async () => {
+    const created = await t.json("POST", "/v1/projects", { name: "acme-billing", gitUrl: "https://example.invalid/acme/acme-billing.git", confidential: true });
+    expect(created.status).toBe(201);
+    const project = CreateProjectResponseSchema.parse(created.body).project;
+    expect(project.id).toMatch(/^confidential-[0-9a-f]{6}$/);
+    expect(project.confidential).toBe(true);
+    const plain = await t.json("POST", "/v1/projects", { name: "acme-tools", gitUrl: "https://example.invalid/acme/acme-tools.git" });
+    expect(CreateProjectResponseSchema.parse(plain.body).project.id).toBe("acme-tools");
+  });
+
+  test("a confidential project's git log subjects and diff hide emails and keys", async () => {
+    const source = makeTempDir("confidential-diff");
+    writeFiles(source, { "README.md": "hi\n" });
+    git(source, "init", "-q");
+    git(source, "add", ".");
+    git(source, "commit", "-q", "-m", "Thanks jane@acme.example");
+    const archive = Bun.spawnSync(["tar", "-c", "-f", "-", "-C", source, "."], { stdout: "pipe" }).stdout;
+    const response = await fetch(`${t.baseUrl}/v1/projects/hidden-owl/sync?confidential=1`, {
+      method: "POST",
+      headers: { Authorization: `Bearer ${t.controller.services.token}`, "Content-Type": "application/x-tar" },
+      body: archive,
+    });
+    expect(response.status).toBe(201);
+    writeFiles(join(projects, "hidden-owl"), { ".env": "STRIPE_API_KEY=sk_live_abcdefghijklmnop\nOWNER=jane@acme.example\n" });
+    const details = GitDetailsSchema.parse((await t.json("GET", "/v1/projects/hidden-owl/git")).body);
+    expect(details.log[0]?.subject).toBe("Thanks REDACTED");
+    const diff = GitDiffSchema.parse((await t.json("GET", "/v1/projects/hidden-owl/git/diff")).body);
+    expect(diff.patch).toContain("STRIPE_API_KEY=REDACTED");
+    expect(diff.patch).toContain("OWNER=REDACTED");
+    expect(diff.patch).not.toContain("acme.example");
+    expect(diff.patch).not.toContain("sk_live");
   });
 });

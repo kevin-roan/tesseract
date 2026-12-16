@@ -2,16 +2,19 @@ import { PreferencesPage } from "../shared/PreferencesPage";
 import { useNow } from "../../../onboarding/shared/use-now";
 import { NOW_TICK_MS } from "../shared/constants";
 import { AccountsGroup } from "./AccountsGroup";
+import { ChatTitlesGroup } from "./ChatTitlesGroup";
 import { HostAccountsGroup } from "./HostAccountsGroup";
 import { SandboxAuthGroup } from "./SandboxAuthGroup";
 import { TokenGroup } from "./TokenGroup";
 import { useClaudeHost } from "./use-claude-host";
+import { useChatTitles } from "./use-chat-titles";
 import { useClaudeSandbox } from "./use-claude-sandbox";
 
 export default function ClaudePreferences() {
   const now = useNow(true, NOW_TICK_MS);
   const host = useClaudeHost();
   const sandbox = useClaudeSandbox();
+  const chatTitles = useChatTitles();
   const refresh = () => {
     void host.refetch();
     sandbox.refresh();
@@ -38,6 +41,7 @@ export default function ClaudePreferences() {
         onSubmit={sandbox.token.submit}
         onClear={sandbox.token.clear}
       />
+      <ChatTitlesGroup enabled={chatTitles.enabled} onChange={chatTitles.setEnabled} />
     </PreferencesPage>
   );
 }

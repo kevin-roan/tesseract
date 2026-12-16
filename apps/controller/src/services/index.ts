@@ -26,6 +26,7 @@ import { ClaudeAccountService } from "./claude-accounts";
 import { ClaudeLimitsService } from "./claude-limits";
 import { ClaudeAuthService } from "./claude-auth";
 import { ClaudeCommandService, type ClaudeCommandOptions } from "./claude-commands";
+import { OpencodeModelService } from "./opencode";
 import { ClaudeHookService } from "./claude-hooks";
 import { readAgentContext } from "./context";
 import { DeployService, type DeployOptions } from "./deploys";
@@ -53,6 +54,7 @@ import { TranscriptionService, type TranscriptionOptions } from "./transcription
 import { UploadService } from "./uploads";
 import { SessionService } from "./sessions";
 import { UsageService } from "./usage";
+import { VerdictService } from "./verdicts";
 import { VncSessionRegistry } from "./vnc-bridge";
 
 export type ServiceOptions = {
@@ -106,6 +108,7 @@ export type Services = {
   browser: BrowserService;
   agentRuns: AgentRunService;
   issues: IssueService;
+  verdicts: VerdictService;
   status: StatusService;
   identity: IdentityService;
   taildrop: TaildropService;
@@ -113,6 +116,7 @@ export type Services = {
   claudeAccounts: ClaudeAccountService;
   claudeLimits: ClaudeLimitsService;
   claudeCommands: ClaudeCommandService;
+  opencodeModels: OpencodeModelService;
   inbox: InboxService;
   push: PushService;
   liveActivity: LiveActivityService;
@@ -184,6 +188,7 @@ export function createServices(config: Config, options: ServiceOptions = {}): Se
   const autoProjects = new AutoProjectService(config, projects, logger.child("auto-projects"), options.autoProjects);
   autoProjects.start();
   const claudeCommands = new ClaudeCommandService(projects, claudeAccounts, options.claudeCommands);
+  const opencodeModels = new OpencodeModelService(config);
   const deploys = new DeployService(config, repos, hub, projects, logger.child("deploys"), options.deploys);
   deploys.start();
   const terminals = new TerminalService(config, repos, hub, projects, claudeAccounts, logger.child("terminals"), LIMITS.terminalScrollbackBytes, stopGraceMs);
@@ -204,6 +209,9 @@ export function createServices(config: Config, options: ServiceOptions = {}): Se
   const issues = new IssueService(repos, hub, projects, agentRuns, logger.child("issues"));
   issues.reconcile();
   issues.follow();
+  const verdicts = new VerdictService(repos, hub, { inbox, agentRuns, projects, builds, processes }, logger.child("verdicts"));
+  verdicts.reconcile();
+  verdicts.follow();
   const status = new StatusService(config, VERSION, tools, display, () => ({
     projects: projects.count(),
     runningProcesses: processes.runningCount(),
@@ -218,7 +226,7 @@ export function createServices(config: Config, options: ServiceOptions = {}): Se
   const ports = new PortService(config, processes, identity);
   const browser = new BrowserService(config, identity);
   const android = new AndroidLinkService(config, logger.child("android"), options.androidLink);
-  const ios = new IosLinkService(logger.child("ios"), options.iosLink);
+  const ios = new IosLinkService(logger.child("ios"), { hostRuntime: config.runtime === "host", ...options.iosLink });
   const appRuns = new AppRunService(config, hub, processes, projects, display, android, ios, identity, logger.child("app-runs"), options.appRuns);
   const usage = new UsageService(config, { runs: () => [...agentRuns.list(), ...agentRuns.list({ archived: true })], terminals: () => terminals.list() });
   const liveActivity = new LiveActivityService(
@@ -296,6 +304,7 @@ export function createServices(config: Config, options: ServiceOptions = {}): Se
     browser,
     agentRuns,
     issues,
+    verdicts,
     status,
     identity,
     taildrop,
@@ -303,6 +312,7 @@ export function createServices(config: Config, options: ServiceOptions = {}): Se
     claudeAccounts,
     claudeLimits: new ClaudeLimitsService(claudeAccounts),
     claudeCommands,
+    opencodeModels,
     inbox,
     push,
     liveActivity,

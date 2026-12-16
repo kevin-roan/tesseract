@@ -9,6 +9,7 @@ import {
   emulatorActionFor,
   emulatorDestination,
   isActiveAppRun,
+  isHostViewer,
   isUnreachable,
   openPlanFor,
   runActions,
@@ -79,6 +80,13 @@ describe("appRunEntries", () => {
 });
 
 describe("run helpers", () => {
+  it("keeps the emulator and Simulator on direct access and drops only the sandbox display", () => {
+    expect(isHostViewer("android")).toBe(true);
+    expect(isHostViewer("ios")).toBe(true);
+    expect(isHostViewer("url")).toBe(true);
+    expect(isHostViewer("display")).toBe(false);
+  });
+
   it("only starts an available target with no live run", () => {
     const [web, , android] = appRunEntries(sampleRunTargets, []);
     expect(canStart(web)).toBe(true);

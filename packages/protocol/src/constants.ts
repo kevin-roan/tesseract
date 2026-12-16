@@ -82,6 +82,7 @@ export const ID_PREFIXES = {
   deploy: "dep_",
   issue: "iss_",
   issueComment: "isc_",
+  verdict: "vrd_",
 } as const;
 export type IdKind = keyof typeof ID_PREFIXES;
 
@@ -145,6 +146,11 @@ export const FINAL_AGENT_RUN_STATES = ["succeeded", "failed", "cancelled"] as co
 export const AGENT_RUN_MODES = ["plan", "acceptEdits", "bypassPermissions"] as const;
 /** `--model` aliases a run may ask for; Claude Code maps each to the latest model of that family. No model = the account's default. */
 export const AGENT_RUN_MODELS = ["opus", "sonnet", "haiku"] as const;
+/** Coding agents a run can use: Claude Code (`claude -p`) or opencode (`opencode run`). */
+export const AGENT_KINDS = ["claude", "opencode"] as const;
+export const DEFAULT_AGENT_KIND = "claude";
+/** An opencode model, `provider/model`, e.g. `anthropic/claude-sonnet-4-5` or `opencode/big-pickle`. */
+export const OPENCODE_MODEL_PATTERN = /^[A-Za-z0-9][A-Za-z0-9._-]{0,63}\/[A-Za-z0-9][A-Za-z0-9._:@\/-]{0,191}$/;
 export const UPLOAD_KINDS = ["image", "pdf", "audio", "file"] as const;
 export const STT_PROFILES = ["off", "eco", "balanced", "performance"] as const;
 export const STT_ENGINE_NAMES = ["whisper.cpp", "openai-compatible", "gemini"] as const;
@@ -155,7 +161,15 @@ export const GEMINI_KEY_SOURCES = ["settings"] as const;
 export const AGENT_RUN_EVENT_KINDS = ["text", "tool_use", "tool_result", "system"] as const;
 export const LOG_STREAMS = ["stdout", "stderr", "system"] as const;
 export const LOG_LEVELS = ["debug", "info", "warn", "error"] as const;
-export const INBOX_KINDS = ["needs_input", "permission", "completed", "failed", "status", "file"] as const;
+export const INBOX_KINDS = ["needs_input", "permission", "completed", "failed", "status", "file", "verdict"] as const;
+/** Lifecycle of a verdict: `watching` its chats, `acting` (running its actions), then final. */
+export const VERDICT_STATES = ["watching", "acting", "done", "failed", "cancelled"] as const;
+export const FINAL_VERDICT_STATES = ["done", "failed", "cancelled"] as const;
+/** Where a watched chat stands: `attention` = Claude is blocked on the user (needs input or a permission). */
+export const VERDICT_CHAT_STATUSES = ["running", "attention", "succeeded", "failed", "cancelled"] as const;
+/** `prompt`: a new agent run; `git`: commit/push/pull; `build`: a build recipe; `command`: a shell command in the project. */
+export const VERDICT_ACTION_KINDS = ["prompt", "git", "build", "command"] as const;
+export const VERDICT_ACTION_STATES = ["pending", "running", "succeeded", "failed", "skipped"] as const;
 /** `build`: collected by a build recipe; `agent`: shared with `tesseract-controller share` (or `POST /v1/artifacts`). */
 export const ARTIFACT_SOURCES = ["build", "agent"] as const;
 export const CLAUDE_SESSION_SOURCES = ["agent-run", "terminal", "cli"] as const;
@@ -256,6 +270,15 @@ export const APP_RUN_STATES = ["starting", "ready", "failed", "stopped", "exited
 export const FINAL_APP_RUN_STATES = ["failed", "stopped", "exited"] as const;
 export const APP_RUN_ACTIONS = ["reload", "restart", "focus"] as const;
 export const APP_VIEWER_KINDS = ["url", "deeplink", "display", "android", "ios", "none"] as const;
+
+/**
+ * Project file that configures app runs (app-runs-and-emulator.md §1.5): `{ "android": { "reversePorts": [8080] } }`
+ * at the project root (or the run's package folder) makes `*-android` runs `adb reverse` those ports, so the app on
+ * the emulator reaches the backend on the controller's computer at `localhost:<port>`.
+ */
+export const PROJECT_RUN_CONFIG_FILE = "tesseract.json";
+/** At most this many `adb reverse` ports per run. */
+export const MAX_REVERSE_PORTS = 32;
 
 /** First port tried when `StartAppRun.port` is omitted; targets without an entry take no port. */
 export const RUN_TARGET_DEFAULT_PORTS = {
@@ -482,6 +505,8 @@ export const SERVER_EVENT_TYPES = [
   "issue.updated",
   "issue.deleted",
   "issue.commented",
+  "verdict.updated",
+  "verdict.deleted",
 ] as const;
 
 export const LIMITS = {
@@ -542,6 +567,10 @@ export const LIMITS = {
   maxDeployList: 50,
   maxDeployTargets: 100,
   maxIssueTitleLength: 256,
+  maxVerdictChats: 50,
+  maxVerdictActions: 10,
+  maxVerdictList: 100,
+  maxVerdictActionDetailLength: 4_000,
   maxIssueDescriptionLength: 100_000,
   maxIssueCommentLength: 50_000,
   maxIssueLabels: 20,

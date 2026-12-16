@@ -3,24 +3,54 @@
   max-width: 340px;
 }
 
-.item {
+.row {
+  position: relative;
   display: flex;
   align-items: center;
-  gap: 10px;
-  min-height: 40px;
-  padding: 4px 8px;
-  border: none;
   border-radius: var(--to-radius-xs);
-  background: transparent;
-  color: var(--to-text);
-  text-align: left;
   transition: var(--to-state-transition);
 }
 
-.item:hover,
-.item:focus-visible {
+.row:hover,
+.row:has(.item:focus-visible) {
   background: var(--to-background-selected);
+}
+
+.item {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  min-height: 40px;
+  padding: 4px 8px;
+  border: none;
+  border-radius: inherit;
+  background: transparent;
+  color: var(--to-text);
+  text-align: left;
+}
+
+.item:focus-visible {
   outline: none;
+}
+
+/* Delete button: hidden until the row is hovered, then it takes the place of the trailing icons. */
+.remove {
+  position: absolute;
+  right: 6px;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.row:hover .remove {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.row:has(.remove):hover .host,
+.row:has(.remove):hover .check {
+  visibility: hidden;
 }
 
 .text {

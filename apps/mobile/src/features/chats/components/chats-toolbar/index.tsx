@@ -1,6 +1,6 @@
 import { useMemo } from "react";
 import { StyleSheet, View } from "react-native";
-import { FunnelSimpleIcon, TrashIcon, type Icon } from "phosphor-react-native";
+import { CheckSquareIcon, FunnelSimpleIcon, TrashIcon, type Icon } from "phosphor-react-native";
 
 import IconButton from "@/components/ui/icon-button";
 import Menu from "@/components/ui/menu";
@@ -8,6 +8,7 @@ import PillTabs from "@/components/ui/pill-tabs";
 import SearchField from "@/components/ui/search-field";
 import { useThemeStyles } from "@/hooks/use-theme-styles";
 import type { Theme } from "@/theme";
+import { SELECTION_COPY } from "@/features/verdicts/utils/content";
 
 import type { useConversations } from "../../hooks/use-conversations";
 import { CHATS_TAB_COPY } from "../../utils/content";
@@ -16,6 +17,7 @@ export type ChatsToolbarProps = {
   list: ReturnType<typeof useConversations>;
   searchAction: { icon: Icon; label: string };
   onClearAll: () => void;
+  onSelect: () => void;
 };
 
 const createStyles = ({ spacing, gutter }: Theme) =>
@@ -25,11 +27,15 @@ const createStyles = ({ spacing, gutter }: Theme) =>
     tabs: { flex: 1 },
   });
 
-const ChatsToolbar = ({ list, searchAction, onClearAll }: ChatsToolbarProps) => {
+const ChatsToolbar = ({ list, searchAction, onClearAll, onSelect }: ChatsToolbarProps) => {
   const { styles } = useThemeStyles(createStyles);
   const items = useMemo(
-    () => [...list.options, { id: "clear-all", label: CHATS_TAB_COPY.clearAll, icon: TrashIcon, destructive: true, onPress: onClearAll }],
-    [list.options, onClearAll],
+    () => [
+      { id: "select", label: SELECTION_COPY.selectChats, icon: CheckSquareIcon, onPress: onSelect },
+      ...list.options,
+      { id: "clear-all", label: CHATS_TAB_COPY.clearAll, icon: TrashIcon, destructive: true, onPress: onClearAll },
+    ],
+    [list.options, onClearAll, onSelect],
   );
   return (
     <View style={styles.bar}>

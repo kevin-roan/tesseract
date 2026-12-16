@@ -130,7 +130,7 @@ describe("IosLinkService", () => {
     expect(service.unavailableReason()).toBeNull();
     expect(service.bootedUdid).toBe(BOOTED.udid);
     expect(service.tunnel(8081)).toMatchObject({ listening: true });
-    expect(SandboxIosStatusSchema.parse(service.status())).toMatchObject({ linked: true, hostId: "macbook", available: true, booted: BOOTED });
+    expect(SandboxIosStatusSchema.parse(service.status())).toMatchObject({ linked: true, local: false, hostId: "macbook", available: true, booted: BOOTED });
     void service.shutdown();
     expect(peer.closes).toEqual([{ code: 1001, reason: "controller stopping" }]);
   });
@@ -359,7 +359,7 @@ describe("iOS link through the controller", () => {
     });
     expect(ready.viewer).toEqual({ kind: "ios", udid: BOOTED.udid });
     const status = SandboxIosStatusSchema.parse((await t.json("GET", "/v1/ios")).body);
-    expect(status).toMatchObject({ linked: true, hostId: "macbook", runs: [{ port, scheme: null }] });
+    expect(status).toMatchObject({ linked: true, local: false, hostId: "macbook", runs: [{ port, scheme: null }] });
     expect(status.requests[0]).toMatchObject({ id: requestId, state: "succeeded", stage: "opening" });
 
     const stream = await t.socket(`/v1/ios/link/streams/ios_stream1?port=${port}`);

@@ -4,6 +4,7 @@ import { ChatsCircleIcon, MagnifyingGlassIcon } from "phosphor-react-native";
 
 import Badge from "@/components/ui/badge";
 import EmptyState from "@/components/ui/empty-state";
+import Menu from "@/components/ui/menu";
 import Screen from "@/components/ui/screen";
 import { SkeletonRows } from "@/components/ui/skeleton";
 import Text from "@/components/ui/text";
@@ -12,6 +13,9 @@ import MachineHeader from "@/features/machines/components/machine-header";
 import MachineNotices from "@/features/machines/components/machine-notices";
 import { frameworkIcon } from "@/features/sandbox/utils/icons";
 import { frameworkLabel } from "@/features/sandbox/utils/labels";
+import SelectionBar from "@/features/verdicts/components/selection-bar";
+import VerdictsStrip from "@/features/verdicts/components/verdicts-strip";
+import { canSelect } from "@/features/verdicts/utils/selection";
 import { useThemeStyles } from "@/hooks/use-theme-styles";
 import type { Theme } from "@/theme";
 
@@ -34,7 +38,8 @@ const keyOf = (item: Conversation) => item.id;
 const ChatsView = () => {
   const { theme, styles } = useThemeStyles(createStyles);
   const chats = useChatsTab();
-  const { list, open, remove } = chats;
+  const { list, open, longPress, selection, menu } = chats;
+  const { active: selecting, selected } = selection;
 
   const renderItem: SectionListRenderItem<Conversation, ConversationSection> = useCallback(
     ({ item }) => (
@@ -44,10 +49,13 @@ const ChatsView = () => {
         age={conversationAge(item, list.now)}
         framework={list.frameworkOf(item.projectId)}
         onOpen={open}
-        onRemove={remove}
+        onLongPress={longPress}
+        selecting={selecting}
+        selected={selected(item)}
+        disabled={selecting && !canSelect(item)}
       />
     ),
-    [list, open, remove],
+    [list, open, longPress, selecting, selected],
   );
 
   const renderSectionHeader = useCallback(
@@ -67,23 +75,28 @@ const ChatsView = () => {
       scroll={false}
       header={<MachineHeader actions={chats.actions} />}
       footer={
-        <ChatComposer
-          composer={chats.composer}
-          placeholder={CHATS_TAB_COPY.composer}
-          banner={chats.status ? <StatusBanner status={chats.status} /> : null}
-          testID="home-composer"
-        />
+        selecting ? (
+          <SelectionBar count={selection.count} onConfirm={selection.verdict} onCancel={selection.clear} />
+        ) : (
+          <ChatComposer
+            composer={chats.composer}
+            placeholder={CHATS_TAB_COPY.composer}
+            banner={chats.status ? <StatusBanner status={chats.status} /> : null}
+            testID="home-composer"
+          />
+        )
       }
       testID="chats-screen"
     >
       <MachineNotices {...chats.problems} onPair={chats.nav.pair} onRetry={list.refetch} />
-      {list.empty ? null : <ChatsToolbar list={list} searchAction={chats.searchAction} onClearAll={chats.clearAll} />}
+      {list.empty ? null : <ChatsToolbar list={list} searchAction={chats.searchAction} onClearAll={chats.clearAll} onSelect={selection.start} />}
       <SectionList
         sections={list.sections}
         keyExtractor={keyOf}
         renderItem={renderItem}
         renderSectionHeader={renderSectionHeader}
         stickySectionHeadersEnabled={false}
+        ListHeaderComponent={selecting ? null : <VerdictsStrip />}
         initialNumToRender={14}
         windowSize={9}
         ListEmptyComponent={
@@ -107,6 +120,7 @@ const ChatsView = () => {
         refreshControl={<RefreshControl refreshing={chats.refreshing} onRefresh={chats.refresh} tintColor={theme.colors.textSecondary} />}
         testID="chats-list"
       />
+      <Menu visible={menu.visible} title={menu.title} items={menu.items} onClose={menu.close} testID="chat-menu" />
     </Screen>
   );
 };

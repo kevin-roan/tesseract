@@ -113,11 +113,11 @@
 }
 
 .code[data-kind="added"] {
-  color: var(--to-success);
+  color: var(--to-diff-add-fg);
 }
 
 .code[data-kind="deleted"] {
-  color: var(--to-danger);
+  color: var(--to-diff-del-fg);
 }
 
 .code[data-kind="renamed"] {
@@ -168,11 +168,11 @@
 }
 
 .added {
-  color: var(--to-success);
+  color: var(--to-diff-add-fg);
 }
 
 .removed {
-  color: var(--to-danger);
+  color: var(--to-diff-del-fg);
 }
 
 .note {

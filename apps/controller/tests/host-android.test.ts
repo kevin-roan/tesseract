@@ -17,6 +17,7 @@ import { defaultGpu, defaultIsolation, loadAndroidConfig, parseScrcpyVersion, SC
 import { EMULATOR_MESSAGES, EmulatorManager, parseAvdList, parseWmSize } from "../src/host/android/emulator";
 import { parseAdbDevices } from "../src/host/android/devices";
 import { HostAndroid } from "../src/host/android";
+import { LINK_MESSAGES, type LocalLinkDiscovery } from "../src/host/android/link";
 import { runtimePaths } from "../src/host/android/netns-helper";
 import { AndroidScreens, type ScreenClient } from "../src/host/android/screen";
 import { startHostShell, type HostShell } from "../src/host/server";
@@ -673,6 +674,23 @@ describe("android screen sessions", () => {
     await host.shutdown();
   });
 
+  test("a link saved by the CLI is dialled by the running daemon, and unlinking drops it", async () => {
+    const fakes = fakeAndroid();
+    const dir = makeTempDir("watch-link");
+    const store = new HostStateStore(dir, join(dir, "state.json"));
+    store.ensureToken();
+    const host = new HostAndroid(fakes.config, store, { hostId: "h", version: "1" }, silentLogger, { settingsDebounceMs: 20 });
+    await host.init();
+    expect(host.link.info().configured).toBe(false);
+    const cli = new HostStateStore(dir, join(dir, "state.json"));
+    cli.setAndroidLink({ sandboxUrl: "http://127.0.0.1:9", token: "tok" });
+    await waitFor(() => host.link.info().sandboxUrl === "http://127.0.0.1:9");
+    expect(host.link.info().configured).toBe(true);
+    cli.setAndroidLink(null);
+    await waitFor(() => host.link.info().configured === false);
+    await host.shutdown();
+  });
+
   test("a viewer that cannot decode H.264 gets its own JPEG session", async () => {
     const fakes = fakeAndroid();
     const scrcpy = await fakeScrcpy();
@@ -731,12 +749,12 @@ describe("host android API", () => {
     shell = null;
   });
 
-  async function start(android: AndroidConfig): Promise<string> {
+  async function start(android: AndroidConfig, localLink: LocalLinkDiscovery | null = null): Promise<string> {
     const dir = makeTempDir("host-android");
     config = { ...loadHostConfig({ HOME: dir, TESSERACT_HOST_SHELL_DIR: join(dir, "state"), PATH: "" }, { bind: "127.0.0.1", port: "0" }), android };
     const store = new HostStateStore(config.stateDir, config.stateFile);
     await store.setPin(PIN);
-    shell = startHostShell(config, { logger: silentLogger, android: { emulator: { bootPollMs: 50, watchMs: 0, stopGraceMs: 2_000 }, link: { reconnectMinMs: 50, reconnectMaxMs: 100 } } });
+    shell = startHostShell(config, { logger: silentLogger, localLink, android: { emulator: { bootPollMs: 50, watchMs: 0, stopGraceMs: 2_000 }, link: { reconnectMinMs: 50, reconnectMaxMs: 100 } } });
     await shell.ready;
     base = shell.url.href.replace(/\/$/, "");
     token = store.ensureToken();
@@ -793,7 +811,7 @@ describe("host android API", () => {
       scrcpy: false,
       ffmpeg: false,
       emulator: { state: "unavailable", avd: null, serial: null, managed: false, isolated: false, width: null, height: null, startedAt: null, error: null },
-      link: { configured: false, sandboxUrl: null, connected: false, lastError: null },
+      link: { configured: false, sandboxUrl: null, connected: false, lastError: null, local: false },
       stream: DEFAULT_ANDROID_STREAM,
       devices: [],
     });
@@ -842,7 +860,33 @@ describe("host android API", () => {
     expect(JSON.stringify(status)).not.toContain("sandbox-secret");
 
     const unlinked = await call("DELETE", "/v1/android/link", session);
-    expect(unlinked.body).toEqual({ configured: false, sandboxUrl: null, connected: false, lastError: null });
+    expect(unlinked.body).toEqual({ configured: false, sandboxUrl: null, connected: false, lastError: null, local: false });
+    expect(JSON.parse(readFileSync(config.stateFile, "utf8")).androidLink).toBeNull();
+  });
+
+  test("without a sandbox link the emulator links to the controller on this computer; a sandbox link overrides it", async () => {
+    let local: { sandboxUrl: string; token: string } | null = null;
+    const session = await start(fakeAndroid().config, () => local);
+    const waiting = await waitFor(async () => {
+      const body = HostAndroidStatusSchema.parse((await call("GET", "/v1/android", session)).body);
+      return body.link.lastError ? body : null;
+    });
+    expect(waiting.link).toEqual({ configured: true, sandboxUrl: null, connected: false, lastError: LINK_MESSAGES.noLocalController, local: true });
+
+    local = { sandboxUrl: "http://127.0.0.1:9/", token: "local-secret" };
+    const found = await waitFor(async () => {
+      const body = HostAndroidStatusSchema.parse((await call("GET", "/v1/android", session)).body);
+      return body.link.sandboxUrl ? body : null;
+    });
+    expect(found.link).toMatchObject({ configured: true, sandboxUrl: "http://127.0.0.1:9", connected: false, local: true });
+
+    const linked = await call("POST", "/v1/android/link", session, { sandboxUrl: "http://127.0.0.1:8/", token: "sandbox-secret" });
+    expect(AndroidLinkInfoSchema.parse(linked.body)).toMatchObject({ configured: true, sandboxUrl: "http://127.0.0.1:8", local: false });
+    expect(JSON.parse(readFileSync(config.stateFile, "utf8")).androidLink).toEqual({ sandboxUrl: "http://127.0.0.1:8", token: "sandbox-secret" });
+
+    const unlinked = AndroidLinkInfoSchema.parse((await call("DELETE", "/v1/android/link", session)).body);
+    expect(unlinked).toMatchObject({ configured: true, local: true });
+    expect(JSON.stringify(unlinked)).not.toContain("local-secret");
     expect(JSON.parse(readFileSync(config.stateFile, "utf8")).androidLink).toBeNull();
   });
 

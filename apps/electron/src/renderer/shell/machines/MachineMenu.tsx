@@ -9,12 +9,14 @@ export interface MachineMenuProps {
   machines: readonly MachineRow[];
   sections: MenuSections;
   onSwitch(id: string): void;
+  /** Asks to remove a saved machine (hover delete button / right-click). */
+  onRemove?: (id: string) => void;
   onClose(): void;
   ariaLabel?: string;
   ignoreRef?: RefObject<HTMLElement | null>;
 }
 
-export function MachineMenu({ anchor, machines, sections, onSwitch, onClose, ariaLabel, ignoreRef }: MachineMenuProps) {
+export function MachineMenu({ anchor, machines, sections, onSwitch, onRemove, onClose, ariaLabel, ignoreRef }: MachineMenuProps) {
   const visible = nonEmptySections(sections);
   return (
     <Floating open={anchor !== null} anchor={anchor} onClose={onClose} ariaLabel={ariaLabel} ignoreRef={ignoreRef} className={styles.menu}>
@@ -26,6 +28,14 @@ export function MachineMenu({ anchor, machines, sections, onSwitch, onClose, ari
             onClose();
             onSwitch(machine.id);
           }}
+          onRemove={
+            onRemove
+              ? () => {
+                  onClose();
+                  onRemove(machine.id);
+                }
+              : undefined
+          }
         />
       ))}
       {visible.map((section, sectionIndex) => (

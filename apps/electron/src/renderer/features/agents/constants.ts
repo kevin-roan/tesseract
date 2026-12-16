@@ -33,8 +33,7 @@ export const SLASH_PREFIX = "/";
 export const CLEAR_COMMAND = "/clear";
 export const NEW_WINDOW_COMMAND = "/new";
 
-export const LIST_WIDTH = { min: 350, fraction: 0.36, max: 400 } as const;
-export const BREAKPOINTS = { compact: 1180, collapsed: 640 } as const;
+export const BREAKPOINTS = { compact: 1180 } as const;
 
 export const SHELL_POLL_INTERVAL_MS = 2000;
 
@@ -81,3 +80,5 @@ export const PNG_MIME_TYPE = "image/png";
 export const UPLOAD_FALLBACK_NAME = "file";
 export const ATTACH_TOAST_TIMEOUT_MS = 5000;
 export const DRAFT_KEY_RANDOM_CHARS = 6;
+
+export const SEEN_RUNS = { storageKey: "tesseract.seen-runs", limit: 500 } as const;

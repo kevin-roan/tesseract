@@ -38,6 +38,8 @@ export const CONVERSATION_COPY = {
   noChangesMessage: "Files the agent changes in this project show up here.",
   changesFailed: "Couldn't load the changes",
   you: "You",
+  copyReply: "Copy reply",
+  replyCopied: "Copied",
   stop: "Stop run",
   reload: "Reload",
   originTitle: "Continued chat",

@@ -1,4 +1,4 @@
-import { fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import type { RunTargetInfo } from "@tesseract/protocol";
 import { MotionGlobalConfig } from "motion/react";
 import { describe, expect, it, vi } from "vitest";
@@ -63,4 +63,24 @@ describe("EmulatorButton", () => {
     expect(report).not.toHaveBeenCalled();
     restore();
   }, 15000);
+
+  describe("on direct access", () => {
+    it("shows nothing for projects without an Android target", () => {
+      renderButton({ framework: "next", runTargets: [], showDisplay: false, hostRuntime: true });
+      expect(screen.queryByRole("button")).toBeNull();
+    });
+
+    it("runs an available target and opens the device window", async () => {
+      const openDevice = vi.fn();
+      const restore = overrideIpcFixtures({ window: { openDevice } });
+      const onRun = vi.fn();
+      const report = renderButton({ runTargets: [{ ...android, available: true, reason: null }], onRun, showDisplay: false, hostRuntime: true });
+      await act(() => new Promise((resolve) => setTimeout(resolve, 100)));
+      fireEvent.click(screen.getByRole("button", { name: "Open on emulator" }));
+      await waitFor(() => expect(onRun).toHaveBeenCalled());
+      await waitFor(() => expect(openDevice).toHaveBeenCalledWith("android"));
+      expect(report).not.toHaveBeenCalled();
+      restore();
+    });
+  });
 });

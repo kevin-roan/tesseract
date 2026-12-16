@@ -62,6 +62,25 @@ describe("SidebarProjectRow", () => {
 });
 
 describe("SidebarProjects", () => {
+  it("opens a project menu on right-click, but not for the No project row", () => {
+    const onProjectMenu = vi.fn();
+    render(
+      <SidebarProjects
+        state="ready"
+        labels={LABELS}
+        onProjectMenu={onProjectMenu}
+        items={[
+          { id: "p1", name: "courthub", logo: null, running: 0, runs: [] },
+          { id: null, name: "No project", logo: null, running: 0, runs: [] },
+        ]}
+      />,
+    );
+    fireEvent.contextMenu(screen.getByRole("button", { name: "Open courthub" }), { clientX: 10, clientY: 20 });
+    expect(onProjectMenu).toHaveBeenCalledWith("p1", { x: 10, y: 20 });
+    fireEvent.contextMenu(screen.getByRole("button", { name: "No project" }));
+    expect(onProjectMenu).toHaveBeenCalledOnce();
+  });
+
   it("renders the status states", () => {
     const onCreate = vi.fn();
     const { rerender } = render(<SidebarProjects state="loading" items={[]} labels={LABELS} />);

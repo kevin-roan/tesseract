@@ -94,7 +94,7 @@ export function useProjectDetail(projectId: string, initialProcessId: string | n
 
   const onHost = isHostRuntime(data?.runtime);
   const sandboxUi = Boolean(data) && sandboxFeature(data?.runtime);
-  const emulator = sandboxUi ? appRuns.emulator : null;
+  const emulator = appRuns.emulator;
   const menuHandlers = useMemo(
     () => ({
       shell: () => nav.newTerminal({ kind: "shell", projectId }),

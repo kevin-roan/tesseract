@@ -20,17 +20,19 @@ function renderMenu() {
   const onSwitch = vi.fn();
   const onClose = vi.fn();
   const onAdd = vi.fn();
+  const onRemove = vi.fn();
   render(
     <MachineMenu
       anchor={ANCHOR}
       machines={[LOCAL, REMOTE].map(machineRow)}
       sections={[[{ id: "add", label: "Add Tesseract…", onSelect: onAdd }]]}
       onSwitch={onSwitch}
+      onRemove={onRemove}
       onClose={onClose}
       ariaLabel="Tesseracts"
     />,
   );
-  return { onSwitch, onClose, onAdd };
+  return { onSwitch, onClose, onAdd, onRemove };
 }
 
 describe("MachineMenu", () => {
@@ -55,5 +57,17 @@ describe("MachineMenu", () => {
     expect(onSwitch).toHaveBeenCalledWith(REMOTE.id);
     fireEvent.click(screen.getByRole("menuitem", { name: "Add Tesseract…" }));
     expect(onAdd).toHaveBeenCalled();
+  });
+
+  it("removes saved machines from the hover button or right-click, never the local one", () => {
+    const { onClose, onRemove } = renderMenu();
+    expect(screen.queryByRole("button", { name: "Remove Sandbox on this computer" })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Remove mac" }));
+    expect(onClose).toHaveBeenCalledTimes(1);
+    expect(onRemove).toHaveBeenCalledWith(REMOTE.id);
+    fireEvent.contextMenu(screen.getAllByRole("menuitemradio")[1] as HTMLElement);
+    expect(onRemove).toHaveBeenCalledTimes(2);
+    fireEvent.contextMenu(screen.getAllByRole("menuitemradio")[0] as HTMLElement);
+    expect(onRemove).toHaveBeenCalledTimes(2);
   });
 });

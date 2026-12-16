@@ -155,7 +155,7 @@ describe("android link client", () => {
     const { sandbox, link } = setup(emulator);
     link.configure({ sandboxUrl: `${sandbox.url}/`, token: TOKEN });
     await waitFor(() => link.info().connected);
-    expect(link.info()).toEqual({ configured: true, sandboxUrl: sandbox.url, connected: true, lastError: null });
+    expect(link.info()).toEqual({ configured: true, sandboxUrl: sandbox.url, connected: true, lastError: null, local: false });
     await waitFor(() => sandbox.received.length >= 3);
     expect(sandbox.received.slice(0, 3)).toEqual([
       { type: "hello", hostId: "test-host", version: "9.9.9" },
@@ -307,8 +307,34 @@ describe("android link client", () => {
     await waitFor(() => link.info().connected);
     const socket = sandbox.lastLink();
     link.configure(null);
-    expect(link.info()).toEqual({ configured: false, sandboxUrl: null, connected: false, lastError: null });
+    expect(link.info()).toEqual({ configured: false, sandboxUrl: null, connected: false, lastError: null, local: false });
     await waitFor(() => socket?.readyState === WebSocket.CLOSED);
+  });
+
+  test("a local link waits for the controller on this computer, says so in hello and follows it to a new address", async () => {
+    const { sandbox, link } = setup({ current: running });
+    let found: { sandboxUrl: string; token: string } | null = null;
+    link.configureLocal(() => found);
+    await waitFor(() => link.info().lastError === LINK_MESSAGES.noLocalController);
+    expect(link.info()).toEqual({ configured: true, sandboxUrl: null, connected: false, lastError: LINK_MESSAGES.noLocalController, local: true });
+
+    found = { sandboxUrl: `${sandbox.url}/`, token: TOKEN };
+    await waitFor(() => link.info().connected);
+    expect(link.info()).toEqual({ configured: true, sandboxUrl: sandbox.url, connected: true, lastError: null, local: true });
+    expect(ofType(sandbox.received, "hello")[0]).toEqual({ type: "hello", hostId: "test-host", version: "9.9.9", local: true });
+
+    const moved = fakeSandbox();
+    cleanups.push(() => moved.stop());
+    found = { sandboxUrl: moved.url, token: TOKEN };
+    sandbox.stop();
+    await waitFor(() => moved.links.length === 1 && link.info().connected, 5_000);
+    expect(link.info()).toMatchObject({ sandboxUrl: moved.url, local: true });
+    expect(ofType(moved.received, "hello")[0]).toMatchObject({ local: true });
+
+    link.configure({ sandboxUrl: moved.url, token: TOKEN });
+    await waitFor(() => moved.links.length === 2 && link.info().connected);
+    expect(link.info().local).toBe(false);
+    expect(ofType(moved.received, "hello")[1]).toEqual({ type: "hello", hostId: "test-host", version: "9.9.9" });
   });
 
   test("an unreachable sandbox keeps retrying with lastError set", async () => {

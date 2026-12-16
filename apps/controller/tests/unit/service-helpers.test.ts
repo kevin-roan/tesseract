@@ -128,13 +128,14 @@ describe("agent stream parser", () => {
     expect(claudeArgs("x", "plan", { resumeSessionId: "abc-123" }).argv.slice(-2)).toEqual(["--resume", "abc-123"]);
   });
 
-  test("claudeArgs appends the confidential system prompt before --resume", () => {
+  test("claudeArgs appends the confidential system prompt and drops MCP servers before --resume", () => {
     const prompt = confidentialPrompt("morning-cat");
-    expect(prompt).toContain('known only by the pseudonym "morning-cat"');
-    expect(prompt).toContain("Write REDACTED in their place");
+    expect(prompt).toContain('Refer to it only as "morning-cat"');
+    expect(prompt).toContain("Write REDACTED in place of any such detail");
+    expect(prompt).toContain("Do not create claude.ai Projects, Artifacts");
     expect(prompt).toContain("`tesseract-controller share` is disabled");
-    expect(claudeArgs("x", "plan", { appendSystemPrompt: prompt, resumeSessionId: "s1" })).toEqual({
-      argv: ["-p", "--output-format", "stream-json", "--verbose", "--permission-mode", "plan", "--append-system-prompt", prompt, "--resume", "s1"],
+    expect(claudeArgs("x", "plan", { confidential: "morning-cat", resumeSessionId: "s1" })).toEqual({
+      argv: ["-p", "--output-format", "stream-json", "--verbose", "--permission-mode", "plan", "--append-system-prompt", prompt, "--strict-mcp-config", "--resume", "s1"],
       stdin: "x",
     });
   });

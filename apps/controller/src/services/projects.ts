@@ -1,4 +1,5 @@
 import { lstatSync, mkdirSync, readdirSync, readlinkSync, realpathSync, rmdirSync, rmSync, symlinkSync, unlinkSync } from "node:fs";
+import { randomBytes } from "node:crypto";
 import { basename, join, resolve } from "node:path";
 import {
   isValidProjectId,
@@ -24,6 +25,7 @@ import type { EventHub } from "../core/events";
 import type { Logger } from "../core/logger";
 import type { Repositories } from "../db/repositories";
 import type { Config } from "../config";
+import { redactSecrets } from "./confidential";
 import { detectProject } from "./project-detect";
 import { requireAllowedDirectory } from "./host-folders";
 import type { GitService } from "./git";
@@ -38,6 +40,16 @@ const SYNC_FORMATS = { "application/x-tar": [], "application/gzip": ["-z"] } as 
 
 export type SyncFormat = keyof typeof SYNC_FORMATS;
 export const isSyncFormat = (value: string): value is SyncFormat => Object.hasOwn(SYNC_FORMATS, value);
+
+/** A confidential project's id is its pseudonym: one equal to its folder's or repository's name would give the real name away. */
+function revealsSource(id: string, input: Pick<CreateProject, "path" | "gitUrl">): boolean {
+  const sources = [input.path, input.gitUrl?.replace(/\.git\/?$/, "")].filter((value): value is string => Boolean(value));
+  return sources.some((source) => projectIdFromName(basename(source.replace(/[/:]+$/, "").replace(/:/g, "/"))) === id);
+}
+
+function neutralProjectId(): string {
+  return `confidential-${randomBytes(3).toString("hex")}`;
+}
 
 /** Running work inside a project, as short labels ("process npm run dev"). */
 export type ActiveWork = (projectId: string) => string[];
@@ -133,14 +145,14 @@ export class ProjectService {
     const details = await this.git.details(location.path);
     if (!details) throw notFound(`Project ${location.id} is not a git repository`);
     if (!this.isConfidential(location.id)) return details;
-    return { ...details, log: details.log.map((commit) => ({ ...commit, author: REDACTED })) };
+    return { ...details, log: details.log.map((commit) => ({ ...commit, subject: redactSecrets(commit.subject), author: REDACTED })) };
   }
 
   async gitDiff(id: string): Promise<GitDiff> {
     const location = this.require(id);
     const diff = await this.git.diff(location.path);
     if (!diff) throw notFound(`Project ${location.id} is not a git repository`);
-    return diff;
+    return this.isConfidential(location.id) ? { ...diff, patch: redactSecrets(diff.patch) } : diff;
   }
 
   async runGit(id: string, input: RunProjectGit): Promise<ProjectGitResult> {
@@ -308,8 +320,9 @@ export class ProjectService {
   }
 
   async create(input: CreateProject): Promise<CreateProjectResponse> {
-    const id = projectIdFromName(input.name);
-    if (!id) throw badRequest("Project name must contain letters or digits");
+    const named = projectIdFromName(input.name);
+    if (!named) throw badRequest("Project name must contain letters or digits");
+    const id = input.confidential && revealsSource(named, input) ? neutralProjectId() : named;
     if (this.config.runtime === "host") return this.createOnHost(id, input);
     if (input.path !== undefined) throw badRequest("A sandbox cannot open a folder of the host; use direct access");
     const location = locateConfiguredProject(this.config, id);

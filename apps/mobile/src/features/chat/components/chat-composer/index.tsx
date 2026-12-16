@@ -32,7 +32,7 @@ export type ChatComposerProps = {
 
 const ChatComposer = ({ composer, placeholder, banner, queued, onStop, testID }: ChatComposerProps) => {
   const { styles } = useThemeStyles(createStyles);
-  const { voice, attachments, mode, model, account, project, clipboard } = composer;
+  const { voice, attachments, agent, mode, model, account, project, clipboard } = composer;
   const recording = voice.phase === "recording";
   const idle = voice.phase === "idle";
 
@@ -73,6 +73,14 @@ const ChatComposer = ({ composer, placeholder, banner, queued, onStop, testID }:
                   onPress={() => composer.openSheet("project")}
                 />
               ) : null}
+              <Chip
+                label={agent.label}
+                icon={agent.icon}
+                accessibilityHint={agent.sheet.title}
+                disabled={agent.fixed}
+                onPress={() => composer.openSheet("agent")}
+                testID="composer-agent-chip"
+              />
               <Chip label={mode.label} icon={mode.icon} accessibilityHint={mode.sheet.title} onPress={() => composer.openSheet("mode")} />
               <Chip label={model.label} icon={CaretDownIcon} accessibilityHint={model.sheet.title} onPress={() => composer.openSheet("model")} />
               {account ? (
@@ -112,6 +120,16 @@ const ChatComposer = ({ composer, placeholder, banner, queued, onStop, testID }:
           )
         }
         testID={testID}
+      />
+      <ChoiceSheet
+        visible={composer.sheet === "agent"}
+        title={agent.sheet.title}
+        footnote={agent.sheet.footnote}
+        options={agent.options}
+        selectedId={agent.id}
+        onSelect={agent.select}
+        onClose={composer.closeSheet}
+        testID="composer-agent-sheet"
       />
       <ChoiceSheet
         visible={composer.sheet === "mode"}

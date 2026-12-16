@@ -1,3 +1,4 @@
+import { featureEnabled } from "../../../app/runtime";
 import { ConfirmDialog } from "../../../components/ConfirmDialog";
 import { Notice } from "../../../components/Notice";
 import { Crossfade } from "../../../components/Presence";
@@ -20,8 +21,15 @@ import { NewDeviceGroup } from "./NewDeviceGroup";
 import RemoteAndroidPreferences from "./remote/RemoteAndroidPreferences";
 import styles from "./AndroidPreferences.module.css";
 
-/** The sandbox of a remote machine builds on that machine's host, so its Android settings are the ones to edit. */
+/**
+ * The sandbox of a remote machine builds on that machine's host, so its Android settings are the ones to edit.
+ * Without the sandbox feature (direct access) the emulator always runs on this computer.
+ */
 export default function AndroidPreferences() {
+  return featureEnabled("sandbox") ? <SandboxAndroidPreferences /> : <LocalAndroidPreferences />;
+}
+
+function SandboxAndroidPreferences() {
   const state = useMasterHost().state;
   if (!state) return null;
   return state.kind === "linked" || state.kind === "unlinked" ? <RemoteAndroidPreferences /> : <LocalAndroidPreferences />;

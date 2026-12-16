@@ -55,9 +55,13 @@ export async function workspaceCommand<T>(runner: WorkspaceRunner, args: readonl
   return JSON.parse(result.stdout.trim().split("\n").at(-1) ?? "") as T;
 }
 
-export function linkRepo(runner: WorkspaceRunner, path: string, naming: { name?: string; id?: string; restore?: boolean } = {}): Promise<LinkedRepo> {
+export function linkRepo(
+  runner: WorkspaceRunner,
+  path: string,
+  naming: { name?: string; id?: string; restore?: boolean; confidential?: boolean } = {},
+): Promise<LinkedRepo> {
   const flags = naming.id ? ["--id", naming.id, ...(naming.restore ? ["--restore"] : [])] : naming.name ? ["--name", naming.name] : [];
-  return workspaceCommand<LinkedRepo>(runner, ["add", path, ...flags]);
+  return workspaceCommand<LinkedRepo>(runner, ["add", path, ...flags, ...(naming.confidential ? ["--confidential"] : [])]);
 }
 
 export function readPairing(runner: WorkspaceRunner): Promise<WorkspacePairing> {

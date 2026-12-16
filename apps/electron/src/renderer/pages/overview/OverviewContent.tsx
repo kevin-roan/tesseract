@@ -5,9 +5,11 @@ import { Notice } from "../../components/Notice";
 import { OVERVIEW_GAP, PageBody } from "../../components/PageBody";
 import { Section } from "../../components/Section";
 import type { OverviewModel } from "../../features/overview/hooks/use-overview";
+import { useOverviewChats } from "../../features/overview/hooks/use-overview-chats";
 import { OVERVIEW_LABELS, SECTION_LABELS } from "../../features/overview/labels";
 import { reveal } from "../../theme/motion";
 import { ActivityList } from "./ActivityList";
+import { ChatsSection } from "./chats/ChatsSection";
 import { OverviewHeader } from "./OverviewHeader";
 import { ResourceGrid } from "./ResourceGrid";
 import { ResourceHistory } from "./ResourceHistory";
@@ -21,6 +23,7 @@ export interface OverviewContentProps {
 export function OverviewContent({ overview, content }: OverviewContentProps) {
   const { notice } = overview;
   const hostRuntime = useHostRuntime();
+  const chats = useOverviewChats();
   return (
     <PageBody gap={OVERVIEW_GAP} label={OVERVIEW_LABELS.title}>
       <OverviewHeader
@@ -40,6 +43,7 @@ export function OverviewContent({ overview, content }: OverviewContentProps) {
       <Section title={SECTION_LABELS.resources} variant="overview" className={styles.section}>
         <ResourceGrid items={content.resources} />
       </Section>
+      <ChatsSection model={chats} />
       <ResourceHistory />
       <div className={styles.columns}>
         <Section title={SECTION_LABELS.activity} variant="overview" className={styles.section}>

@@ -21,7 +21,7 @@ export default defineIpcFixtures({
       return hostAndroid;
     },
     linkSandbox: (sandboxUrl) => {
-      hostAndroid.link = { configured: true, sandboxUrl, connected: true, lastError: null };
+      hostAndroid.link = { configured: true, sandboxUrl, connected: true, lastError: null, local: false };
       return hostAndroid.link;
     },
     openEmulatorViewer: () => undefined,

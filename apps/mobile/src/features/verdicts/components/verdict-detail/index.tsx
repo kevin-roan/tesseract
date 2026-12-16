@@ -1,0 +1,95 @@
+import { StyleSheet, View } from "react-native";
+import { PlayIcon, StopIcon } from "phosphor-react-native";
+
+import Badge from "@/components/ui/badge";
+import Button from "@/components/ui/button";
+import Card from "@/components/ui/card";
+import ListSection from "@/components/ui/list-section";
+import Progress from "@/components/ui/progress";
+import Text from "@/components/ui/text";
+import { useThemeStyles } from "@/hooks/use-theme-styles";
+import type { Theme } from "@/theme";
+
+import type { VerdictScreenState } from "../../hooks/use-verdict-screen";
+import { VERDICT_COPY } from "../../utils/content";
+import { verdictSummary } from "../../utils/progress";
+import VerdictActionRow from "../verdict-action-row";
+import VerdictChatRow from "../verdict-chat-row";
+
+export type VerdictDetailProps = { screen: VerdictScreenState };
+
+const createStyles = ({ spacing }: Theme) =>
+  StyleSheet.create({
+    top: { flexDirection: "row", alignItems: "center", gap: spacing.sm },
+    summary: { flex: 1 },
+    buttons: { flexDirection: "row", gap: spacing.sm },
+    button: { flex: 1 },
+  });
+
+const VerdictDetail = ({ screen }: VerdictDetailProps) => {
+  const { styles } = useThemeStyles(createStyles);
+  const { verdict, progress, state } = screen;
+  if (!verdict || !progress || !state) return null;
+
+  return (
+    <>
+      <Card testID="verdict-summary">
+        <View style={styles.top}>
+          <Text variant="bodySmall" color={progress.attention > 0 ? "warning" : "textSecondary"} style={styles.summary}>
+            {verdictSummary(verdict)}
+          </Text>
+          <Badge label={state.label} tone={state.tone} icon={state.icon} />
+        </View>
+        <Progress value={progress.fraction} tone={progress.tone} label={progress.label} />
+        {verdict.requireSuccess ? (
+          <Text variant="caption" color="textTertiary">
+            {VERDICT_COPY.requireSuccess}
+          </Text>
+        ) : null}
+        {screen.active ? (
+          <View style={styles.buttons}>
+            {screen.canRun ? (
+              <View style={styles.button}>
+                <Button
+                  label={VERDICT_COPY.runNow}
+                  icon={PlayIcon}
+                  variant="secondary"
+                  size="sm"
+                  stretch
+                  loading={screen.running}
+                  accessibilityHint={VERDICT_COPY.runNowHint}
+                  onPress={screen.runNow}
+                  testID="verdict-run"
+                />
+              </View>
+            ) : null}
+            <View style={styles.button}>
+              <Button
+                label={VERDICT_COPY.cancel}
+                icon={StopIcon}
+                variant="ghost"
+                size="sm"
+                stretch
+                loading={screen.cancelling}
+                onPress={screen.cancel}
+                testID="verdict-cancel"
+              />
+            </View>
+          </View>
+        ) : null}
+      </Card>
+      <ListSection title={VERDICT_COPY.chats} count={verdict.chats.length}>
+        {verdict.chats.map((chat) => (
+          <VerdictChatRow key={chat.agentRunId} chat={chat} project={screen.projectName(chat.projectId)} onOpen={screen.openChat} />
+        ))}
+      </ListSection>
+      <ListSection title={VERDICT_COPY.actions} empty={VERDICT_COPY.noActions}>
+        {verdict.actions.map((action, index) => (
+          <VerdictActionRow key={index} action={action} result={verdict.actionResults[index]} index={index} />
+        ))}
+      </ListSection>
+    </>
+  );
+};
+
+export default VerdictDetail;

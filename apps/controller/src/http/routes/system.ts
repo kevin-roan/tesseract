@@ -66,6 +66,8 @@ export function registerSystemRoutes(app: Hono, services: Services): void {
 
   app.get(rest.claudeCommands, (c) => c.json(services.claudeCommands.list(projectFilter(c))));
 
+  app.get(rest.opencodeModels, async (c) => c.json(await services.opencodeModels.list()));
+
   app.put(rest.claudeDefaultAccount, async (c) =>
     c.json(services.claudeAccounts.setDefault((await jsonBody(c, SetDefaultClaudeAccountSchema)).accountId)),
   );

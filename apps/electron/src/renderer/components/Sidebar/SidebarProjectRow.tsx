@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import { cx } from "../../lib/cx";
+import { useContextMenu, type MenuPoint } from "../ActionMenu";
 import { Icon } from "../Icon";
 import { IconButton } from "../IconButton";
 import { ProjectLogo } from "../ProjectLogo";
@@ -21,6 +22,8 @@ export interface SidebarProjectRowProps {
   onOpen?: () => void;
   onNew?: () => void;
   onToggle?: () => void;
+  /** Right-click, long-press or the menu key: project actions (rename, remove). */
+  onMenu?: (point: MenuPoint) => void;
   children?: ReactNode;
   className?: string;
 }
@@ -35,12 +38,15 @@ export function SidebarProjectRow({
   onOpen,
   onNew,
   onToggle,
+  onMenu,
   children,
   className,
 }: SidebarProjectRowProps) {
+  const menu = useContextMenu((point) => onMenu?.(point), { disabled: !onMenu });
   return (
     <div className={cx(styles.projectEntry, className)} data-expanded={expanded || undefined}>
       <SidebarItemRow
+        menuHandlers={menu}
         name={name}
         title={unassigned ? undefined : SIDEBAR_LABELS.openProject(name)}
         label={unassigned ? name : SIDEBAR_LABELS.openProject(name)}

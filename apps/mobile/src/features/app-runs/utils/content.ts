@@ -54,6 +54,12 @@ export const EMULATOR_ACTION_LABELS: Record<EmulatorAction["kind"], string> = {
   setup: "Set up emulator",
 };
 
+/** Viewers whose run needs a device the host shell starts: an unavailable target offers its setup. */
+export const DEVICE_SETUP_LABELS: Partial<Record<AppViewerKind, string>> = {
+  android: "Set up emulator",
+  ios: "Set up simulator",
+};
+
 export const EMULATOR_ACTION_HINTS: Record<EmulatorAction["kind"], string> = {
   show: "Opens the host Android emulator",
   start: "Starts the app and opens the host Android emulator",

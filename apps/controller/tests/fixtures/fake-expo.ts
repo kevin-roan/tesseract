@@ -8,6 +8,7 @@ const args = process.argv.slice(2);
 const port = Number(args[args.indexOf("--port") + 1]);
 console.log(`ARGS: ${args.join(" ")}`);
 console.log(`HOSTNAME: ${process.env.REACT_NATIVE_PACKAGER_HOSTNAME ?? ""} CI: ${process.env.CI ?? ""}`);
+console.log(`ANDROID_SERIAL: ${process.env.ANDROID_SERIAL ?? ""}`);
 
 Bun.serve({
   port,

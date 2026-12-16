@@ -1,0 +1,44 @@
+import type { AgentRunMode, BuildProfile, BuildTarget, ProjectGitAction, VerdictNotify } from "@tesseract/protocol";
+import type { ModelKey } from "../agents/model";
+
+export type ActionPreset = "commit" | "push" | "pull" | "build" | "command" | "prompt";
+
+export type ActionDraft =
+  | { key: string; kind: "git"; action: ProjectGitAction; message: string }
+  | { key: string; kind: "build"; target: BuildTarget | null; profile: BuildProfile }
+  | { key: string; kind: "command"; command: string }
+  | { key: string; kind: "prompt"; prompt: string; mode: AgentRunMode; model: ModelKey };
+
+export type NotifyKey = keyof VerdictNotify;
+
+export interface VerdictForm {
+  name: string;
+  runIds: readonly string[];
+  notify: VerdictNotify;
+  requireSuccess: boolean;
+  actions: readonly ActionDraft[];
+}
+
+export interface ChatChoice {
+  id: string;
+  title: string;
+  projectId: string | null;
+  running: boolean;
+}
+
+export interface VerdictProgress {
+  total: number;
+  finished: number;
+  running: number;
+  attention: number;
+  succeeded: number;
+  failed: number;
+  cancelled: number;
+}
+
+export interface ChatSelection {
+  ids: readonly string[];
+  anchor: string | null;
+}
+
+export type FormErrors = Readonly<Record<string, string>>;

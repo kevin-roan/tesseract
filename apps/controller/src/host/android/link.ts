@@ -55,7 +55,17 @@ const DEFAULT_OPEN_RATE_PER_SEC = 20;
 const RATE_WINDOW_MS = 1_000;
 const NORMAL_CLOSURE = 1000;
 
+/** Where a link dials: a sandbox set with `POST /v1/android/link`, or the direct-access controller found on this computer. */
+export type LinkSource = { local: false; config: AndroidLinkConfig } | { local: true; discover: LocalLinkDiscovery };
+
+/** The direct-access controller on this computer (URL and token), or null while none runs. */
+export type LocalLinkDiscovery = () => AndroidLinkConfig | null;
+
+/** Retries of an automatic local link look for the controller at least this often. */
+const LOCAL_RETRY_MAX_MS = 5_000;
+
 export const LINK_MESSAGES = {
+  noLocalController: "The workspace controller on this computer is not running",
   notRunning: "The emulator is not running",
   notShared: "That emulator is not shared by the host",
   replaced: "Replaced by a newer link to this sandbox",
@@ -90,6 +100,27 @@ export function withoutTicket(message: string, ticket: string): string {
   return message.replaceAll(encodeURIComponent(ticket), "***").replaceAll(ticket, "***");
 }
 
+export function sourceOf(config: AndroidLinkConfig | null): LinkSource | null {
+  return config ? { local: false, config: { sandboxUrl: trimSlash(config.sandboxUrl), token: config.token } } : null;
+}
+
+/** The config a dial uses now: a local source asks for the controller again each time (it may have moved). */
+export function resolveSource(source: LinkSource): AndroidLinkConfig | null {
+  if (!source.local) return source.config;
+  let found: AndroidLinkConfig | null;
+  try {
+    found = source.discover();
+  } catch {
+    found = null;
+  }
+  return found ? { sandboxUrl: trimSlash(found.sandboxUrl), token: found.token } : null;
+}
+
+export function retryDelay(source: LinkSource | null, attempt: number, minMs: number, maxMs: number): number {
+  const cap = source?.local ? Math.min(maxMs, LOCAL_RETRY_MAX_MS) : maxMs;
+  return Math.min(minMs * 2 ** attempt, cap);
+}
+
 /** A one-time ticket from the sandbox controller (`POST /v1/auth/ticket` with the link token). */
 export async function requestTicket(config: AndroidLinkConfig, timeoutMs = TICKET_TIMEOUT_MS): Promise<string> {
   const response = await fetch(`${config.sandboxUrl}${restPaths.authTicket()}`, {
@@ -118,6 +149,7 @@ type Stream = { ws: WebSocket; tcp: Socket };
  * WebSocket per adb stream piped to the emulator's adbd. The host always dials out.
  */
 export class AndroidLink {
+  private source: LinkSource | null = null;
   private config: AndroidLinkConfig | null = null;
   private socket: WebSocket | null = null;
   private connected = false;
@@ -149,20 +181,34 @@ export class AndroidLink {
   }
 
   info(): AndroidLinkInfo {
-    return { configured: this.config !== null, sandboxUrl: this.config?.sandboxUrl ?? null, connected: this.connected, lastError: this.lastError };
+    return { configured: this.source !== null, sandboxUrl: this.config?.sandboxUrl ?? null, connected: this.connected, lastError: this.lastError, local: this.source?.local ?? false };
+  }
+
+  get local(): boolean {
+    return this.source?.local ?? false;
   }
 
   get streamCount(): number {
     return this.streams.size;
   }
 
-  /** Replaces the link (null clears it) and dials at once. */
+  /** Replaces the link with a sandbox (null clears it) and dials at once. */
   configure(config: AndroidLinkConfig | null): void {
+    this.use(sourceOf(config));
+  }
+
+  /** Links to the direct-access controller on this computer, looking for it again on every retry. */
+  configureLocal(discover: LocalLinkDiscovery): void {
+    this.use({ local: true, discover });
+  }
+
+  private use(source: LinkSource | null): void {
     this.close();
-    this.config = config ? { sandboxUrl: trimSlash(config.sandboxUrl), token: config.token } : null;
+    this.source = source;
+    this.config = source && !source.local ? source.config : null;
     this.lastError = null;
     this.attempt = 0;
-    if (this.config) void this.dial(this.generation);
+    if (this.source) void this.dial(this.generation);
   }
 
   /** Tells the sandbox about an emulator change. */
@@ -177,6 +223,7 @@ export class AndroidLink {
 
   shutdown(): void {
     this.close();
+    this.source = null;
     this.config = null;
   }
 
@@ -212,8 +259,14 @@ export class AndroidLink {
   }
 
   private async dial(generation: number): Promise<void> {
-    const config = this.config;
-    if (!config || generation !== this.generation) return;
+    const source = this.source;
+    if (!source || generation !== this.generation) return;
+    const config = resolveSource(source);
+    this.config = config;
+    if (!config) {
+      this.retry(generation, LINK_MESSAGES.noLocalController);
+      return;
+    }
     let ticket: string;
     try {
       ticket = await this.ticket(config);
@@ -238,7 +291,7 @@ export class AndroidLink {
       this.lastError = null;
       this.attempt = 0;
       this.logger.info("android link connected", { sandbox: redactUrl(config.sandboxUrl) });
-      this.send({ type: "hello", hostId: this.target.hostId, version: this.target.version });
+      this.send({ type: "hello", hostId: this.target.hostId, version: this.target.version, ...(source.local ? { local: true } : {}) });
       this.send({ type: "emulator", emulator: linkEmulatorView(this.target.emulator()) });
       this.send({ type: "devices", devices: this.target.shared() });
     });
@@ -271,11 +324,12 @@ export class AndroidLink {
   }
 
   private retry(generation: number, message: string): void {
-    if (generation !== this.generation || !this.config) return;
+    if (generation !== this.generation || !this.source) return;
+    const repeated = this.lastError === message;
     this.lastError = message;
-    const delay = Math.min(this.reconnectMinMs * 2 ** this.attempt, this.reconnectMaxMs);
+    const delay = retryDelay(this.source, this.attempt, this.reconnectMinMs, this.reconnectMaxMs);
     this.attempt += 1;
-    this.logger.warn("android link down; retrying", { error: message, delayMs: delay });
+    this.logger[repeated ? "debug" : "warn"]("android link down; retrying", { error: message, delayMs: delay });
     this.timer = setTimeout(() => {
       this.timer = null;
       void this.dial(generation);

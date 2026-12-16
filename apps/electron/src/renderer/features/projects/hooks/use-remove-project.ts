@@ -7,45 +7,55 @@ import { removalPrompt } from "../model";
 import type { RemovalPrompt } from "../types";
 import { useWorkspaceActions } from "./use-workspace";
 
-export function useRemoveProject(project: Project | null, onRemoved: () => void) {
+const projectName = (project: Project) => project.name || project.id;
+
+/** `start()` removes `project`; `start(other)` removes another one (the sidebar menu). */
+export function useRemoveProject(project: Project | null, onRemoved: (project: Project) => void) {
   const client = useConnectionClient();
   const workspace = useWorkspaceActions();
   const [prompt, setPrompt] = useState<RemovalPrompt | null>(null);
+  const [target, setTarget] = useState<Project | null>(null);
   const [open, setOpen] = useState(false);
   const [checking, setChecking] = useState(false);
-  const name = project ? project.name || project.id : "";
 
-  const start = useCallback(async () => {
-    if (!project || !client || checking) return;
-    if (project.runtime === "host") {
-      setPrompt({ heading: REMOVE_LABELS.unlinkHeading(name), body: REMOVE_LABELS.unlinkBody(project.path), confirm: REMOVE_LABELS.unlink, force: false });
-      setOpen(true);
-      return;
-    }
-    setChecking(true);
-    try {
-      const sync = await client.syncChanges(project.id);
-      setPrompt(removalPrompt(name, sync));
-      setOpen(true);
-    } catch (error) {
-      showToast(REMOVE_LABELS.failed(name, describeError(error)));
-    } finally {
-      setChecking(false);
-    }
-  }, [project, client, checking, name]);
+  const start = useCallback(
+    async (other?: Project) => {
+      const subject = other ?? project;
+      if (!subject || !client || checking) return;
+      const name = projectName(subject);
+      setTarget(subject);
+      if (subject.runtime === "host") {
+        setPrompt({ heading: REMOVE_LABELS.unlinkHeading(name), body: REMOVE_LABELS.unlinkBody(subject.path), confirm: REMOVE_LABELS.unlink, force: false });
+        setOpen(true);
+        return;
+      }
+      setChecking(true);
+      try {
+        const sync = await client.syncChanges(subject.id);
+        setPrompt(removalPrompt(name, sync));
+        setOpen(true);
+      } catch (error) {
+        showToast(REMOVE_LABELS.failed(name, describeError(error)));
+      } finally {
+        setChecking(false);
+      }
+    },
+    [project, client, checking],
+  );
 
   const confirm = useCallback(async () => {
-    if (!project || !client || !prompt) return;
+    if (!target || !client || !prompt) return;
+    const name = projectName(target);
     const force = prompt.force;
     try {
-      await client.deleteProject(project.id, force ? { force: true } : undefined);
-      workspace.removeProject(project.id);
-      showToast(project.runtime === "host" ? REMOVE_LABELS.unlinked(name) : REMOVE_LABELS.deleted(name));
-      onRemoved();
+      await client.deleteProject(target.id, force ? { force: true } : undefined);
+      workspace.removeProject(target.id);
+      showToast(target.runtime === "host" ? REMOVE_LABELS.unlinked(name) : REMOVE_LABELS.deleted(name));
+      onRemoved(target);
     } catch (error) {
       showToast(REMOVE_LABELS.failed(name, describeError(error)));
     }
-  }, [project, client, prompt, workspace, name, onRemoved]);
+  }, [target, client, prompt, workspace, onRemoved]);
 
   const cancel = useCallback(() => setOpen(false), []);
 

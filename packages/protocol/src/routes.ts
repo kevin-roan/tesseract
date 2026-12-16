@@ -12,6 +12,7 @@ export type HostFoldersParams = { path?: string };
 export type UsageFilter = { days?: number };
 export type SessionsFilter = { limit?: number; projectId?: string };
 export type InboxFilter = { limit?: number; unread?: boolean };
+export type VerdictFilter = { active?: boolean };
 export type SyncRequestFilter = { status?: (typeof SYNC_REQUEST_STATUSES)[number] };
 export type DeployFilter = { status?: (typeof DEPLOY_STATUSES)[number]; container?: string };
 /** `projectId`: a project id, or `"none"` for the issues without a project. */
@@ -47,6 +48,7 @@ export const restPaths = {
   claudeDefaultAccount: () => api("/claude/accounts/default"),
   claudeToken: () => api("/claude/token"),
   claudeLimits: () => api("/claude/limits"),
+  opencodeModels: () => api("/opencode/models"),
   projects: () => api("/projects"),
   project: (id: string, query?: ForceParam) => api(`/projects/${segment(id)}${buildQuery(query)}`),
   projectGit: (id: string) => api(`/projects/${segment(id)}/git`),
@@ -79,6 +81,10 @@ export const restPaths = {
   issue: (id: string) => api(`/issues/${segment(id)}`),
   issueComments: (id: string) => api(`/issues/${segment(id)}/comments`),
   issueDispatch: (id: string) => api(`/issues/${segment(id)}/dispatch`),
+  verdicts: (query?: VerdictFilter) => api(`/verdicts${buildQuery(query)}`),
+  verdict: (id: string) => api(`/verdicts/${segment(id)}`),
+  verdictCancel: (id: string) => api(`/verdicts/${segment(id)}/cancel`),
+  verdictRun: (id: string) => api(`/verdicts/${segment(id)}/run`),
   processes: (query?: ProjectFilter) => api(`/processes${buildQuery(query)}`),
   process: (id: string, query?: StopSignalParam) => api(`/processes/${segment(id)}${buildQuery(query)}`),
   processLogs: (id: string, query?: LogTail) => api(`/processes/${segment(id)}/logs${buildQuery(query)}`),
@@ -195,6 +201,7 @@ export const routePatterns = {
     claudeDefaultAccount: api("/claude/accounts/default"),
     claudeToken: api("/claude/token"),
     claudeLimits: api("/claude/limits"),
+    opencodeModels: api("/opencode/models"),
     projects: api("/projects"),
     project: api("/projects/:id"),
     projectGit: api("/projects/:id/git"),
@@ -227,6 +234,10 @@ export const routePatterns = {
     issue: api("/issues/:id"),
     issueComments: api("/issues/:id/comments"),
     issueDispatch: api("/issues/:id/dispatch"),
+    verdicts: api("/verdicts"),
+    verdict: api("/verdicts/:id"),
+    verdictCancel: api("/verdicts/:id/cancel"),
+    verdictRun: api("/verdicts/:id/run"),
     processes: api("/processes"),
     process: api("/processes/:id"),
     processLogs: api("/processes/:id/logs"),

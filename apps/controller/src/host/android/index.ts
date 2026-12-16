@@ -12,11 +12,11 @@ import type {
 import { watch, type FSWatcher } from "node:fs";
 import { errorMessage } from "../../core/errors";
 import type { Logger } from "../../core/logger";
-import type { HostStateStore } from "../state";
+import type { AndroidLinkConfig, HostStateStore } from "../state";
 import type { AndroidConfig } from "./config";
 import { listAdbDevices } from "./devices";
 import { EmulatorManager, type EmulatorOptions } from "./emulator";
-import { AndroidLink, type LinkOptions } from "./link";
+import { AndroidLink, type LinkOptions, type LocalLinkDiscovery } from "./link";
 import { AndroidScreens, type ScreenOptions } from "./screen";
 import { SharedEmulators, type SharedEmulatorsOptions } from "./shared";
 
@@ -26,6 +26,8 @@ export type HostAndroidOptions = {
   screen?: ScreenOptions;
   shared?: SharedEmulatorsOptions;
   settingsDebounceMs?: number;
+  /** The direct-access controller on this computer, linked automatically while no sandbox link is set. */
+  localLink?: LocalLinkDiscovery | null;
 };
 
 const SETTINGS_DEBOUNCE_MS = 150;
@@ -40,8 +42,11 @@ export class HostAndroid {
   private readonly unsubscribeShared: () => void;
   private readonly settingsDebounceMs: number;
   private streamKey: string;
+  /** The stored sandbox link last applied; `host android link` changes it in `state.json` while the daemon runs. */
+  private linkKey: string | null = null;
   private watcher: FSWatcher | null = null;
   private watchTimer: ReturnType<typeof setTimeout> | null = null;
+  private readonly localLink: LocalLinkDiscovery | null;
 
   constructor(
     private readonly config: AndroidConfig,
@@ -51,6 +56,7 @@ export class HostAndroid {
     options: HostAndroidOptions = {},
   ) {
     this.settingsDebounceMs = options.settingsDebounceMs ?? SETTINGS_DEBOUNCE_MS;
+    this.localLink = options.localLink ?? null;
     this.streamKey = JSON.stringify(store.androidStreamSettings());
     this.emulator = new EmulatorManager(config, logger, options.emulator);
     this.screens = new AndroidScreens(config, this.emulator, logger, { settings: () => store.androidStreamSettings(), ...options.screen });
@@ -76,13 +82,34 @@ export class HostAndroid {
     this.unsubscribeShared = this.shared.onChange((devices) => this.link.sharedChanged(devices));
   }
 
-  /** Adopts a running emulator, then dials the stored link and follows stream settings saved by `host stream`. */
+  /**
+   * Adopts a running emulator, then dials the stored link (else the direct-access controller on this computer) and
+   * follows stream settings saved by `host stream`.
+   */
   async init(): Promise<void> {
     this.watchSettings();
     await this.emulator.init();
     await this.shared.start();
-    const stored = this.store.read().androidLink;
-    if (stored) this.link.configure(stored);
+    this.applyLink(this.store.read().androidLink);
+  }
+
+  private applyLink(stored: AndroidLinkConfig | null): void {
+    this.linkKey = JSON.stringify(stored);
+    if (!stored && this.localLink) this.link.configureLocal(this.localLink);
+    else this.link.configure(stored);
+  }
+
+  /** A link saved by the CLI (`host android link` / `unlink`) is dialled without restarting the daemon. */
+  private linkChanged(): void {
+    let stored: AndroidLinkConfig | null;
+    try {
+      stored = this.store.read().androidLink;
+    } catch {
+      return;
+    }
+    if (JSON.stringify(stored) === this.linkKey) return;
+    this.logger.info(stored ? "android link changed in the host state" : "android link removed in the host state");
+    this.applyLink(stored);
   }
 
   async status(): Promise<HostAndroidStatus> {
@@ -123,10 +150,13 @@ export class HostAndroid {
     try {
       this.watcher = watch(this.store.dir, () => {
         if (this.watchTimer) clearTimeout(this.watchTimer);
-        this.watchTimer = setTimeout(() => this.streamChanged(), this.settingsDebounceMs);
+        this.watchTimer = setTimeout(() => {
+          this.streamChanged();
+          this.linkChanged();
+        }, this.settingsDebounceMs);
       });
     } catch (error) {
-      this.logger.warn("cannot watch the host state; stream settings saved by the CLI apply to new screens only", { error: errorMessage(error) });
+      this.logger.warn("cannot watch the host state; stream settings and links saved by the CLI apply after a restart", { error: errorMessage(error) });
     }
   }
 
@@ -163,13 +193,14 @@ export class HostAndroid {
   linkSandbox(input: LinkSandbox): AndroidLinkInfo {
     const link = { sandboxUrl: input.sandboxUrl.replace(/\/+$/, ""), token: input.token };
     this.store.setAndroidLink(link);
-    this.link.configure(link);
+    this.applyLink(link);
     return this.link.info();
   }
 
+  /** Back to the automatic local link when there is one. */
   unlinkSandbox(): AndroidLinkInfo {
     this.store.setAndroidLink(null);
-    this.link.configure(null);
+    this.applyLink(null);
     return this.link.info();
   }
 

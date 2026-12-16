@@ -131,6 +131,9 @@ export function useProjectDetail(id: string) {
   }, [pollRefresh, workspace]);
 
   const mine = (projectId: string | null | undefined) => projectId === id;
+  useServerEvent("project.updated", (event) => {
+    if (event.project.id === id) setState((current) => (current.project ? { ...current, project: event.project } : current));
+  });
   useServerEvent("process.updated", (event) => mine(event.process.projectId) && upsert("processes", event.process));
   useServerEvent("build.updated", (event) => mine(event.build.projectId) && upsert("builds", event.build));
   useServerEvent("artifact.created", (event) => mine(event.artifact.projectId) && upsert("artifacts", event.artifact));

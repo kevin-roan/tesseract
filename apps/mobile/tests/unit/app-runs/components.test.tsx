@@ -9,7 +9,7 @@ import { appRunEntries } from "@/features/app-runs/utils/runs";
 import HostAndroid from "@/features/host-shell/components/host-android";
 import type { HostAndroidState } from "@/features/host-shell/hooks/use-host-android";
 import { isolationNotice, linkBlockedReason } from "@/features/host-shell/utils/android";
-import { ANDROID_COPY } from "@/features/host-shell/utils/content";
+import { ANDROID_COPY, LOCAL_LINK_COPY } from "@/features/host-shell/utils/content";
 
 jest.mock("expo-router", () => ({ useIsFocused: () => true }));
 
@@ -83,6 +83,15 @@ describe("AppRunsSection", () => {
     expect(screen.queryByLabelText("Fix Web with AI")).toBeNull();
   });
 
+  it("offers to set up the Simulator for an unavailable iOS target", async () => {
+    const targets = [{ target: "expo-ios" as const, label: "iOS", dir: null, available: false, reason: "Boot the Simulator", viewer: "ios" as const, actions: [] }];
+    const runs = runsState([], { entries: appRunEntries(targets, []) });
+    await render(<AppRunsSection runs={runs} logsOpen={() => false} onToggleLogs={jest.fn()} logs={null} />);
+
+    await fireEvent.press(screen.getByLabelText("Set up simulator: iOS"));
+    expect(runs.setupEmulator).toHaveBeenCalled();
+  });
+
   it("hides a deep link failure that belongs to an older run", async () => {
     const runs = runsState([sampleAppRun], {
       deeplinkFailureFor: (runId) => (runId === "app_old" ? { runId, manifestUrl: "http://100.64.0.2:8081" } : null),
@@ -96,6 +105,8 @@ describe("AppRunsSection", () => {
 const androidState = (status: HostAndroidStatus, overrides: Partial<HostAndroidState> = {}): HostAndroidState => ({
   status,
   loading: false,
+  direct: false,
+  localLink: false,
   linkable: true,
   error: null,
   refresh: jest.fn(),
@@ -164,7 +175,7 @@ describe("HostAndroid", () => {
     const status: HostAndroidStatus = {
       ...sampleHostAndroidStatus,
       emulator: { ...sampleHostAndroidStatus.emulator, state: "stopped", avd: null },
-      link: { configured: false, sandboxUrl: null, connected: false, lastError: null },
+      link: { configured: false, sandboxUrl: null, connected: false, lastError: null, local: false },
     };
     const android = androidState(status, { canStart: true, canStop: false, canKill: false, canOpen: false, linkedToActive: false });
     await render(<HostAndroid android={android} />);
@@ -182,7 +193,7 @@ describe("HostAndroid", () => {
     const status: HostAndroidStatus = {
       ...sampleHostAndroidStatus,
       emulator: { ...sampleHostAndroidStatus.emulator, serial: "emulator-5554", managed: false, isolated: false },
-      link: { configured: false, sandboxUrl: null, connected: false, lastError: null },
+      link: { configured: false, sandboxUrl: null, connected: false, lastError: null, local: false },
     };
     const android = androidState(status, {
       linkedToActive: false,
@@ -204,5 +215,33 @@ describe("HostAndroid", () => {
 
     expect(screen.getByText(ANDROID_COPY.isolationOffTitle)).toBeOnTheScreen();
     expect(screen.getByText(ANDROID_COPY.isolationOff)).toBeOnTheScreen();
+  });
+
+  it("shows the automatic link to this computer on direct access instead of asking to link a sandbox", async () => {
+    const status: HostAndroidStatus = {
+      ...sampleHostAndroidStatus,
+      link: { configured: false, sandboxUrl: "http://127.0.0.1:7700", connected: true, lastError: null, local: true },
+    };
+    await render(<HostAndroid android={androidState(status, { direct: true, localLink: true, linkable: false, linkedToActive: false })} />);
+
+    expect(screen.getByText(LOCAL_LINK_COPY.title)).toBeOnTheScreen();
+    expect(screen.getByText(LOCAL_LINK_COPY.messages.android)).toBeOnTheScreen();
+    expect(screen.getByText("Connected")).toBeOnTheScreen();
+    expect(screen.queryByText(/Link sandbox/)).toBeNull();
+    expect(screen.queryByText("Unlink")).toBeNull();
+    expect(screen.queryByText(ANDROID_COPY.linkTitle)).toBeNull();
+  });
+
+  it("still offers the sandbox link next to the automatic one on a sandbox", async () => {
+    const status: HostAndroidStatus = {
+      ...sampleHostAndroidStatus,
+      link: { configured: false, sandboxUrl: "http://127.0.0.1:7700", connected: true, lastError: null, local: true },
+    };
+    const android = androidState(status, { localLink: true, linkedToActive: false });
+    await render(<HostAndroid android={android} />);
+
+    expect(screen.getByText(LOCAL_LINK_COPY.title)).toBeOnTheScreen();
+    await fireEvent.press(screen.getByText("Link sandbox: workstation"));
+    expect(android.link).toHaveBeenCalled();
   });
 });

@@ -8,6 +8,8 @@ import type { Env } from "../core/exec";
 import type { Logger } from "../core/logger";
 import { reapGroup, terminateGroup } from "../core/process-group";
 import { nowIso } from "../core/time";
+import { guardHookSettings } from "../services/claude-hook-settings";
+import { CONFIDENTIAL_CLAUDE_ENV, confidentialPrompt } from "../services/confidential";
 import { trimScrollback, type TerminalClient } from "../services/terminals";
 
 type Session = {
@@ -31,13 +33,25 @@ export const HOST_CLAUDE = {
   bin: "claude",
   prompt: "You are running directly in the user's real repository on their own computer, not in a Tesseract sandbox, so every change affects their actual files.",
   missing: "Claude Code isn't installed on this computer, or `claude` isn't on your login shell's PATH. Install it from https://claude.com/claude-code and open this terminal again.",
-  script: 'command -v "$1" >/dev/null 2>&1 || { printf \'%s\\n\' "$2"; exit 127; }; exec "$1" --append-system-prompt "$3"',
+  script: 'command -v "$1" >/dev/null 2>&1 || { printf \'%s\\n\' "$2"; exit 127; }; bin=$1; shift 2; exec "$bin" "$@"',
 } as const;
 
+/** Claude's args on the host; `confidential` (the project's pseudonym) adds the confidential prompt, no MCP servers and the guard hook. */
+export function hostClaudeArgs(confidential: string | null = null): string[] {
+  if (confidential === null) return ["--append-system-prompt", HOST_CLAUDE.prompt];
+  return [
+    "--append-system-prompt",
+    `${HOST_CLAUDE.prompt}\n\n${confidentialPrompt(confidential)}`,
+    "--strict-mcp-config",
+    "--settings",
+    JSON.stringify({ hooks: guardHookSettings(confidential) }),
+  ];
+}
+
 /** Claude Code through the user's interactive login shell, so PATH (nvm, ~/.local/bin, bun) and ~/.claude match their own terminal. */
-export function hostClaudeArgv(shell: string, claudeBin: string = HOST_CLAUDE.bin): string[] {
+export function hostClaudeArgv(shell: string, claudeBin: string = HOST_CLAUDE.bin, confidential: string | null = null): string[] {
   const login = POSIX_SHELLS.has(basename(shell)) ? shell : FALLBACK_SHELL;
-  return [login, "-ilc", HOST_CLAUDE.script, HOST_CLAUDE.bin, claudeBin, HOST_CLAUDE.missing, HOST_CLAUDE.prompt];
+  return [login, "-ilc", HOST_CLAUDE.script, HOST_CLAUDE.bin, claudeBin, HOST_CLAUDE.missing, ...hostClaudeArgs(confidential)];
 }
 
 /** `docker exec` into a server container (`tesseract-ct-<name>`), matching the desktop app's local container shells. */
@@ -88,13 +102,15 @@ export class HostTerminals {
     if (input.projectId !== undefined) throw badRequest("Host terminals have no project");
     if (input.kind === "claude" && input.cwd === undefined) throw badRequest("A Claude Code terminal on the host needs the project's folder (cwd)");
     if (input.container !== undefined && (input.kind !== "shell" || input.cwd !== undefined)) throw badRequest("A container terminal is a shell without a folder");
+    if (input.confidential !== undefined && input.kind !== "claude") throw badRequest("Only a Claude Code terminal takes a confidential pseudonym");
+    const confidential = input.confidential ?? null;
     const cwd = input.cwd === undefined ? this.cwd : requireFolder(input.cwd);
     const host = input.cwd === undefined ? `Host · ${hostname()}` : `Host · ${hostname()} · ${basename(cwd)}`;
     const argv =
       input.container !== undefined
         ? containerShellArgv(input.container, this.dockerBin())
         : input.kind === "claude"
-          ? hostClaudeArgv(this.shell[0] ?? FALLBACK_SHELL, this.claudeBin)
+          ? hostClaudeArgv(this.shell[0] ?? FALLBACK_SHELL, this.claudeBin, confidential)
           : this.shell;
     const title = input.container !== undefined ? `Container · ${input.container}` : input.kind === "claude" ? `Claude · ${host}` : host;
     const info: TerminalInfo = {
@@ -121,7 +137,7 @@ export class HostTerminals {
     try {
       proc = Bun.spawn(argv, {
         cwd,
-        env: { ...hostShellEnv(), ...this.toolEnv(), TERM: "xterm-256color", COLORTERM: "truecolor", LANG: process.env.LANG ?? "C.UTF-8" },
+        env: { ...hostShellEnv(), ...this.toolEnv(), ...(confidential ? CONFIDENTIAL_CLAUDE_ENV : {}), TERM: "xterm-256color", COLORTERM: "truecolor", LANG: process.env.LANG ?? "C.UTF-8" },
         terminal: {
           cols: input.cols,
           rows: input.rows,

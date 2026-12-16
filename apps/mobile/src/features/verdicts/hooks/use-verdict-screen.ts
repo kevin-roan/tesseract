@@ -1,0 +1,88 @@
+import { useCallback, useMemo } from "react";
+import { ApiError } from "@tesseract/client";
+import type { VerdictChat } from "@tesseract/protocol";
+import { TrashIcon } from "phosphor-react-native";
+
+import type { HeaderAction } from "@/components/ui/header";
+import { showToast } from "@/components/ui/toast";
+import { useProjectLabel } from "@/features/sandbox/hooks/use-project-names";
+import { useSandboxNavigation } from "@/features/sandbox/hooks/use-sandbox-navigation";
+import { useSandboxRefresh } from "@/features/sandbox/hooks/use-sandbox-refresh";
+import { describeError } from "@/features/sandbox/utils/errors";
+import { confirm } from "@/lib/confirm";
+
+import { VERDICT_COPY } from "../utils/content";
+import { isActiveVerdict, verdictProgress } from "../utils/progress";
+import { verdictStateMeta } from "../utils/status";
+import { useCancelVerdict, useDeleteVerdict, useRunVerdict } from "./use-verdict-mutations";
+import { useVerdictNavigation } from "./use-verdict-navigation";
+import { useVerdict } from "./use-verdict-queries";
+
+const reportFailure = (error: unknown) =>
+  showToast({ message: `${VERDICT_COPY.actionFailed}: ${describeError(error)}`, tone: "danger" });
+
+/** One verdict: its chats, its follow-ups and what can still be done with it. */
+export function useVerdictScreen(verdictId: string) {
+  const nav = useVerdictNavigation();
+  const sandboxNav = useSandboxNavigation();
+  const projectName = useProjectLabel();
+  const query = useVerdict(verdictId);
+  const cancel = useCancelVerdict();
+  const run = useRunVerdict();
+  const remove = useDeleteVerdict();
+  const { refreshing, refresh } = useSandboxRefresh();
+  const verdict = query.data;
+  const active = verdict ? isActiveVerdict(verdict) : false;
+  const { back } = nav;
+
+  const openChat = useCallback((chat: VerdictChat) => sandboxNav.agentRun(chat.agentRunId), [sandboxNav]);
+
+  const runNow = useCallback(() => {
+    run.mutateAsync(verdictId).catch(reportFailure);
+  }, [run, verdictId]);
+
+  const stop = useCallback(async () => {
+    const ok = await confirm({ title: VERDICT_COPY.cancelTitle, message: VERDICT_COPY.cancelMessage, confirmLabel: VERDICT_COPY.cancel, cancelLabel: VERDICT_COPY.keep, destructive: true });
+    if (ok) await cancel.mutateAsync(verdictId).catch(reportFailure);
+  }, [cancel, verdictId]);
+
+  const { mutateAsync: deleteVerdict, isPending: deleting } = remove;
+  const del = useCallback(async () => {
+    const ok = await confirm({ title: VERDICT_COPY.deleteTitle, message: VERDICT_COPY.deleteMessage, confirmLabel: VERDICT_COPY.delete, destructive: true });
+    if (!ok) return;
+    try {
+      await deleteVerdict(verdictId);
+      back();
+    } catch (error) {
+      reportFailure(error);
+    }
+  }, [deleteVerdict, verdictId, back]);
+
+  const headerActions = useMemo<HeaderAction[]>(
+    () => (verdict ? [{ id: "delete", icon: TrashIcon, label: VERDICT_COPY.delete, onPress: () => void del(), loading: deleting }] : []),
+    [verdict, del, deleting],
+  );
+
+  return {
+    verdict,
+    progress: verdict ? verdictProgress(verdict) : null,
+    state: verdict ? verdictStateMeta(verdict.state) : null,
+    active,
+    canRun: verdict?.state === "watching",
+    missing: !verdict && query.error instanceof ApiError && query.error.status === 404,
+    error: query.error ? describeError(query.error) : null,
+    retry: () => void query.refetch(),
+    projectName,
+    openChat,
+    runNow,
+    running: run.isPending,
+    cancel: () => void stop(),
+    cancelling: cancel.isPending,
+    headerActions,
+    back,
+    refreshing,
+    refresh,
+  };
+}
+
+export type VerdictScreenState = ReturnType<typeof useVerdictScreen>;

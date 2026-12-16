@@ -1,6 +1,6 @@
 import type { AgentRun } from "@tesseract/protocol";
 import { formatRelativeTime, joinMeta } from "../../features/agents/format";
-import { projectName, runTitle, type ProjectNames } from "../../features/agents/model";
+import { chatTitle, projectName, type ProjectNames } from "../../features/agents/model";
 import { PALETTE_LABELS } from "./labels";
 import type { PaletteCommand } from "./types";
 
@@ -14,6 +14,7 @@ export function conversationCommands(
   names: ProjectNames,
   now: number,
   open: (runId: string) => void,
+  claudeTitles = false,
 ): PaletteCommand[] {
   const latest = new Map<string, AgentRun>();
   for (const run of runs) {
@@ -28,12 +29,12 @@ export function conversationCommands(
       const project = run.projectId ? projectName(run.projectId, names) : null;
       return {
         id: `conversation:${run.id}`,
-        title: runTitle(run.prompt),
+        title: chatTitle(run, claudeTitles),
         group: PALETTE_LABELS.groups.conversations,
         icon: run.state === "running" ? ("activity" as const) : ("agents" as const),
         subtitle: joinMeta(project, formatRelativeTime(activity(run), now)),
         redactSubtitle: project !== null,
-        keywords: [run.prompt ?? "", project ?? ""],
+        keywords: [run.prompt ?? "", run.title ?? "", project ?? ""],
         run: () => open(run.id),
       };
     });

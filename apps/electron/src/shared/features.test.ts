@@ -34,19 +34,20 @@ describe("feature flags", () => {
   });
 
   it("hide the sandbox pages, preferences, steps and services while off", () => {
-    for (const page of ["containers", "domains", "display", "emulator"] as const) {
+    for (const page of ["containers", "domains", "display"] as const) {
       expect(pageEnabled(page, DEFAULT_FEATURES)).toBe(false);
       expect(pageEnabled(page, ALL_FEATURES)).toBe(true);
     }
-    for (const page of ["overview", "agents", "projects", "issues", "files", "terminals", "processes", "shell"] as const) {
+    for (const page of ["overview", "agents", "projects", "issues", "files", "terminals", "processes", "shell", "emulator"] as const) {
       expect(pageEnabled(page, DEFAULT_FEATURES)).toBe(true);
     }
-    expect(["containers", "sandbox", "android"].every((id) => !preferencesSectionEnabled(id as never, DEFAULT_FEATURES))).toBe(true);
-    expect(preferencesSectionEnabled("stt", DEFAULT_FEATURES)).toBe(true);
+    expect(["containers", "sandbox"].every((id) => !preferencesSectionEnabled(id as never, DEFAULT_FEATURES))).toBe(true);
+    expect(["stt", "android", "host-shell"].every((id) => preferencesSectionEnabled(id as never, DEFAULT_FEATURES))).toBe(true);
     expect(["docker", "sandbox", "build", "android"].every((id) => !onboardingStepEnabled(id as never, DEFAULT_FEATURES))).toBe(true);
     expect(onboardingStepEnabled("pair", DEFAULT_FEATURES)).toBe(true);
     expect(serviceEnabled("docker", DEFAULT_FEATURES)).toBe(false);
     expect(serviceEnabled("docker", ALL_FEATURES)).toBe(true);
     expect(serviceEnabled("hostShell", DEFAULT_FEATURES)).toBe(true);
+    expect(serviceEnabled("android", DEFAULT_FEATURES)).toBe(true);
   });
 });

@@ -1,5 +1,6 @@
 import type { AndroidLinkInfo, HostAndroidStatus } from "@tesseract/protocol";
 import type { HostShellState } from "../../../../../shared/contracts/hostShell";
+import { isLocalLink } from "../../../../features/emulator/model";
 import { EMULATOR_LABELS } from "./labels";
 
 export { androidTarget, displayButton, hostFixable, liveRun } from "../../../../features/projects/emulator";
@@ -41,12 +42,20 @@ export function pickAvd(status: HostAndroidStatus): string | null {
   return status.avds[0] ?? null;
 }
 
-export function planEmulator(status: HostAndroidStatus, sandboxUrl: string): EmulatorPlan {
+/** The controller the emulator is for: a sandbox at `url`, or (`local`) the direct-access controller on this computer. */
+export interface LinkTarget {
+  url: string;
+  local?: boolean;
+}
+
+export function planEmulator(status: HostAndroidStatus, target: LinkTarget): EmulatorPlan {
   if (!status.available || status.emulator.state === "unavailable") {
     return { ...PLAN, blocked: status.reason || EMULATOR_LABELS.hostUnavailable };
   }
   const { emulator, link } = status;
   if (emulator.state === "stopping") return { ...PLAN, blocked: EMULATOR_LABELS.stopping };
+  if (target.local) return planLocal(status);
+  const sandboxUrl = target.url;
   const linked = isLinkedTo(link, sandboxUrl);
   const relink = !(linked && link.connected);
   const replaces = link.configured && link.connected && !linked ? link.sandboxUrl : null;
@@ -58,9 +67,18 @@ export function planEmulator(status: HostAndroidStatus, sandboxUrl: string): Emu
   return { ...PLAN, stop: active, avd, link: relink, replaces };
 }
 
-export function emulatorReady(status: HostAndroidStatus, sandboxUrl: string): boolean {
+/** Direct access: the host links its emulator to the controller on this computer by itself, so only start one. */
+function planLocal(status: HostAndroidStatus): EmulatorPlan {
+  const active = status.emulator.state === "starting" || status.emulator.state === "running";
+  if (active) return PLAN;
+  const avd = pickAvd(status);
+  return avd === null ? { ...PLAN, blocked: EMULATOR_LABELS.noAvd } : { ...PLAN, avd };
+}
+
+export function emulatorReady(status: HostAndroidStatus, target: LinkTarget): boolean {
   const { emulator, link } = status;
-  return emulator.state === "running" && usable(status) && isLinkedTo(link, sandboxUrl) && link.connected;
+  if (emulator.state !== "running" || !link.connected) return false;
+  return target.local ? isLocalLink(link) : usable(status) && isLinkedTo(link, target.url);
 }
 
 /** The emulator may be linked to the sandbox: isolated, or the host does not isolate at all. */

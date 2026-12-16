@@ -31,6 +31,7 @@ const ID_LABELS: Record<IdKind, string> = {
   iosRequest: "iOS request",
   issue: "Issue",
   issueComment: "Issue comment",
+  verdict: "Verdict",
 };
 
 export function parseWith<T>(schema: Schema<T>, data: unknown, what: string): T {

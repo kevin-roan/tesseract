@@ -12,8 +12,10 @@ import {
   emulatorMeta,
   isEmulatorUnisolated,
   isLinkedTo,
+  isLocalLink,
   isolationNotice,
   linkBadge,
+  localLinkBadge,
   linkBlockedReason,
   pickAvd,
   pickDevice,
@@ -126,6 +128,27 @@ describe("android status helpers", () => {
     expect(isolationNotice(sampleHostAndroidStatus)).toBeNull();
     expect(isolationNotice(plain)).toEqual({ title: ANDROID_COPY.notIsolatedTitle, message: ANDROID_COPY.notIsolated });
     expect(isolationNotice({ ...stopped, isolation: "none" })).toEqual({ title: ANDROID_COPY.isolationOffTitle, message: ANDROID_COPY.isolationOff });
+  });
+
+  it("treats the automatic link to this computer's controller as a link of its own", () => {
+    const local = { ...sampleAndroidLink, configured: false, local: true, sandboxUrl: "http://127.0.0.1:7700" };
+    expect(isLocalLink(local)).toBe(true);
+    expect(isLocalLink(sampleAndroidLink)).toBe(false);
+    expect(isLocalLink({ local: false })).toBe(false);
+    expect(isLocalLink(undefined)).toBe(false);
+    expect(localLinkBadge(local)).toEqual({ label: "Connected", tone: "success" });
+    expect(localLinkBadge({ ...local, connected: false })).toEqual({ label: "Connecting", tone: "warning" });
+    expect(localLinkBadge({ ...local, connected: false, sandboxUrl: null })).toEqual({ label: "Waiting", tone: "neutral" });
+    expect(androidPollInterval({ ...stopped, link: local })).toBe(ANDROID_LINK_POLL_INTERVAL_MS);
+    expect(androidPollInterval({ ...stopped, link: { ...local, connected: false } })).toBe(ANDROID_POLL_INTERVAL_MS);
+    expect(androidPollInterval({ ...stopped, link: { ...local, connected: false, sandboxUrl: null } })).toBe(false);
+  });
+
+  it("never warns about isolation or blocks a link on direct access", () => {
+    const plain: HostAndroidStatus = { ...sampleHostAndroidStatus, emulator: { ...sampleEmulator, managed: false, isolated: false } };
+    expect(linkBlockedReason(plain, true)).toBeNull();
+    expect(isolationNotice(plain, true)).toBeNull();
+    expect(isolationNotice({ ...stopped, isolation: "none" }, true)).toBeNull();
   });
 
   it("caps the streamed screen size", () => {

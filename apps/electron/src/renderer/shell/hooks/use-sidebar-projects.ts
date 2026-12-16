@@ -2,8 +2,10 @@ import { useMemo } from "react";
 import type { ClaudeSession } from "@tesseract/protocol";
 import { useInboxCounts, useIsOnline } from "../../app/connection";
 import { useApiQuery } from "../../app/data";
+import { useSettings } from "../../app/settings";
 import { AGENTS_QUERY_KEYS, DETAILS_INTERVAL_MS, SESSIONS_LIMIT } from "../../features/agents/constants";
 import { useWorkspaceProjects, useWorkspaceRuns } from "../../features/projects/hooks/use-workspace";
+import { useSeenRuns, useSeenRunsSync } from "../../features/agents/seen-store";
 import { nowSeconds } from "../../features/agents/format";
 import { SHELL_LABELS } from "../labels";
 import { agentsBadge, sidebarProjectItems, sidebarProjectsState } from "../sidebar-model";
@@ -15,13 +17,17 @@ export function useSidebarProjects() {
   const { projects } = useWorkspaceProjects();
   const runs = useWorkspaceRuns();
   const inbox = useInboxCounts();
+  const { claudeChatTitles } = useSettings();
   /** Same query as the Agents page: Claude Code chats tell which projects are in use. */
   const sessions = useApiQuery(AGENTS_QUERY_KEYS.sessions, (client, signal) => client.sessions({ limit: SESSIONS_LIMIT }, { signal }), {
     refetchInterval: DETAILS_INTERVAL_MS,
   }).data ?? NO_SESSIONS;
+  useSeenRunsSync();
+  const since = useSeenRuns((state) => state.since);
+  const seenIds = useSeenRuns((state) => state.ids);
   const items = useMemo(
-    () => sidebarProjectItems(projects ?? [], runs, nowSeconds(), SHELL_LABELS.noProject, sessions),
-    [projects, runs, sessions],
+    () => sidebarProjectItems(projects ?? [], runs, nowSeconds(), SHELL_LABELS.noProject, sessions, claudeChatTitles, { since, ids: seenIds }),
+    [projects, runs, sessions, claudeChatTitles, since, seenIds],
   );
   return {
     online,

@@ -44,6 +44,8 @@ type TunnelSocket = Socket<TunnelData>;
 type Link = {
   session: LinkSession;
   hostId: string | null;
+  /** The host daemon on this computer linked a `runtime: "host"` controller: adb reaches its emulators directly. */
+  local: boolean;
   emulator: EmulatorInfo | null;
   shared: SharedEmulator[];
   ping: ReturnType<typeof setInterval>;
@@ -86,11 +88,25 @@ export function adbListsDevice(output: string, serial: string): boolean {
 
 const MAIN_TUNNEL = "";
 const tunnelKey = (device: string | null) => device ?? MAIN_TUNNEL;
+/** `host:port` serials are adb-connected devices; `emulator-<port>` ones adb finds by itself. */
+const isNetworkSerial = (serial: string) => serial.includes(":");
+
+export const ANDROID_LINK_MESSAGES = {
+  notLinked: "Link the host Android emulator first",
+  notLinkedLocal: "The Android emulator on this computer is not connected yet; is the Tesseract host service running?",
+  notRunning: "Start the emulator on the host",
+  notRunningLocal: "Start the Android emulator on this computer",
+  notIsolated: "The host emulator is not isolated; start it from the app",
+  linkClosed: "The host Android emulator link closed",
+  linkClosedLocal: "The Android emulator on this computer disconnected",
+} as const;
 
 /**
  * The sandbox end of the Android link (app-runs-and-emulator.md §2.3): tracks the host's
  * emulator and, while it is running, tunnels `127.0.0.1:<adbTunnelPort>` to its adbd; every
  * other emulator the host shares gets its own port right after it (`sharedEmulatorTunnelPort`).
+ * A local link (direct access: the host daemon on this computer, `runtime: "host"`) opens no tunnels: runs use the
+ * emulators' own adb serials.
  */
 export class AndroidLinkService {
   private link: Link | null = null;
@@ -122,30 +138,54 @@ export class AndroidLinkService {
     return `127.0.0.1:${this.config.adbTunnelPort}`;
   }
 
-  /** The serial `*-android` runs use: the host emulator's tunnel, else the first shared emulator's. */
+  /** Whether the current link is local (see the class comment). */
+  get local(): boolean {
+    return this.link?.local ?? false;
+  }
+
+  /** The host emulator's serial here: its tunnel, or on a local link its own serial (null until it has one). */
+  private mainSerial(): string | null {
+    return this.link?.local ? (this.link.emulator?.serial ?? null) : this.serial;
+  }
+
+  /** Serials of the shared emulators here: their tunnels, or on a local link their host serials. */
+  private sharedSerials(): string[] {
+    if (this.link?.local) return this.link.shared.map((device) => device.serial);
+    return this.sharedTunnels().map((tunnel) => tunnel.serial);
+  }
+
+  /** The serial `*-android` runs use: the host emulator's, else the first shared emulator's. */
   get runSerial(): string {
-    if (this.mainReason() === null) return this.serial;
-    return this.sharedTunnels()[0]?.serial ?? this.serial;
+    const main = this.mainSerial();
+    if (this.mainReason() === null && main) return main;
+    return this.sharedSerials()[0] ?? main ?? this.serial;
   }
 
   /** Why `*-android` targets cannot run now, or null when they can. */
   unavailableReason(): string | null {
     if (!resolveExecutable(this.config.adbBin)) return "adb is not installed";
     const reason = this.mainReason();
-    if (reason === null || this.sharedTunnels().length > 0 || this.canStart()) return null;
+    if (reason === null || this.sharedSerials().length > 0 || this.canStart()) return null;
     return reason;
   }
 
+  private hostRuntime(): boolean {
+    return this.config.runtime === "host";
+  }
+
   private mainReason(): string | null {
-    if (!this.link) return "Link the host Android emulator first";
-    if (this.link.emulator?.state !== "running") return "Start the emulator on the host";
-    if (!this.link.emulator.isolated && !this.config.emulatorAllowUnisolated) return "The host emulator is not isolated; start it from the app";
+    const link = this.link;
+    if (!link) return this.hostRuntime() ? ANDROID_LINK_MESSAGES.notLinkedLocal : ANDROID_LINK_MESSAGES.notLinked;
+    if (link.emulator?.state !== "running" || (link.local && !link.emulator.serial)) {
+      return link.local ? ANDROID_LINK_MESSAGES.notRunningLocal : ANDROID_LINK_MESSAGES.notRunning;
+    }
+    if (!link.local && !link.emulator.isolated && !this.config.emulatorAllowUnisolated) return ANDROID_LINK_MESSAGES.notIsolated;
     return null;
   }
 
   /** Whether an `*-android` run has to start the host emulator first (see `ensureEmulator`). */
   needsEmulatorStart(): boolean {
-    return this.mainReason() !== null && this.sharedTunnels().length === 0 && this.canStart();
+    return this.mainReason() !== null && this.sharedSerials().length === 0 && this.canStart();
   }
 
   /** The link is up and the host can start its emulator on request (`start`), so a run need not wait for the user. */
@@ -159,15 +199,16 @@ export class AndroidLinkService {
    * is stopped, then waits for `running` and the tunnel. A shared emulator or one that already runs returns at once.
    */
   async ensureEmulator(timeoutMs: number = LIMITS.emulatorBootTimeoutMs): Promise<void> {
-    if (this.mainReason() === null || this.sharedTunnels().length > 0) return;
+    if (this.mainReason() === null || this.sharedSerials().length > 0) return;
     const link = this.link;
-    if (!link) throw new Error("Link the host Android emulator first");
+    if (!link) throw new Error(this.mainReason() ?? ANDROID_LINK_MESSAGES.notLinked);
     if (link.emulator?.state !== "starting" && link.emulator?.state !== "running") await this.requestStart(link);
     const deadline = Date.now() + timeoutMs;
     while (Date.now() < deadline) {
       const reason = this.mainReason();
-      if (reason === null && (await this.ensureConnected()).has(this.serial)) return;
-      if (!this.link) throw new Error("The host Android emulator link closed");
+      const serial = this.mainSerial();
+      if (reason === null && serial && (await this.ensureConnected()).has(serial)) return;
+      if (!this.link) throw new Error(link.local ? ANDROID_LINK_MESSAGES.linkClosedLocal : ANDROID_LINK_MESSAGES.linkClosed);
       if (this.link.emulator?.state === "failed") throw new Error(`The host emulator failed to start${this.link.emulator.error ? `: ${this.link.emulator.error}` : ""}`);
       await Bun.sleep(ENSURE_POLL_MS);
     }
@@ -196,48 +237,65 @@ export class AndroidLinkService {
     const listed = await this.ensureConnected();
     const link = this.link;
     const shared: SandboxSharedEmulator[] = [];
-    for (const device of link?.shared ?? []) {
-      const tunnel = this.tunnels.get(tunnelKey(device.serial));
-      if (tunnel) shared.push({ ...device, adbSerial: tunnel.serial, adbConnected: listed.has(tunnel.serial) });
+    let adbSerial: string | null;
+    if (link?.local) {
+      for (const device of link.shared) shared.push({ ...device, adbSerial: device.serial, adbConnected: listed.has(device.serial) });
+      adbSerial = link.emulator?.state === "running" ? link.emulator.serial : null;
+    } else {
+      for (const device of link?.shared ?? []) {
+        const tunnel = this.tunnels.get(tunnelKey(device.serial));
+        if (tunnel) shared.push({ ...device, adbSerial: tunnel.serial, adbConnected: listed.has(tunnel.serial) });
+      }
+      adbSerial = this.tunnels.get(MAIN_TUNNEL)?.serial ?? null;
     }
-    const main = this.tunnels.get(MAIN_TUNNEL);
     return {
       linked: link !== null,
+      local: link?.local ?? false,
       hostId: link?.hostId ?? null,
       emulator: link?.emulator ?? null,
-      adbSerial: main ? main.serial : null,
-      adbConnected: main !== undefined && listed.has(main.serial),
+      adbSerial,
+      adbConnected: adbSerial !== null && listed.has(adbSerial),
       shared,
     };
   }
 
+  /** The serials adb should list: every tunnel, or on a local link the running host emulator and the shared ones. */
+  private watchedSerials(): string[] {
+    const link = this.link;
+    if (!link?.local) return [...this.tunnels.values()].map((tunnel) => tunnel.serial);
+    const main = link.emulator?.state === "running" ? link.emulator.serial : null;
+    return [...(main ? [main] : []), ...link.shared.map((device) => device.serial)];
+  }
+
   /**
-   * Re-runs `adb connect` for tunnels the adb server lost (e.g. it was restarted) and returns the tunnel
-   * serials adb lists as `device`. Reconnects run on the tunnel queue and at most once per
-   * `reconnectIntervalMs`, however often status is polled.
+   * Re-runs `adb connect` for tunnels (or a local link's `host:port` serials) the adb server lost (e.g. it was
+   * restarted) and returns the watched serials adb lists as `device`. Reconnects run on the tunnel queue and at most
+   * once per `reconnectIntervalMs`, however often status is polled.
    */
   async ensureConnected(): Promise<Set<string>> {
-    if (this.tunnels.size === 0) return new Set();
-    let listed = await this.listedTunnels();
-    if (listed.size === this.tunnels.size) return listed;
+    const serials = this.watchedSerials();
+    if (serials.length === 0) return new Set();
+    let listed = await this.listedSerials(serials);
+    if (listed.size === serials.length) return listed;
+    const lost = serials.filter((serial) => !listed.has(serial) && (!this.link?.local || isNetworkSerial(serial)));
+    if (lost.length === 0) return listed;
     const now = Date.now();
     if (now - this.lastReconnectAt < this.reconnectIntervalMs) return listed;
     this.lastReconnectAt = now;
     const reconnect = this.queue
       .then(async () => {
-        const current = await this.listedTunnels();
-        for (const tunnel of this.tunnels.values()) if (!current.has(tunnel.serial)) await this.adb("connect", tunnel.serial);
+        const current = await this.listedSerials(lost);
+        for (const serial of lost) if (!current.has(serial)) await this.adb("connect", serial);
       })
       .catch((error) => this.logger.warn("android tunnel reconnect failed", { error }));
     this.queue = reconnect;
     await reconnect;
-    listed = await this.listedTunnels();
+    listed = await this.listedSerials(serials);
     return listed;
   }
 
-  private async listedTunnels(): Promise<Set<string>> {
+  private async listedSerials(serials: string[]): Promise<Set<string>> {
     const devices = await run([this.config.adbBin, "devices"], { timeoutMs: ADB_TIMEOUT_MS });
-    const serials = [...this.tunnels.values()].map((tunnel) => tunnel.serial);
     return new Set(devices.ok ? serials.filter((serial) => adbListsDevice(devices.stdout, serial)) : []);
   }
 
@@ -251,7 +309,7 @@ export class AndroidLinkService {
       this.logger.info("android link replaced", { hostId: previous.hostId ?? undefined });
     }
     const ping = setInterval(() => this.sendLink(session, { type: "ping" }), this.pingIntervalMs);
-    this.link = { session, hostId: null, emulator: null, shared: [], ping };
+    this.link = { session, hostId: null, local: false, emulator: null, shared: [], ping };
     this.reconcile();
     return session;
   }
@@ -268,7 +326,9 @@ export class AndroidLinkService {
     switch (message.type) {
       case "hello":
         link.hostId = message.hostId;
-        this.logger.info("android link connected", { hostId: message.hostId, version: message.version });
+        link.local = this.hostRuntime() && message.local === true;
+        this.logger.info("android link connected", { hostId: message.hostId, version: message.version, local: link.local });
+        this.reconcile();
         return;
       case "emulator":
         link.emulator = message.emulator;
@@ -303,7 +363,7 @@ export class AndroidLinkService {
     this.link = null;
     for (const [id, pending] of this.starts) {
       clearTimeout(pending.timer);
-      pending.reject(new Error("The host Android emulator link closed"));
+      pending.reject(new Error(link.local ? ANDROID_LINK_MESSAGES.linkClosedLocal : ANDROID_LINK_MESSAGES.linkClosed));
       this.starts.delete(id);
     }
     this.logger.info("android link closed", { hostId: link.hostId ?? undefined });
@@ -386,7 +446,7 @@ export class AndroidLinkService {
   private wantedTunnels(): Map<string, { device: string | null; port: number }> {
     const wanted = new Map<string, { device: string | null; port: number }>();
     const link = this.link;
-    if (this.closed || !link) return wanted;
+    if (this.closed || !link || link.local) return wanted;
     if (link.emulator?.state === "running") wanted.set(MAIN_TUNNEL, { device: null, port: this.config.adbTunnelPort });
     for (const device of link.shared) {
       const port = sharedEmulatorTunnelPort(this.config.adbTunnelPort, device.serial);

@@ -36,6 +36,7 @@ import {
 export interface HostRepoOptions {
   projectId: string;
   projectName: string;
+  confidential?: boolean;
   report(error: unknown, action?: NoticeAction): void;
 }
 
@@ -73,7 +74,7 @@ export interface HostChatHandle {
   close(): void;
 }
 
-export function useHostRepo({ projectId, projectName, report }: HostRepoOptions): HostRepo {
+export function useHostRepo({ projectId, projectName, confidential = false, report }: HostRepoOptions): HostRepo {
   const queryClient = useQueryClient();
   const { openPreferences } = usePreferencesRoute();
   const [busy, setBusy] = useState<HostRepoAction | null>(null);
@@ -132,7 +133,7 @@ export function useHostRepo({ projectId, projectName, report }: HostRepoOptions)
         pending.current = kind;
         setUnlockOpen(true);
       } else {
-        await ipc.hostShell.openTerminal({ projectId, title: projectName, kind, host: "master" });
+        await ipc.hostShell.openTerminal({ projectId, title: projectName, kind, host: "master", ...(confidential ? { confidential } : {}) });
       }
     } catch (error) {
       if (isAuthError(error)) {
@@ -142,7 +143,7 @@ export function useHostRepo({ projectId, projectName, report }: HostRepoOptions)
     } finally {
       setBusy(null);
     }
-  }, [say, projectId, projectName]);
+  }, [say, projectId, projectName, confidential]);
 
   const openTerminal = useCallback(async (kind: HostTerminalKind) => {
     if (machine !== null) return openMasterTerminal(kind, machine);
@@ -155,7 +156,7 @@ export function useHostRepo({ projectId, projectName, report }: HostRepoOptions)
     }
     setBusy(kind);
     try {
-      await ipc.hostShell.openTerminal({ projectId, title: projectName, kind });
+      await ipc.hostShell.openTerminal({ projectId, title: projectName, kind, ...(confidential ? { confidential } : {}) });
     } catch (error) {
       if (isAuthError(error)) {
         pending.current = kind;
@@ -164,7 +165,7 @@ export function useHostRepo({ projectId, projectName, report }: HostRepoOptions)
     } finally {
       setBusy(null);
     }
-  }, [machine, openMasterTerminal, hostReady, say, projectId, projectName]);
+  }, [machine, openMasterTerminal, hostReady, say, projectId, projectName, confidential]);
 
   const runGit = useCallback(
     async (action: HostGitAction) => {

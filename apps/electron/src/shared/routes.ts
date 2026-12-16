@@ -1,6 +1,6 @@
 import type { DeviceWindowKind } from "./device-window";
 
-export const PAGE_IDS = ["overview", "agents", "projects", "issues", "files", "terminals", "display", "processes", "containers", "domains", "shell", "emulator"] as const;
+export const PAGE_IDS = ["overview", "agents", "verdicts", "projects", "issues", "files", "terminals", "display", "processes", "containers", "domains", "shell", "emulator"] as const;
 export type PageId = (typeof PAGE_IDS)[number];
 export const DEFAULT_PAGE: PageId = "overview";
 

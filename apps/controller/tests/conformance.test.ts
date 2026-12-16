@@ -62,6 +62,8 @@ import {
   TicketSchema,
   UploadSchema,
   UsageReportSchema,
+  VerdictListSchema,
+  VerdictSchema,
   VNC_WS_SUBPROTOCOL,
   type ErrorCode,
   type Schema,
@@ -272,6 +274,7 @@ describe("REST responses match @tesseract/protocol", () => {
     await restError("not_found", await t.request("GET", "/v1/app-runs/app_missing000"));
     expect(await rest(SandboxAndroidStatusSchema, "GET", "/v1/android")).toEqual({
       linked: false,
+      local: false,
       hostId: null,
       emulator: null,
       adbSerial: null,
@@ -537,6 +540,32 @@ describe("WebSocket frames match @tesseract/protocol", () => {
     await restError("not_found", await t.request("GET", `/v1/issues/${issue.id}`));
   });
 
+  test("verdicts", async () => {
+    const run = await rest(AgentRunSchema, "POST", "/v1/agent/runs", { projectId: "site", prompt: "verdict chat" });
+    await waitFor(async () => (await rest(AgentRunDetailSchema, "GET", `/v1/agent/runs/${run.id}`)).state !== "running", 10_000);
+    const created = await rest(VerdictSchema, "POST", "/v1/verdicts", { agentRunIds: [run.id, run.id], actions: [{ kind: "command", command: "echo verdict-ok" }] });
+    expect(created).toMatchObject({ name: "site", requireSuccess: true });
+    expect(created.chats).toHaveLength(1);
+    const done = await waitFor(async () => {
+      const current = await rest(VerdictSchema, "GET", `/v1/verdicts/${created.id}`);
+      return current.state === "done" ? current : null;
+    }, 10_000);
+    expect(done.actionResults[0]).toMatchObject({ state: "succeeded" });
+    expect(done.actionResults[0]?.detail).toContain("verdict-ok");
+    const inbox = await rest(InboxSchema, "GET", "/v1/inbox?unread=1&limit=50");
+    expect(inbox.items.find((item) => item.verdictId === created.id)?.kind).toBe("verdict");
+    expect((await rest(VerdictListSchema, "GET", "/v1/verdicts")).map((verdict) => verdict.id)).toContain(created.id);
+    expect((await rest(VerdictListSchema, "GET", "/v1/verdicts?active=1")).map((verdict) => verdict.id)).not.toContain(created.id);
+    await restError("conflict", await t.request("PATCH", `/v1/verdicts/${created.id}`, { name: "late" }));
+    await restError("conflict", await t.request("POST", `/v1/verdicts/${created.id}/cancel`));
+    await restError("conflict", await t.request("POST", `/v1/verdicts/${created.id}/run`));
+    await restError("bad_request", await t.request("POST", "/v1/verdicts", { agentRunIds: [] }));
+    await restError("not_found", await t.request("POST", "/v1/verdicts", { agentRunIds: ["run_0123456789ab"] }));
+    await restError("not_found", await t.request("GET", "/v1/verdicts/iss_0123456789"));
+    expect((await rest(VerdictSchema, "DELETE", `/v1/verdicts/${created.id}`)).id).toBe(created.id);
+    await restError("not_found", await t.request("GET", `/v1/verdicts/${created.id}`));
+   }, 20_000);
+
   test("VNC bridge is binary and echoes the subprotocol", async () => {
     const socket = await t.socket("/v1/display/vnc", [VNC_WS_SUBPROTOCOL]);
     expect(socket.ws.protocol).toBe(VNC_WS_SUBPROTOCOL);
@@ -572,7 +601,7 @@ describe("after a restart", () => {
     const build = { projectId: "app", target: "script" as const, profile: "debug" as const, stage: null, progress: null, endedAt: null, createdAt: startedAt, error: null };
     repos.builds.save({ ...build, id: "bld_running0001", state: "running", stage: "compile", progress: 0.5, startedAt });
     repos.builds.save({ ...build, id: "bld_queued00001", state: "queued", startedAt: null });
-    repos.agentRuns.save({ id: "run_running0001", projectId: "app", prompt: "p", mode: null, model: null, attachments: [], sessionId: "s", claudeAccountId: null, state: "running", startedAt, endedAt: null, usage: null, result: null, error: null, archivedAt: null });
+    repos.agentRuns.save({ id: "run_running0001", projectId: "app", prompt: "p", title: null, agent: "claude", mode: null, model: null, attachments: [], sessionId: "s", claudeAccountId: null, state: "running", startedAt, endedAt: null, usage: null, result: null, error: null, archivedAt: null });
     repos.appendAgentEvent("run_running0001", { kind: "text", seq: 1, ts: startedAt, text: "before the restart" });
     repos.terminals.save({ id: "trm_running0001", kind: "shell", projectId: null, title: "Shell", cwd: workspace, pid: 999_999, cols: 80, rows: 24, state: "running", exitCode: null, createdAt: startedAt });
     db.close();
