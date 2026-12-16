@@ -30,7 +30,7 @@ const sampleHostAndroidStatus: HostAndroidStatus = {
     startedAt: "2026-01-01T00:00:00.000Z",
     error: null,
   },
-  link: { configured: true, sandboxUrl: "http://100.64.0.2:7700", connected: true, lastError: null },
+  link: { configured: true, sandboxUrl: "http://100.64.0.2:7700", connected: true, lastError: null, local: false },
   stream: { ...DEFAULT_ANDROID_STREAM },
   devices: [],
 };

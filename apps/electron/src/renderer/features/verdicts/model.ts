@@ -1,11 +1,14 @@
-import type {
-  AgentRun,
-  CreateVerdict,
-  Project,
-  UpdateVerdict,
-  Verdict,
-  VerdictAction,
-  VerdictChat,
+import {
+  BUILD_PROFILES,
+  type AgentRun,
+  type BuildProfile,
+  type BuildTarget,
+  type CreateVerdict,
+  type Project,
+  type UpdateVerdict,
+  type Verdict,
+  type VerdictAction,
+  type VerdictChat,
 } from "@tesseract/protocol";
 import { runTitle } from "../../components/Sidebar";
 import { DEFAULT_MODE, modelKey, runModel } from "../agents/model";
@@ -288,4 +291,22 @@ export function canEdit(verdict: Pick<Verdict, "state">): boolean {
 
 export function canCancel(verdict: Pick<Verdict, "state">): boolean {
   return isActiveVerdict(verdict);
+}
+
+export interface Choice<T extends string = string> {
+  id: T;
+  label: string;
+  disabled?: boolean;
+}
+
+export const PROFILE_CHOICES: readonly Choice<BuildProfile>[] = BUILD_PROFILES.map((profile) => ({ id: profile, label: profileLabel(profile) }));
+
+export function buildTargetChoices(project: Pick<Project, "buildTargets"> | null): Choice<BuildTarget>[] {
+  return (project?.buildTargets ?? []).map((target) => ({ id: target, label: targetLabel(target) }));
+}
+
+/** Projects to run the actions in, led by a disabled prompt while none is chosen. */
+export function projectChoices(projects: readonly Pick<Project, "id" | "name">[], selected: string | null): Choice[] {
+  const choices = projects.map((project) => ({ id: project.id, label: project.name }));
+  return selected === null ? [{ id: "", label: VERDICT_FORM_LABELS.noProject, disabled: true }, ...choices] : choices;
 }

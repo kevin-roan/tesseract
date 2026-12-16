@@ -7,7 +7,7 @@ import { HostRouter } from "./router";
 
 const HOST: SavedMasterHost = { url: "https://mac.ts.net:8443", token: "host-token", name: "Mac" };
 const SANDBOX = "https://office.ts.net";
-const LINK_INFO = { configured: true, sandboxUrl: SANDBOX, connected: true, lastError: null };
+const LINK_INFO = { configured: true, sandboxUrl: SANDBOX, connected: true, lastError: null, local: false };
 const expiresAt = new Date(Date.now() + 15 * 60_000).toISOString();
 
 function response(status: number, body: unknown) {

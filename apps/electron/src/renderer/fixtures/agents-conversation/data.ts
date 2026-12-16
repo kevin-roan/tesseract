@@ -35,6 +35,8 @@ const upload = (id: string, name: string, sizeBytes: number, createdAt: string):
 });
 
 const base = {
+  title: null,
+  agent: "claude" as const,
   mode: null,
   model: null,
   attachments: [] as Upload[],

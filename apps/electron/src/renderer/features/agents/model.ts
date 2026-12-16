@@ -102,8 +102,9 @@ export const MODEL_OPTIONS: readonly ModelOption[] = [
   ...AGENT_RUN_MODELS.map((model) => ({ id: model, label: MODEL_LABELS[model] })),
 ];
 
-export function modelKey(model: AgentRunModel | null | undefined): ModelKey {
-  return model ?? DEFAULT_MODEL_KEY;
+/** The desktop picks Claude models only: an opencode `provider/model` shows as the default. */
+export function modelKey(model: string | null | undefined): ModelKey {
+  return (AGENT_RUN_MODELS as readonly string[]).includes(model ?? "") ? (model as AgentRunModel) : DEFAULT_MODEL_KEY;
 }
 
 export function runModel(key: ModelKey | null | undefined): AgentRunModel | undefined {

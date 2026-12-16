@@ -47,6 +47,8 @@ export default defineHttpFixtures([
         id: `run_conv_${Date.now().toString(36)}`,
         projectId: request.projectId ?? null,
         prompt: request.prompt,
+        title: null,
+        agent: "claude",
         mode: null,
         model: null,
         attachments: [],

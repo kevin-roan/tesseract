@@ -1,0 +1,152 @@
+.state {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 100%;
+}
+
+.cards {
+  display: flex;
+  flex-direction: column;
+  gap: var(--to-space-md);
+}
+
+.card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--to-space-md);
+  min-width: 0;
+  padding: var(--to-space-lg);
+  border: 1px solid var(--to-border);
+  border-radius: var(--to-radius-card);
+  background: var(--to-surface);
+  transition:
+    border-color var(--to-duration-slow) var(--to-ease-standard),
+    box-shadow var(--to-duration-slow) var(--to-ease-standard);
+}
+
+.card[data-focused] {
+  border-color: var(--to-accent);
+  box-shadow: 0 0 0 3px var(--to-accent-muted);
+}
+
+.cardHeader {
+  display: flex;
+  align-items: center;
+  gap: var(--to-space-sm);
+  min-width: 0;
+}
+
+.cardTitle {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.block {
+  display: flex;
+  flex-direction: column;
+  gap: var(--to-space-xs);
+}
+
+.rows {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.row,
+.actionRow {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--to-space-sm);
+  min-width: 0;
+  padding: var(--to-space-xs) var(--to-space-sm);
+  border-radius: var(--to-radius-sm);
+  color: var(--to-text);
+  text-align: left;
+}
+
+.row {
+  width: 100%;
+  border: none;
+  background: transparent;
+  cursor: pointer;
+  transition: var(--to-state-transition);
+}
+
+.row:hover {
+  background: var(--to-background-element);
+}
+
+.row:active {
+  background: var(--to-background-selected);
+}
+
+.row[data-status="attention"] {
+  background: var(--to-warning-muted);
+}
+
+.indicator {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 16px;
+  height: 18px;
+}
+
+.rowText {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.rowTitle {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.rowMeta {
+  flex: none;
+  padding-top: 1px;
+}
+
+.actionIndex {
+  flex: none;
+  width: 16px;
+  padding-top: 1px;
+  text-align: center;
+}
+
+.actionIcon {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  height: 18px;
+  color: var(--to-text-secondary);
+}
+
+.actionRow[data-state="skipped"] .actionIcon {
+  color: var(--to-text-tertiary);
+}
+
+.actionDetail {
+  padding: var(--to-space-xs) var(--to-space-sm);
+  border-radius: var(--to-radius-xs);
+  background: var(--to-code-background);
+}
+
+.actionState {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: var(--to-space-xs);
+  height: 18px;
+}
