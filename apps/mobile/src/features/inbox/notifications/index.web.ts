@@ -1,8 +1,4 @@
-import type { InboxItem } from "@tesseract/protocol";
-
 export function prepareNotifications(): void {}
-
-export async function presentInboxNotification(_item: InboxItem, _sandboxId: string): Promise<void> {}
 
 export async function getExpoPushToken(): Promise<string | null> {
   return null;

@@ -527,6 +527,26 @@ describe("cli", () => {
     expect([...(pusher.pushes[0]?.members.keys() ?? [])]).toEqual(expect.arrayContaining([".git/HEAD", "index.ts"]));
   });
 
+  it("remembers --device and pulls from that device later", async () => {
+    const root = join(env.tmp, "dev-app");
+    await write(root, "a.txt", "a");
+    const pusher = new FakeController(env.tmp);
+    const asked: (string | null)[] = [];
+    const environment: SyncEnvironment = {
+      stateDir: env.state.root,
+      cwd: root,
+      connect: async (_io, device) => {
+        asked.push(device);
+        return { api: pusher, label: device ?? "sandbox" };
+      },
+    };
+    expect(await runPush({ ...environment, device: "studio" }, capture(), { confidential: false })).toBe(EXIT.ok);
+    expect((await env.state.linkForPath(root))?.device).toBe("studio");
+    expect(await runPush(environment, capture(), { confidential: false })).toBe(EXIT.ok);
+    await runStatus(environment, capture());
+    expect(asked).toEqual(["studio", "studio", "studio"]);
+  });
+
   it("re-links a folder under a pseudonym on a confidential push", async () => {
     const root = join(env.tmp, "secret-app");
     await write(root, "a.txt", "a");

@@ -61,7 +61,7 @@ export async function runPull(environment: SyncEnvironment, io: CliIo, options: 
   let outcome: PullOutcome;
   try {
     const link = await resolveLink(state, environment.cwd, options.idFromName);
-    const connection = await connectSandbox(environment, io);
+    const connection = await connectSandbox(environment, io, environment.device ?? link.device);
     if (!connection) return EXIT.error;
     outcome = await pull(connection.api, state, link.projectId, { force: options.force, dryRun: options.dryRun });
   } catch (error) {
@@ -100,7 +100,7 @@ export async function runRevert(environment: SyncEnvironment, io: CliIo, options
     return EXIT.error;
   }
   if (outcome.baseline.length) {
-    const connection = await connectSandbox(environment, io).catch(() => null);
+    const connection = await connectSandbox(environment, io, environment.device ?? link.device).catch(() => null);
     await restoreBaseline(connection?.api ?? null, outcome);
   }
   io.stdout(describeRevert(outcome));
@@ -148,7 +148,13 @@ export async function runStatus(environment: SyncEnvironment, io: CliIo, options
   }
   io.stdout(CLI_SYNC_LABELS.status(link.projectId, link.hostPath, link.pushedAt, link.gotAt));
   let code: number = EXIT.ok;
-  const connection = await connectSandbox(environment, io);
+  let connection = null;
+  try {
+    connection = await connectSandbox(environment, io, environment.device ?? link.device);
+  } catch (error) {
+    if (!(error instanceof SyncBackError)) throw error;
+    io.stderr(CLI_SYNC_LABELS.prefix(error.message));
+  }
   if (!connection) {
     code = EXIT.error;
   } else {

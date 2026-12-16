@@ -9,6 +9,7 @@ import ProjectClaudeAccount from "@/features/claude-account/components/project-c
 import HostProjectAccount from "@/features/host-shell/components/host-project-account";
 import HostProjectSection from "@/features/host-shell/components/host-project-section";
 import { useHostProject } from "@/features/host-shell/hooks/use-host-project";
+import { RECENT_CHATS_LIMIT } from "@/features/chats/utils/constants";
 import IssuesEntry from "@/features/issues/components/issues-entry";
 import { useThemeStyles } from "@/hooks/use-theme-styles";
 
@@ -49,7 +50,7 @@ const ProjectOverview = ({ detail, project }: ProjectOverviewProps) => {
           <GitCard summary={project.git} details={detail.git} fileLimit={GIT_PREVIEW.files} commitLimit={GIT_PREVIEW.commits} />
         </ListSection>
       ) : null}
-      <ProjectChats chats={detail.chats} />
+      <ProjectChats chats={detail.chats} limit={RECENT_CHATS_LIMIT} />
       {detail.claudeAccount.visible ? <ProjectClaudeAccount state={detail.claudeAccount} /> : null}
       {detail.sites.length > 0 ? (
         <ListSection title={PROJECT_COPY.sections.sites} variant="plain" testID="project-sites">

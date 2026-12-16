@@ -73,12 +73,17 @@ export function useMachineTab() {
         ? [{ id: "send-file", title: MACHINE_TAB_COPY.sendFile, subtitle: sendFileSubtitle, icon: PaperPlaneTiltIcon, onPress: () => sendFile() }]
         : []),
       ...(runtime === "sandbox" ? [{ id: "display", title: MACHINE_TAB_COPY.display, icon: MonitorIcon, onPress: nav.display }] : []),
-      { id: "settings", title: MACHINE_TAB_COPY.settings, icon: GearSixIcon, onPress: () => router.push("/settings" as Href) },
     ],
     [nav, host.open, runtime, latest, canSendFile, sendFileSubtitle, sendFile],
   );
 
-  const actions = useMemo<HeaderAction[]>(() => [{ id: "pair", icon: PlusIcon, label: MACHINE_TAB_COPY.addComputer, onPress: nav.pair }], [nav]);
+  const actions = useMemo<HeaderAction[]>(
+    () => [
+      { id: "pair", icon: PlusIcon, label: MACHINE_TAB_COPY.addComputer, onPress: nav.pair },
+      { id: "settings", icon: GearSixIcon, label: MACHINE_TAB_COPY.settings, onPress: () => router.push("/settings" as Href) },
+    ],
+    [nav],
+  );
 
   return {
     nav,

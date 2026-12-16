@@ -187,7 +187,7 @@ controller are upgraded together (renamed deep-link scheme and in-page message n
 | `TESSERACT_CHROMIUM_DEBUG_PORT` | `9222` | Chromium DevTools port on `127.0.0.1` read by `GET /v1/display/browser`; `/etc/chromium.d/tesseract` starts Chromium with `--remote-debugging-address=127.0.0.1 --remote-debugging-port=$TESSERACT_CHROMIUM_DEBUG_PORT --user-data-dir=$HOME/.config/chromium-tesseract` (Chromium 136+ refuses remote debugging on the default profile) |
 | `TESSERACT_CLAUDE_BIN` | `claude` | Claude Code executable |
 | `TESSERACT_CLAUDE_PERMISSION_MODE` | `bypassPermissions` | passed to headless Claude runs (the container is the boundary) |
-| `TESSERACT_CLAUDE_ACCOUNTS` | — | extra Claude accounts, names separated by commas or spaces (`work,personal`, each `[a-z0-9][a-z0-9_-]{0,31}`): `<n>` → `$HOME/.claude-<n>`, or `<n>=/abs/path`, id `claude-<n>`. Set by `infra/scripts/sandbox` from the mounted `TESSERACT_HOST_CLAUDE_ACCOUNTS`. Unset on the `host` runtime: every signed-in `$HOME/.claude-<n>` (a `.credentials.json` with a claude.ai refresh token and a `.claude.json` with `oauthAccount`) |
+| `TESSERACT_CLAUDE_ACCOUNTS` | — | extra Claude accounts, names separated by commas or spaces (`work,personal`, each `[a-z0-9][a-z0-9_-]{0,31}`): `<n>` → `$HOME/.claude-<n>`, or `<n>=/abs/path`, id `claude-<n>`. Set by `infra/scripts/sandbox` from the mounted `TESSERACT_HOST_CLAUDE_ACCOUNTS`. Unset or `auto` on the `host` runtime: every signed-in `$HOME/.claude-<n>` (a `.credentials.json` with a claude.ai refresh token and a `.claude.json` with `oauthAccount`), found again on access (at most every 2 s), so a new `claude-<n>` login appears without a restart |
 | `CLAUDE_CONFIG_DIR` | `$HOME/.claude` | Claude Code config dir of the primary account; `GET /v1/usage` and `GET /v1/sessions` read the `projects/<encoded-cwd>/<sessionId>.jsonl` transcripts and `sessions/<pid>.json` of every account's dir; a missing dir means no usage. `/v1/claude/*` read and write its `.credentials.json` and `settings.json`, and the global config `$CLAUDE_CONFIG_DIR/.claude.json` when the variable is set, else `$HOME/.claude.json` (Claude Code's rule) |
 | `CLAUDE_CODE_OAUTH_TOKEN` / `ANTHROPIC_API_KEY` | — | not configured by the stack (Claude auth is the host's Max login only); if set manually anyway, `GET /v1/claude/auth` still reports them (`sources`, `oauthTokenFromEnv`) and children inherit them as usual |
 | `TESSERACT_SANDBOX_ID` | container hostname | identity shown in the app |
@@ -496,6 +496,7 @@ stamped into the build; the runtime `TESSERACT_ACCOUNT_URL` and the Preferences 
 | GET | `/v1/ports` | — | `ListeningPorts { tailscaleIp, ports: ListeningPort[] }`: TCP ports that visible sandbox processes listen on (not the controller or VNC port), each `{ port, pid, command, processId, projectId, url, dnsUrl }`; `url` is `http://<sandbox Tailscale IPv4>:<port>`, which reaches the port over the tailnet because the userspace sidecar forwards to `127.0.0.1`; both URLs are null without Tailscale |
 | GET | `/v1/usage?days=` | — | `UsageReport { generatedAt, from, to, days, totals, daily, models, projects }` from Claude Code transcripts: `days` 1–90 (default 30) UTC days ending today, `daily` has every day oldest first (zero-filled), `models`/`projects` most tokens first; assistant messages are deduped by message id + request id (also across resumed-session files), `<synthetic>` messages are skipped, only files modified in the range are read; token counts only, no dollar cost; never fails because the directory is missing |
 | GET | `/v1/sessions?limit=&projectId=` | — | `ClaudeSession[]` (default 20, max 200), newest `lastActiveAt` first, across every Claude account (`claudeAccountId`): title (first real prompt, ≤120 chars), preview (last assistant text, ≤160), model, usage (including subagent transcripts), `source` `agent-run`/`terminal`/`cli`, `agentRunId` (newest run with the session id), `terminalId` (running Claude terminal: `$CLAUDE_CONFIG_DIR/sessions/<pid>.json`, else the newest transcript with the terminal's cwd written since it started), `active` (run running or terminal attached); a session a later run resumed (`resumedSessionId`) under a new id is left out, so a chat lists once |
+| GET | `/v1/sessions/:id/messages` | — | `SessionMessages { sessionId, messages: { id, role: "user"\|"assistant", text, at }[], truncated }`: the conversation's typed prompts and assistant text in full, oldest first, the newest 200 (`truncated` when older ones were left out); tool calls, thinking, subagents and injected context are skipped; unknown id → 404 |
 | GET | `/v1/inbox?limit=&unread=` | — | `Inbox { items: InboxItem[], unreadCount, attentionCount }`, newest `updatedAt` first (default 100, max 500; `unread=1`/`true` → unread only); `attentionCount` = unread `needs_input` + `permission` |
 | POST | `/v1/inbox/read` | `MarkInboxRead { ids: InboxId[] } \| { all: true }` | `200 InboxCounts { unreadCount, attentionCount }`; unknown ids are ignored |
 | POST | `/v1/hooks/claude` | `ClaudeHookPayload` (the Claude Code hook JSON, extra fields kept) | `202`; maps `Notification`/`Stop`/`StopFailure`/`UserPromptSubmit` to inbox items (controller.md "Inbox and Claude hooks"); other events are ignored. Sent by `tesseract-controller hook` |
@@ -1236,10 +1237,10 @@ tesseract containers auto-deploy <name> on|off            # "Allow sandbox deplo
 tesseract vm status|setup|start|stop                    # macOS only: the `tesseract` Colima VM with Sysbox (ADR 0012); elsewhere exits 64
 tesseract domains [ls] | add <hostname> <container> <port> [--https] | rm <hostname|id> | zones | sync | login < token | logout
 tesseract pair [--no-qr]                                 # pairing link + QR for the phone
-tesseract sync [push] [--confidential] | pull [--dry-run] [--force] | revert [--force] | status
+tesseract sync [push] [--device NAME [--confidential]] | pull [--device NAME] [--dry-run] [--force] | revert [--force] | status [--device NAME]
 tesseract config path | get [key] [--reveal] | set <key> <value> [--force] | unset <key>
 tesseract version | help [command]
-tesseract --sync [--confidential] | --pull [--dry-run] [--force] | --revert [--force] | --sync-status   # GTK-compatible flags
+tesseract --sync [--device NAME [--confidential]] | --pull [--device NAME] [--dry-run] [--force] | --revert [--force] | --sync-status [--device NAME]   # GTK-compatible flags
 tesseract --gemini-key=KEY                               # save the Gemini key for voice notes on the sandbox (PUT /v1/stt)
 tesseract --unsafe-repo [--name <name>] [--qr]           # same as `tesseract add` for the cwd
 ```
@@ -1248,9 +1249,10 @@ The desktop app starts `host workspace serve` detached at launch, linked project
 `<desktop user data>/logs/host-workspace.log`; not on Windows, in fixtures or with `TESSERACT_DISABLE_DISCOVERY=1`),
 checks it every 30 s, and links every synced project's host copy as the sandbox project's id
 (`host workspace add <hostPath> --id <projectId> --json`, which links under that id, or `-2`, `-3`, … while the id links another existing folder, and skips projects the user removed (`skipped: "removed"`) unless `--restore`) at launch and on every change of
-the sync-back links. It runs with `TESSERACT_CLAUDE_ACCOUNTS` = the sandbox's existing `TESSERACT_HOST_CLAUDE_ACCOUNTS`
-dirs as `name=/abs/path`. An **idle** controller is restarted (`host workspace stop`, which SIGTERMs the pid in
-`<data dir>/serve.pid`) when it lists other account ids, does not know `GET /v1/host/folders`, or listens on loopback
+the sync-back links. It runs with `TESSERACT_CLAUDE_ACCOUNTS=auto` when `TESSERACT_HOST_CLAUDE_ACCOUNTS` is empty or `auto` (the controller
+keeps finding the signed-in `~/.claude-<n>` itself), else the sandbox's existing listed dirs as `name=/abs/path`. An
+**idle** controller is restarted (`host workspace stop`, which SIGTERMs the pid in
+`<data dir>/serve.pid`) when it lists other account ids than an explicit list gives, does not know `GET /v1/host/folders`, or listens on loopback
 while Tailscale is up (looked for every 5 minutes); a busy one is left alone. When the login service of `tesseract server
 install` is enabled (systemd user unit `tesseract-direct.service`, LaunchAgent `dev.tesseract.direct`), the app and the
 CLI neither start nor stop the controller, only wait for it; one the app started before is stopped once idle. A change of
@@ -1266,6 +1268,16 @@ like the host shell daemon's (§4.3). The phone pairs the host workspace once; o
 the apps hide the display, the emulator and sync-back for them. Claude, processes and terminals run as the host
 user directly in the repository: nothing isolates them.
 
+`--sync` (and `sync push`) **without `--device`** copies nothing: it links the cwd into this computer's direct access
+like `add` (a folder already linked for sync back keeps its project id: `add <cwd> --id <projectId> --restore`),
+starts the controller when needed and prints its URL; `--confidential` there is a usage error (64). **With
+`--device NAME`** it pushes the cwd as before (`POST /v1/projects/:id/sync`) to that device: a saved machine
+(`machines` in the config file) whose name matches case-insensitively, else whose URL or host matches; `sandbox`,
+when no machine has that name, is the Docker-discovered local sandbox. The direct machine is refused (run without
+`--device`), as is a machine whose token is sealed in the keychain. The link records the device (`device` in
+`links.json`); a later `--sync` without `--device` is still direct, while `--pull`, `--sync-status` and the
+revert's baseline restore go to the recorded device unless `--device` names another. The desktop binary forwards
+`--device NAME` / `--device=NAME` with the sync flags.
 `--get` on the host only prints that it runs inside the sandbox, where `tesseract` is the controller wrapper (`tesseract-controller tesseract --get`, §7).
 On macOS `containers create` without `--memory` uses 1024 MB (other platforms: no limit).
 `containers auto-deploy` only stores the policy in `containers.json`; the desktop app's `DeployService` runs the deploys

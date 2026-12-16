@@ -1,9 +1,10 @@
 import type { ConnectionConfig } from "../../shared/contracts/connection";
 import { CONNECTION_ENV, initialConnection, readConfig } from "../config";
-import { discoverDocker, hasSealedToken } from "../connection";
+import { discoverDocker, findMachine, hasSealedToken, listMachines } from "../connection";
 import { configFilePath, currentPathEnvironment } from "../paths";
 import { HttpSyncApi, type SyncApi } from "./api";
-import { errorMessage } from "./errors";
+import { SANDBOX_DEVICE } from "./constants";
+import { SyncBackError, errorMessage } from "./errors";
 import { CLI_SYNC_LABELS } from "./labels";
 
 export interface CliIo {
@@ -23,7 +24,9 @@ export interface SyncEnvironment {
   cwd: string;
   env?: NodeJS.ProcessEnv;
   configFile?: string;
-  connect?: (io: CliIo) => Promise<SyncConnection | null>;
+  /** `--device`: a saved machine's name or URL, or `sandbox` for the local one; unset uses the link's or the active one. */
+  device?: string | null;
+  connect?: (io: CliIo, device: string | null) => Promise<SyncConnection | null>;
 }
 
 export function connectionFor(config: ConnectionConfig): SyncConnection {
@@ -58,8 +61,40 @@ export async function resolveConnection(environment: Omit<SyncEnvironment, "stat
   return config;
 }
 
-export async function connectSandbox(environment: SyncEnvironment, io: CliIo): Promise<SyncConnection | null> {
-  if (environment.connect) return environment.connect(io);
-  const config = await resolveConnection(environment, io);
+function hostOf(url: string): string | null {
+  try {
+    return new URL(url).hostname.toLowerCase();
+  } catch {
+    return null;
+  }
+}
+
+/** The saved machine called `device` (name, URL or host, case-insensitive); `sandbox` is the local Docker sandbox. */
+export async function resolveDevice(device: string, environment: Omit<SyncEnvironment, "stateDir" | "cwd">, io: CliIo): Promise<ConnectionConfig | null> {
+  const env = environment.env ?? process.env;
+  const data = await readConfig(environment.configFile ?? configFilePath(currentPathEnvironment()));
+  const active = initialConnection(data, env);
+  const wanted = device.trim().toLowerCase();
+  const machines = listMachines(data, active);
+  const byName = machines.filter((machine) => machine.name?.toLowerCase() === wanted);
+  const matches = byName.length ? byName : machines.filter((machine) => machine.apiUrl.toLowerCase() === wanted || hostOf(machine.apiUrl) === wanted);
+  if (matches.length > 1) throw new SyncBackError(CLI_SYNC_LABELS.deviceAmbiguous(device, matches.map((machine) => machine.apiUrl)));
+  const machine = matches[0];
+  if (!machine) {
+    if (wanted === SANDBOX_DEVICE) return (await discovered(env, io, false)) || null;
+    const names = machines.filter((item) => !item.direct).map((item) => item.name ?? item.apiUrl);
+    throw new SyncBackError(CLI_SYNC_LABELS.unknownDevice(device, [...names, SANDBOX_DEVICE]));
+  }
+  if (machine.direct) throw new SyncBackError(CLI_SYNC_LABELS.deviceIsDirect(machine.name ?? machine.apiUrl));
+  const config = findMachine(data, machine.id, null) ?? (active?.apiUrl === machine.id ? active : null);
+  if (!config) throw new SyncBackError(CLI_SYNC_LABELS.deviceSealed(machine.name ?? machine.apiUrl, CONNECTION_ENV.url, CONNECTION_ENV.token));
+  return { ...config, name: config.name ?? machine.name };
+}
+
+/** `device` (else `environment.device`) by name, else the paired sandbox; null (reason on io) when none. */
+export async function connectSandbox(environment: SyncEnvironment, io: CliIo, device: string | null = null): Promise<SyncConnection | null> {
+  const wanted = device ?? environment.device ?? null;
+  if (environment.connect) return environment.connect(io, wanted);
+  const config = wanted ? await resolveDevice(wanted, environment, io) : await resolveConnection(environment, io);
   return config ? connectionFor(config) : null;
 }

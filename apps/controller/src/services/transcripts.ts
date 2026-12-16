@@ -1,6 +1,6 @@
 import { open, readdir, stat } from "node:fs/promises";
 import { basename, join } from "node:path";
-import type { TokenUsage } from "@tesseract/protocol";
+import type { SessionMessage, TokenUsage } from "@tesseract/protocol";
 import { toUtcIso } from "../core/time";
 import { truncate } from "./agent-stream";
 
@@ -33,6 +33,7 @@ type Json = Record<string, unknown>;
 
 export const TITLE_LENGTH = 120;
 export const PREVIEW_LENGTH = 160;
+export const MESSAGES_LIMIT = 200;
 const CHUNK_BYTES = 4 * 1024 * 1024;
 const NEWLINE = 0x0a;
 const SYNTHETIC_MODEL = "<synthetic>";
@@ -106,6 +107,27 @@ function assistantText(content: unknown): string | null {
     .join(" ")
     .trim();
   return text ? truncate(text, PREVIEW_LENGTH) : null;
+}
+
+/** What a person typed or Claude answered on this line, in full; null for everything else. */
+export function messageOf(line: string, fallbackId: string): Omit<SessionMessage, "at"> & { at: string | null } | null {
+  let entry: unknown;
+  try {
+    entry = JSON.parse(line);
+  } catch {
+    return null;
+  }
+  if (!isObject(entry) || entry.isSidechain === true || entry.isMeta === true || entry.isCompactSummary === true) return null;
+  const { type: role, message } = entry;
+  if ((role !== "user" && role !== "assistant") || !isObject(message) || message.model === SYNTHETIC_MODEL) return null;
+  const blocks = Array.isArray(message.content) ? message.content : [{ type: "text", text: message.content }];
+  const text = blocks
+    .map((block) => (isObject(block) && block.type === "text" ? (asString(block.text)?.trim() ?? "") : ""))
+    .filter((part) => part && (role === "assistant" || !META_TEXT.test(part)))
+    .join("\n\n");
+  if (!text) return null;
+  const at = typeof entry.timestamp === "string" ? toUtcIso(entry.timestamp) : null;
+  return { id: asString(entry.uuid) ?? fallbackId, role, text, at };
 }
 
 export function applyLine(transcript: Transcript, line: string, fallbackKey: string): void {

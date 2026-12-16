@@ -106,6 +106,9 @@ describe("chat utils", () => {
 
     const live = toTranscript(events.slice(0, 3), { startedAt: TS, endedAt: null, running: true });
     expect(live.at(-1)).toMatchObject({ kind: "activity", key: "activity-3", events: [], endedAt: null });
+    const waiting = toTranscript(events.slice(0, 3), { startedAt: TS, endedAt: null, running: true, shells: 2 });
+    expect(waiting.at(-1)).toMatchObject({ kind: "activity", events: [], shells: 2 });
+    expect(toTranscript(events, { startedAt: TS, endedAt: at(20), running: false, shells: 2 }).at(-1)).toMatchObject({ shells: 0 });
     expect(activityLine(events.slice(0, 2))).toBe("Bash · ls");
     expect(activityLine([])).toBeNull();
     expect(modelLabel(events)).toBe("Opus 5.5");

@@ -8,6 +8,7 @@ export const PROJECT_COPY = {
   sections: {
     git: "Git",
     chats: "Chats",
+    runningChats: "Running now",
     sites: "Websites",
     scripts: "Scripts",
     build: "Build",
@@ -23,6 +24,8 @@ export const PROJECT_COPY = {
     artifacts: "No artifacts yet.",
   },
   newChat: "New chat",
+  chatStates: { running: "Running", succeeded: "Done", failed: "Failed", cancelled: "Stopped", idle: null },
+  chatAttention: "Needs you",
   allChats: "View all",
   tabs: { overview: "Overview", chats: "Chats", issues: "Issues", run: "Run", builds: "Builds", git: "Git", files: "Files", sync: "Sync" },
   noGit: "This folder is not a git repository.",

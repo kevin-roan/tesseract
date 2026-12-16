@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { router } from "expo-router";
 import { isFinalAgentRunState, type AgentRun } from "@tesseract/protocol";
 
-import { ArrowsClockwiseIcon, StopIcon } from "phosphor-react-native";
+import { ArrowsClockwiseIcon, GitDiffIcon, StopIcon } from "phosphor-react-native";
 
 import type { HeaderAction } from "@/components/ui/header";
 import { useChatComposer } from "@/features/chat/hooks/use-chat-composer";
@@ -22,8 +23,11 @@ import { useAgentRunStream } from "./use-agent-run-stream";
 import { useProjectLabel } from "./use-project-names";
 import { useRetryAgentRun } from "./use-retry-agent-run";
 import { useCancelAgentRun } from "./use-sandbox-mutations";
+import { DIFF_COPY } from "@/features/diff/utils/content";
+import { useAgentShells } from "./use-agent-shells";
 import { useRunChanges } from "./use-run-changes";
 import { useAgentRuns, useSandboxStatus } from "./use-sandbox-queries";
+import { useSandboxScopeId } from "./sandbox-scope";
 import { useSandboxNavigation } from "./use-sandbox-navigation";
 import type { FeedOrigin } from "../utils/run-feed";
 import { useSyncMenu } from "./use-sync-menu";
@@ -37,8 +41,24 @@ export function runBrief(run: AgentRun): string {
 
 export type AgentRunTab = "agent" | "changes";
 
-export function useAgentRunScreen(runId: string) {
+/**
+ * Shows another run of the same chat in this screen. `setParams` on a dynamic route can push a duplicate
+ * history entry (back then lands on the same chat), so the current entry is replaced instead.
+ */
+const showRunInPlace = (id: string, on?: string) =>
+  router.replace({ pathname: "/sandbox/agent/[id]", params: on ? { id, on } : { id } });
+
+/**
+ * One chat in one screen: a follow-up (or a newer turn found later) swaps the run this screen follows via
+ * `onSwitch`, and earlier turns stay above it in the feed, instead of opening a screen per message.
+ */
+export function useAgentRunScreen(runId: string, switchRun?: (id: string) => void) {
   const nav = useSandboxNavigation();
+  const scopeId = useSandboxScopeId();
+  const onSwitch = useCallback(
+    (id: string) => (switchRun ? switchRun(id) : showRunInPlace(id, scopeId ?? undefined)),
+    [switchRun, scopeId],
+  );
   const stream = useAgentRunStream(runId);
   const cancelRun = useCancelAgentRun();
   const run = stream.run;
@@ -50,8 +70,9 @@ export function useAgentRunScreen(runId: string) {
   const projectId = run?.projectId ?? null;
   const sync = useSyncMenu(runtime === "sandbox" ? projectId : null, running);
   const git = useRunChanges(projectId, runtime === "host", running);
+  const shells = useAgentShells(runId, running);
   const syncAction = sync.action;
-  const onStarted = useCallback((next: AgentRun) => nav.replaceWithAgentRun(next.id), [nav]);
+  const onStarted = useCallback((next: AgentRun) => onSwitch(next.id), [onSwitch]);
   const queued = useQueuedMessages(runId);
   const enqueue = useQueueStore((store) => store.enqueue);
   const removeQueued = useQueueStore((store) => store.remove);
@@ -81,10 +102,9 @@ export function useAgentRunScreen(runId: string) {
     return { title: session?.title ? sessionTitle(session) : null };
   }, [originSessionId, sessions.data]);
   const latestId = useMemo(() => (run ? latestTurnOf(runs.data, run).id : null), [runs.data, run]);
-  const { replaceWithAgentRun } = nav;
   useEffect(() => {
-    if (latestId && latestId !== runId) replaceWithAgentRun(latestId);
-  }, [latestId, runId, replaceWithAgentRun]);
+    if (latestId && latestId !== runId) onSwitch(latestId);
+  }, [latestId, runId, onSwitch]);
 
   /** Once the run ends, whatever was queued goes out as the next message; a stopped run hands it back as a draft. */
   const { sendQueued, setText } = composer;
@@ -102,13 +122,13 @@ export function useAgentRunScreen(runId: string) {
   const retryRun = useRetryAgentRun(run, onStarted);
   const [tab, setTab] = useState<AgentRunTab>("agent");
   const transcript = useMemo(
-    () => (run ? toTranscript(stream.events, { startedAt: run.startedAt, endedAt: run.endedAt, running }) : []),
-    [stream.events, run, running],
+    () => (run ? toTranscript(stream.events, { startedAt: run.startedAt, endedAt: run.endedAt, running, shells: shells.runningCount }) : []),
+    [stream.events, run, running, shells.runningCount],
   );
   const model = useMemo(() => modelLabel(stream.events), [stream.events]);
   const replyText = useMemo(() => lastText(stream.events)?.trim() ?? null, [stream.events]);
   /** The result usually is Claude's last reply, already in the list; only show it when it adds something. */
-  const result = run?.result && run.result.trim() !== replyText ? run.result : null;
+  const result = stream.eventsLoaded && run?.result && run.result.trim() !== replyText ? run.result : null;
 
   const cancel = useCallback(async () => {
     const confirmed = await confirm({
@@ -125,11 +145,12 @@ export function useAgentRunScreen(runId: string) {
     const primary: HeaderAction = running
       ? { id: "cancel", icon: StopIcon, label: CONVERSATION_COPY.stop, onPress: () => void cancel(), disabled: cancelRun.isPending }
       : { id: "reconnect", icon: ArrowsClockwiseIcon, label: CONVERSATION_COPY.reload, onPress: reconnect };
-    if (!syncAction) return [primary];
+    const diff: HeaderAction[] = run?.projectId ? [{ id: "diff", icon: GitDiffIcon, label: DIFF_COPY.button, onPress: () => nav.diff(run.projectId!) }] : [];
+    if (!syncAction) return [primary, ...diff];
     const { id, icon, label, onPress, disabled } = syncAction;
     const pending = "active" in syncAction ? Boolean(syncAction.active) : "tone" in syncAction && syncAction.tone === "info";
-    return [primary, { id, icon, label, onPress, disabled, active: pending }];
-  }, [running, cancel, cancelRun.isPending, reconnect, syncAction]);
+    return [primary, ...diff, { id, icon, label, onPress, disabled, active: pending }];
+  }, [running, cancel, cancelRun.isPending, reconnect, syncAction, run?.projectId, nav]);
 
   return {
     nav,
@@ -144,6 +165,7 @@ export function useAgentRunScreen(runId: string) {
     changesError: runtime === "host" ? git.error : null,
     retryChanges: () => void git.refetch(),
     running,
+    shells,
     cancel: running ? () => void cancel() : undefined,
     badge: run ? { label: stateLabel(run.state), tone: agentRunTone(run.state) } : undefined,
     result,

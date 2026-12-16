@@ -134,6 +134,15 @@ export const DeleteAgentRunsSchema = z.union([
 ]);
 export type DeleteAgentRuns = z.infer<typeof DeleteAgentRunsSchema>;
 
+/** Chats to delete: Claude session ids (their transcripts and runs) and/or agent run ids. Running chats are skipped. */
+export const DeleteSessionsSchema = z
+  .object({
+    sessionIds: z.array(z.string().trim().regex(AGENT_SESSION_ID_PATTERN)).max(LIMITS.maxAgentRunBatch).default([]),
+    runIds: z.array(AgentRunIdSchema).max(LIMITS.maxAgentRunBatch).default([]),
+  })
+  .refine((body) => body.sessionIds.length + body.runIds.length > 0, "Name at least one chat");
+export type DeleteSessions = z.input<typeof DeleteSessionsSchema>;
+
 export const AgentRunBatchResultSchema = z.object({ count: z.int().nonnegative() });
 export type AgentRunBatchResult = z.infer<typeof AgentRunBatchResultSchema>;
 

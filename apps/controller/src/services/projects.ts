@@ -8,6 +8,7 @@ import {
   type CreateProjectResponse,
   type DeletedProject,
   type GitDetails,
+  type GitDiff,
   type Project,
   type ProjectGitResult,
   type RunProjectGit,
@@ -132,6 +133,13 @@ export class ProjectService {
     if (!details) throw notFound(`Project ${location.id} is not a git repository`);
     if (!this.isConfidential(location.id)) return details;
     return { ...details, log: details.log.map((commit) => ({ ...commit, author: REDACTED })) };
+  }
+
+  async gitDiff(id: string): Promise<GitDiff> {
+    const location = this.require(id);
+    const diff = await this.git.diff(location.path);
+    if (!diff) throw notFound(`Project ${location.id} is not a git repository`);
+    return diff;
   }
 
   async runGit(id: string, input: RunProjectGit): Promise<ProjectGitResult> {

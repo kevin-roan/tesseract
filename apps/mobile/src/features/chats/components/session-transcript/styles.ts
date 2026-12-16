@@ -1,0 +1,19 @@
+import { StyleSheet } from "react-native";
+
+import type { Theme } from "@/theme";
+
+export default function createStyles({ spacing, gutter, maxContentWidth }: Theme) {
+  return StyleSheet.create({
+    body: { flex: 1 },
+    list: {
+      gap: spacing.base,
+      width: "100%",
+      maxWidth: maxContentWidth,
+      alignSelf: "center",
+      paddingHorizontal: gutter,
+      paddingTop: spacing.sm,
+      paddingBottom: spacing.base,
+    },
+    jump: { position: "absolute", right: spacing.md, bottom: spacing.sm },
+  });
+}

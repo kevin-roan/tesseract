@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
-import { KeyboardAvoidingView, Platform, RefreshControl, ScrollView, StyleSheet, View } from "react-native";
+import { Keyboard, KeyboardAvoidingView, Platform, Pressable, RefreshControl, ScrollView, StyleSheet, View } from "react-native";
+import Animated from "react-native-reanimated";
 
 import { useThemeStyles } from "@/hooks/use-theme-styles";
 import type { Theme } from "@/theme";
@@ -59,12 +60,16 @@ const Screen = ({
   const insets = useScreenInsets(avoidKeyboard);
 
   return (
-    <View
-      style={[styles.root, { paddingTop: insets.top, paddingBottom: insets.bottom, paddingLeft: insets.left, paddingRight: insets.right }]}
+    <Animated.View
+      style={[styles.root, { paddingTop: insets.top, paddingLeft: insets.left, paddingRight: insets.right }, insets.bottomStyle]}
       testID={testID}
     >
       <KeyboardAvoidingView style={styles.fill} behavior="padding" enabled={avoidKeyboard && Platform.OS !== "ios"}>
-        {header}
+        {header ? (
+          <Pressable accessible={false} onPress={Keyboard.dismiss}>
+            {header}
+          </Pressable>
+        ) : null}
         {scroll ? (
           <ScrollView
             style={styles.fill}
@@ -84,7 +89,7 @@ const Screen = ({
         )}
         {footer ? <View style={styles.footer}>{footer}</View> : null}
       </KeyboardAvoidingView>
-    </View>
+    </Animated.View>
   );
 };
 

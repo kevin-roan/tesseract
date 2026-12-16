@@ -33,7 +33,7 @@ type ToneHighlights = Record<SurfaceTone, string>;
 const bases: Record<ColorSchemeName, SurfaceBase> = {
   graphite: {
     fill: Palette.graphite[900],
-    border: 'rgba(255, 255, 255, 0.08)',
+    border: 'rgba(255, 255, 255, 0.06)',
     scheme: 'dark',
     wash: {
       surfaceElevated: 'rgba(255, 255, 255, 0.06)',
@@ -43,7 +43,7 @@ const bases: Record<ColorSchemeName, SurfaceBase> = {
   },
   graphiteLight: {
     fill: Palette.white,
-    border: 'rgba(0, 0, 0, 0.09)',
+    border: 'rgba(0, 0, 0, 0.05)',
     scheme: 'light',
     wash: {
       surfaceElevated: 'rgba(0, 0, 0, 0.03)',

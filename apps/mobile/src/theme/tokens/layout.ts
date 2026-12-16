@@ -113,7 +113,8 @@ export const ZIndex = {
 /** Fixed chrome of the app shell. */
 export const ShellSize = {
   tabBar: 52,
-  header: 52,
+  dock: 58,
+  header: 60,
   sheetMaxHeightRatio: 0.88,
   composerMaxHeight: 168,
   emptyMaxWidth: 460,

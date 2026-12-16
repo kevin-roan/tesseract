@@ -73,6 +73,14 @@ export const GitDetailsSchema = z.object({
 });
 export type GitDetails = z.infer<typeof GitDetailsSchema>;
 
+/** `GET /v1/projects/:id/git/diff`: every uncommitted change (tracked and untracked) as one unified patch, `git diff` style. */
+export const GitDiffSchema = z.object({
+  patch: z.string(),
+  /** The patch was cut at the size limit; some files are missing or cut short. */
+  truncated: z.boolean(),
+});
+export type GitDiff = z.infer<typeof GitDiffSchema>;
+
 export const PROJECT_GIT_ACTIONS = ["pull", "push", "commit"] as const;
 export const ProjectGitActionSchema = z.enum(PROJECT_GIT_ACTIONS);
 export type ProjectGitAction = z.infer<typeof ProjectGitActionSchema>;

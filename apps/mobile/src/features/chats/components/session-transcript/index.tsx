@@ -1,0 +1,82 @@
+import { useCallback, useRef } from "react";
+import { FlatList, View, type ListRenderItem } from "react-native";
+import { ArrowDownIcon } from "phosphor-react-native";
+import type { SessionMessage } from "@tesseract/protocol";
+
+import Markdown from "@/components/markdown";
+import EmptyState from "@/components/ui/empty-state";
+import IconButton from "@/components/ui/icon-button";
+import Notice from "@/components/ui/notice";
+import RunMessage from "@/features/chat/components/run-message";
+import { describeError } from "@/features/sandbox/utils/errors";
+import { useStickToBottom } from "@/hooks/use-stick-to-bottom";
+import { useThemeStyles } from "@/hooks/use-theme-styles";
+
+import { useSessionMessages } from "../../hooks/use-session-messages";
+import { CHATS_SCREEN_COPY } from "../../utils/content";
+import createStyles from "./styles";
+
+export type SessionTranscriptProps = {
+  sessionId: string;
+  /** Shown when the computer cannot send the whole conversation. */
+  preview: string | null;
+  error: string | null;
+};
+
+const keyOf = (message: SessionMessage) => message.id;
+
+const renderItem: ListRenderItem<SessionMessage> = ({ item }) =>
+  item.role === "user" ? (
+    <RunMessage run={{ prompt: item.text, attachments: [], startedAt: item.at }} />
+  ) : (
+    <Markdown color="bubbleAssistantText">{item.text}</Markdown>
+  );
+
+/** The whole conversation of a chat that was not started from the app. */
+const SessionTranscript = ({ sessionId, preview, error }: SessionTranscriptProps) => {
+  const { styles } = useThemeStyles(createStyles);
+  const conversation = useSessionMessages(sessionId);
+  const listRef = useRef<FlatList<SessionMessage>>(null);
+  const getScrollable = useCallback(() => listRef.current, []);
+  const { following, scrollProps, jumpToEnd } = useStickToBottom(getScrollable);
+
+  if (conversation.isLoading) return <EmptyState loading title={CHATS_SCREEN_COPY.loading} />;
+
+  const unsupported = conversation.error && "status" in conversation.error && conversation.error.status === 404;
+
+  return (
+    <View style={styles.body}>
+      <FlatList
+        ref={listRef}
+        data={conversation.data?.messages ?? []}
+        keyExtractor={keyOf}
+        renderItem={renderItem}
+        {...scrollProps}
+        scrollEventThrottle={32}
+        initialNumToRender={20}
+        windowSize={11}
+        keyboardShouldPersistTaps="handled"
+        keyboardDismissMode="interactive"
+        contentContainerStyle={styles.list}
+        ListHeaderComponent={
+          <>
+            {error ? <Notice tone="warning" message={error} /> : null}
+            {conversation.error ? (
+              <Notice tone="warning" message={unsupported ? CHATS_SCREEN_COPY.previewOnly : describeError(conversation.error)} />
+            ) : null}
+            {conversation.data?.truncated ? <Notice tone="neutral" message={CHATS_SCREEN_COPY.earlierHidden} /> : null}
+          </>
+        }
+        ListFooterComponent={!conversation.data && preview ? <Markdown color="bubbleAssistantText">{preview}</Markdown> : null}
+        testID="session-feed"
+      />
+      {following ? null : (
+        <View style={styles.jump}>
+          <IconButton variant="filled" icon={ArrowDownIcon} label={CHATS_SCREEN_COPY.jump} onPress={jumpToEnd} />
+        </View>
+      )}
+    </View>
+  );
+};
+
+export default SessionTranscript;

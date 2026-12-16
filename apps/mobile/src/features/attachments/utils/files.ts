@@ -85,3 +85,17 @@ export function base64FromDataUrl(value: string): string {
 export function pastedImageName(): string {
   return `pasted-image-${Date.now().toString(36)}.png`;
 }
+
+const MIME_BY_EXTENSION: Record<string, string> = {
+  png: "image/png",
+  jpg: "image/jpeg",
+  jpeg: "image/jpeg",
+  gif: "image/gif",
+  webp: "image/webp",
+  heic: "image/heic",
+};
+
+export function mimeTypeForName(name: string): string {
+  const extension = name.split(".").pop()?.toLowerCase() ?? "";
+  return MIME_BY_EXTENSION[extension] ?? "image/png";
+}

@@ -10,6 +10,8 @@ export const SYNC_STATE = {
 } as const;
 
 export const LINKS_LOCK = ".links";
+/** `--device sandbox`: the local Docker sandbox, when no saved machine has that name. */
+export const SANDBOX_DEVICE = "sandbox";
 export const LOCK_SUFFIX = ".lock";
 export const TMP_PREFIX = ".tesseract-sync-";
 export const PULL_TEMP_PREFIX = "tesseract-pull-";

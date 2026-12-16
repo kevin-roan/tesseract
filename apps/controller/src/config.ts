@@ -58,7 +58,7 @@ export type Config = {
   /** Claude Code's global config: `$CLAUDE_CONFIG_DIR/.claude.json` when the variable is set, else `$HOME/.claude.json`. */
   claudeGlobalConfig: string;
   claudeEnvAuth: { oauthToken: boolean; apiKey: boolean };
-  /** The primary account (`claudeConfigDir`) first, then one per `TESSERACT_CLAUDE_ACCOUNTS` name. */
+  /** The primary account (`claudeConfigDir`) first, then one per `TESSERACT_CLAUDE_ACCOUNTS` name (on the host runtime without it, every signed-in `~/.claude-<name>`, found again on access). */
   claudeAccounts: ClaudeAccountDir[];
   /** The LocalAPI socket: `TESSERACT_TAILNET_WHOIS_SOCKET` (the embedded tailnet node), else `TESSERACT_TAILSCALE_SOCKET`. */
   tailscaleSocket: string;
@@ -269,10 +269,12 @@ function apnsConfig(env: Env): ApnsConfig {
   return { enabled: set.length === 3, keyFile, keyId: ids.TESSERACT_APNS_KEY_ID, teamId: ids.TESSERACT_APNS_TEAM_ID, bundleId, environment: environment as ApnsEnvironment };
 }
 
-/** Without `TESSERACT_CLAUDE_ACCOUNTS`, the host runtime uses every signed-in `~/.claude-<name>`. */
-function claudeAccountDirs(env: Env, home: string, primary: ClaudeAccountDir, runtime: ProjectRuntime): ClaudeAccountDir[] {
-  const listed = read(env, "TESSERACT_CLAUDE_ACCOUNTS");
-  const entries = listed === undefined ? (runtime === "host" ? discoverClaudeAccountNames(home) : []) : listed.split(/[\s,]+/).filter(Boolean);
+/** How long a discovered account list is reused before `$HOME` is scanned again. */
+const CLAUDE_ACCOUNT_DISCOVERY_TTL_MS = 2_000;
+
+const isAutoAccounts = (listed: string | undefined): boolean => listed === undefined || listed.trim().toLowerCase() === "auto";
+
+function claudeAccountEntries(entries: string[], home: string, primary: ClaudeAccountDir): ClaudeAccountDir[] {
   const accounts = [primary];
   const seen = new Set<string>();
   for (const entry of entries) {
@@ -286,6 +288,27 @@ function claudeAccountDirs(env: Env, home: string, primary: ClaudeAccountDir, ru
     accounts.push({ id: `${CLAUDE_PRIMARY_ACCOUNT_ID}-${name}`, configDir, globalConfig: join(configDir, ".claude.json"), env: { CLAUDE_CONFIG_DIR: configDir } });
   }
   return accounts;
+}
+
+/**
+ * The Claude accounts, read on every access. With `TESSERACT_CLAUDE_ACCOUNTS` unset or `auto`, the host runtime finds
+ * every signed-in `~/.claude-<name>` again (at most every 2 s), so a new `claude-<name>` login shows up without a restart.
+ */
+function claudeAccountDirs(env: Env, home: string, primary: ClaudeAccountDir, runtime: ProjectRuntime): () => ClaudeAccountDir[] {
+  const listed = read(env, "TESSERACT_CLAUDE_ACCOUNTS");
+  if (!isAutoAccounts(listed)) {
+    const fixed = claudeAccountEntries(listed!.split(/[\s,]+/).filter(Boolean), home, primary);
+    return () => fixed;
+  }
+  if (runtime !== "host") return () => [primary];
+  let cached: { at: number; accounts: ClaudeAccountDir[] } | null = null;
+  return () => {
+    const now = Date.now();
+    if (cached === null || now - cached.at >= CLAUDE_ACCOUNT_DISCOVERY_TTL_MS) {
+      cached = { at: now, accounts: claudeAccountEntries(discoverClaudeAccountNames(home), home, primary) };
+    }
+    return cached.accounts;
+  };
 }
 
 const ACCOUNT_ID_PATTERN = /^[\x21-\x7e]{1,128}$/;
@@ -390,6 +413,9 @@ export function loadConfig(env: Env = process.env): Config {
   const sandboxId = read(env, "TESSERACT_SANDBOX_ID") ?? hostname;
   // The host workspace runs on the user's computer: on macOS/Windows its system Tailscale answers through the CLI.
   const { whoisSocket, ...tailnet } = tailnetClaimConfig(env, "/run/tailscale/tailscaled.sock", projectRuntime === "host" ? systemTailscaleCli(env) : null);
+  const claudeAccounts = claudeAccountDirs(env, home, { id: CLAUDE_PRIMARY_ACCOUNT_ID, configDir: claudeConfigDir, globalConfig: claudeGlobalConfig, env: {} }, projectRuntime);
+  /** Set by tests (and anything else that assigns the list) to fix it. */
+  let pinnedClaudeAccounts: ClaudeAccountDir[] | null = null;
   return {
     runtime: projectRuntime,
     host,
@@ -419,7 +445,12 @@ export function loadConfig(env: Env = process.env): Config {
     claudeConfigDir,
     claudeGlobalConfig,
     claudeEnvAuth: { oauthToken: read(env, "CLAUDE_CODE_OAUTH_TOKEN") !== undefined, apiKey: read(env, "ANTHROPIC_API_KEY") !== undefined },
-    claudeAccounts: claudeAccountDirs(env, home, { id: CLAUDE_PRIMARY_ACCOUNT_ID, configDir: claudeConfigDir, globalConfig: claudeGlobalConfig, env: {} }, projectRuntime),
+    get claudeAccounts() {
+      return pinnedClaudeAccounts ?? claudeAccounts();
+    },
+    set claudeAccounts(accounts: ClaudeAccountDir[]) {
+      pinnedClaudeAccounts = accounts;
+    },
     tailscaleSocket: tailnet.socket,
     tailnetWhoisSocket: whoisSocket,
     tailnet,

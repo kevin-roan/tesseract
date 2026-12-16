@@ -13,7 +13,7 @@ const AppTabs = () => {
   const insets = useSafeAreaInsets();
   const { colors } = useAppTheme();
   return (
-    <TabBarSpaceContext.Provider value={ShellSize.tabBar + insets.bottom}>
+    <TabBarSpaceContext.Provider value={ShellSize.dock + insets.bottom}>
       <Tabs
         tabBar={(props) => <ShellTabBar {...props} />}
         screenOptions={{ headerShown: false, lazy: true, animation: "none", sceneStyle: { backgroundColor: colors.background } }}

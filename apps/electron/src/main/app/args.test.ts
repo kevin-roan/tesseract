@@ -33,6 +33,11 @@ describe("localCommandArgs", () => {
     expect(localCommandArgs(["Tesseract", "--pull", "--dry-run", "--force"])).toEqual(["--pull", "--dry-run", "--force"]);
     expect(localCommandArgs(["Tesseract", "--sync-status"])).toEqual(["--sync-status"]);
   });
+
+  it("keeps the value of --device", () => {
+    expect(localCommandArgs(["Tesseract", "--no-sandbox", "--sync", "--device", "Studio"])).toEqual(["--sync", "--device", "Studio"]);
+    expect(localCommandArgs(["Tesseract", "--sync", "--device=Studio", "--confidential"])).toEqual(["--sync", "--device=Studio", "--confidential"]);
+  });
 });
 
 describe("second-instance argv", () => {

@@ -8,6 +8,7 @@ import type { AgentAttachments } from "../../../features/agents/hooks/use-attach
 import { AGENTS_LABELS, NEW_LABELS } from "../../../features/agents/labels";
 import type { ProjectOption } from "../../../features/agents/model";
 import type { NewDraft } from "../../../features/agents/store";
+import { AccountPicker } from "../shared/AccountPicker";
 import { AttachmentDrafts } from "../shared/AttachmentDrafts";
 import { ModelPicker } from "../shared/ModelPicker";
 import { GLYPH_SIZE } from "../shared/constants";
@@ -73,6 +74,7 @@ export function NewConversationView({ draft, options, attachments, busy, error, 
               <>
                 <ProjectPicker options={options} value={draft.projectId} onChange={(projectId) => onDraft({ projectId })} />
                 <ModelPicker value={draft.model} onChange={(model) => onDraft({ model })} />
+                <AccountPicker projectId={draft.projectId || null} />
               </>
             }
             tray={<AttachmentDrafts attachments={attachments} />}

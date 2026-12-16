@@ -1,4 +1,4 @@
-import { AGENT_RUN_MODELS, LIMITS, type AgentRun, type AgentRunModel, type ClaudeSession, type DeleteAgentRuns, type InboxItem, type Project } from "@tesseract/protocol";
+import { AGENT_RUN_MODELS, LIMITS, type AgentRun, type AgentRunModel, type ClaudeAccountList, type ClaudeSession, type DeleteAgentRuns, type InboxItem, type Project } from "@tesseract/protocol";
 import type { Tone } from "../../theme/colors";
 import type { IconName } from "../../theme/icons";
 import {
@@ -15,7 +15,7 @@ import {
   type AgentFilter,
 } from "./constants";
 import { elapsedSeconds, formatDuration, formatRelativeTime, formatTokens, joinMeta, nowSeconds, pluralize } from "./format";
-import { AGENTS_LABELS, LIST_LABELS, MODEL_LABELS, MANAGE_LABELS, STATE_LABELS } from "./labels";
+import { ACCOUNT_PICKER_LABELS, AGENTS_LABELS, LIST_LABELS, MODEL_LABELS, MANAGE_LABELS, STATE_LABELS } from "./labels";
 
 export type RunState = AgentRun["state"];
 export type ProjectNames = Readonly<Record<string, string>>;
@@ -356,4 +356,17 @@ export function attentionMeta(item: InboxItem, names: ProjectNames): string {
 
 export function listWidth(pageWidth: number, bounds: { min: number; fraction: number; max: number }): number {
   return Math.round(Math.min(bounds.max, Math.max(bounds.min, pageWidth * bounds.fraction)));
+}
+
+/** Composer account choices: `claude-work · me@work.com`, the default marked; accounts without a login can't be picked. */
+export function accountPickerOptions(list: ClaudeAccountList): { id: string; label: string; disabled?: boolean }[] {
+  return list.accounts.map((profile) => ({
+    id: profile.id,
+    label: joinMeta(
+      profile.id,
+      profile.account?.email ?? (profile.present && profile.loggedIn ? null : ACCOUNT_PICKER_LABELS.notSignedIn),
+      profile.id === list.defaultAccountId ? ACCOUNT_PICKER_LABELS.defaultBadge : null,
+    ),
+    disabled: !profile.present,
+  }));
 }

@@ -11,10 +11,12 @@ import { chatComposerState } from "../chat/fixtures";
 const mockInbox = jest.fn();
 const mockChats = jest.fn();
 const mockResume = jest.fn();
+const mockMessages = jest.fn();
 
 jest.mock("expo-router", () => ({ useLocalSearchParams: () => ({ id: "ba4ddfd2" }), useIsFocused: () => true }));
 jest.mock("@/features/inbox/hooks/use-inbox-screen", () => ({ useInboxScreen: () => mockInbox() }));
 jest.mock("@/features/chats/hooks/use-chats-screen", () => ({ useChatsScreen: () => mockChats() }));
+jest.mock("@/features/chats/hooks/use-session-messages", () => ({ useSessionMessages: () => mockMessages() }));
 jest.mock("@/features/chats/hooks/use-resume-chat", () => ({ useResumeChat: () => mockResume() }));
 
 function inbox(overrides: object = {}) {
@@ -115,6 +117,19 @@ describe("chat screens", () => {
   });
 
   it("resumes a chat with a prompt", async () => {
+    const at = sampleClaudeSession.lastActiveAt;
+    mockMessages.mockReturnValue({
+      isLoading: false,
+      error: null,
+      data: {
+        sessionId: sampleClaudeSession.sessionId,
+        truncated: false,
+        messages: [
+          { id: "1", role: "user", text: "Fix the header", at },
+          { id: "2", role: "assistant", text: "The header is fixed.", at },
+        ],
+      },
+    });
     const send = jest.fn();
     mockResume.mockReturnValue({
       back: jest.fn(),
@@ -124,10 +139,30 @@ describe("chat screens", () => {
       loading: false,
       error: null,
       composer: chatComposerState({ text: "Keep going", primary: "send", canSend: true, send }),
+      runId: null,
+      showRun: jest.fn(),
+    });
+    await render(<ResumeChatScreen />);
+    expect(screen.getByText("Fix the header")).toBeOnTheScreen();
+    expect(screen.getByText("The header is fixed.")).toBeOnTheScreen();
+    await fireEvent.press(screen.getByLabelText("Send"));
+    expect(send).toHaveBeenCalled();
+  });
+
+  it("falls back to the preview when the computer cannot send the whole chat", async () => {
+    mockMessages.mockReturnValue({ isLoading: false, data: undefined, error: Object.assign(new Error("Not found"), { status: 404 }) });
+    mockResume.mockReturnValue({
+      back: jest.fn(),
+      session: sampleClaudeSession,
+      title: sampleClaudeSession.title,
+      project: null,
+      error: null,
+      composer: chatComposerState({}),
+      runId: null,
+      showRun: jest.fn(),
     });
     await render(<ResumeChatScreen />);
     expect(screen.getByText(sampleClaudeSession.preview!)).toBeOnTheScreen();
-    await fireEvent.press(screen.getByLabelText("Send"));
-    expect(send).toHaveBeenCalled();
+    expect(screen.getByText(/Update Tesseract on your computer/)).toBeOnTheScreen();
   });
 });

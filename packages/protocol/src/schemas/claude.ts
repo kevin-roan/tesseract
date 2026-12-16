@@ -136,3 +136,31 @@ export const ClaudeCommandSchema = z.object({
 export type ClaudeCommand = z.infer<typeof ClaudeCommandSchema>;
 
 export const ClaudeCommandListSchema = z.array(ClaudeCommandSchema);
+
+/** One plan limit window (5-hour session, weekly, ...). */
+export const ClaudeLimitSchema = z.object({
+  /** Share of the window used, 0-100. */
+  utilization: z.number().min(0),
+  /** When the window resets; null before the first message of a window. */
+  resetsAt: z.string().nullable(),
+});
+export type ClaudeLimit = z.infer<typeof ClaudeLimitSchema>;
+
+export const ClaudeAccountLimitsSchema = z.object({
+  accountId: ClaudeAccountIdSchema,
+  /** Null when the account has no subscription login or the usage lookup failed. */
+  session: ClaudeLimitSchema.nullable(),
+  weekly: ClaudeLimitSchema.nullable(),
+  weeklyOpus: ClaudeLimitSchema.nullable(),
+  weeklySonnet: ClaudeLimitSchema.nullable(),
+  /** Why no limits are shown, or null. */
+  error: z.string().nullable(),
+});
+export type ClaudeAccountLimits = z.infer<typeof ClaudeAccountLimitsSchema>;
+
+/** `GET /v1/claude/limits`: subscription usage limits per Claude account. */
+export const ClaudeLimitsSchema = z.object({
+  fetchedAt: z.string(),
+  accounts: z.array(ClaudeAccountLimitsSchema),
+});
+export type ClaudeLimits = z.infer<typeof ClaudeLimitsSchema>;

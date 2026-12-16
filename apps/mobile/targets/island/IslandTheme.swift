@@ -13,19 +13,19 @@ enum IslandTheme {
 
 enum IslandFont {
   static func regular(_ size: CGFloat) -> Font {
-    .custom("Poppins-Regular", fixedSize: size)
+    .custom("Inter-Regular", fixedSize: size)
   }
 
   static func medium(_ size: CGFloat) -> Font {
-    .custom("Poppins-Medium", fixedSize: size)
+    .custom("Inter-Medium", fixedSize: size)
   }
 
   static func semibold(_ size: CGFloat) -> Font {
-    .custom("Poppins-SemiBold", fixedSize: size)
+    .custom("Inter-SemiBold", fixedSize: size)
   }
 
   static func bold(_ size: CGFloat) -> Font {
-    .custom("Poppins-Bold", fixedSize: size)
+    .custom("Inter-Bold", fixedSize: size)
   }
 }
 

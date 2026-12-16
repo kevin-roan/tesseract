@@ -7,4 +7,8 @@ export const CGNAT_SECOND_OCTET_MIN = 64;
 export const CGNAT_SECOND_OCTET_MAX = 127;
 
 export const DEFAULT_PORTS: Record<string, number> = { http: 80, https: 443, ws: 80, wss: 443 };
-export const LOOPBACK_SCHEMES: Record<string, string> = { http: "http", https: "http", ws: "ws", wss: "ws" };
+/**
+ * Only plain schemes are forwarded: the forward is a raw TCP pipe to a loopback port, so a TLS endpoint (`tailscale serve`,
+ * `https://<host>.ts.net:8443`) cannot be reached through it. Secure URLs go out as they are, over the phone's own Tailscale.
+ */
+export const LOOPBACK_SCHEMES: Record<string, string> = { http: "http", ws: "ws" };

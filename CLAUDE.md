@@ -5,6 +5,7 @@
 - The desktop app is `apps/electron` (Electron). All desktop work goes there.
 - The old GTK app (`apps/desktop`) has been removed from the repo. Do not recreate it; GTK mentions in `docs/` are history (the Electron app was ported from it).
 - "Desktop app", "build/install the desktop app" and similar always mean the Electron app. On this Linux machine it is installed as `~/Applications/Tesseract.AppImage` (built with `bun run electron:dist`).
+- When installing a new desktop update, remove the old one: don't leave a `Tesseract.AppImage.bak` in `~/Applications`. Delete the old AppImage together with its `appimagekit_*-Tesseract.desktop` launcher in `~/.local/share/applications` and its `appimagekit_*_tesseract-desktop.png` icons in `~/.local/share/icons/hicolor`. Only one Tesseract install should remain.
 
 # Do not run the applications
 

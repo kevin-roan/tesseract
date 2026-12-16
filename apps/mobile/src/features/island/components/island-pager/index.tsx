@@ -1,10 +1,10 @@
 import { ScrollView, View } from "react-native";
+import { CubeIcon } from "phosphor-react-native";
 
 import Pressable from "@/components/ui/pressable";
-import StatusDot from "@/components/ui/status-dot";
 import Text from "@/components/ui/text";
 import { useThemeStyles } from "@/hooks/use-theme-styles";
-import { MaxFontSizeMultiplier } from "@/theme";
+import { IconSize, MaxFontSizeMultiplier } from "@/theme";
 
 import { useIslandPager } from "../../hooks/use-island-pager";
 import { useNow } from "../../hooks/use-now";
@@ -21,7 +21,8 @@ export type IslandPagerProps = {
 };
 
 const IslandPager = ({ items, focusedId, width, onFocus, onOpen }: IslandPagerProps) => {
-  const { styles } = useThemeStyles(createStyles);
+  const { theme, styles } = useThemeStyles(createStyles);
+  const { colors } = theme;
   const { ref: pagerRef, index: pageIndex, offset, settle } = useIslandPager(items, focusedId, onFocus, width);
   const now = useNow(items.some((item) => item.startedAt !== null));
   const several = items.length > 1;
@@ -54,7 +55,7 @@ const IslandPager = ({ items, focusedId, width, onFocus, onOpen }: IslandPagerPr
               style={[styles.page, { width }]}
               testID={`island-page-${item.id}`}
             >
-              <StatusDot tone="success" live />
+              <CubeIcon size={IconSize.lg} weight="fill" color={colors.accentStrong} />
               <View style={styles.stat}>
                 <Text
                   variant="h2"

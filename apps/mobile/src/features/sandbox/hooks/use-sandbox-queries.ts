@@ -1,5 +1,5 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import type { ProjectFilter, StatusEvent } from "@tesseract/protocol";
+import type { AgentRun, AgentRunDetail, ProjectFilter, StatusEvent } from "@tesseract/protocol";
 
 import { sandboxKeys } from "../api/query-keys";
 import { PORTS_REFRESH_INTERVAL_MS, STATUS_REFRESH_INTERVAL_MS, WINDOWS_REFRESH_INTERVAL_MS } from "../utils/constants";
@@ -43,6 +43,13 @@ export const useProjectGit = (projectId: string, enabled = true) =>
   useSandboxQuery(
     (sandboxId) => sandboxKeys.projectGit(sandboxId, projectId),
     (client, signal) => client.getProjectGit(projectId, { signal }),
+    { enabled: enabled && projectId.length > 0 },
+  );
+
+export const useProjectGitDiff = (projectId: string, enabled = true) =>
+  useSandboxQuery(
+    (sandboxId) => sandboxKeys.projectGitDiff(sandboxId, projectId),
+    (client, signal) => client.getProjectGitDiff(projectId, { signal }),
     { enabled: enabled && projectId.length > 0 },
   );
 
@@ -119,12 +126,27 @@ export const useAgentRuns = (filter?: ProjectFilter) =>
     (client, signal) => client.listAgentRuns(filter, { signal }),
   );
 
-export const useAgentRun = (runId: string) =>
-  useSandboxQuery(
+/**
+ * One run with its events. Until they load it starts from the run as listed, so switching a chat's screen
+ * to its next turn shows that turn right away instead of a loading screen.
+ */
+export function useAgentRun(runId: string) {
+  const queryClient = useQueryClient();
+  return useSandboxQuery(
     (sandboxId) => sandboxKeys.agentRun(sandboxId, runId),
     (client, signal) => client.getAgentRun(runId, { signal }),
-    { enabled: runId.length > 0 },
+    {
+      enabled: runId.length > 0,
+      initialData: (sandboxId): AgentRunDetail | undefined => {
+        for (const [, runs] of queryClient.getQueriesData<AgentRun[]>({ queryKey: sandboxKeys.agentRunLists(sandboxId) })) {
+          const listed = runs?.find((run) => run.id === runId);
+          if (listed) return { ...listed, events: [] };
+        }
+        return undefined;
+      },
+    },
   );
+}
 
 export function useSandboxActivity(): StatusEvent[] {
   const sandbox = useActiveSandbox();

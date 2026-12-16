@@ -5,8 +5,10 @@ import { LIMITS, projectIdFromName, type AgentRun, type AgentRunMode, type Agent
 import { useAttachments } from "@/features/attachments/hooks/use-attachments";
 import { useClipboardImage } from "@/features/attachments/hooks/use-clipboard-image";
 import type { PickerSource } from "@/features/attachments/types";
+import { fileNameOf, mimeTypeForName, pastedImageName } from "@/features/attachments/utils/files";
 import { defaultPromptFor } from "@/features/attachments/utils/files";
 import { ATTACH_OPTIONS, isPickerSource } from "@/features/attachments/utils/sources";
+import { useComposerClaudeAccount } from "@/features/claude-account/hooks/use-composer-claude-account";
 import { useDraftInjection } from "@/features/island/hooks/use-draft-injection";
 import { mergeDraftText } from "@/features/island/utils/shared";
 import { useCreateProject, useStartAgentRun } from "@/features/sandbox/hooks/use-sandbox-mutations";
@@ -21,7 +23,7 @@ import type { ComposerOption } from "../utils/options";
 import { freeProjectName, projectNameError } from "../utils/project-name";
 import { useSlashCommands } from "./use-slash-commands";
 
-export type ComposerSheet = "mode" | "model" | "attach" | "project" | "new-project";
+export type ComposerSheet = "mode" | "model" | "account" | "attach" | "project" | "new-project";
 
 /** A new chat waiting for the user to name a project for it or go without one. */
 type PendingChat = { prompt: string; attachmentIds: string[] };
@@ -77,6 +79,7 @@ export function useChatComposer({
   const model = chosenModel === undefined ? defaultModel : chosenModel;
   const projectId = chosenProjectId === undefined ? defaultProjectId : chosenProjectId;
   const slash = useSlashCommands({ text, setText, projectId });
+  const claudeAccount = useComposerClaudeAccount(projectId);
 
   /** A new chat with no project picked asks first; one where the user cleared the project runs in the workspace root. */
   const asksForProject = projectId === null && chosenProjectId === undefined && !resumeSessionId;
@@ -221,12 +224,14 @@ export function useChatComposer({
   }, [sending, blocked, clearVoiceError, startRecording]);
 
   const { refresh: refreshClipboard, consume: consumeClipboard } = clipboard;
+  const { refresh: refreshAccounts, select: selectClaudeAccount } = claudeAccount;
   const openSheet = useCallback(
     (next: ComposerSheet) => {
       if (next === "attach") void refreshClipboard();
+      if (next === "account") refreshAccounts();
       setSheet(next);
     },
-    [refreshClipboard],
+    [refreshClipboard, refreshAccounts],
   );
   const closeSheet = useCallback(() => setSheet(null), []);
 
@@ -239,6 +244,14 @@ export function useChatComposer({
     setChosenModel(isAgentModel(id) ? id : null);
     setSheet(null);
   }, []);
+
+  const selectAccount = useCallback(
+    (id: string) => {
+      selectClaudeAccount(id);
+      setSheet(null);
+    },
+    [selectClaudeAccount],
+  );
 
   const selectProject = useCallback(
     (id: string) => {
@@ -268,6 +281,21 @@ export function useChatComposer({
     if (source) pickSource(source);
   }, [pickSource]);
 
+  const { add: addFiles } = attachments;
+  const pasteImages = useCallback(
+    (uris: string[]) => {
+      addFiles(
+        uris.map((uri) => {
+          const name = fileNameOf(uri, pastedImageName());
+          return { uri, name, mimeType: mimeTypeForName(name), sizeBytes: null };
+        }),
+        "clipboard",
+      );
+      consumeClipboard();
+    },
+    [addFiles, consumeClipboard],
+  );
+
   const pasteImage = useCallback(() => pickSource("clipboard"), [pickSource]);
 
   const attachOptions = useMemo(
@@ -285,13 +313,19 @@ export function useChatComposer({
   const { reset: resetStart } = start;
   const idleVoiceError = voice.phase === "idle" ? voice.error : null;
   const requestError = start.error ?? createProject.error;
-  const error = idleVoiceError ?? attachments.notice ?? (requestError && !voice.active ? describeError(requestError) : null);
+  const { dismissError: dismissAccountError } = claudeAccount;
+  const error =
+    idleVoiceError ??
+    attachments.notice ??
+    (requestError && !voice.active ? describeError(requestError) : null) ??
+    claudeAccount.error;
   const dismissError = useCallback(() => {
     clearVoiceError();
     dismissNotice();
     resetStart();
     resetCreateProject();
-  }, [clearVoiceError, dismissNotice, resetStart, resetCreateProject]);
+    dismissAccountError();
+  }, [clearVoiceError, dismissNotice, resetStart, resetCreateProject, dismissAccountError]);
 
   return {
     text,
@@ -306,11 +340,22 @@ export function useChatComposer({
       sheet: AGENT_MODEL_SHEET,
       select: selectModel,
     },
+    account: claudeAccount.visible
+      ? {
+          id: claudeAccount.id,
+          label: claudeAccount.label,
+          saving: claudeAccount.saving,
+          options: claudeAccount.options,
+          sheet: claudeAccount.sheet,
+          select: selectAccount,
+        }
+      : null,
     project: projectMenu ? { id: projectId, label: projectLabel, options: projectMenu, select: selectProject } : null,
     attach: { options: attachOptions, select: selectAttachSource, enabled: attachments.canAttach },
     clipboard: {
       canPaste: clipboard.hasImage && attachments.canAttach && !sending,
       paste: pasteImage,
+      pasteImages,
       onFocus: clipboard.onFocus,
       onBlur: clipboard.onBlur,
     },

@@ -114,6 +114,12 @@ export const CLI_SYNC_LABELS = {
   notConnected: "tesseract: no sandbox to sync with; open the app and connect first",
   sealedToken: (error: string, urlVar: string, tokenVar: string) =>
     `tesseract: the app keeps the sandbox token in the system keychain, which this command cannot read, and no local sandbox was found (${error}). Set ${urlVar} and ${tokenVar} to sync with a remote sandbox`,
+  unknownDevice: (device: string, known: readonly string[]) =>
+    `no device named ${repr(device)}; saved devices: ${known.join(", ")} (rename them in the app's machine list)`,
+  deviceAmbiguous: (device: string, urls: readonly string[]) => `${urls.length} devices are named ${repr(device)} (${urls.join(", ")}); pass the URL instead`,
+  deviceIsDirect: (name: string) => `${name} is this computer (direct access); run tesseract --sync without --device to open the folder there`,
+  deviceSealed: (name: string, urlVar: string, tokenVar: string) =>
+    `the app keeps the token of ${name} in the system keychain, which this command cannot read; set ${urlVar} and ${tokenVar} and run without --device instead`,
   cannotDerive: (name: string) => `tesseract: cannot derive a project id from ${repr(name)}`,
   syncing: (root: string, id: string, confidential: boolean, label: string) =>
     `Syncing ${root} to ${id}${confidential ? " (confidential)" : ""} on ${label}…`,

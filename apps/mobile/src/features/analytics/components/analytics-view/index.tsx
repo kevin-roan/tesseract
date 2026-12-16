@@ -7,9 +7,11 @@ import Notice from "@/components/ui/notice";
 import Screen from "@/components/ui/screen";
 
 import { useAnalyticsOverview } from "../../hooks/use-analytics-overview";
+import { usePlanLimits } from "../../hooks/use-plan-limits";
 import { useAnalyticsScreen } from "../../hooks/use-analytics-screen";
 import { ANALYTICS_COPY } from "../../utils/content";
 import AnalyticsOverview from "../analytics-overview";
+import PlanLimitsCard from "../plan-limits-card";
 import KpiGrid from "../kpi-grid";
 import RangeTabs from "../range-tabs";
 import AnalyticsSkeleton from "../skeleton";
@@ -17,6 +19,7 @@ import AnalyticsSkeleton from "../skeleton";
 const AnalyticsView = () => {
   const screen = useAnalyticsScreen();
   const now = useAnalyticsOverview();
+  const planLimits = usePlanLimits();
   const header = <Header title={ANALYTICS_COPY.title} subtitle={screen.sandbox?.name} onBack={screen.nav.back} />;
 
   if (!screen.sandbox) {
@@ -32,6 +35,7 @@ const AnalyticsView = () => {
       <ListSection title={ANALYTICS_COPY.now} variant="plain">
         <KpiGrid items={now} testID="analytics-now" />
       </ListSection>
+      {planLimits.length > 0 ? <PlanLimitsCard accounts={planLimits} testID="analytics-plan-limits" /> : null}
       <RangeTabs range={screen.range} />
       {screen.error ? (
         <Notice

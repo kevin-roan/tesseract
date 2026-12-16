@@ -9,7 +9,7 @@ import { inboxKeys } from "@/features/inbox/api/query-keys";
 import { useInboxNotifications } from "@/features/inbox/hooks/use-inbox-notifications";
 import { useInboxScreen } from "@/features/inbox/hooks/use-inbox-screen";
 import { usePushRegistration } from "@/features/inbox/hooks/use-push-registration";
-import { getExpoPushToken, presentInboxNotification, subscribeNotificationTaps, subscribePushTokenChanges } from "@/features/inbox/notifications";
+import { getExpoPushToken, subscribeNotificationTaps, subscribePushTokenChanges } from "@/features/inbox/notifications";
 import { useSandboxStore } from "@/features/sandbox/store/sandbox-store";
 
 import { TEST_SANDBOX, TEST_TOKEN, createTestQueryClient, createWrapper, resetSandboxState, seedActiveSandbox } from "../sandbox/helpers";
@@ -27,14 +27,12 @@ jest.mock("expo-router", () => ({
 }));
 jest.mock("@/features/inbox/notifications", () => ({
   prepareNotifications: jest.fn(),
-  presentInboxNotification: jest.fn(async () => undefined),
   subscribeNotificationTaps: jest.fn(() => () => undefined),
   getExpoPushToken: jest.fn(async () => null),
   subscribePushTokenChanges: jest.fn(() => () => undefined),
 }));
 
 const MockClient = TesseractClient as unknown as jest.Mock;
-const mockPresent = presentInboxNotification as jest.Mock;
 const mockTaps = subscribeNotificationTaps as jest.Mock;
 const mockPushToken = getExpoPushToken as jest.Mock;
 const mockTokenChanges = subscribePushTokenChanges as jest.Mock;
@@ -57,7 +55,6 @@ beforeEach(() => {
   mockPathname = "/";
   setAppState("active");
   Object.values(mockRouter).forEach((fn) => fn.mockClear());
-  mockPresent.mockClear();
   mockTaps.mockClear();
   mockPushToken.mockReset().mockResolvedValue(null);
   mockTokenChanges.mockClear();
@@ -138,37 +135,6 @@ describe("useInboxNotifications", () => {
     ...overrides,
   });
 
-  it("shows a local notification for a new attention item outside the inbox, once", async () => {
-    await renderHook(() => useInboxNotifications());
-    emitInboxEvent(TEST_SANDBOX.id, attention);
-    emitInboxEvent(TEST_SANDBOX.id, attention);
-    expect(mockPresent).toHaveBeenCalledTimes(1);
-    expect(mockPresent).toHaveBeenCalledWith(sampleInboxItem, TEST_SANDBOX.id);
-  });
-
-  it("notifies when a run finishes or fails", async () => {
-    await renderHook(() => useInboxNotifications());
-    emitInboxEvent(TEST_SANDBOX.id, { ...attention, item: { ...sampleInboxItem, id: "inb_done", kind: "completed" } });
-    emitInboxEvent(TEST_SANDBOX.id, { ...attention, item: { ...sampleInboxItem, id: "inb_fail", kind: "failed" } });
-    expect(mockPresent).toHaveBeenCalledTimes(2);
-  });
-
-  it("stays quiet on the inbox screen while active and for other sandboxes", async () => {
-    mockPathname = "/inbox";
-    await renderHook(() => useInboxNotifications());
-    emitInboxEvent(TEST_SANDBOX.id, attention);
-    emitInboxEvent("sbx_other", { ...attention, item: { ...sampleInboxItem, id: "inb_other" } });
-    emitInboxEvent(TEST_SANDBOX.id, { ...attention, item: { ...sampleInboxItem, id: "inb_done", kind: "completed" } });
-    expect(mockPresent).not.toHaveBeenCalled();
-  });
-
-  it("leaves the background to remote pushes", async () => {
-    setAppState("background");
-    await renderHook(() => useInboxNotifications());
-    emitInboxEvent(TEST_SANDBOX.id, attention);
-    expect(mockPresent).not.toHaveBeenCalled();
-  });
-
   it("opens the inbox when a notification is tapped and ignores unknown data", async () => {
     await renderHook(() => useInboxNotifications());
     const onTap = mockTaps.mock.calls[0][0] as (data: unknown) => void;
@@ -179,11 +145,8 @@ describe("useInboxNotifications", () => {
     expect(mockRouter.push).toHaveBeenCalledTimes(1);
   });
 
-  it("notifies about shared files and opens Files to download them when tapped", async () => {
+  it("opens Files to download a shared file when its push is tapped", async () => {
     await renderHook(() => useInboxNotifications());
-    emitInboxEvent(TEST_SANDBOX.id, { ...attention, item: fileItem, attentionCount: 0 });
-    expect(mockPresent).toHaveBeenCalledWith(fileItem, TEST_SANDBOX.id);
-
     const onTap = mockTaps.mock.calls[0][0] as (data: unknown) => void;
     onTap(tapData({ itemId: fileItem.id, kind: "file", artifactId: sampleArtifact.id }));
     await waitFor(() =>

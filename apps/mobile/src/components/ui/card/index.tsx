@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 import { StyleSheet, View, type StyleProp, type ViewStyle } from "react-native";
 
 import { useThemeStyles } from "@/hooks/use-theme-styles";
-import { BorderWidth, type Theme } from "@/theme";
+import type { Theme } from "@/theme";
 
 import Pressable from "../pressable";
 
@@ -23,11 +23,9 @@ const createStyles = ({ colors, spacing, radius }: Theme) =>
     card: {
       backgroundColor: colors.surface,
       borderRadius: radius.card,
-      borderWidth: BorderWidth.thin,
-      borderColor: colors.border,
       overflow: "hidden",
     },
-    padded: { padding: spacing.base, gap: spacing.md },
+    padded: { padding: spacing.lg, gap: spacing.md },
   });
 
 const Card = ({ children, onPress, onLongPress, accessibilityLabel, wash, padded = true, style, testID }: CardProps) => {

@@ -7,6 +7,7 @@ import type {
   CreateTerminal,
   CreateTranscription,
   CreateUpload,
+  DeleteSessions,
   RenameProject,
   RunProjectGit,
   SendArtifact,
@@ -147,6 +148,17 @@ export const useUpdateStt = () =>
   useSandboxMutation(
     (client, body: UpdateStt) => client.updateStt(body),
     (queryClient, sandboxId, status) => queryClient.setQueryData(sandboxKeys.stt(sandboxId), status),
+  );
+
+export const useDeleteSessions = () =>
+  useSandboxMutation(
+    (client, body: DeleteSessions) => client.deleteSessions(body),
+    (queryClient, sandboxId) =>
+      Promise.all([
+        queryClient.invalidateQueries({ queryKey: ["sandbox", sandboxId, "sessions"] }),
+        queryClient.invalidateQueries({ queryKey: sandboxKeys.agentRunLists(sandboxId) }),
+        queryClient.invalidateQueries({ queryKey: ["sandbox", sandboxId, "inbox"] }),
+      ]),
   );
 
 export const useCancelAgentRun = () =>

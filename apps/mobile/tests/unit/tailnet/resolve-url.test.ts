@@ -68,8 +68,7 @@ describe("tailnet URL helpers", () => {
       port: 80,
       rest: "/v1/health",
     });
-    expect(tailnetTargetOf(`wss://box.${SUFFIX}:7700/ws?ticket=1`, `.${SUFFIX}.`)?.port).toBe(7700);
-    expect(tailnetTargetOf(`https://box.${SUFFIX}`, SUFFIX)?.port).toBe(443);
+    expect(tailnetTargetOf(`ws://box.${SUFFIX}:7700/ws?ticket=1`, `.${SUFFIX}.`)?.port).toBe(7700);
     expect(tailnetTargetOf(`http://${SUFFIX}.evil.com`, SUFFIX)).toBeNull();
     expect(tailnetTargetOf("https://box.example.ts.net", SUFFIX)).toBeNull();
   });
@@ -98,14 +97,20 @@ describe("resolveTailnetUrl", () => {
     expect(mockForward).toHaveBeenCalledWith(`box.${SUFFIX}`, 7700);
   });
 
-  it("rewrites CGNAT addresses and maps wss to ws", async () => {
+  it("rewrites CGNAT addresses", async () => {
     mockForward.mockResolvedValue(41001);
-    await expect(resolveTailnetUrl("wss://100.100.1.2/v1/ws")).resolves.toBe("ws://127.0.0.1:41001/v1/ws");
-    expect(mockForward).toHaveBeenCalledWith("100.100.1.2", 443);
+    await expect(resolveTailnetUrl("ws://100.100.1.2/v1/ws")).resolves.toBe("ws://127.0.0.1:41001/v1/ws");
+    expect(mockForward).toHaveBeenCalledWith("100.100.1.2", 80);
   });
 
   it("leaves other URLs untouched", async () => {
-    const urls = ["https://box.example.ts.net/v1/health", "http://192.168.1.4:7700/", "http://100.128.0.1:7700/"];
+    const urls = [
+      "https://box.example.ts.net/v1/health",
+      `https://box.${SUFFIX}:8443/v1/health`,
+      `wss://box.${SUFFIX}/v1/ws`,
+      "http://192.168.1.4:7700/",
+      "http://100.128.0.1:7700/",
+    ];
     for (const url of urls) await expect(resolveTailnetUrl(url)).resolves.toBe(url);
     expect(mockForward).not.toHaveBeenCalled();
     expect(peekTailnetUrl(urls[0])).toBe(urls[0]);

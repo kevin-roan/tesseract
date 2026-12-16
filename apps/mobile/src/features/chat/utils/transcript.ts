@@ -14,6 +14,8 @@ export type TranscriptActivity = {
   startedAt: string;
   /** `null` while Claude is still working on it. */
   endedAt: string | null;
+  /** Background shells still running while this activity is live, e.g. a dev server Claude started. */
+  shells: number;
 };
 
 export type TranscriptBlock = TranscriptText | TranscriptActivity;
@@ -22,10 +24,12 @@ export type TranscriptOptions = {
   startedAt: string;
   endedAt: string | null;
   running: boolean;
+  /** Background shells still running in the run. */
+  shells?: number;
 };
 
 /** Folds a run's events into replies and the activity between them; a running run always ends on a live activity. */
-export function toTranscript(events: AgentRunEvent[], { startedAt, endedAt, running }: TranscriptOptions): TranscriptBlock[] {
+export function toTranscript(events: AgentRunEvent[], { startedAt, endedAt, running, shells = 0 }: TranscriptOptions): TranscriptBlock[] {
   const blocks: TranscriptBlock[] = [];
   let since = startedAt;
   let after = 0;
@@ -37,6 +41,7 @@ export function toTranscript(events: AgentRunEvent[], { startedAt, endedAt, runn
     events: [],
     startedAt: since,
     endedAt: null,
+    shells: 0,
   });
 
   for (const event of events) {
@@ -57,7 +62,8 @@ export function toTranscript(events: AgentRunEvent[], { startedAt, endedAt, runn
   }
 
   if (activity) activity.endedAt = running ? null : (endedAt ?? activity.events.at(-1)?.ts ?? since);
-  else if (running) blocks.push(open());
+  else if (running) blocks.push((activity = open()));
+  if (activity && running) activity.shells = shells;
   return blocks;
 }
 
@@ -67,6 +73,7 @@ export const sameActivity = (a: TranscriptActivity, b: TranscriptActivity): bool
   (a.key === b.key &&
     a.startedAt === b.startedAt &&
     a.endedAt === b.endedAt &&
+    a.shells === b.shells &&
     a.events.length === b.events.length &&
     a.events.at(-1) === b.events.at(-1));
 

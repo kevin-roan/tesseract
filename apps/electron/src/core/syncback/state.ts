@@ -19,6 +19,8 @@ export interface Link {
   gitManifest: GitManifest | null;
   gotAt: string | null;
   confidential: boolean;
+  /** `--device` the folder was pushed with; pull and status go there. Null: the active connection. */
+  device: string | null;
 }
 
 export interface SnapshotEntry {
@@ -82,6 +84,7 @@ export function linkFromJson(projectId: string, data: unknown): Link | null {
     gitManifest: strings(data.gitManifest),
     gotAt: typeof gotAt === "string" ? gotAt : null,
     confidential: data.confidential === true,
+    device: typeof data.device === "string" && data.device ? data.device : null,
   };
 }
 
@@ -91,11 +94,12 @@ export function linkToJson(link: Link): JsonObject {
   if (link.gitManifest !== null) data.gitManifest = link.gitManifest;
   if (link.gotAt !== null) data.gotAt = link.gotAt;
   if (link.confidential) data.confidential = true;
+  if (link.device) data.device = link.device;
   return data;
 }
 
 export function newLink(fields: Pick<Link, "projectId" | "hostPath" | "pushedAt"> & Partial<Link>): Link {
-  return { manifest: {}, executable: null, gitManifest: null, gotAt: null, confidential: false, ...fields };
+  return { manifest: {}, executable: null, gitManifest: null, gotAt: null, confidential: false, device: null, ...fields };
 }
 
 export function sharedPath(link: Link): string {

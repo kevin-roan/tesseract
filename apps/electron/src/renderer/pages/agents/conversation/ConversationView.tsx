@@ -68,6 +68,7 @@ export function ConversationView(props: ConversationViewProps) {
         model={composer.model}
         onModelChange={composer.onModelChange}
         slashCommands={slashCommands}
+        projectId={run?.projectId ?? null}
       />
       <AgentShells key={run?.id} runId={run?.id ?? null} running={model.running} active={active} />
       <ConfirmDialog

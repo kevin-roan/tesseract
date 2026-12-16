@@ -1,10 +1,10 @@
 import { useLocalSearchParams } from "expo-router";
 
-import Markdown from "@/components/markdown";
 import Header from "@/components/ui/header";
-import Notice from "@/components/ui/notice";
 import Screen from "@/components/ui/screen";
+import AgentRunView from "@/features/sandbox/components/agent-run-view";
 import ChatComposer from "@/features/chat/components/chat-composer";
+import SessionTranscript from "@/features/chats/components/session-transcript";
 import { COMPOSER_COPY } from "@/features/chat/utils/content";
 import { useResumeChat } from "@/features/chats/hooks/use-resume-chat";
 import { CHATS_SCREEN_COPY } from "@/features/chats/utils/content";
@@ -12,15 +12,18 @@ import { firstParam } from "@/features/sandbox/utils/routes";
 
 export default function ResumeChatScreen() {
   const params = useLocalSearchParams<{ id: string }>();
-  const chat = useResumeChat(firstParam(params.id) ?? "");
+  const sessionId = firstParam(params.id) ?? "";
+  const chat = useResumeChat(sessionId);
+
+  if (chat.runId) return <AgentRunView runId={chat.runId} onSwitch={chat.showRun} />;
 
   return (
     <Screen
+      scroll={false}
       header={<Header title={chat.title} subtitle={chat.project ?? CHATS_SCREEN_COPY.resumeSubtitle} onBack={chat.back} />}
       footer={<ChatComposer composer={chat.composer} placeholder={COMPOSER_COPY.resumePlaceholder} />}
     >
-      {chat.error ? <Notice tone="warning" message={chat.error} /> : null}
-      {chat.session?.preview ? <Markdown color="bubbleAssistantText">{chat.session.preview}</Markdown> : null}
+      <SessionTranscript sessionId={sessionId} preview={chat.session?.preview ?? null} error={chat.error} />
     </Screen>
   );
 }

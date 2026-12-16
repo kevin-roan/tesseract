@@ -11,6 +11,8 @@ export type ConversationState = "running" | "succeeded" | "failed" | "cancelled"
 export type Conversation = {
   id: string;
   title: string;
+  /** The latest reply (or error), for cards that show more than the title. */
+  preview: string | null;
   projectId: string | null;
   state: ConversationState;
   updatedAt: string;
@@ -19,6 +21,8 @@ export type Conversation = {
   terminal: boolean;
   searchText: string;
   target: SessionTarget;
+  /** What deleting this chat removes on the computer. */
+  removal: { sessionIds: string[]; runIds: string[] };
 };
 
 export type ConversationFilter = "all" | "running" | "attention";
@@ -72,18 +76,27 @@ export function buildConversations({ sessions = [], runs = [], inbox = [] }: Con
     if (!known || known.startedAt < run.startedAt) bySession.set(run.sessionId, run);
   }
 
+  const latestById = new Map(latest.map((run) => [run.id, run]));
   const newest = new Set(latest);
-  const superseded = new Set(runs.filter((run) => !newest.has(run)).map((run) => run.sessionId));
+  const old = runs.filter((run) => !newest.has(run));
+  const supersededSessions = new Set(old.map((run) => run.sessionId));
+  const supersededRuns = new Set(old.map((run) => run.id));
   const covered = new Set<string>();
+  const shownSessions = new Set<string>();
   const items: Conversation[] = [];
 
-  for (const session of sessions) {
-    const run = bySession.get(session.sessionId);
-    if (!run && superseded.has(session.sessionId)) continue;
+  // A reply can fork the Claude session, leaving several sessions that belong to one run; keep the newest.
+  const newestFirst = [...sessions].sort((a, b) => b.lastActiveAt.localeCompare(a.lastActiveAt));
+  for (const session of newestFirst) {
+    const run = bySession.get(session.sessionId) ?? (session.agentRunId ? latestById.get(session.agentRunId) : undefined);
+    if (!run && (supersededSessions.has(session.sessionId) || (session.agentRunId !== null && supersededRuns.has(session.agentRunId)))) continue;
+    if (run && covered.has(run.id)) continue;
     if (run) covered.add(run.id);
+    shownSessions.add(session.sessionId);
     items.push({
       id: session.sessionId,
       title: sessionTitle(session),
+      preview: session.preview ?? run?.result ?? run?.error ?? null,
       projectId: session.projectId ?? run?.projectId ?? null,
       state: session.active || run?.state === "running" ? "running" : (run?.state ?? "idle"),
       updatedAt: session.lastActiveAt,
@@ -95,14 +108,16 @@ export function buildConversations({ sessions = [], runs = [], inbox = [] }: Con
       terminal: session.terminalId !== null,
       searchText: [session.title, session.preview, run?.prompt].filter(Boolean).join(" ").toLowerCase(),
       target: run ? { kind: "agentRun", id: run.id } : sessionTarget(session),
+      removal: { sessionIds: [session.sessionId], runIds: run ? [run.id] : [] },
     });
   }
 
   for (const run of latest) {
-    if (covered.has(run.id)) continue;
+    if (covered.has(run.id) || (run.sessionId !== null && shownSessions.has(run.sessionId))) continue;
     items.push({
       id: run.id,
       title: promptTitle(run.prompt) || sessionTitle({ title: null }),
+      preview: run.result ?? run.error ?? null,
       projectId: run.projectId,
       state: run.state,
       updatedAt: run.endedAt ?? run.startedAt,
@@ -111,6 +126,7 @@ export function buildConversations({ sessions = [], runs = [], inbox = [] }: Con
       terminal: false,
       searchText: run.prompt.toLowerCase(),
       target: { kind: "agentRun", id: run.id },
+      removal: { sessionIds: run.sessionId ? [run.sessionId] : [], runIds: [run.id] },
     });
   }
 

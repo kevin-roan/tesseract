@@ -28,9 +28,9 @@ export type ListSectionProps = {
 const createStyles = ({ colors, spacing }: Theme) =>
   StyleSheet.create({
     section: { gap: spacing.sm },
-    header: { flexDirection: "row", alignItems: "center", gap: spacing.sm, paddingHorizontal: spacing.xs },
+    header: { flexDirection: "row", alignItems: "center", gap: spacing.sm, paddingHorizontal: spacing.sm },
     title: { flex: 1 },
-    divider: { height: StyleSheet.hairlineWidth, backgroundColor: colors.divider, marginLeft: spacing.base },
+    divider: { height: StyleSheet.hairlineWidth, backgroundColor: colors.divider, marginLeft: spacing.lg },
     plain: { gap: spacing.sm },
     inset: { paddingHorizontal: spacing.xs },
     empty: { padding: spacing.base },

@@ -7,6 +7,9 @@ import {
   claudeAccountDetail,
   claudeAccountRows,
   claudeAccountsSummary,
+  composerAccountId,
+  composerAccountLabel,
+  composerAccountOptions,
   projectAccountChoice,
   projectAccountOptions,
   projectAccountSummary,
@@ -71,5 +74,24 @@ describe("project account choice", () => {
     expect(projectAccountSummary(null, sampleClaudeAccountList)).toBe("Default (claude) · dev@example.com · Example · Max");
     expect(projectAccountSummary("claude-work", sampleClaudeAccountList)).toBe("claude-work · dev@work.example · Work · Team");
     expect(projectAccountSummary(null, undefined)).toBe("Default");
+  });
+});
+
+describe("composer account picker", () => {
+  it("labels accounts by their short name", () => {
+    expect(composerAccountLabel("claude")).toBe("claude");
+    expect(composerAccountLabel("claude-northwind")).toBe("northwind");
+  });
+
+  it("uses the project's account, else the default", () => {
+    expect(composerAccountId(withPersonal, null)).toBe(withPersonal.defaultAccountId);
+    expect(composerAccountId(withPersonal, "claude-personal")).toBe("claude-personal");
+  });
+
+  it("lists every account, marks the default and disables missing ones", () => {
+    const options = composerAccountOptions(withPersonal);
+    expect(options.map((option) => option.id)).toEqual(withPersonal.accounts.map((account) => account.id));
+    expect(options.find((option) => option.id === withPersonal.defaultAccountId)?.badge).toBe("Default");
+    expect(options.find((option) => option.id === "claude-personal")).toMatchObject({ disabled: true, description: "Not available on this machine" });
   });
 });

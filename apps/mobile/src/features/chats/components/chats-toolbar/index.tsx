@@ -1,5 +1,6 @@
+import { useMemo } from "react";
 import { StyleSheet, View } from "react-native";
-import { FunnelSimpleIcon, type Icon } from "phosphor-react-native";
+import { FunnelSimpleIcon, TrashIcon, type Icon } from "phosphor-react-native";
 
 import IconButton from "@/components/ui/icon-button";
 import Menu from "@/components/ui/menu";
@@ -14,6 +15,7 @@ import { CHATS_TAB_COPY } from "../../utils/content";
 export type ChatsToolbarProps = {
   list: ReturnType<typeof useConversations>;
   searchAction: { icon: Icon; label: string };
+  onClearAll: () => void;
 };
 
 const createStyles = ({ spacing, gutter }: Theme) =>
@@ -23,8 +25,12 @@ const createStyles = ({ spacing, gutter }: Theme) =>
     tabs: { flex: 1 },
   });
 
-const ChatsToolbar = ({ list, searchAction }: ChatsToolbarProps) => {
+const ChatsToolbar = ({ list, searchAction, onClearAll }: ChatsToolbarProps) => {
   const { styles } = useThemeStyles(createStyles);
+  const items = useMemo(
+    () => [...list.options, { id: "clear-all", label: CHATS_TAB_COPY.clearAll, icon: TrashIcon, destructive: true, onPress: onClearAll }],
+    [list.options, onClearAll],
+  );
   return (
     <View style={styles.bar}>
       <View style={styles.row}>
@@ -37,7 +43,7 @@ const ChatsToolbar = ({ list, searchAction }: ChatsToolbarProps) => {
       {list.searching ? (
         <SearchField value={list.query} onChangeText={list.setQuery} placeholder={CHATS_TAB_COPY.search} autoFocus testID="chats-search" />
       ) : null}
-      <Menu visible={list.optionsOpen} title={CHATS_TAB_COPY.options} items={list.options} onClose={list.closeOptions} testID="chats-menu" />
+      <Menu visible={list.optionsOpen} title={CHATS_TAB_COPY.options} items={items} onClose={list.closeOptions} testID="chats-menu" />
     </View>
   );
 };

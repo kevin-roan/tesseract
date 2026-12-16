@@ -1,13 +1,13 @@
 import { StyleSheet } from "react-native";
 
-import { BorderWidth, ControlHeight, DotSize, MinTouchTarget, Opacity, type Theme } from "@/theme";
+import { ControlHeight, DotSize, MinTouchTarget, Opacity, type Theme } from "@/theme";
 
 export default function createStyles({ colors, radius, spacing }: Theme) {
   return StyleSheet.create({
     target: { width: MinTouchTarget, height: MinTouchTarget, alignItems: "center", justifyContent: "center" },
     compact: { width: ControlHeight.sm, height: ControlHeight.sm },
-    face: { width: ControlHeight.sm + spacing.xs, height: ControlHeight.sm + spacing.xs, alignItems: "center", justifyContent: "center", borderRadius: radius.md },
-    filled: { backgroundColor: colors.surfaceElevated, borderWidth: BorderWidth.thin, borderColor: colors.border },
+    face: { width: ControlHeight.sm + spacing.xs, height: ControlHeight.sm + spacing.xs, alignItems: "center", justifyContent: "center", borderRadius: radius.full },
+    filled: { backgroundColor: colors.surface },
     accent: { backgroundColor: colors.accent },
     active: { backgroundColor: colors.backgroundSelected },
     disabled: { opacity: Opacity.disabled },
