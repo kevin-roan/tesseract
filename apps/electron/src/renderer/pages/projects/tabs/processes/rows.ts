@@ -86,7 +86,7 @@ export interface ScriptRowHandlers {
   run(script: string, display: boolean): void;
 }
 
-export function scriptRow(script: string, pm: string, starting: boolean, handlers: ScriptRowHandlers): RecordRowProps {
+export function scriptRow(script: string, pm: string, starting: boolean, handlers: ScriptRowHandlers, display = true): RecordRowProps {
   return {
     icon: "terminal",
     title: script,
@@ -94,7 +94,7 @@ export function scriptRow(script: string, pm: string, starting: boolean, handler
     monospaceTitle: true,
     monospaceSubtitle: true,
     actions: [
-      { id: "display", icon: "display", label: L.runDisplay, sensitive: !starting, onActivate: () => handlers.run(script, true) },
+      ...(display ? [{ id: "display", icon: "display" as const, label: L.runDisplay, sensitive: !starting, onActivate: () => handlers.run(script, true) }] : []),
       { id: "run", icon: "play", label: L.run, labeled: true, sensitive: !starting, onActivate: () => handlers.run(script, false) },
     ],
   };

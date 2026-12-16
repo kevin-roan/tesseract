@@ -1,7 +1,7 @@
 import { useMemo } from "react";
 import { View } from "react-native";
 
-import { ThemedText } from "@/components/themed-text";
+import Text from "@/components/ui/text";
 import { useAppTheme } from "@/hooks/use-app-theme";
 
 import createStyles from "./styles";
@@ -25,7 +25,7 @@ const DataTable = ({ columns, rows, testID }: DataTableProps) => {
     <View style={styles.table} testID={testID}>
       <View style={styles.row} accessibilityRole="header">
         {columns.map((column, index) => (
-          <ThemedText
+          <Text
             key={column}
             variant="caption"
             color="textTertiary"
@@ -33,13 +33,13 @@ const DataTable = ({ columns, rows, testID }: DataTableProps) => {
             style={index === 0 ? styles.first : styles.cell}
           >
             {column}
-          </ThemedText>
+          </Text>
         ))}
       </View>
       {rows.map((row) => (
         <View key={row.id} style={styles.row} accessible accessibilityLabel={row.cells.join(", ")}>
           {row.cells.map((cell, index) => (
-            <ThemedText
+            <Text
               key={`${row.id}-${columns[index] ?? index}`}
               variant="caption"
               color={index === 0 ? "textSecondary" : "text"}
@@ -47,7 +47,7 @@ const DataTable = ({ columns, rows, testID }: DataTableProps) => {
               style={index === 0 ? styles.first : styles.cell}
             >
               {cell}
-            </ThemedText>
+            </Text>
           ))}
         </View>
       ))}

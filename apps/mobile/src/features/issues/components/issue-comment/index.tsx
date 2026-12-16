@@ -4,9 +4,9 @@ import type { IssueComment as IssueCommentData } from "@tesseract/protocol";
 
 import ClaudeMark from "@/components/claude-mark";
 import Markdown from "@/components/markdown";
-import PressableScale from "@/components/pressable-scale";
-import { Surface } from "@/components/surface";
-import { ThemedText } from "@/components/themed-text";
+import Card from "@/components/ui/card";
+import Pressable from "@/components/ui/pressable";
+import Text from "@/components/ui/text";
 import { useAppTheme } from "@/hooks/use-app-theme";
 import { formatRelativeTime } from "@/features/sandbox/utils/format";
 import { IconSize } from "@/theme";
@@ -37,32 +37,32 @@ const IssueComment = ({ comment, onOpenRun }: IssueCommentProps) => {
       </View>
       <View style={styles.body}>
         <View style={styles.meta}>
-          <ThemedText variant="label" color={system ? "textSecondary" : "text"} numberOfLines={1} style={styles.author}>
+          <Text variant="label" color={system ? "textSecondary" : "text"} numberOfLines={1} style={styles.author}>
             {ISSUE_AUTHOR_LABELS[comment.author]}
-          </ThemedText>
-          <ThemedText variant="caption" color="textTertiary">
+          </Text>
+          <Text variant="caption" color="textTertiary">
             {formatRelativeTime(comment.createdAt)}
-          </ThemedText>
+          </Text>
         </View>
         {system ? (
-          <ThemedText variant="bodySmall" color="textSecondary">
+          <Text variant="bodySmall" color="textSecondary">
             {comment.body}
-          </ThemedText>
+          </Text>
         ) : (
-          <Surface style={styles.card}>
+          <Card style={styles.card}>
             <Markdown>{comment.body}</Markdown>
-          </Surface>
+          </Card>
         )}
         {runId && onOpenRun ? (
-          <PressableScale
+          <Pressable
             accessibilityRole="link"
             onPress={() => onOpenRun(runId)}
             testID={`issue-comment-${comment.id}-run`}
           >
-            <ThemedText variant="caption" color="accentStrong">
+            <Text variant="caption" color="accentStrong">
               {ISSUE_DETAIL_COPY.viewRun}
-            </ThemedText>
-          </PressableScale>
+            </Text>
+          </Pressable>
         ) : null}
       </View>
     </View>

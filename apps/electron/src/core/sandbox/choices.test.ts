@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { SetupChoices } from "../../shared/contracts/sandbox";
-import { choicesFromEnv, choicesToEnv, defaultChoices, validateChoices } from "./choices";
+import { accountEnv, accountEnvFromValues, choicesFromEnv, choicesToEnv, defaultChoices, defaultMode, validateChoices } from "./choices";
 import { parseEnvFile, serializeEnv } from "./env-file";
 import { readyReport } from "./test-support";
 
@@ -10,6 +10,13 @@ const host = { cpus: 16, memBytes: 32 * GIB, timeZone: "Europe/Paris", homeDir: 
 function choices(overrides: Partial<SetupChoices> = {}): SetupChoices {
   return { ...defaultChoices(host, null), ...overrides };
 }
+
+describe("defaultMode", () => {
+  it("uses the sandbox's own Tailscale sidecar unless this computer runs Tailscale", () => {
+    expect(defaultMode("")).toBe("tailscale");
+    expect(defaultMode("100.64.0.9")).toBe("local");
+  });
+});
 
 describe("defaultChoices", () => {
   it("uses local mode, every component and compose defaults", () => {
@@ -56,13 +63,19 @@ describe("validateChoices", () => {
     expect(fields(choices({ hostClaudeDir: "relative/.claude" }))).toContain("hostClaudeDir");
   });
 
-  it("requires tailscale fields unless the node volume or a saved key exists", () => {
-    const tailscale = choices({ mode: "tailscale", tailnetDomain: "", hostname: "Bad_Host" });
-    expect(fields(tailscale)).toEqual(expect.arrayContaining(["tailnetDomain", "hostname", "tsAuthKey"]));
-    const good = choices({ mode: "tailscale", tailnetDomain: "tail1234.ts.net" });
-    expect(fields(good)).toEqual(["tsAuthKey"]);
-    expect(fields(good, { tailscaleVolumeExists: true })).toEqual([]);
-    expect(fields(good, { savedAuthKey: true })).toEqual([]);
+  it("needs neither an auth key nor a domain in tailscale mode (browser login), but checks what is typed", () => {
+    expect(fields(choices({ mode: "tailscale", tailnetDomain: "", tsAuthKey: "" }))).toEqual([]);
+    expect(fields(choices({ mode: "tailscale", tailnetDomain: "Not A Domain", hostname: "Bad_Host" }))).toEqual(["tailnetDomain", "hostname"]);
+    expect(fields(choices({ mode: "tailscale", tailnetDomain: "tail1234.ts.net", tsAuthKey: "tskey-auth-1" }))).toEqual([]);
+  });
+
+  it("asks the sidecar for its LocalAPI and a loopback port in tailscale mode only", () => {
+    const tailscale = choicesToEnv(choices({ mode: "tailscale" }), { uid: 1, gid: 1 }, { token: "t" });
+    expect(tailscale.TESSERACT_TAILSCALE_LOCALAPI).toBe("1");
+    expect(tailscale.TESSERACT_TAILSCALE_PUBLISH).toBe("1");
+    const local = choicesToEnv(choices({ mode: "local" }), { uid: 1, gid: 1 }, { token: "t" });
+    expect(local.TESSERACT_TAILSCALE_LOCALAPI).toBeUndefined();
+    expect(local.TESSERACT_TAILSCALE_PUBLISH).toBeUndefined();
   });
 
   it("tesseract-net needs a valid hostname and a signed-in account, but no tailscale fields", () => {
@@ -138,6 +151,20 @@ describe("env mapping", () => {
     expect(choicesToEnv(choices(), { uid: 1, gid: 1 }, { token: "t", loginServer: "x" }).TESSERACT_LOGIN_SERVER).toBeUndefined();
     const text = serializeEnv(fresh);
     expect(choicesFromEnv(parseEnvFile(text), choices()).mode).toBe("tesseract-net");
+  });
+
+  it("writes the account claim env in tesseract-net mode only, with the keys as JSON that round-trips", () => {
+    const keys = { keys: [{ kid: "0123456789abcdef", alg: "EdDSA", publicKey: "A".repeat(43) }] };
+    const account = accountEnv({ accountId: "acc1", accountUrl: "https://account.example", keys });
+    const net = choicesToEnv(choices({ mode: "tesseract-net" }), { uid: 1, gid: 1 }, { token: "t", account });
+    expect(net).toMatchObject({ TESSERACT_ACCOUNT_ID: "acc1", TESSERACT_ACCOUNT_URL: "https://account.example", TESSERACT_ACCOUNT_KEYS: JSON.stringify(keys) });
+    const values = parseEnvFile(serializeEnv(net));
+    expect(JSON.parse(values.TESSERACT_ACCOUNT_KEYS!)).toEqual(keys);
+    expect(accountEnvFromValues(values)).toEqual(account);
+    expect(accountEnv({ accountId: "a", accountUrl: "u", keys: null }).keys).toBe("");
+    expect(accountEnvFromValues({ TESSERACT_ACCOUNT_ID: "" })).toBeNull();
+    expect(choicesToEnv(choices({ mode: "tesseract-net" }), { uid: 1, gid: 1 }, { token: "t" })).toMatchObject({ TESSERACT_ACCOUNT_ID: "", TESSERACT_ACCOUNT_KEYS: "" });
+    expect(choicesToEnv(choices({ mode: "local" }), { uid: 1, gid: 1 }, { token: "t", account }).TESSERACT_ACCOUNT_ID).toBeUndefined();
   });
 
   it("keeps a saved auth key when the form leaves it empty", () => {

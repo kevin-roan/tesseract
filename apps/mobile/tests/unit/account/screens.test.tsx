@@ -1,18 +1,21 @@
-import { fireEvent, render, screen, waitFor } from "@testing-library/react-native";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react-native";
 
 import AccountScreen from "@/app/settings/account";
 import SignInScreen from "@/app/(auth)/sign-in";
 import SignUpScreen from "@/app/(auth)/sign-up";
 import { useAccountStore } from "@/features/account/store/account-store";
-import { ACCOUNT_COPY, AUTH_COPY } from "@/features/account/utils/content";
-import { useTailnetStatus } from "@/features/tailnet";
+import { ACCOUNT_COPY, AUTH_COPY, AVAILABILITY_NOTICES } from "@/features/account/utils/content";
+import { isTailnetAvailable, useTailnetStatus } from "@/features/tailnet";
 import { confirm } from "@/lib/confirm";
 
 import { createTestQueryClient, createWrapper } from "../sandbox/helpers";
 import { runningStatus, sampleDevices, sampleSession } from "./fixtures";
 
+process.env.EXPO_PUBLIC_ACCOUNT_URL = "https://accounts.example.com";
+
 const mockRouter = { push: jest.fn(), replace: jest.fn(), back: jest.fn(), canGoBack: jest.fn(() => true) };
 const mockApi = {
+  signIn: jest.fn(),
   me: jest.fn(),
   devices: jest.fn(),
   deleteAccount: jest.fn(),
@@ -27,9 +30,13 @@ jest.mock("expo-router", () => ({
 }));
 jest.mock("@/features/account/api/client", () => ({ accountApi: () => mockApi }));
 jest.mock("@/features/tailnet", () => ({
+  isTailnetAvailable: jest.fn(() => true),
   connectTailnet: jest.fn(async () => undefined),
   disconnectTailnet: jest.fn(async () => undefined),
   useTailnetStatus: jest.fn(() => null),
+  useTailnetConfig: () => ({ config: null, loaded: true }),
+  isTailscaleConfig: () => false,
+  ownPeers: () => [],
 }));
 jest.mock("@/lib/confirm", () => ({ confirm: jest.fn(async () => true) }));
 jest.mock("expo-device", () => ({ deviceName: "Dev's iPhone" }));
@@ -70,6 +77,28 @@ describe("auth screens", () => {
   });
 });
 
+describe("unavailable builds", () => {
+  afterEach(() => {
+    process.env.EXPO_PUBLIC_ACCOUNT_URL = "https://accounts.example.com";
+    (isTailnetAvailable as jest.Mock).mockReturnValue(true);
+  });
+
+  it("blocks sign-in when the account service is the built-in placeholder", async () => {
+    process.env.EXPO_PUBLIC_ACCOUNT_URL = "";
+    await renderWithQuery(<SignInScreen />);
+    expect(screen.getByText(AVAILABILITY_NOTICES.notConfigured.title)).toBeTruthy();
+    expect(screen.getByTestId("auth-pair")).toBeTruthy();
+  });
+
+  it("blocks sign-in when the network library is missing", async () => {
+    (isTailnetAvailable as jest.Mock).mockReturnValue(false);
+    await renderWithQuery(<SignInScreen />);
+    expect(screen.getByText(AVAILABILITY_NOTICES.tailnetUnavailable.title)).toBeTruthy();
+    fireEvent.press(screen.getByTestId("auth-form-submit"));
+    expect(mockApi.signIn).not.toHaveBeenCalled();
+  });
+});
+
 describe("account screen", () => {
   it("offers sign-in when signed out", async () => {
     await renderWithQuery(<AccountScreen />);
@@ -80,7 +109,8 @@ describe("account screen", () => {
     useAccountStore.setState({ session: sampleSession, hydrated: true });
     await renderWithQuery(<AccountScreen />);
     expect(screen.getByText("Connected")).toBeTruthy();
-    await waitFor(() => expect(screen.getByText("sandbox")).toBeTruthy());
+    await waitFor(() => expect(within(screen.getByTestId("account-devices")).getByText("sandbox")).toBeTruthy());
+    expect(within(screen.getByTestId("your-computers")).getByText("sandbox")).toBeTruthy();
     fireEvent.press(screen.getByTestId("account-delete"));
     await waitFor(() => expect(mockApi.deleteAccount).toHaveBeenCalledWith(sampleSession.token));
     await waitFor(() => expect(screen.getByText(ACCOUNT_COPY.signedOutTitle)).toBeTruthy());

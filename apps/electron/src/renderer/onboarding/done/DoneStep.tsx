@@ -28,9 +28,11 @@ export default function DoneStep() {
           </motion.div>
         ))}
       </SettingsGroup>
-      <SettingsGroup>
-        <SwitchRow title={DONE_LABELS.autostart} checked={step.autostart} onChange={step.setAutostart} />
-      </SettingsGroup>
+      {step.sandbox ? (
+        <SettingsGroup>
+          <SwitchRow title={DONE_LABELS.autostart} checked={step.autostart} onChange={step.setAutostart} />
+        </SettingsGroup>
+      ) : null}
       <OnboardingFooter
         end={
           <ActionButton

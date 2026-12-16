@@ -1,9 +1,8 @@
 import { Fragment, type ReactNode } from "react";
 import type { AppRun } from "@tesseract/protocol";
 
-import MotionItem from "@/components/motion-item";
-import Notice from "@/components/notice";
-import Section from "@/components/section";
+import ListSection from "@/components/ui/list-section";
+import Notice from "@/components/ui/notice";
 
 import type { AppRunsState } from "../../hooks/use-app-runs";
 import { APP_RUNS_COPY } from "../../utils/content";
@@ -20,17 +19,14 @@ export type AppRunsSectionProps = {
 
 const AppRunsSection = ({ runs, logsOpen, onToggleLogs, logs, onFix, fixingId = null }: AppRunsSectionProps) => {
   return (
-    <Section
+    <ListSection variant="plain"
       title={APP_RUNS_COPY.title}
       loading={runs.loading}
-      isEmpty={runs.entries.length === 0}
-      emptyLabel={APP_RUNS_COPY.empty}
+      empty={APP_RUNS_COPY.empty}
       testID="project-runs"
     >
       {runs.error ? (
-        <MotionItem>
-          <Notice tone="danger" message={runs.error} />
-        </MotionItem>
+        <Notice tone="danger" message={runs.error} />
       ) : null}
       {runs.entries.map((entry) => {
         const { run } = entry;
@@ -39,8 +35,7 @@ const AppRunsSection = ({ runs, logsOpen, onToggleLogs, logs, onFix, fixingId = 
         return (
           <Fragment key={entry.target}>
             {failure ? (
-              <MotionItem>
-                <Notice
+              <Notice
                   tone="warning"
                   title={APP_RUNS_COPY.deeplinkTitle}
                   message={APP_RUNS_COPY.deeplinkMessage(failure.manifestUrl)}
@@ -49,10 +44,8 @@ const AppRunsSection = ({ runs, logsOpen, onToggleLogs, logs, onFix, fixingId = 
                   }
                   onAction={runs.copyManifest.canCopy ? () => void runs.copyManifest.copy() : undefined}
                 />
-              </MotionItem>
             ) : null}
-            <MotionItem>
-              <AppRunCard
+            <AppRunCard
                 entry={entry}
                 onStart={() => runs.start(entry.target)}
                 starting={runs.startingTarget === entry.target}
@@ -68,11 +61,10 @@ const AppRunsSection = ({ runs, logsOpen, onToggleLogs, logs, onFix, fixingId = 
                 onFix={run && onFix ? () => onFix(run, entry.label) : undefined}
                 fixing={run !== null && fixingId === run.id}
               />
-            </MotionItem>
           </Fragment>
         );
       })}
-    </Section>
+    </ListSection>
   );
 };
 

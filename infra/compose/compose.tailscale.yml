@@ -1,7 +1,11 @@
 # Mode "tailscale" (default): a userspace tailscale sidecar joins the tailnet and serves
 # https://<TESSERACT_HOSTNAME>.<TS_TAILNET_DOMAIN> (443 -> controller :7700) and TCP 5901
 # (VNC). The sandbox shares the sidecar's network namespace; nothing is published on
-# host interfaces.
+# host interfaces (compose.tailscale-local.yml adds a 127.0.0.1 port for the desktop app).
+# Without TS_AUTHKEY the sidecar waits in NeedsLogin and `tailscale status --json` reports
+# an AuthURL: open it and sign in to approve the sandbox (ADR 0017, the desktop app's
+# "Approve sandbox"). TS_TAILNET_DOMAIN may be empty until then; the public URL is unset
+# while it is.
 services:
   tailscale:
     image: tailscale/tailscale:stable
@@ -39,7 +43,9 @@ services:
     depends_on:
       - tailscale
     environment:
-      TESSERACT_PUBLIC_URL: https://${TESSERACT_HOSTNAME:-tesseract-sandbox}.${TS_TAILNET_DOMAIN:-}
+      TESSERACT_PUBLIC_URL: ${TS_TAILNET_DOMAIN:+https://${TESSERACT_HOSTNAME:-tesseract-sandbox}.${TS_TAILNET_DOMAIN}}
+      # The name phones show for this sandbox (GET /v1/health, ADR 0017 auto-pairing).
+      TESSERACT_HOSTNAME: ${TESSERACT_HOSTNAME:-tesseract-sandbox}
 
 volumes:
   tesseract-tailscale:

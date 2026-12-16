@@ -8,11 +8,11 @@ export type HomeStatus = {
 };
 
 export const HOME_STATUS_COPY = {
-  inboxTitle: "Claude is waiting for your answer",
+  inboxTitle: "Waiting for your answer",
   inboxAction: "Open inbox",
   buildAction: "View",
-  offlineTitle: "Sandbox unreachable",
-  offlineMessage: "Check that the sandbox is running and Tailscale is connected on this device.",
+  offlineTitle: "Computer unreachable",
+  offlineMessage: "Check that it is on and Tailscale is connected on this device.",
   offlineAction: "Details",
 } as const;
 

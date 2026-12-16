@@ -171,7 +171,7 @@ describe("database and repositories", () => {
     new Repositories(legacy).agentRuns.save(agentRun({ id: "run_a", attachments: [upload] }));
     legacy.run("ALTER TABLE agent_runs DROP COLUMN model");
     legacy.run("DROP TABLE deploys");
-    legacy.run(`PRAGMA user_version = ${SCHEMA_VERSION - 5}`);
+    legacy.run(`PRAGMA user_version = ${SCHEMA_VERSION - 6}`);
     legacy.close();
     const repos = new Repositories(openDatabase(path));
     const moved = join(config.uploadsDir, "upl_a", "a.png");

@@ -3,15 +3,14 @@ import { View } from "react-native";
 import Animated from "react-native-reanimated";
 import { CaretRightIcon } from "phosphor-react-native";
 
-import PressableScale from "@/components/pressable-scale";
-import { Surface } from "@/components/surface";
-import { ThemedText } from "@/components/themed-text";
+import Pressable from "@/components/ui/pressable";
+import Card from "@/components/ui/card";
+import Text from "@/components/ui/text";
 import { useAppTheme } from "@/hooks/use-app-theme";
 import { IconSize } from "@/theme";
 
 import { useGrowIn } from "../../hooks/use-grow-in";
 import type { BarItem } from "../../types";
-import { growDelay } from "../../utils/motion";
 import createStyles from "./styles";
 
 export type BarListProps = {
@@ -22,35 +21,34 @@ export type BarListProps = {
 
 type BarRowProps = {
   item: BarItem;
-  index: number;
   share: number;
   color: string;
   styles: ReturnType<typeof createStyles>;
   testID?: string;
 };
 
-const BarRow = ({ item, index, share, color, styles, testID }: BarRowProps) => {
+const BarRow = ({ item, share, color, styles, testID }: BarRowProps) => {
   const theme = useAppTheme();
-  const grow = useGrowIn("x", growDelay(index));
+  const grow = useGrowIn("x");
   const label = `${item.label}, ${item.valueLabel}${item.detail ? `, ${item.detail}` : ""}`;
 
   const content = (
     <>
       <View style={styles.top}>
         <View style={styles.titles}>
-          <ThemedText variant="label" numberOfLines={1}>
+          <Text variant="label" numberOfLines={1}>
             {item.label}
-          </ThemedText>
+          </Text>
           {item.detail ? (
-            <ThemedText variant="caption" color="textTertiary" numberOfLines={1}>
+            <Text variant="caption" color="textTertiary" numberOfLines={1}>
               {item.detail}
-            </ThemedText>
+            </Text>
           ) : null}
         </View>
-        <ThemedText variant="label" style={styles.value}>
+        <Text variant="label" style={styles.value}>
           {item.valueLabel}
-        </ThemedText>
-        {item.onPress ? <CaretRightIcon size={IconSize.sm} color={theme.colors.textTertiary} weight="light" /> : null}
+        </Text>
+        {item.onPress ? <CaretRightIcon size={IconSize.sm} color={theme.colors.textTertiary} /> : null}
       </View>
       <View style={styles.track}>
         {share > 0 ? (
@@ -62,7 +60,7 @@ const BarRow = ({ item, index, share, color, styles, testID }: BarRowProps) => {
   );
 
   return item.onPress ? (
-    <PressableScale
+    <Pressable
       accessibilityRole="button"
       accessibilityLabel={label}
       onPress={item.onPress}
@@ -70,7 +68,7 @@ const BarRow = ({ item, index, share, color, styles, testID }: BarRowProps) => {
       testID={testID}
     >
       {content}
-    </PressableScale>
+    </Pressable>
   ) : (
     <View style={styles.row} accessible accessibilityLabel={label}>
       {content}
@@ -85,13 +83,12 @@ const BarList = ({ items, color, testID }: BarListProps) => {
   const max = items.reduce((best, item) => Math.max(best, item.value), 0);
 
   return (
-    <Surface testID={testID}>
+    <Card padded={false} testID={testID}>
       {items.map((item, index) => (
         <Fragment key={item.id}>
           {index > 0 ? <View style={styles.divider} /> : null}
           <BarRow
             item={item}
-            index={index}
             share={max > 0 ? item.value / max : 0}
             color={color}
             styles={styles}
@@ -99,7 +96,7 @@ const BarList = ({ items, color, testID }: BarListProps) => {
           />
         </Fragment>
       ))}
-    </Surface>
+    </Card>
   );
 };
 

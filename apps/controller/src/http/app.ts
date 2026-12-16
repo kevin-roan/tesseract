@@ -9,6 +9,7 @@ import type { Services } from "../services";
 import { requireAuth } from "./middleware/auth";
 import { redactUrl, requestLog } from "./middleware/request-log";
 import { registerAgentRoutes } from "./routes/agent";
+import { registerAuthRoutes } from "./routes/auth";
 import { registerAppRoutes } from "./routes/apps";
 import { registerArtifactRoutes } from "./routes/artifacts";
 import { registerFileRoutes } from "./routes/files";
@@ -76,9 +77,10 @@ export function createApp(services: Services): Hono {
   const limitFor = (path: string) =>
     bodyLimits.get(path) ?? (isSyncPath(path) ? syncBodyLimit : isSyncPlanPath(path) ? syncPlanBodyLimit : defaultBodyLimit);
   app.use(api, (c, next) => limitFor(c.req.path)(c, next));
-  app.use(api, requireAuth(services.token, services.tickets));
+  app.use(api, requireAuth(services.token, services.tickets, (presented) => services.claims.authenticate(presented) !== null));
 
   registerSystemRoutes(app, services);
+  registerAuthRoutes(app, services);
   registerProjectRoutes(app, services);
   registerSyncRoutes(app, services);
   registerDeployRoutes(app, services);

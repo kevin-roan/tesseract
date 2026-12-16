@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import { cx } from "../../lib/cx";
 import { Icon } from "../Icon";
 import { IconButton } from "../IconButton";
+import { ProjectLogo } from "../ProjectLogo";
 import { Reveal } from "../Reveal";
 import { Spinner } from "../Spinner";
 import { SIDEBAR } from "./constants";
@@ -12,7 +13,7 @@ import styles from "./Sidebar.module.css";
 
 export interface SidebarProjectRowProps {
   name: string;
-  tint?: number | null;
+  logo?: string | null;
   unassigned?: boolean;
   confidential?: boolean;
   running?: number;
@@ -26,7 +27,7 @@ export interface SidebarProjectRowProps {
 
 export function SidebarProjectRow({
   name,
-  tint = null,
+  logo = null,
   unassigned = false,
   confidential = false,
   running = 0,
@@ -41,7 +42,6 @@ export function SidebarProjectRow({
     <div className={cx(styles.projectEntry, className)} data-expanded={expanded || undefined}>
       <SidebarItemRow
         name={name}
-        tint={unassigned ? null : tint}
         title={unassigned ? undefined : SIDEBAR_LABELS.openProject(name)}
         label={unassigned ? name : SIDEBAR_LABELS.openProject(name)}
         onActivate={unassigned ? onToggle : onOpen}
@@ -49,7 +49,7 @@ export function SidebarProjectRow({
           running > 0 ? (
             <Spinner size={SIDEBAR.projectIndicatorSpinner} className={styles.activitySpinner} />
           ) : (
-            <Icon name={unassigned ? "agents" : "project"} />
+            unassigned ? <Icon name="agents" /> : <ProjectLogo slug={logo} />
           )
         }
         badges={

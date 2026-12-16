@@ -7,6 +7,14 @@ export const DEFAULT_VNC_PORT = 5901;
 export const DEFAULT_FLUTTER_VERSION = "3.47.5";
 export const DEFAULT_CLAUDE_CODE_VERSION = "latest";
 export const DEFAULT_HOSTNAME = "tesseract-sandbox";
+/**
+ * tesseract-net: Headscale keeps node names unique server-wide and renames a clash (`box` -> `box-ab12cd34`), but the
+ * controller checks claim assertions against the hostname it was given. Before the first join the hostname gets a
+ * random `-<8 hex>` suffix so the name Headscale assigns is the one the controller expects (ADR 0016 §2e).
+ */
+export const NET_HOSTNAME_SUFFIX_BYTES = 4;
+export const NET_HOSTNAME_SUFFIX = /-[0-9a-f]{8}$/;
+export const MAX_HOSTNAME_LENGTH = 63;
 export const DEFAULT_MODE: ReachabilityMode = "local";
 export const LOCAL_BIND_ADDR = "127.0.0.1";
 export const DEFAULT_TIME_ZONE = "UTC";
@@ -57,6 +65,17 @@ export const COMPOSE_FILES = {
   dind: "compose.dind.yml",
   tailscaleApiSidecar: "compose.tailscale-api-sidecar.yml",
   tailscaleApi: "compose.tailscale-api.yml",
+  tailscaleLocal: "compose.tailscale-local.yml",
+} as const;
+/** The tailscale sidecar's compose service, and its containerboot socket when TS_SOCKET isn't set. */
+export const TAILSCALE_SIDECAR = {
+  service: "tailscale",
+  defaultSocket: "/tmp/tailscaled.sock",
+  /** While the sidecar starts or waits for its login. */
+  pollMs: 3_000,
+  /** Running or not in the tailscale mode: only to notice an expired key or a new stack. */
+  idlePollMs: 30_000,
+  timeoutMs: 10_000,
 } as const;
 export const TAILSCALE_HOST_SOCKET_DIR = "/var/run/tailscale";
 export const TAILSCALE_SOCKET = "tailscaled.sock";

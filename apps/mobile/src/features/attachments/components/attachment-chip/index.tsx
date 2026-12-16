@@ -1,14 +1,14 @@
 import { memo, useMemo } from "react";
-import { ActivityIndicator, Pressable, View } from "react-native";
+import { View } from "react-native";
 import { Image } from "expo-image";
 import { ArrowClockwiseIcon, XIcon } from "phosphor-react-native";
 import type { UploadKind } from "@tesseract/protocol";
 
-import IconTile from "@/components/icon-tile";
-import PressableScale from "@/components/pressable-scale";
-import { ThemedText } from "@/components/themed-text";
+import Pressable from "@/components/ui/pressable";
+import Spinner from "@/components/ui/spinner";
+import Text from "@/components/ui/text";
 import { useAppTheme } from "@/hooks/use-app-theme";
-import { ControlHeight, HitSlop, IconSize } from "@/theme";
+import { HitSlop, IconSize } from "@/theme";
 
 import type { AttachmentStatus } from "../../types";
 import { KIND_ICONS } from "../../utils/sources";
@@ -50,9 +50,9 @@ const AttachmentChip = ({
 
   const statusMark =
     status === "uploading" ? (
-      <ActivityIndicator size="small" color={showsImage ? onMedia : theme.colors.text} />
+      <Spinner />
     ) : failed && onRetry ? (
-      <Pressable accessibilityRole="button" accessibilityLabel={`Retry ${name}`} hitSlop={HitSlop.sm} onPress={onRetry}>
+      <Pressable accessibilityRole="button" accessibilityLabel={`Retry ${name}`} hitSlop={HitSlop.lg} onPress={onRetry}>
         <ArrowClockwiseIcon size={IconSize.md} color={showsImage ? onMedia : theme.colors.danger} weight="regular" />
       </Pressable>
     ) : null;
@@ -61,7 +61,7 @@ const AttachmentChip = ({
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={`Remove ${name}`}
-      hitSlop={HitSlop.sm}
+      hitSlop={HitSlop.lg}
       onPress={onRemove}
       style={showsImage ? styles.removeFloating : styles.removeInline}
     >
@@ -71,48 +71,50 @@ const AttachmentChip = ({
 
   if (showsImage) {
     return (
-      <PressableScale
-        depth="control"
+      <Pressable
+        feedback="control"
         accessibilityRole={onPress ? "imagebutton" : "image"}
         accessibilityLabel={failed && error ? `${name}. ${error}` : name}
         disabled={!onPress}
         onPress={onPress}
         style={[styles.thumb, failed && styles.failed]}
       >
-        <Image source={{ uri: thumbnailUri ?? undefined, headers: thumbnailHeaders }} style={styles.image} contentFit="cover" transition={150} />
+        <Image source={{ uri: thumbnailUri ?? undefined, headers: thumbnailHeaders }} style={styles.image} contentFit="cover" />
         {statusMark ? <View style={styles.thumbOverlay}>{statusMark}</View> : null}
         {removeButton}
-      </PressableScale>
+      </Pressable>
     );
   }
 
   return (
-    <PressableScale
-      depth="control"
+    <Pressable
+      feedback="control"
       accessibilityRole={onPress ? "button" : "text"}
       accessibilityLabel={failed && error ? `${name}. ${error}` : name}
       disabled={!onPress}
       onPress={onPress}
       style={[styles.pill, failed && styles.failed]}
     >
-      <IconTile icon={KindIcon} size={ControlHeight.md} iconSize={IconSize.md} radius="md" />
+      <View style={styles.kind}>
+        <KindIcon size={IconSize.md} color={theme.colors.textSecondary} />
+      </View>
       <View style={styles.body}>
-        <ThemedText variant="label" numberOfLines={1}>
+        <Text variant="label" numberOfLines={1}>
           {name}
-        </ThemedText>
+        </Text>
         {failed && error ? (
-          <ThemedText variant="caption" color="danger" numberOfLines={1}>
+          <Text variant="caption" color="danger" numberOfLines={1}>
             {error}
-          </ThemedText>
+          </Text>
         ) : meta ? (
-          <ThemedText variant="caption" color="textTertiary" numberOfLines={1}>
+          <Text variant="caption" color="textTertiary" numberOfLines={1}>
             {meta}
-          </ThemedText>
+          </Text>
         ) : null}
       </View>
       {statusMark}
       {removeButton}
-    </PressableScale>
+    </Pressable>
   );
 };
 

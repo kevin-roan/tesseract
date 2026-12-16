@@ -26,7 +26,7 @@ describe("claudeAccountDetail", () => {
   it("describes signed-in, signed-out and missing accounts", () => {
     expect(claudeAccountDetail(primary)).toBe("dev@example.com · Example · Max");
     expect(claudeAccountDetail({ ...work, loggedIn: false })).toBe("Not signed in");
-    expect(claudeAccountDetail({ ...work, present: false })).toBe("Not linked into the sandbox");
+    expect(claudeAccountDetail({ ...work, present: false })).toBe("Not available on this machine");
   });
 });
 

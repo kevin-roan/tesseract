@@ -26,7 +26,7 @@ export const SECTION_LABELS = {
   pairingDescription: "The URL phones use. Leave empty to reuse the API URL.",
   pairingUrl: "Pairing URL",
   pair: "Pair a phone",
-  pairSubtitle: "Show the QR code and tesseract:// link to scan with the Tesseract app",
+  pairSubtitle: "Open Tesseract on your phone and sign in with the same Tailscale account, or pair manually with a QR code",
   showQr: "Show QR…",
   master: "Master host",
   masterLinked: "Linked",

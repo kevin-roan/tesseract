@@ -74,7 +74,7 @@ apps/electron/
   build/           icons, entitlements, installer.nsh, linux/after-*.sh, sandbox-context/ (generated)
 ```
 
-- **Pages:** Overview, Agents, Projects, Files, Terminals, Display, all on the sandbox controller through
+- **Pages:** Overview, Agents, Projects, Files, Terminals, Display, all on the active machine's controller (direct access by default, ADR 0015; Display only on sandboxes) through
   `@tesseract/client` (HTTP goes through main's `net.fetch`).
 - **Settings:** Connection, Appearance, Claude, Host shell, Speech-to-text, Sandbox, Android, About
   (`#/<page>?preferences=<section>`).

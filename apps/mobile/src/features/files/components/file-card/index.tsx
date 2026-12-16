@@ -1,14 +1,12 @@
 import { TrashIcon } from "phosphor-react-native";
 import type { Artifact } from "@tesseract/protocol";
-import Animated from "react-native-reanimated";
 
-import ActionButton from "@/components/action-button";
-import ResourceCard from "@/components/resource-card";
-import { ThemedText } from "@/components/themed-text";
-import { useEntrance } from "@/hooks/use-entrance";
-import { useLayoutMotion } from "@/hooks/use-layout-motion";
+import Button from "@/components/ui/button";
+import Text from "@/components/ui/text";
+import ResourceItem from "@/features/sandbox/components/resource-item";
 
 import type { LocalFileStatus } from "../../hooks/use-local-downloads";
+import { FILES_COPY } from "../../utils/content";
 import { fileIcon, fileMeta, fileSourceBadge, fileSubtitle } from "../../utils/describe";
 import LocalFileActions, { LocalFileProgress } from "../local-file-actions";
 
@@ -21,17 +19,12 @@ export type FileCardProps = {
   onTaildrop?: () => void;
   onDelete?: () => void;
   deleting?: boolean;
-  /** Position in the list, for the staggered entrance. */
-  index?: number;
 };
 
-const FileCard = ({ artifact, project, local, onDownload, onShare, onTaildrop, onDelete, deleting = false, index = 0 }: FileCardProps) => {
-  const entering = useEntrance(index, "tight");
-  const motion = useLayoutMotion();
+const FileCard = ({ artifact, project, local, onDownload, onShare, onTaildrop, onDelete, deleting = false }: FileCardProps) => {
 
   return (
-    <Animated.View entering={entering} exiting={motion.fadeOut} layout={motion.layout}>
-      <ResourceCard
+      <ResourceItem
         icon={fileIcon(artifact.source)}
         title={artifact.fileName}
         subtitle={fileSubtitle(artifact, project)}
@@ -48,8 +41,8 @@ const FileCard = ({ artifact, project, local, onDownload, onShare, onTaildrop, o
               onTaildrop={onTaildrop}
             />
             {onDelete ? (
-              <ActionButton
-                label="Delete"
+              <Button
+                label={FILES_COPY.delete}
                 icon={TrashIcon}
                 variant="danger"
                 size="sm"
@@ -62,13 +55,12 @@ const FileCard = ({ artifact, project, local, onDownload, onShare, onTaildrop, o
         }
       >
         {artifact.note ? (
-          <ThemedText variant="bodySmall" color="textSecondary" numberOfLines={4}>
+          <Text variant="bodySmall" color="textSecondary" numberOfLines={4}>
             {artifact.note}
-          </ThemedText>
+          </Text>
         ) : null}
         <LocalFileProgress fileName={artifact.fileName} status={local} />
-      </ResourceCard>
-    </Animated.View>
+      </ResourceItem>
   );
 };
 

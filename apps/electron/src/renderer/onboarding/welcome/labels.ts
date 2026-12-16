@@ -3,12 +3,21 @@ import { ONBOARDING_LABELS } from "../labels";
 export const WELCOME_LABELS = {
   title: ONBOARDING_LABELS.titles.welcome,
   description:
-    "Tesseract runs Claude Code and your builds in a sandbox on this computer and lets you follow them from your phone. This setup installs what it needs and takes about an hour, mostly for the first image build.",
+    "Tesseract runs Claude Code and your builds on this computer and lets you follow them from your phone.",
   getStarted: ONBOARDING_LABELS.buttons.getStarted,
   connectExisting: "Connect to an existing Tesseract",
+  isolationTitle: "No isolation",
+  isolation:
+    "Claude, commands and terminals work directly on your files with your user's permissions. Nothing isolates them, and a paired phone gets the same access. Add a sandbox if you want Claude kept apart from this computer.",
+  sandboxGroup: "Optional",
+  sandboxTitle: "Add a sandbox",
+  sandboxSubtitle: "Runs Claude in a Docker container instead. Needs Docker and a long first image build; you can also do this later in Settings › Sandbox.",
+  sandboxAction: "Set up",
   whatHappens: "What happens",
   requirements: "Requirements",
   rows: {
+    direct: { title: "This computer", subtitle: "Opens your project folders in place; nothing is copied or synced" },
+    account: { title: "Sign in with Tailscale", subtitle: "Recommended: sign in so your phone finds this computer by itself" },
     docker: { title: "Docker", subtitle: "Checks Docker, or helps you install and start it" },
     claude: { title: "Claude Code", subtitle: "Uses the Claude Code login of this computer" },
     sandbox: { title: "Sandbox", subtitle: "Builds the sandbox image with the tools you pick" },
@@ -16,7 +25,7 @@ export const WELCOME_LABELS = {
       title: "Android emulator",
       subtitle: "Optional: downloads an emulator and a system image, like Android Studio",
     },
-    phone: { title: "Phone", subtitle: "Optional: pairs the Tesseract app" },
+    phone: { title: "Phone", subtitle: "Optional: sign in on the phone with the same Tailscale account, or pair it manually with a QR code" },
   },
   checks: {
     disk: "Disk space",

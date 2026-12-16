@@ -2,7 +2,7 @@ import { useCallback, useMemo } from "react";
 import { ApiError } from "@tesseract/client";
 import type { Issue, UpdateIssue } from "@tesseract/protocol";
 
-import type { HeaderAction } from "@/components/screen-header";
+import type { HeaderAction } from "@/components/ui/header";
 import { useSandboxNavigation } from "@/features/sandbox/hooks/use-sandbox-navigation";
 import { useSandboxRefresh } from "@/features/sandbox/hooks/use-sandbox-refresh";
 import { describeError } from "@/features/sandbox/utils/errors";

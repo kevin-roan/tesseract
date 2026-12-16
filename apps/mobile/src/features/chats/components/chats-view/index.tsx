@@ -1,0 +1,110 @@
+import { useCallback } from "react";
+import { RefreshControl, SectionList, StyleSheet, View, type SectionListRenderItem } from "react-native";
+import { ChatsCircleIcon, MagnifyingGlassIcon } from "phosphor-react-native";
+
+import EmptyState from "@/components/ui/empty-state";
+import Screen from "@/components/ui/screen";
+import { SkeletonRows } from "@/components/ui/skeleton";
+import Text from "@/components/ui/text";
+import ChatComposer from "@/features/chat/components/chat-composer";
+import MachineHeader from "@/features/machines/components/machine-header";
+import MachineNotices from "@/features/machines/components/machine-notices";
+import { useThemeStyles } from "@/hooks/use-theme-styles";
+import type { Theme } from "@/theme";
+
+import { useChatsTab } from "../../hooks/use-chats-tab";
+import { CHATS_TAB_COPY } from "../../utils/content";
+import type { Conversation, ConversationSection } from "../../utils/conversations";
+import { conversationAge, conversationDetail } from "../../utils/describe";
+import ChatsToolbar from "../chats-toolbar";
+import ConversationRow from "../conversation-row";
+import StatusBanner from "../status-banner";
+
+const createStyles = ({ colors, spacing, gutter }: Theme) =>
+  StyleSheet.create({
+    content: { flexGrow: 1, paddingBottom: spacing.base },
+    section: { paddingHorizontal: gutter, paddingTop: spacing.md, paddingBottom: spacing.xs, backgroundColor: colors.background },
+  });
+
+const keyOf = (item: Conversation) => item.id;
+
+const ChatsView = () => {
+  const { theme, styles } = useThemeStyles(createStyles);
+  const chats = useChatsTab();
+  const { list, open, tint, framework } = chats;
+
+  const renderItem: SectionListRenderItem<Conversation, ConversationSection> = useCallback(
+    ({ item }) => (
+      <ConversationRow
+        item={item}
+        detail={conversationDetail(item, list.projectName(item.projectId))}
+        age={conversationAge(item, list.now)}
+        tint={tint(item.projectId)}
+        framework={framework(item.projectId)}
+        onOpen={open}
+      />
+    ),
+    [list, open, tint, framework],
+  );
+
+  const renderSectionHeader = useCallback(
+    ({ section }: { section: ConversationSection }) => (
+      <View style={styles.section}>
+        <Text variant="overline" color="textSecondary" accessibilityRole="header">
+          {section.title}
+        </Text>
+      </View>
+    ),
+    [styles],
+  );
+
+  return (
+    <Screen
+      scroll={false}
+      header={<MachineHeader actions={chats.actions} />}
+      footer={
+        <ChatComposer
+          composer={chats.composer}
+          placeholder={CHATS_TAB_COPY.composer}
+          banner={chats.status ? <StatusBanner status={chats.status} /> : null}
+          testID="home-composer"
+        />
+      }
+      testID="chats-screen"
+    >
+      <MachineNotices {...chats.problems} onPair={chats.nav.pair} onRetry={list.refetch} />
+      {list.empty ? null : <ChatsToolbar list={list} searchAction={chats.searchAction} />}
+      <SectionList
+        sections={list.sections}
+        keyExtractor={keyOf}
+        renderItem={renderItem}
+        renderSectionHeader={renderSectionHeader}
+        stickySectionHeadersEnabled={false}
+        initialNumToRender={14}
+        windowSize={9}
+        ListEmptyComponent={
+          list.loading ? (
+            <SkeletonRows count={6} />
+          ) : !list.empty ? (
+            <EmptyState
+              icon={MagnifyingGlassIcon}
+              title={CHATS_TAB_COPY.noMatchTitle}
+              message={CHATS_TAB_COPY.noMatchMessage}
+              actionLabel={CHATS_TAB_COPY.clear}
+              onAction={list.clear}
+            />
+          ) : list.error ? null : (
+            <EmptyState icon={ChatsCircleIcon} title={CHATS_TAB_COPY.emptyTitle} message={CHATS_TAB_COPY.emptyMessage} />
+          )
+        }
+        contentContainerStyle={styles.content}
+        keyboardShouldPersistTaps="handled"
+        keyboardDismissMode="interactive"
+        refreshControl={<RefreshControl refreshing={chats.refreshing} onRefresh={chats.refresh} tintColor={theme.colors.textSecondary} />}
+        testID="chats-list"
+      />
+    </Screen>
+  );
+};
+
+export default ChatsView;

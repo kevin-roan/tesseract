@@ -1,14 +1,13 @@
 import { memo, useCallback, useMemo, useRef } from "react";
 import { FlatList, ScrollView, View, type ListRenderItem, type StyleProp, type ViewStyle } from "react-native";
-import Animated, { FadeIn, FadeOut } from "react-native-reanimated";
 import { ArrowDownIcon, CheckIcon, CopyIcon } from "phosphor-react-native";
 
-import PressableScale from "@/components/pressable-scale";
-import { ThemedText } from "@/components/themed-text";
+import Pressable from "@/components/ui/pressable";
+import Text from "@/components/ui/text";
 import { useAppTheme } from "@/hooks/use-app-theme";
 import { useCopyText } from "@/hooks/use-copy-text";
 import { useStickToBottom } from "@/hooks/use-stick-to-bottom";
-import { Durations, HitSlop, IconSize } from "@/theme";
+import { HitSlop, IconSize } from "@/theme";
 
 import { INLINE_LINE_LIMIT, LOG_VIEW_COPY, StreamColors, cleanLogText, logText, type LogViewLine } from "./lines";
 import createStyles from "./styles";
@@ -25,9 +24,9 @@ export type LogViewProps = {
 
 const LogRow = memo(function LogRow({ line }: { line: LogViewLine }) {
   return (
-    <ThemedText variant="code" color={StreamColors[line.stream]} selectable>
+    <Text variant="code" color={StreamColors[line.stream]} selectable>
       {cleanLogText(line.text)}
-    </ThemedText>
+    </Text>
   );
 });
 
@@ -45,9 +44,9 @@ const LogView = ({ lines, emptyLabel = "No output yet.", inline = false, style }
   const { copied, copy, canCopy } = useCopyText(text);
   const CopyStateIcon = copied ? CheckIcon : CopyIcon;
   const empty = (
-    <ThemedText variant="caption" color="textTertiary">
+    <Text variant="caption" color="textTertiary">
       {emptyLabel}
-    </ThemedText>
+    </Text>
   );
 
   return (
@@ -78,8 +77,8 @@ const LogView = ({ lines, emptyLabel = "No output yet.", inline = false, style }
         />
       )}
       {canCopy && lines.length > 0 ? (
-        <PressableScale
-          depth="control"
+        <Pressable
+          feedback="control"
           accessibilityRole="button"
           accessibilityLabel={copied ? LOG_VIEW_COPY.copied : LOG_VIEW_COPY.copy}
           hitSlop={HitSlop.md}
@@ -87,12 +86,12 @@ const LogView = ({ lines, emptyLabel = "No output yet.", inline = false, style }
           style={styles.copy}
         >
           <CopyStateIcon size={IconSize.sm} color={copied ? theme.colors.success : theme.colors.textSecondary} weight="regular" />
-        </PressableScale>
+        </Pressable>
       ) : null}
       {!following && lines.length > 0 ? (
-        <Animated.View entering={FadeIn.duration(Durations.fast)} exiting={FadeOut.duration(Durations.fast)} style={styles.jumpSlot}>
-          <PressableScale
-            depth="control"
+        <View style={styles.jumpSlot}>
+          <Pressable
+            feedback="control"
             accessibilityRole="button"
             accessibilityLabel="Jump to latest output"
             hitSlop={HitSlop.md}
@@ -100,8 +99,8 @@ const LogView = ({ lines, emptyLabel = "No output yet.", inline = false, style }
             style={styles.jump}
           >
             <ArrowDownIcon size={IconSize.sm} color={theme.colors.textOnAccent} weight="regular" />
-          </PressableScale>
-        </Animated.View>
+          </Pressable>
+        </View>
       ) : null}
     </View>
   );

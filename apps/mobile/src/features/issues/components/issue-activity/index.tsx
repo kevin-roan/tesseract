@@ -1,7 +1,6 @@
 import type { IssueComment as IssueCommentData } from "@tesseract/protocol";
 
-import MotionItem from "@/components/motion-item";
-import Section from "@/components/section";
+import ListSection from "@/components/ui/list-section";
 
 import { ISSUE_DETAIL_COPY } from "../../utils/content";
 import IssueComment from "../issue-comment";
@@ -13,19 +12,16 @@ export type IssueActivityProps = {
 };
 
 const IssueActivity = ({ comments, loading, onOpenRun }: IssueActivityProps) => (
-  <Section
+  <ListSection variant="plain"
     title={ISSUE_DETAIL_COPY.activity}
     loading={loading && comments === null}
-    isEmpty={comments !== null && comments.length === 0}
-    emptyLabel={ISSUE_DETAIL_COPY.noActivity}
+    empty={ISSUE_DETAIL_COPY.noActivity}
     testID="issue-activity"
   >
     {(comments ?? []).map((comment) => (
-      <MotionItem key={comment.id}>
-        <IssueComment comment={comment} onOpenRun={onOpenRun} />
-      </MotionItem>
+      <IssueComment key={comment.id} comment={comment} onOpenRun={onOpenRun} />
     ))}
-  </Section>
+  </ListSection>
 );
 
 export default IssueActivity;

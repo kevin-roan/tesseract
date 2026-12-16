@@ -1,20 +1,20 @@
-import { useMemo } from "react";
-import { Text, View, type ViewStyle } from "react-native";
+import { View, type ViewStyle } from "react-native";
 import Animated, { type AnimatedStyle } from "react-native-reanimated";
-import { CaretUpIcon, ChatCircleIcon, CropIcon, PaperclipIcon, StopIcon, TerminalWindowIcon } from "phosphor-react-native";
+import { CaretUpIcon, ChatsCircleIcon, CropIcon, PaperclipIcon, StopIcon, TerminalIcon } from "phosphor-react-native";
 
-import DotShape from "@/components/dot-shape";
-import { useAppTheme } from "@/hooks/use-app-theme";
+import Button from "@/components/ui/button";
+import IconButton from "@/components/ui/icon-button";
+import StatusDot from "@/components/ui/status-dot";
+import Text from "@/components/ui/text";
 import { useLayoutMotion } from "@/hooks/use-layout-motion";
-import { MaxFontSizeMultiplier } from "@/theme";
-
+import { useThemeStyles } from "@/hooks/use-theme-styles";
 import type { IslandState } from "@/modules/tesseract-island";
+import { MaxFontSizeMultiplier } from "@/theme";
 
 import type { IslandOpenTarget } from "../../hooks/use-island-host";
 import { useIslandSummary } from "../../hooks/use-island-summary";
-import { HEADLINE_MIN_FONT_SCALE, ISLAND_PANEL_GLYPH_SIZE } from "../../utils/constants";
+import { HEADLINE_MIN_FONT_SCALE, ISLAND_COPY } from "../../utils/constants";
 import { tokensTodayLabel, type IslandItem } from "../../utils/format";
-import IslandButton from "../island-button";
 import IslandPager from "../island-pager";
 import createStyles from "./styles";
 
@@ -25,10 +25,8 @@ export type IslandPanelProps = {
   stopping: boolean;
   width: number;
   height: number;
-  /** Live tasks to swipe through, and the one the buttons act on. */
   items: IslandItem[];
   focused: IslandItem | null;
-  /** What the primary button opens for the focused task; null hides it. */
   openTarget: IslandOpenTarget;
   onFocus: (id: string) => void;
   onOpen: () => void;
@@ -40,7 +38,6 @@ export type IslandPanelProps = {
   testID?: string;
 };
 
-/** Expanded island: sandbox and usage on top, the live tasks to swipe through, and a single row of controls acting on the one shown. */
 const IslandPanel = ({
   state,
   sharedCount,
@@ -60,20 +57,22 @@ const IslandPanel = ({
   style,
   testID,
 }: IslandPanelProps) => {
-  const theme = useAppTheme();
-  const styles = useMemo(() => createStyles(theme), [theme]);
+  const { styles } = useThemeStyles(createStyles);
   const motion = useLayoutMotion();
   const summary = useIslandSummary(state, sharedCount, hasDraft);
   const today = tokensTodayLabel(state.usage.todayTokens);
+  const chat = openTarget === "chat";
 
   return (
     <Animated.View exiting={motion.fadeOut} style={[styles.panel, { width, height }, style]} testID={testID}>
       <View style={styles.top}>
-        <Text style={styles.meta} numberOfLines={1} maxFontSizeMultiplier={MaxFontSizeMultiplier.chrome}>
+        <Text variant="caption" color="textSecondary" numberOfLines={1} maxFontSizeMultiplier={MaxFontSizeMultiplier.chrome} style={styles.name}>
           {state.sandboxName}
         </Text>
         <Text
-          style={[styles.meta, styles.usage]}
+          variant="caption"
+          color="textSecondary"
+          tabular
           numberOfLines={1}
           maxFontSizeMultiplier={MaxFontSizeMultiplier.chrome}
           accessibilityLabel={`${today} tokens`}
@@ -86,18 +85,11 @@ const IslandPanel = ({
         <IslandPager items={items} focusedId={focused?.id ?? null} width={width} onFocus={onFocus} onOpen={onOpen} />
       ) : (
         <View style={styles.middle} accessible accessibilityLabel={summary.caption} accessibilityValue={{ text: summary.headline }}>
-          <DotShape
-            size={ISLAND_PANEL_GLYPH_SIZE}
-            color={theme.colors.textTertiary}
-            dots={24}
-            dotSize={2.5}
-            scatter={0.4}
-            animate={false}
-            period={2000}
-          />
+          <StatusDot tone="neutral" />
           <View style={styles.stat}>
             <Text
-              style={styles.headline}
+              variant="h2"
+              tabular
               numberOfLines={1}
               adjustsFontSizeToFit
               minimumFontScale={HEADLINE_MIN_FONT_SCALE}
@@ -105,7 +97,7 @@ const IslandPanel = ({
             >
               {summary.headline}
             </Text>
-            <Text style={styles.caption} numberOfLines={1} maxFontSizeMultiplier={MaxFontSizeMultiplier.chrome}>
+            <Text variant="caption" color="textSecondary" numberOfLines={1} maxFontSizeMultiplier={MaxFontSizeMultiplier.chrome}>
               {summary.caption}
             </Text>
           </View>
@@ -113,23 +105,22 @@ const IslandPanel = ({
       )}
 
       <View style={styles.actions}>
-        <IslandButton icon={CropIcon} label="Capture" onPress={onCapture} />
-        {sharedCount > 0 ? (
-          <IslandButton
-            icon={PaperclipIcon}
-            label={sharedCount === 1 ? "Attach shared item" : `Attach ${sharedCount} shared items`}
-            badge={sharedCount}
-            onPress={onAttach}
-          />
-        ) : null}
-        {openTarget === "chat" ? <IslandButton icon={ChatCircleIcon} label="Open chat" variant="primary" onPress={onOpen} /> : null}
-        {openTarget === "terminal" ? (
-          <IslandButton icon={TerminalWindowIcon} label="Open terminal" variant="primary" onPress={onOpen} />
-        ) : null}
+        <IconButton icon={CropIcon} label={ISLAND_COPY.capture} onPress={onCapture} />
+        {sharedCount > 0 ? <IconButton icon={PaperclipIcon} label={ISLAND_COPY.attach(sharedCount)} badge onPress={onAttach} /> : null}
+        <View style={styles.primary}>
+          {openTarget ? (
+            <Button
+              icon={chat ? ChatsCircleIcon : TerminalIcon}
+              label={chat ? ISLAND_COPY.openChat : ISLAND_COPY.openTerminal}
+              onPress={onOpen}
+              stretch
+            />
+          ) : null}
+        </View>
         {focused ? (
-          <IslandButton icon={StopIcon} label={`Stop ${focused.title}`} loading={stopping} onPress={onStop} />
+          <IconButton icon={StopIcon} label={ISLAND_COPY.stop(focused.title)} color="danger" loading={stopping} onPress={onStop} />
         ) : (
-          <IslandButton icon={CaretUpIcon} label="Collapse" onPress={onCollapse} />
+          <IconButton icon={CaretUpIcon} label={ISLAND_COPY.collapse} onPress={onCollapse} />
         )}
       </View>
     </Animated.View>

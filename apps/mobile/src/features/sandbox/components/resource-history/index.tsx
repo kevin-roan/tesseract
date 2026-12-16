@@ -1,32 +1,18 @@
-import { useMemo } from "react";
-import { View } from "react-native";
-
 import ChartLegend from "@/components/chart-legend";
-import Section from "@/components/section";
-import SegmentedPills from "@/components/segmented-pills";
-import { Surface } from "@/components/surface";
-import { ThemedText } from "@/components/themed-text";
 import TimeSeriesChart from "@/components/time-series-chart";
-import { useAppTheme } from "@/hooks/use-app-theme";
+import Card from "@/components/ui/card";
+import ListSection from "@/components/ui/list-section";
+import PillTabs from "@/components/ui/pill-tabs";
 
 import { useResourceHistory } from "../../hooks/use-resource-history";
-import createStyles from "./styles";
 
 /** CPU, memory and disk usage over the last few minutes, as a share of capacity. */
 const ResourceHistory = () => {
-  const theme = useAppTheme();
-  const styles = useMemo(() => createStyles(theme), [theme]);
   const history = useResourceHistory();
-
   return (
-    <Section title={history.title}>
-      <View style={styles.head}>
-        <ThemedText variant="caption" color="textSecondary" style={styles.subtitle}>
-          {history.subtitle}
-        </ThemedText>
-        <SegmentedPills options={history.ranges} value={history.range} onChange={history.setRange} />
-      </View>
-      <Surface style={styles.card}>
+    <ListSection title={history.title} footnote={history.subtitle} variant="plain" testID="resource-history">
+      <PillTabs options={history.ranges} value={history.range} onChange={history.setRange} testID="resource-range" />
+      <Card>
         <ChartLegend items={history.legend} onToggle={history.toggleSeries} />
         <TimeSeriesChart
           series={history.series}
@@ -37,8 +23,8 @@ const ResourceHistory = () => {
           emptyLabel={history.emptyLabel}
           accessibilityLabel={history.summary}
         />
-      </Surface>
-    </Section>
+      </Card>
+    </ListSection>
   );
 };
 

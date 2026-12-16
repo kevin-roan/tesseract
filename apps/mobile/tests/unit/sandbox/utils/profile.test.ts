@@ -6,7 +6,6 @@ import {
   activityFeed,
   isTailscaleIdentityMissing,
   profilePerson,
-  profileStats,
   profileView,
 } from "@/features/sandbox/utils/profile";
 
@@ -36,7 +35,7 @@ describe("profileView", () => {
     });
   });
 
-  it("uses the sandbox when Tailscale shares nothing", () => {
+  it("uses the computer when Tailscale shares nothing", () => {
     expect(profileView(NO_TAILSCALE, TEST_SANDBOX)).toEqual({
       name: TEST_SANDBOX.name,
       tagline: TEST_SANDBOX.baseUrl,
@@ -56,17 +55,6 @@ describe("isTailscaleIdentityMissing", () => {
     expect(isTailscaleIdentityMissing(NO_TAILSCALE)).toBe(true);
     const nobody = { ...TEST_IDENTITY, tailscale: { ...TEST_IDENTITY.tailscale, viewer: null, owner: null } };
     expect(isTailscaleIdentityMissing(nobody)).toBe(true);
-  });
-});
-
-describe("profileStats", () => {
-  it("reads the status counts and shows dashes before it loads", () => {
-    expect(profileStats(sampleStatus).map((stat) => [stat.label, stat.value])).toEqual([
-      ["Projects", "2"],
-      ["Running", "1"],
-      ["Builds", "1"],
-    ]);
-    expect(profileStats(undefined).map((stat) => stat.value)).toEqual(["—", "—", "—"]);
   });
 });
 
@@ -91,8 +79,8 @@ describe("activityFeed", () => {
     expect(feed[0].item).toMatchObject({
       actor: "Ada Lovelace",
       photo: actor.photo,
-      action: "is running Claude in",
-      target: "the sandbox",
+      action: "is running an agent in",
+      target: "the computer",
       timeAgo: "10m ago",
     });
     expect(feed[0].item.metrics?.map((metric) => metric.value)).toEqual(["Running", "—", "10m"]);
@@ -117,7 +105,7 @@ describe("activityFeed", () => {
     expect(feed).toHaveLength(2);
     expect(feed[0].item).toMatchObject({ action: "stopped", target: "dev" });
     expect(feed[0].item.metrics?.[1].value).toBe("—");
-    expect(feed[1].item).toMatchObject({ action: "had a failed Claude run in", target: sampleAgentRun.projectId });
+    expect(feed[1].item).toMatchObject({ action: "had a failed run in", target: sampleAgentRun.projectId });
     expect(feed[1].item.metrics?.map((metric) => metric.value)).toEqual(["Failed", "12.3k", "6m"]);
 
     const [queued] = activityFeed({ builds: [{ ...sampleBuild, state: "queued", progress: null, projectId: "gone" }] }, actor, NOW);

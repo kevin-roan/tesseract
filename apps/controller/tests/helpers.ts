@@ -109,6 +109,7 @@ export async function startTestController(
   });
   config.shell = HERMETIC_SHELL;
   config.trashDir = join(workspace, ".trash");
+  if (!options.env?.TESSERACT_CLAUDE_ACCOUNTS) config.claudeAccounts = config.claudeAccounts.slice(0, 1);
   options.config?.(config);
   const controller = startController(config, {
     logger: silentLogger,

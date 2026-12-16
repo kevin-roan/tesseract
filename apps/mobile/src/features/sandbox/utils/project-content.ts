@@ -24,5 +24,8 @@ export const PROJECT_COPY = {
   },
   newChat: "New chat",
   allChats: "View all",
+  tabs: { overview: "Overview", chats: "Chats", issues: "Issues", run: "Run", builds: "Builds", git: "Git", files: "Files", sync: "Sync" },
+  noGit: "This folder is not a git repository.",
+  path: "Folder",
   needsInstall: "Dependencies aren't installed yet. Run installs them first.",
 } as const;

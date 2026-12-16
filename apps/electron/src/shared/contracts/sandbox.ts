@@ -1,3 +1,4 @@
+import type { TailnetUser } from "@tesseract/protocol";
 import type { DefineContract } from "../ipc-types";
 
 export type ReachabilityMode = "local" | "tailscale" | "host-tailscale" | "tesseract-net";
@@ -87,6 +88,21 @@ export interface PairingInfo {
   url: string;
   name: string | null;
   local: boolean;
+  direct?: boolean;
+}
+
+/** The tailscale-mode sidecar's login (ADR 0017): `needs_login` until someone opens `authUrl` and approves the sandbox. */
+export type SandboxTailnetStatus = "off" | "starting" | "needs_login" | "needs_approval" | "running" | "error";
+
+export interface SandboxTailnetState {
+  status: SandboxTailnetStatus;
+  authUrl: string | null;
+  /** MagicDNS name once running, e.g. `tesseract-sandbox.tail1234.ts.net`. */
+  dnsName: string | null;
+  magicDnsSuffix: string | null;
+  /** The Tailscale user who approved the sandbox; phones signed in as them pair by themselves. */
+  user: TailnetUser | null;
+  error: string | null;
 }
 
 export type SandboxContract = DefineContract<{
@@ -104,10 +120,14 @@ export type SandboxContract = DefineContract<{
     status(): SandboxStackStatus;
     logs(tail: number): string[];
     pairing(): PairingInfo;
+    tailnet(): SandboxTailnetState;
+    /** Opens the sidecar's Tailscale login page in the browser ("Approve sandbox"). */
+    approveTailnet(): SandboxTailnetState;
   };
   events: {
     phase: BuildPhase;
     status: SandboxStackStatus;
     log: string;
+    tailnet: SandboxTailnetState;
   };
 }>;

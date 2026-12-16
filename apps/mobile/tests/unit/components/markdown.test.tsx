@@ -15,12 +15,12 @@ describe("<Markdown />", () => {
       </Markdown>,
     );
 
-    expect(styleOf("Plan").fontFamily).toBe("Exo2_600SemiBold");
-    expect(styleOf("Plain ")).toMatchObject({ fontFamily: "NotoSans_400Regular", color: Colors.light.bubbleAssistantText });
-    expect(styleOf("bold").fontFamily).toBe("NotoSans_600SemiBold");
-    expect(styleOf("soft").fontFamily).toBe("NotoSans_400Regular_Italic");
-    expect(styleOf("code")).toMatchObject({ fontFamily: "GeistMono_400Regular", backgroundColor: Colors.light.codeBackground });
-    expect(styleOf("docs")).toMatchObject({ color: Colors.light.accentStrong, textDecorationLine: "none" });
+    expect(styleOf("Plan").fontFamily).toBe("Inter_500Medium");
+    expect(styleOf("Plain ")).toMatchObject({ fontFamily: "Inter_400Regular", color: Colors.graphiteLight.bubbleAssistantText });
+    expect(styleOf("bold").fontFamily).toBe("Inter_600SemiBold");
+    expect(styleOf("soft").fontFamily).toBe("Inter_400Regular_Italic");
+    expect(styleOf("code")).toMatchObject({ fontFamily: "GeistMono_400Regular", backgroundColor: Colors.graphiteLight.codeBackground });
+    expect(styleOf("docs")).toMatchObject({ color: Colors.graphiteLight.accentStrong, textDecorationLine: "none" });
     expect(screen.getByText("one")).toBeOnTheScreen();
     expect(screen.getByText("two")).toBeOnTheScreen();
   });
@@ -34,10 +34,10 @@ describe("<Markdown />", () => {
 
 describe("resolveFace", () => {
   it("combines weight and slant into one registered face", () => {
-    const body = { fontFamily: "NotoSans_400Regular" };
-    expect(resolveFace({ ...body, fontWeight: "600", fontStyle: "italic" })).toEqual({ fontFamily: "NotoSans_600SemiBold_Italic" });
-    expect(resolveFace({ ...body, fontWeight: "600" })).toEqual({ fontFamily: "NotoSans_600SemiBold" });
-    expect(resolveFace({ fontFamily: "Exo2_600SemiBold", fontWeight: "700" })).toMatchObject({ fontFamily: "Exo2_700Bold" });
+    const body = { fontFamily: "Inter_400Regular" };
+    expect(resolveFace({ ...body, fontWeight: "600", fontStyle: "italic" })).toEqual({ fontFamily: "Inter_400Regular_Italic" });
+    expect(resolveFace({ ...body, fontWeight: "600" })).toEqual({ fontFamily: "Inter_600SemiBold" });
+    expect(resolveFace({ fontFamily: "Inter_500Medium", fontWeight: "700" })).toMatchObject({ fontFamily: "Inter_600SemiBold" });
     expect(resolveFace({ fontFamily: "Unknown", fontWeight: "700" })).toEqual({ fontFamily: "Unknown", fontWeight: "700" });
   });
 });

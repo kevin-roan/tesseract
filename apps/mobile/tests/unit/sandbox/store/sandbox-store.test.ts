@@ -76,6 +76,31 @@ describe("addSandbox", () => {
     expect(dumpSecure()[tokenStorageKey(first.id)]).toBe("token-two");
   });
 
+  it("pairing the same computer under a second address moves its entry instead of adding one", async () => {
+    const first = await store().addSandbox({ name: "PC", baseUrl: "http://100.64.0.1:7702", token: "shared", machineKey: "host:pc" });
+    const second = await store().addSandbox({ name: "PC", baseUrl: "https://pc.ts.net", token: "shared", machineKey: "host:pc" });
+
+    expect(second).toEqual({ ...first, baseUrl: "https://pc.ts.net" });
+    expect(store().sandboxes).toEqual([second]);
+    expect(store().activeId).toBe(first.id);
+  });
+
+  it("recognises an entry paired by a version that stored no machine key", async () => {
+    const first = await store().addSandbox({ name: "PC", baseUrl: "http://100.64.0.1:7702", token: "shared" });
+    const second = await store().addSandbox({ name: "PC", baseUrl: "https://pc.ts.net", token: "shared", machineKey: "host:pc" });
+
+    expect(second).toEqual({ ...first, baseUrl: "https://pc.ts.net", machineKey: "host:pc" });
+    expect(store().sandboxes).toHaveLength(1);
+  });
+
+  it("keeps two controllers apart when they share a token or only a name", async () => {
+    await store().addSandbox({ name: "PC", baseUrl: "http://100.64.0.1:7702", token: "shared", machineKey: "host:pc" });
+    await store().addSandbox({ name: "Box", baseUrl: "https://box.ts.net", token: "shared", machineKey: "sandbox:tesseract" });
+    await store().addSandbox({ name: "Other box", baseUrl: "https://other.ts.net", token: "another", machineKey: "sandbox:tesseract" });
+
+    expect(store().sandboxes).toHaveLength(3);
+  });
+
   it("hydrates first so pairing before the list loads keeps the stored sandboxes", async () => {
     useSandboxStore.setState({ hydrated: false });
     seedKv(SANDBOX_STORE_NAME, JSON.stringify({ state: { sandboxes: [LAPTOP], activeId: LAPTOP.id }, version: 1 }));

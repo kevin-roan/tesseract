@@ -1,7 +1,8 @@
-import { chmodSync, mkdirSync } from "node:fs";
+import { chmodSync, existsSync, mkdirSync } from "node:fs";
 import { homedir, hostname as osHostname, tmpdir } from "node:os";
 import { dirname, isAbsolute, join, resolve } from "node:path";
 import {
+  AccountKeysSchema,
   CLAUDE_ACCOUNT_NAME_PATTERN,
   CLAUDE_PRIMARY_ACCOUNT_ID,
   DEFAULT_ADB_TUNNEL_PORT,
@@ -10,11 +11,16 @@ import {
   parseBaseUrl,
   PROJECT_RUNTIMES,
   STT_PROFILES,
+  TAILNET_ENV,
+  type AccountKeys,
   type ProjectRuntime,
   type SttProfile,
 } from "@tesseract/protocol";
 import { isLogLevel, type LogLevel } from "./core/logger";
 import { adoptLegacyPath } from "./core/paths";
+import { discoverClaudeAccountNames } from "./host/claude-accounts";
+import { localSandboxEnvFile } from "./host/local-sandbox";
+import { systemTailscaleCli } from "./core/tailscale-cli";
 import type { Env } from "./core/exec";
 
 export type Config = {
@@ -24,6 +30,12 @@ export type Config = {
   port: number;
   workspace: string;
   projectsDir: string;
+  /** Home of the user the controller runs as. */
+  home: string;
+  /** `host` runtime: the env file of this computer's sandbox stack, reported as `localSandbox` on `Health`. */
+  localSandboxEnvFile: string | null;
+  /** `TESSERACT_PROJECTS_ROOT`: where the host runtime creates and clones projects (else `~/Projects` when it exists, else `~/tesseract`). */
+  projectsRoot: string;
   artifactsDir: string;
   uploadsDir: string;
   agentDir: string;
@@ -48,7 +60,15 @@ export type Config = {
   claudeEnvAuth: { oauthToken: boolean; apiKey: boolean };
   /** The primary account (`claudeConfigDir`) first, then one per `TESSERACT_CLAUDE_ACCOUNTS` name. */
   claudeAccounts: ClaudeAccountDir[];
+  /** The LocalAPI socket: `TESSERACT_TAILNET_WHOIS_SOCKET` (the embedded tailnet node), else `TESSERACT_TAILSCALE_SOCKET`. */
   tailscaleSocket: string;
+  /**
+   * `TESSERACT_TAILNET_WHOIS_SOCKET`: set when the desktop's embedded tailnet node (`tesseract-tailnet --whois-socket`)
+   * fronts this daemon. Its `--serve` proxies hand every peer connection over from loopback, so serve headers are not trusted.
+   */
+  tailnetWhoisSocket: string | null;
+  /** Tailnet auto-pairing (ADR 0017) through `tailscaleSocket`. */
+  tailnet: TailnetClaimConfig;
   /**
    * `TESSERACT_NET_DOMAIN`: MagicDNS base domain of the Tesseract Network (ADR 0014), set by the `tesseract-net`
    * compose mode only. Non-null means this sandbox is a Headscale node: no serve, no HTTPS, no Taildrop, and
@@ -75,7 +95,26 @@ export type Config = {
   stt: SttConfig;
   push: PushConfig;
   apns: ApnsConfig;
+  account: AccountClaimConfig;
 };
+
+/**
+ * Claim flow (ADR 0016): `TESSERACT_ACCOUNT_ID` owns this daemon, `TESSERACT_ACCOUNT_URL` is the expected issuer,
+ * `TESSERACT_ACCOUNT_KEYS` pins its keys (else they are fetched from the URL), `hostname` is the expected audience.
+ */
+export type AccountClaimConfig = {
+  accountId: string | null;
+  accountUrl: string | null;
+  keys: AccountKeys | null;
+  hostname: string | null;
+};
+
+/**
+ * Tailnet auto-pairing (ADR 0017): `socket` is a tailscaled-compatible LocalAPI; `cli`, when set, is the system
+ * Tailscale CLI to ask instead (macOS app, Windows: no socket we can open); `autopair` false
+ * (`TESSERACT_TAILNET_AUTOPAIR=0`) turns it off.
+ */
+export type TailnetClaimConfig = { socket: string; autopair: boolean; cli: string | null };
 
 /** A Claude Code config dir; `env` is what children need to use it (empty for the primary, which they inherit). */
 export type ClaudeAccountDir = {
@@ -230,10 +269,10 @@ function apnsConfig(env: Env): ApnsConfig {
   return { enabled: set.length === 3, keyFile, keyId: ids.TESSERACT_APNS_KEY_ID, teamId: ids.TESSERACT_APNS_TEAM_ID, bundleId, environment: environment as ApnsEnvironment };
 }
 
-function claudeAccountDirs(env: Env, home: string, primary: ClaudeAccountDir): ClaudeAccountDir[] {
-  const entries = (read(env, "TESSERACT_CLAUDE_ACCOUNTS") ?? "")
-    .split(/[\s,]+/)
-    .filter(Boolean);
+/** Without `TESSERACT_CLAUDE_ACCOUNTS`, the host runtime uses every signed-in `~/.claude-<name>`. */
+function claudeAccountDirs(env: Env, home: string, primary: ClaudeAccountDir, runtime: ProjectRuntime): ClaudeAccountDir[] {
+  const listed = read(env, "TESSERACT_CLAUDE_ACCOUNTS");
+  const entries = listed === undefined ? (runtime === "host" ? discoverClaudeAccountNames(home) : []) : listed.split(/[\s,]+/).filter(Boolean);
   const accounts = [primary];
   const seen = new Set<string>();
   for (const entry of entries) {
@@ -249,9 +288,49 @@ function claudeAccountDirs(env: Env, home: string, primary: ClaudeAccountDir): C
   return accounts;
 }
 
+const ACCOUNT_ID_PATTERN = /^[\x21-\x7e]{1,128}$/;
+
+function accountKeys(env: Env): AccountKeys | null {
+  const raw = read(env, "TESSERACT_ACCOUNT_KEYS");
+  if (raw === undefined) return null;
+  let value: unknown;
+  try {
+    value = JSON.parse(raw);
+  } catch {
+    throw new ConfigError("TESSERACT_ACCOUNT_KEYS must be AccountKeys JSON ({ keys: [...] })");
+  }
+  const parsed = AccountKeysSchema.safeParse(value);
+  if (!parsed.success) throw new ConfigError(`TESSERACT_ACCOUNT_KEYS is not valid AccountKeys JSON: ${parsed.error.issues[0]?.message ?? "invalid"}`);
+  return parsed.data;
+}
+
+/** `fallbackHostname` is used when neither TESSERACT_TAILNET_HOSTNAME nor TESSERACT_HOSTNAME is set. */
+export function accountClaimConfig(env: Env, fallbackHostname: string | null): AccountClaimConfig {
+  const accountId = read(env, "TESSERACT_ACCOUNT_ID") ?? null;
+  if (accountId !== null && !ACCOUNT_ID_PATTERN.test(accountId)) throw new ConfigError("TESSERACT_ACCOUNT_ID must be 1-128 printable ASCII characters without spaces");
+  const isDnsName = (value: string) => DNS_DOMAIN_PATTERN.test(value.toLowerCase().replace(/\.$/, ""));
+  const configured = read(env, "TESSERACT_TAILNET_HOSTNAME") ?? read(env, "TESSERACT_HOSTNAME");
+  if (configured !== undefined && !isDnsName(configured)) throw new ConfigError(`TESSERACT_TAILNET_HOSTNAME is not a DNS name (got "${configured}")`);
+  const hostname = configured ?? (fallbackHostname !== null && isDnsName(fallbackHostname) ? fallbackHostname : null);
+  return { accountId, accountUrl: httpUrl(env, "TESSERACT_ACCOUNT_URL"), keys: accountKeys(env), hostname };
+}
+
+const OFF_VALUES = ["0", "false", "off", "no"];
+
+/** `TESSERACT_TAILNET_WHOIS_SOCKET` (embedded node) wins over `TESSERACT_TAILSCALE_SOCKET`, then `defaultSocket`. */
+/** `systemCli` (see `systemTailscaleCli`) is used only when neither the embedded node's socket nor an explicit socket is set. */
+export function tailnetClaimConfig(env: Env, defaultSocket: string, systemCli: string | null = null): TailnetClaimConfig & { whoisSocket: string | null } {
+  const whoisSocket = read(env, TAILNET_ENV.whoisSocket) === undefined ? null : absolutePath(env, TAILNET_ENV.whoisSocket, "");
+  const explicitSocket = read(env, "TESSERACT_TAILSCALE_SOCKET") !== undefined;
+  const socket = whoisSocket ?? absolutePath(env, "TESSERACT_TAILSCALE_SOCKET", defaultSocket);
+  const autopair = !OFF_VALUES.includes((read(env, TAILNET_ENV.autopair) ?? "").trim().toLowerCase());
+  const cli = whoisSocket === null && !explicitSocket ? systemCli : null;
+  return { socket, autopair, cli, whoisSocket };
+}
+
 function shellCommand(env: Env): string[] {
   const shell = read(env, "SHELL");
-  return shell ? [shell, "-l"] : ["bash", "-l"];
+  return [shell ?? (process.platform === "darwin" ? "/bin/zsh" : "bash"), "-l"];
 }
 
 function runtime(env: Env): ProjectRuntime {
@@ -307,12 +386,19 @@ export function loadConfig(env: Env = process.env): Config {
   const claudeConfigDir = absolutePath(env, "CLAUDE_CONFIG_DIR", join(home, ".claude"));
   const claudeGlobalConfig = read(env, "CLAUDE_CONFIG_DIR") ? join(claudeConfigDir, ".claude.json") : join(home, ".claude.json");
   const hostname = osHostname();
+  const projectRuntime = runtime(env);
+  const sandboxId = read(env, "TESSERACT_SANDBOX_ID") ?? hostname;
+  // The host workspace runs on the user's computer: on macOS/Windows its system Tailscale answers through the CLI.
+  const { whoisSocket, ...tailnet } = tailnetClaimConfig(env, "/run/tailscale/tailscaled.sock", projectRuntime === "host" ? systemTailscaleCli(env) : null);
   return {
-    runtime: runtime(env),
+    runtime: projectRuntime,
     host,
     port,
     workspace,
     projectsDir: join(workspace, "projects"),
+    home,
+    localSandboxEnvFile: projectRuntime === "host" ? localSandboxEnvFile(env, home) : null,
+    projectsRoot: absolutePath(env, "TESSERACT_PROJECTS_ROOT", existsSync(join(home, "Projects")) ? join(home, "Projects") : join(home, "tesseract")),
     artifactsDir: join(workspace, "artifacts"),
     uploadsDir: join(workspace, ".tesseract", "uploads"),
     agentDir,
@@ -333,10 +419,12 @@ export function loadConfig(env: Env = process.env): Config {
     claudeConfigDir,
     claudeGlobalConfig,
     claudeEnvAuth: { oauthToken: read(env, "CLAUDE_CODE_OAUTH_TOKEN") !== undefined, apiKey: read(env, "ANTHROPIC_API_KEY") !== undefined },
-    claudeAccounts: claudeAccountDirs(env, home, { id: CLAUDE_PRIMARY_ACCOUNT_ID, configDir: claudeConfigDir, globalConfig: claudeGlobalConfig, env: {} }),
-    tailscaleSocket: absolutePath(env, "TESSERACT_TAILSCALE_SOCKET", "/run/tailscale/tailscaled.sock"),
+    claudeAccounts: claudeAccountDirs(env, home, { id: CLAUDE_PRIMARY_ACCOUNT_ID, configDir: claudeConfigDir, globalConfig: claudeGlobalConfig, env: {} }, projectRuntime),
+    tailscaleSocket: tailnet.socket,
+    tailnetWhoisSocket: whoisSocket,
+    tailnet,
     netDomain: netDomain(env),
-    sandboxId: read(env, "TESSERACT_SANDBOX_ID") ?? hostname,
+    sandboxId,
     hostname,
     logLevel,
     corsOrigins: corsOrigins.length ? corsOrigins : ["*"],
@@ -349,6 +437,7 @@ export function loadConfig(env: Env = process.env): Config {
     stt: sttConfig(env),
     push: pushConfig(env),
     apns: apnsConfig(env),
+    account: accountClaimConfig(env, projectRuntime === "sandbox" ? sandboxId : null),
   };
 }
 

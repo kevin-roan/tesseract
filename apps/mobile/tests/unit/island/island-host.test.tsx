@@ -68,7 +68,7 @@ describe("<IslandHost />", () => {
   it("collapsed capsule opens into the panel with the primary run, usage and controls", async () => {
     await renderHost();
     const capsule = await screen.findByTestId("island-capsule");
-    expect(screen.getByLabelText("Claude is working, 2 tasks")).toBeOnTheScreen();
+    expect(screen.getByLabelText("Working, 2 tasks")).toBeOnTheScreen();
     expect(screen.getByText("2 tasks")).toBeOnTheScreen();
 
     await fireEvent.press(capsule);

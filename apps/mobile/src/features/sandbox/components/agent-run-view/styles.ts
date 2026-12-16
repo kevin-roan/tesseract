@@ -2,22 +2,20 @@ import { StyleSheet } from "react-native";
 
 import type { Theme } from "@/theme";
 
-export default function createStyles(theme: Theme) {
+export default function createStyles({ spacing, gutter, maxContentWidth }: Theme) {
   return StyleSheet.create({
+    body: { flex: 1 },
+    tabs: { paddingHorizontal: gutter, paddingVertical: spacing.sm },
     list: {
-      gap: theme.spacing.lg,
-      paddingHorizontal: theme.gutter,
-      paddingTop: theme.spacing.sm,
-      paddingBottom: theme.spacing.lg,
+      gap: spacing.base,
+      width: "100%",
+      maxWidth: maxContentWidth,
+      alignSelf: "center",
+      paddingHorizontal: gutter,
+      paddingTop: spacing.sm,
+      paddingBottom: spacing.base,
     },
-    header: {
-      gap: theme.spacing.lg,
-    },
-    footer: {
-      gap: theme.spacing.md,
-    },
-    brief: {
-      fontVariant: ["tabular-nums"],
-    },
+    footer: { gap: spacing.md },
+    jump: { position: "absolute", right: spacing.md, bottom: spacing.sm },
   });
 }

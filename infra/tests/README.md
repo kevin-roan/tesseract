@@ -33,6 +33,7 @@ Containers are removed on exit, also on failure and Ctrl-C.
 |---|---|
 | `sandbox.bats` | argument parsing, mode precedence, env-file parsing, compose file selection, bind-address checks, port/project validation, every command, migration from the theone/Monolith names (env keys, legacy project, volume copy), against a stub `docker` |
 | `compose.bats` | the rendered configurations: published addresses per mode, nothing published in tailscale mode, secret separation, volume names, capabilities, dind |
+| `headscale.bats` | `infra/headscale`: `lib.sh` name derivation and `.env` editing, the signing key (generated once), `bootstrap --check` preflight, `deploy --dry-run` and argument checks, backup rotation, restore guards, the Caddyfile, and the rendered compose configs (domain-derived and explicit names, log rotation, bind addresses) |
 | `entrypoint.bats` | `tesseract-entrypoint`: layout and ownership, template seeding idempotency, VNC password and `controller.env`, secrets kept from supervisord, symlink hardening, `ENVIRONMENT.md`, copying directories renamed from theone |
 | `doctor.bats` | every `tesseract-doctor` check and status, with stubbed probes and a fake RFB server on 127.0.0.1 |
 | `rootfs-x11.bats` | `tesseract-wait-x`, `tesseract-xvnc` (stale X locks), `tesseract-screenshot` |

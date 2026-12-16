@@ -28,7 +28,8 @@ export const SOURCE_LABELS: Record<ConnectionSource | "manual", string> = {
 };
 
 export const CONNECTION_LABELS = {
-  sandbox: "Sandbox",
+  sandbox: "Tesseract",
+  direct: "This computer",
   separator: " · ",
   connectionSettings: "Connection settings",
   sourceTitle: (label: string) => `Source: ${label}`,
@@ -36,10 +37,10 @@ export const CONNECTION_LABELS = {
 } as const;
 
 export const BANNER_LABELS = {
-  unconfigured: "No sandbox is configured on this machine yet.",
-  discovering: "Looking for the sandbox on this machine…",
-  offline: (error: string) => `Can't reach the sandbox: ${error}`,
-  unauthorized: "The sandbox rejected the saved token.",
+  unconfigured: "Tesseract isn't connected to a machine yet.",
+  discovering: "Connecting to this computer…",
+  offline: (error: string) => `Can't reach the machine: ${error}`,
+  unauthorized: "The machine rejected the saved token.",
   setUp: "Set Up",
   retry: "Retry",
   fixConnection: "Fix Connection",
@@ -47,15 +48,15 @@ export const BANNER_LABELS = {
 } as const;
 
 export const ERROR_MESSAGES = {
-  unauthorized: "The sandbox rejected this token. Update it in Preferences or rediscover the sandbox.",
-  timeout: "The sandbox took too long to answer.",
-  network: "Can't reach the sandbox. Check that the stack is running and the URL is reachable from this machine.",
+  unauthorized: "The machine rejected this token. Update it in Preferences.",
+  timeout: "The machine took too long to answer.",
+  network: "Can't reach the machine. Check that Tesseract is running there and the URL is reachable from here.",
   protocolVersion: (server: unknown, client: number) =>
-    `The sandbox speaks protocol v${String(server)} and this app speaks v${client}. Update the app or the sandbox so they match.`,
-  protocol: "The controller answered in an unexpected format. Update the app or the sandbox so their versions match.",
-  notConfigured: "No sandbox is configured yet. Open Preferences to discover it or enter its URL and token.",
+    `The machine speaks protocol v${String(server)} and this app speaks v${client}. Update the app on both so they match.`,
+  protocol: "The controller answered in an unexpected format. Update the app on both so their versions match.",
+  notConfigured: "No machine is connected yet. Open Preferences to enter its URL and token.",
   fallback: "Something went wrong.",
-  notConfiguredInternal: "No sandbox connection is configured",
+  notConfiguredInternal: "No connection is configured",
   invalidUrl: (url: string) => `Invalid controller URL: ${url}`,
   tokenRequired: "A controller token is required",
   httpStatus: (status: number) => `HTTP ${status}`,

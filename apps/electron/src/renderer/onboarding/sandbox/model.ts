@@ -452,6 +452,11 @@ export function hostTailscaleAvailable(choices: SetupChoices, tailscaleIp: strin
   return Boolean(tailscaleIp || choices.bindAddr);
 }
 
+/** ADR 0017: the self-hosted Tesseract Network only with a configured account server (or when it is already chosen). */
+export function reachabilityModes(order: readonly ReachabilityMode[], accountConfigured: boolean, current: ReachabilityMode): ReachabilityMode[] {
+  return order.filter((mode) => mode !== "tesseract-net" || accountConfigured || current === "tesseract-net");
+}
+
 export function reachabilitySubtitle(mode: ReachabilityMode, choices: SetupChoices, tailscaleIp: string): string {
   const choice = L.reachability.choices;
   if (mode === "local") return choice.local.subtitle(choices.controllerPort);

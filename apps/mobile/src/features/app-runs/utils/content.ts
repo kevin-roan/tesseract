@@ -14,7 +14,7 @@ import {
   type Icon,
 } from "phosphor-react-native";
 
-import type { HeaderAction } from "@/components/screen-header";
+import type { HeaderAction } from "@/components/ui/header";
 import type { Tone } from "@/lib/tone";
 
 import type { EmulatorAction } from "./runs";
@@ -125,7 +125,7 @@ export const PREVIEW_COPY = {
   title: "Preview",
   loading: "Loading preview…",
   invalidTitle: "Nothing to show",
-  invalidMessage: "This app isn't running in this sandbox or has no web address.",
+  invalidMessage: "This app isn't running or has no web address.",
   failedTitle: "Couldn't load the app",
   retry: "Try again",
 } as const;

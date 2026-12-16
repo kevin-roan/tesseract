@@ -750,6 +750,15 @@ LogPanel visuals (shared with the tabs):
 
 ---
 
+### Direct access (`runtime: "host"`)
+
+- Create dialog: segmented **Open folder** (default) / **Clone** / **Create**. Open folder has a path field and
+  **Browse…**: the native folder dialog (`files.pickFolder`) for this computer, else `FolderBrowser` over
+  `client.hostFolders` (breadcrumbs from `root`, else the home). No confidential toggle. Errors of the controller (409, 503) are shown as they are.
+- Detail: group label "Direct access"; no emulator/display button, no "This computer" group, no Sync tab.
+- Delete is **Remove from Tesseract**: only the link is removed, the dialog says the folder stays; no sync check.
+- Rename shows the project's path.
+
 ## 7. Strings (verbatim; put them in `projects/labels.ts`)
 
 List: `Projects`, `Search projects`, `New project`, `Refresh`, `No matching projects`, `Nothing matches “{query}”.`, `No {tab} projects`, `Clear search`, `Ask Claude about {name}`, `Loading projects…`, `Project filter`, `Group by status`, and the tabs `All projects` / `Active` / `Idle`.

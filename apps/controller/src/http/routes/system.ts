@@ -13,6 +13,7 @@ import {
   type Health,
 } from "@tesseract/protocol";
 import { nowIso } from "../../core/time";
+import { readLocalSandboxId } from "../../host/local-sandbox";
 import type { Services } from "../../services";
 import { jsonBody, optionalJsonBody, parseWith, projectFilter } from "../validation";
 
@@ -35,7 +36,11 @@ export function registerSystemRoutes(app: Hono, services: Services): void {
       protocolVersion: PROTOCOL_VERSION,
       sandboxId: services.config.sandboxId,
       runtime: services.config.runtime,
+      service: services.claims.service,
+      name: services.claims.name,
     };
+    const localSandbox = readLocalSandboxId(services.config.localSandboxEnvFile);
+    if (localSandbox) health.localSandbox = localSandbox;
     return c.json(health);
   });
 

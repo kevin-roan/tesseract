@@ -15,14 +15,16 @@ export function machineAddress(apiUrl: string): string {
   }
 }
 
-export function machineLabel(machine: Pick<SavedMachine, "apiUrl" | "name"> & { local?: boolean }): string {
+export function machineLabel(machine: Pick<SavedMachine, "apiUrl" | "name"> & { local?: boolean; direct?: boolean }): string {
   if (machine.name) return machine.name;
-  if (machine.local) return MACHINE_LABELS.thisComputer;
+  if (machine.direct) return MACHINE_LABELS.thisComputer;
+  if (machine.local) return MACHINE_LABELS.localSandbox;
   return machineAddress(machine.apiUrl);
 }
 
-export function machineDetail(machine: Pick<SavedMachine, "apiUrl" | "name" | "local">): string {
+export function machineDetail(machine: Pick<SavedMachine, "apiUrl" | "name" | "local" | "direct">): string {
   const address = machineAddress(machine.apiUrl);
+  if (machine.direct) return `${MACHINE_LABELS.direct} · ${address}`;
   return machine.local && machine.name ? `${MACHINE_LABELS.thisComputer} · ${address}` : address;
 }
 

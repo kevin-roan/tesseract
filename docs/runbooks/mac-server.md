@@ -1,7 +1,10 @@
 # Mac server (headless sandbox host)
 
-Runs the sandbox stack and the host shell on a Mac on your tailnet, without the desktop app.
-The Mac only needs Docker and Tailscale. There are two ways to install it:
+Runs direct access and the host shell on a Mac on your tailnet, without the desktop app. The Mac only needs Tailscale;
+Claude works directly on its files, without isolation ([ADR 0015](../adr/0015-direct-access-by-default.md)). The Docker
+sandbox is opt-in: pass `--sandbox` (or any sandbox option such as `--with`) to `setup-server.sh`, `deploy-mac -- …` or
+`tesseract server install`. An installed sandbox is never removed, and only updated with `--sandbox`. Everything below
+about Docker, secrets and the image applies to `--sandbox`. There are two ways to install it:
 
 - **On the Mac (simplest):** clone the repo there and run `./setup-server.sh` (see below).
 - **From the Linux dev machine:** `bun run deploy:mac <mac>` builds the `tesseract` and
@@ -17,9 +20,9 @@ everything else as you; `sudo ./setup-mac.sh` also works and drops back to your 
 1. `sudo pmset -a sleep 0 disksleep 0 autorestart 1` (`--keep-sleep` skips it, e.g. on a laptop).
 2. Homebrew (non-interactive; it installs the Xcode Command Line Tools), then
    `brew install git rsync node` (node runs the Electron packaging scripts) and bun into `~/.bun`.
-3. OrbStack (`brew install --cask orbstack`) unless Docker is already there, starts it and waits
-   for the engine; the Tailscale app (`tailscale-app` cask), then waits while you sign in.
-4. `./setup-server.sh` with `--hostname`, `--with`, `--rebuild` and `--yes` passed through
+3. With `--sandbox` (or `--hostname`, `--with`, `--rebuild`): OrbStack (`brew install --cask orbstack`) unless Docker is
+   already there, starts it and waits for the engine. The Tailscale app (`tailscale-app` cask), then waits while you sign in.
+4. `./setup-server.sh` with `--sandbox`, `--hostname`, `--with`, `--rebuild` and `--yes` passed through
    (`--skip-server` skips it). It also compiles and installs `tesseract-simcap`, the iOS Simulator
    screen helper (below).
 5. `bun run electron:dist` (the universal `apps/electron/dist/Tesseract-<v>-universal.dmg`) and
@@ -194,7 +197,7 @@ its volumes first, so pairing and the host shell PIN stay; see
 ## Uninstall
 
 ```bash
-ssh -t mac-mini ~/.tesseract/bin/tesseract server uninstall
+ssh -t mac-mini ~/.tesseract/bin/tesseract server uninstall            # add --force to end active direct access work
 ssh -t mac-mini '... tesseract server uninstall --volumes'   # also deletes /workspace and /home/dev
 ssh mac-mini 'rm -rf ~/.tesseract'
 ```

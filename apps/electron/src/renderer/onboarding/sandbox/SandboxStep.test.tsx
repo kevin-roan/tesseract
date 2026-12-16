@@ -98,7 +98,7 @@ describe("SandboxStep", () => {
             : [],
       },
     });
-    fireEvent.click(await screen.findByRole("radio", { name: /Tailscale \(sidecar\)/ }));
+    fireEvent.click(await screen.findByRole("radio", { name: /Tesseract Network \(Tailscale\)/ }));
     expect(await screen.findByText("Use a tailnet domain like tail1234.ts.net")).toBeTruthy();
     expect(screen.getByText("Auth key")).toBeTruthy();
     await waitFor(() => expect(button("Build").disabled).toBe(true));
@@ -112,7 +112,7 @@ describe("SandboxStep", () => {
         validate: (choices) => (choices.mode === "tesseract-net" ? [{ field: "mode", message: "Sign in to your Tesseract account" }] : []),
       },
     });
-    fireEvent.click(await screen.findByRole("radio", { name: /Tesseract Network/ }));
+    fireEvent.click(await screen.findByRole("radio", { name: /Self-hosted Tesseract Network/ }));
     expect(await screen.findByText("Sign in to your Tesseract account")).toBeTruthy();
     await waitFor(() => expect(button("Build").disabled).toBe(true));
     fireEvent.change(screen.getByLabelText("Email"), { target: { value: "me@example.com" } });

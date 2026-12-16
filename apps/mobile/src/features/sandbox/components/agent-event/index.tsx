@@ -1,28 +1,22 @@
-import { memo, useMemo } from "react";
-import { View } from "react-native";
+import { memo } from "react";
 import { CheckCircleIcon, WrenchIcon, XCircleIcon } from "phosphor-react-native";
 import type { AgentRunEvent } from "@tesseract/protocol";
 
 import Markdown from "@/components/markdown";
-import { ThemedText } from "@/components/themed-text";
-import { useAppTheme } from "@/hooks/use-app-theme";
+import Text from "@/components/ui/text";
 
 import ToolRow from "../tool-row";
-import createStyles from "./styles";
 
 export type AgentEventProps = {
   event: AgentRunEvent;
 };
 
 const AgentEvent = ({ event }: AgentEventProps) => {
-  const theme = useAppTheme();
-  const styles = useMemo(() => createStyles(theme), [theme]);
-
   switch (event.kind) {
     case "text":
       return <Markdown color="bubbleAssistantText">{event.text}</Markdown>;
     case "tool_use":
-      return <ToolRow icon={WrenchIcon} iconColor="text" tool={event.tool} summary={event.summary} lines={3} />;
+      return <ToolRow icon={WrenchIcon} iconColor="textSecondary" tool={event.tool} summary={event.summary} />;
     case "tool_result":
       return (
         <ToolRow
@@ -30,19 +24,13 @@ const AgentEvent = ({ event }: AgentEventProps) => {
           iconColor={event.isError ? "danger" : "success"}
           tool={event.tool}
           summary={event.summary}
-          lines={4}
-          error={event.isError}
         />
       );
     case "system":
       return (
-        <View style={styles.system}>
-          <View style={styles.rule} />
-          <ThemedText variant="caption" color="textTertiary" style={styles.systemText}>
-            {event.text}
-          </ThemedText>
-          <View style={styles.rule} />
-        </View>
+        <Text variant="caption" color="textTertiary">
+          {event.text}
+        </Text>
       );
   }
 };

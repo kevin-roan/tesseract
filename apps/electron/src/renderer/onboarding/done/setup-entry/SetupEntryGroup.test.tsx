@@ -19,12 +19,12 @@ const routes = [
 ];
 
 describe("SetupEntryGroup", () => {
-  it("opens the setup window at the Docker step", async () => {
+  it("opens the setup window at the first step", async () => {
     const openOnboarding = vi.fn(() => undefined);
     restore = overrideIpcFixtures({ window: { openOnboarding } });
     renderRoutes(routes, "/overview");
     fireEvent.click(screen.getByRole("button", { name: SETUP_ENTRY_LABELS.action }));
-    await waitFor(() => expect(openOnboarding).toHaveBeenCalledWith("docker"));
+    await waitFor(() => expect(openOnboarding).toHaveBeenCalledWith("welcome"));
   });
 
   it("falls back to the wizard route without a window service", async () => {

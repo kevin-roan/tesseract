@@ -137,7 +137,7 @@ from an automated agent MUST go through `flock /tmp/tesseract-bun-install.lock b
 | Mobile app id | iOS bundle id and Android package `com.kevinroan.tesseract` (development build `com.kevinroan.tesseract.dev`); iOS app group `group.com.kevinroan.tesseract` (shared with the widget/Live Activity and share extensions); URL scheme `tesseract`; EAS owner and project id set by `eas init` (`owner`, `extra.eas.projectId` in `app.json`) |
 | Mobile deep link | `tesseract://pair?url=<encoded base url>&token=<token>&name=<label>`; host shell: `tesseract://host?url=…&token=<host token>&name=<host name>` |
 | Host shell daemon | `tesseract-controller host serve` on the host, `<host Tailscale IPv4>:7701` (macOS: `127.0.0.1:7701` behind `tailscale serve`, because the macOS app's serve proxy cannot reach the Mac's own tailnet IP) (`HOST_SHELL_PORT`, `TESSERACT_HOST_SHELL_PORT`); only loopback or `100.64.0.0/10` binds |
-| Host workspace controller | `tesseract-controller host workspace serve` on the host (no sandbox), `<host Tailscale IPv4>:7702` (`HOST_WORKSPACE_PORT`, `TESSERACT_HOST_WORKSPACE_PORT`), same bind rules as the host shell daemon; workspace `$XDG_DATA_HOME/tesseract/host-workspace` (default `~/.local/share/…`, `TESSERACT_HOST_WORKSPACE`) whose `projects/<id>` are symlinks to host repositories (`tesseract --unsafe-repo`, §7.1); started detached by the CLI, log `<desktop user data>/logs/host-workspace.log`; paired as a normal `tesseract://pair` connection named `<host> (host)` |
+| Host workspace controller ("direct access", the default machine, ADR 0015) | `tesseract-controller host workspace serve` on the host (no sandbox), `<host Tailscale IPv4>:7702` (`127.0.0.1` without Tailscale; `serve.pid`/`serve.bind` in its data dir record the running one, which `pair` and `stop` trust only while it holds `serve.lock`; a second `serve` exits 3; `pair --json` adds `running: { bind, port, publicUrl } \| null`; `removed-projects.json` there lists what the user removed) (`HOST_WORKSPACE_PORT`, `TESSERACT_HOST_WORKSPACE_PORT`), same bind rules as the host shell daemon; workspace `$XDG_DATA_HOME/tesseract/host-workspace` (default `~/.local/share/…`, `TESSERACT_HOST_WORKSPACE`) whose `projects/<id>` are symlinks to host repositories (`tesseract --unsafe-repo`, §7.1); started detached by the CLI, log `<desktop user data>/logs/host-workspace.log`; paired as a normal `tesseract://pair` connection named `<host> (host)` |
 | Headless server install | `~/.tesseract/{bin,sandbox}` (`./setup-server.sh` on the server, or `infra/scripts/deploy-mac` from the dev box); host shell service LaunchAgent `dev.tesseract.host-shell` (logs `~/Library/Logs/Tesseract/`) or systemd user unit `tesseract-host-shell.service` (§7.2) |
 | ADB tunnel | `127.0.0.1:15555` in the sandbox (`DEFAULT_ADB_TUNNEL_PORT`, `TESSERACT_ADB_TUNNEL_PORT`), adb serial `127.0.0.1:15555`; open only while the host emulator is linked and `running` ([app-runs-and-emulator.md](app-runs-and-emulator.md) §2.3). Shared host emulators (`TESSERACT_ANDROID_SHARE_EMULATORS`): `emulator-<n>` → `127.0.0.1:<15555 + 1 + (n − 5554)/2>` (`sharedEmulatorTunnelPort`), e.g. `emulator-5556` → `127.0.0.1:15557` |
 | Host Android emulator | console `5554`, adbd `5555` (`DEFAULT_EMULATOR_PORT`, `TESSERACT_EMULATOR_PORT`); adb serial `127.0.0.1:<bridge port>` in `netns` isolation (`TESSERACT_EMULATOR_ADB_PORT`), `emulator-<port>` for a plain (`none` or adopted non-isolated) emulator |
@@ -171,7 +171,9 @@ controller are upgraded together (renamed deep-link scheme and in-page message n
 
 | Var | Default | Meaning |
 |---|---|---|
-| `TESSERACT_RUNTIME` | `sandbox` | `sandbox` \| `host`. `host` (the host workspace controller, §3): `projects/<id>` may be symlinks to any directory, `POST /v1/projects` and `/v1/projects/:id/sync` are 400, `DELETE /v1/projects/:id` moves only the link (no sync-back checks); reported as `runtime` on `Health`, `SandboxStatus` and every `Project` |
+| `TESSERACT_RUNTIME` | `sandbox` | `sandbox` \| `host`. `host` (the host workspace controller, §3): `projects/<id>` may be symlinks to any directory, `POST /v1/projects` creates, clones or links real folders (§5) and `/v1/projects/:id/sync*` writes are 400, `DELETE /v1/projects/:id` moves only the link (no sync-back checks); reported as `runtime` on `Health`, `SandboxStatus` and every `Project` |
+| `TESSERACT_LOCAL_SANDBOX_ENV_FILE` | `<desktop user data>/sandbox/.env` (`TESSERACT_USER_DATA`, else `~/.config/Tesseract`, `~/Library/Application Support/Tesseract`, `%APPDATA%\Tesseract`) | `host` runtime: the env file of this computer's sandbox stack, read on each `GET /v1/health` for `localSandbox` |
+| `TESSERACT_PROJECTS_ROOT` | `~/Projects` when it exists, else `~/tesseract` | `host` runtime: absolute folder in which `POST /v1/projects` creates and clones projects (`<root>/<id>`) |
 | `TESSERACT_HOST` | `0.0.0.0` | bind address |
 | `TESSERACT_PORT` | `7700` | HTTP/WS port (`0` = ephemeral, tests) |
 | `TESSERACT_WORKSPACE` | `/workspace` | workspace root |
@@ -185,7 +187,7 @@ controller are upgraded together (renamed deep-link scheme and in-page message n
 | `TESSERACT_CHROMIUM_DEBUG_PORT` | `9222` | Chromium DevTools port on `127.0.0.1` read by `GET /v1/display/browser`; `/etc/chromium.d/tesseract` starts Chromium with `--remote-debugging-address=127.0.0.1 --remote-debugging-port=$TESSERACT_CHROMIUM_DEBUG_PORT --user-data-dir=$HOME/.config/chromium-tesseract` (Chromium 136+ refuses remote debugging on the default profile) |
 | `TESSERACT_CLAUDE_BIN` | `claude` | Claude Code executable |
 | `TESSERACT_CLAUDE_PERMISSION_MODE` | `bypassPermissions` | passed to headless Claude runs (the container is the boundary) |
-| `TESSERACT_CLAUDE_ACCOUNTS` | — | extra Claude accounts, names separated by commas or spaces (`work,personal`, each `[a-z0-9][a-z0-9_-]{0,31}`): `<n>` → `$HOME/.claude-<n>`, or `<n>=/abs/path`, id `claude-<n>`. Set by `infra/scripts/sandbox` from the mounted `TESSERACT_HOST_CLAUDE_ACCOUNTS` |
+| `TESSERACT_CLAUDE_ACCOUNTS` | — | extra Claude accounts, names separated by commas or spaces (`work,personal`, each `[a-z0-9][a-z0-9_-]{0,31}`): `<n>` → `$HOME/.claude-<n>`, or `<n>=/abs/path`, id `claude-<n>`. Set by `infra/scripts/sandbox` from the mounted `TESSERACT_HOST_CLAUDE_ACCOUNTS`. Unset on the `host` runtime: every signed-in `$HOME/.claude-<n>` (a `.credentials.json` with a claude.ai refresh token and a `.claude.json` with `oauthAccount`) |
 | `CLAUDE_CONFIG_DIR` | `$HOME/.claude` | Claude Code config dir of the primary account; `GET /v1/usage` and `GET /v1/sessions` read the `projects/<encoded-cwd>/<sessionId>.jsonl` transcripts and `sessions/<pid>.json` of every account's dir; a missing dir means no usage. `/v1/claude/*` read and write its `.credentials.json` and `settings.json`, and the global config `$CLAUDE_CONFIG_DIR/.claude.json` when the variable is set, else `$HOME/.claude.json` (Claude Code's rule) |
 | `CLAUDE_CODE_OAUTH_TOKEN` / `ANTHROPIC_API_KEY` | — | not configured by the stack (Claude auth is the host's Max login only); if set manually anyway, `GET /v1/claude/auth` still reports them (`sources`, `oauthTokenFromEnv`) and children inherit them as usual |
 | `TESSERACT_SANDBOX_ID` | container hostname | identity shown in the app |
@@ -215,6 +217,12 @@ controller are upgraded together (renamed deep-link scheme and in-page message n
 | `TESSERACT_ADB` | `adb` | adb client used for `adb connect`/`disconnect` of the tunnel |
 | `TESSERACT_FLUTTER` | `flutter` | Flutter SDK entry point of the `flutter-*` and Flutter `test` run targets; they are unavailable when it is not found |
 | `TESSERACT_APNS_ENV` | `production` | `production` (`api.push.apple.com`) or `sandbox` (`api.sandbox.push.apple.com`, development builds) |
+| `TESSERACT_ACCOUNT_ID` | — | owner Tesseract account id; with trusted keys it enables `POST /v1/auth/claim` ([ADR 0016](../adr/0016-zero-setup-tesseract-network.md)); without it the route answers 404 `claim_disabled`. Also read by the host shell and host workspace daemons |
+| `TESSERACT_ACCOUNT_URL` | — | account service URL, the expected `iss` of claim assertions (trailing slashes ignored). When `TESSERACT_ACCOUNT_KEYS` is unset, keys are fetched from `<url>/v1/keys` at startup and on an unknown `kid` (at most once per 5 min) |
+| `TESSERACT_ACCOUNT_KEYS` | — | pinned `AccountKeys` JSON (`{ keys: [{ kid, alg: "EdDSA", publicKey }] }`) trusted for claim assertions |
+| `TESSERACT_TAILNET_HOSTNAME` | — | this daemon's Tesseract Network hostname, the expected `aud` of claim assertions (case-insensitive). Set by the desktop app on the host shell / host workspace. The controller reads `TESSERACT_TAILNET_HOSTNAME`, then `TESSERACT_HOSTNAME`, then (sandbox only) `TESSERACT_SANDBOX_ID`; with none, claims answer `claim_disabled`. Must equal the Headscale node's given name |
+| `TESSERACT_TAILNET_WHOIS_SOCKET` | — | unix socket of the desktop's embedded node (`tesseract-tailnet up --whois-socket`), serving tailscaled-compatible `GET /localapi/v0/status` and `GET /localapi/v0/whois?addr=` (loopback addresses of its `--serve` proxies resolve to the tailnet caller). Set by the desktop app on the host shell / host workspace; the identity source for tailnet auto-pairing there ([ADR 0017](../adr/0017-sign-in-with-tailscale.md)). Without it the host daemons use the system tailscaled LocalAPI (`TESSERACT_TAILSCALE_SOCKET`, default its Linux socket; on macOS and Windows, with neither variable set, the system `tailscale status --json` / `whois --json` CLI), the sandbox its `--tailscale-api` sidecar socket |
+| `TESSERACT_TAILNET_AUTOPAIR` | on when an identity source exists | `0` disables tailnet auto-pairing (`POST /v1/auth/claim` without an assertion) |
 
 Invalid values stop startup with a clear message. The controller must run on a
 developer laptop too (for tests): every sandbox dependency (X display, VNC,
@@ -251,8 +259,8 @@ lists. Exported shell variables win over the env file; empty counts as unset.
 | `TESSERACT_IMAGE` | `tesseract/sandbox:latest` | image the stack runs and `sandbox build` tags |
 | `TESSERACT_HOSTNAME` | `tesseract-sandbox` | tailnet node name, `TESSERACT_SANDBOX_ID` |
 | `TESSERACT_SKIP_LEGACY_MIGRATION` | — | `1`: skip the Docker steps of the pre-rename migration (§3; also read by the desktop app and `tesseract server install`) |
-| `TS_AUTHKEY` | — | first login of the sidecar only (`TS_AUTH_ONCE=true`); in tesseract-net mode a `sandbox` device key from the account service |
-| `TS_TAILNET_DOMAIN` | — | e.g. `tail1234.ts.net`; required in tailscale mode, builds `TESSERACT_PUBLIC_URL` |
+| `TS_AUTHKEY` | — | first login of the sidecar only (`TS_AUTH_ONCE=true`); optional in tailscale mode (without it the sidecar waits for a browser login, ADR 0017); in tesseract-net mode a `sandbox` device key from the account service |
+| `TS_TAILNET_DOMAIN` | — | e.g. `tail1234.ts.net`; builds `TESSERACT_PUBLIC_URL` in tailscale mode (unset while empty; the desktop app learns it after the first login) |
 | `TS_EXTRA_ARGS` | — | extra `tailscale up` flags |
 | `TESSERACT_BIND_ADDR` | host-tailscale: `tailscale ip -4`; local: `127.0.0.1` | IPv4 the ports are published on; wildcards and non-IPv4 values are refused |
 | `TESSERACT_CONTROLLER_HOST_PORT` / `TESSERACT_VNC_HOST_PORT` | `7700` / `5901` | host side of the published ports; `TESSERACT_PUBLIC_URL` follows |
@@ -260,7 +268,7 @@ lists. Exported shell variables win over the env file; empty counts as unset.
 | `TESSERACT_STT_ENGINE`, `TESSERACT_STT_PROFILE`, `TESSERACT_STT_URL`, `TESSERACT_STT_API_KEY`, `TESSERACT_STT_MODEL`, `TESSERACT_WHISPER_MODELS_DIR`, `TESSERACT_WHISPER_MODEL`, `TESSERACT_GEMINI_STT_MODEL` | as §4.1 | passed to the sandbox; the entrypoint moves `TESSERACT_STT_API_KEY` into `/run/tesseract/controller.env` like `TESSERACT_TOKEN` |
 | `TESSERACT_DISPLAY_GEOMETRY` | `1600x900` | Xvnc geometry |
 | `TESSERACT_HOST_CLAUDE_DIR` | `$HOME/.claude` | host dir bind-mounted at `/home/dev/.claude`: the host's Claude Max login is the sandbox's only Claude credential (`ANTHROPIC_API_KEY`/`CLAUDE_CODE_OAUTH_TOKEN` are not passed through) |
-| `TESSERACT_HOST_CLAUDE_ACCOUNTS` | — | extra host Claude accounts (`work personal`, or `name=/abs/path`): `infra/scripts/sandbox` writes a compose override (`${XDG_STATE_HOME:-~/.local/state}/tesseract/compose.<project>.claude-accounts.yml`, added to every compose call) binding each existing `~/.claude-<n>` at `/home/dev/.claude-<n>` and passing `TESSERACT_CLAUDE_ACCOUNTS`; missing dirs are skipped with a warning, never created |
+| `TESSERACT_HOST_CLAUDE_ACCOUNTS` | `auto` | extra host Claude accounts (`work personal`, or `name=/abs/path`; empty or `auto`: every signed-in `~/.claude-<n>`, same test as `TESSERACT_CLAUDE_ACCOUNTS`, found again on each stack command and direct access start): `infra/scripts/sandbox` writes a compose override (`${XDG_STATE_HOME:-~/.local/state}/tesseract/compose.<project>.claude-accounts.yml`, added to every compose call) binding each existing `~/.claude-<n>` at `/home/dev/.claude-<n>` and passing `TESSERACT_CLAUDE_ACCOUNTS`; missing dirs are skipped with a warning, never created |
 | `TESSERACT_HOST_ANDROID_SDK` | — | absolute path of a Linux x86_64 host Android SDK: adds `compose.host-android-sdk.yml`, bind-mounting it read-only at `/opt/android-sdk` over the image's. `up` refuses on a non-Linux/x86_64 host or a dir without `platform-tools/` and `platforms/` |
 | `TESSERACT_HOST_GRADLE_CACHE` | — | absolute path of the host Gradle user home's `caches/` (holds `modules-2/`): adds `compose.host-gradle-cache.yml`, bind-mounting it read-only at `/opt/gradle-ro-cache` with `GRADLE_RO_DEP_CACHE` set. `up` refuses without `modules-2/` |
 | `SANDBOX_CPUS` / `SANDBOX_MEMORY` / `SANDBOX_PIDS` | `4` / `8g` / `4096` | sandbox limits |
@@ -284,6 +292,7 @@ knob: `TESSERACT_WAIT_X_TIMEOUT` (s, default 60).
 | `TESSERACT_HOST_SHELL_PORT` | `7701` | port; `--port` wins |
 | `TESSERACT_HOST_SHELL_DIR` | `$XDG_CONFIG_HOME/tesseract/host-shell` (`~/.config/tesseract/host-shell`) | state directory (`state.json`) |
 | `TESSERACT_HOST_SHELL_PUBLIC_URL` | the `tailscale serve` HTTPS URL proxying to `http://<bind>:<port>` at `/` (`tailscale serve status --json`), else `http://<bind>:<port>` | URL put into the `host pair` link. iOS blocks plain http to the Tailscale IP, so serve it over HTTPS: `tailscale serve --bg --https=8443 http://<bind>:7701` |
+| `TESSERACT_COMPOSE_PROJECT` | unset: every compose project | the sandbox network watchdog only checks this project ([networking](networking-tailscale.md#default-mode-userspace-sidecar)) |
 | `SHELL` | `bash` | host terminals run `$SHELL -l` in `$HOME` |
 | `TESSERACT_ANDROID_SDK_ROOT` | `$HOME/.local/share/tesseract/android-sdk` if it has `emulator/emulator`, else `$ANDROID_SDK_ROOT`, else `$ANDROID_HOME` | SDK with `emulator/` and `system-images/` |
 | `TESSERACT_ADB` | `adb` | host adb client (the user's adb server on 5037) |
@@ -370,7 +379,8 @@ need no PIN.
 
 Build-time only (`scripts/dist.ts`): `TESSERACT_UPDATE_URL`, `TESSERACT_UPDATE_CHANNEL` (update feed),
 `TESSERACT_NOTARIZE` + `APPLE_API_KEY`/`APPLE_API_KEY_ID`/`APPLE_API_ISSUER`, or `APPLE_ID`/`APPLE_APP_SPECIFIC_PASSWORD`/`APPLE_TEAM_ID`,
-or `APPLE_KEYCHAIN_PROFILE` [`APPLE_KEYCHAIN`] (macOS notarization). E2E only: §11.
+or `APPLE_KEYCHAIN_PROFILE` [`APPLE_KEYCHAIN`] (macOS notarization), `TESSERACT_ACCOUNT_URL` / `--account-url` (account service URL
+stamped into the build; the runtime `TESSERACT_ACCOUNT_URL` and the Preferences override win). E2E only: §11.
 
 ## 5. Controller protocol v1
 
@@ -379,7 +389,10 @@ or `APPLE_KEYCHAIN_PROFILE` [`APPLE_KEYCHAIN`] (macOS notarization). E2E only: �
 ### 5.1 Auth and errors
 
 * REST: `Authorization: Bearer <token>`; constant-time compare. Only
-  `GET /v1/health` is public. 401 responses carry `WWW-Authenticate: Bearer realm="tesseract"`.
+  `GET /v1/health` and `POST /v1/auth/claim` are public. The token is the main token or a **device token** issued by
+  a claim ([ADR 0016](../adr/0016-zero-setup-tesseract-network.md)): random 32 bytes base64url, stored as SHA-256 in
+  `device_tokens` (`id, hash, accountId, name, service, createdAt, lastUsedAt`), compared on hashes in constant time,
+  `lastUsedAt` updated at most once a minute. Device tokens can mint tickets; `/v1/auth/devices*` needs the main token. 401 responses carry `WWW-Authenticate: Bearer realm="tesseract"`.
 * WebSocket and browser-opened URLs (WebView pages, artifact and build output downloads, upload content) use a
   **one-time ticket**: `POST /v1/auth/ticket` → `200 { ticket, expiresAt }`
   (random 32 bytes, valid 60 s, consumed on first use, not scoped to a target).
@@ -389,7 +402,9 @@ or `APPLE_KEYCHAIN_PROFILE` [`APPLE_KEYCHAIN`] (macOS notarization). E2E only: �
   to the server), clear it, and then open the WS with `?ticket=`.
 * Errors: HTTP status + `{ "error": { "code": string, "message": string } }`.
   Codes → status: `bad_request` 400, `unauthorized` 401, `forbidden` 403,
-  `not_found` 404, `conflict` 409, `internal` 500, `unavailable` 503. Exceptions:
+  `not_found` 404, `conflict` 409, `internal` 500, `unavailable` 503; claim codes: `claim_disabled` 404,
+  `invalid_assertion` 401, `assertion_replayed` 401, `wrong_audience` 403, `wrong_account` 403, `rate_limited` 429,
+  `not_configured` 503 (`ERROR_CODES` / `ERROR_STATUS`). Exceptions:
   bodies over 1 MiB (8 MiB for `POST /v1/claude/import`, 28 MiB for `POST /v1/uploads`, 1 GiB for `POST /v1/projects/:id/sync` and `POST /v1/sync/requests/:id/apply`, 64 MiB for `POST /v1/sync/requests/:id/plan`) get **413** with code `bad_request`; a plain GET (no upgrade) on a
   WS-only path gets 400.
 
@@ -397,8 +412,11 @@ or `APPLE_KEYCHAIN_PROFILE` [`APPLE_KEYCHAIN`] (macOS notarization). E2E only: �
 
 | Method | Path | Body / query | Response |
 |---|---|---|---|
-| GET | `/v1/health` | — | `Health { ok, version, protocolVersion, sandboxId, runtime }` |
+| GET | `/v1/health` | — | `Health { ok, version, protocolVersion, sandboxId, runtime, service?, name?, localSandbox? }`: `service` is `sandbox` or `host-workspace`, `name` the machine's display name, so the phone recognises Tesseract machines among tailnet peers; on the `host` runtime `localSandbox` is the `sandboxId` of the sandbox stack on the same computer (`TESSERACT_HOSTNAME` of its env file, default `tesseract-sandbox`; absent without one), so clients show the host and that sandbox as one computer and switch each project between them (`describeServiceHealth` in `@tesseract/protocol` also reads older bodies) |
 | POST | `/v1/auth/ticket` | — | `200 Ticket { ticket, expiresAt }` |
+| POST | `/v1/auth/claim` | `ClaimRequest { assertion }`, or an empty body / `TailnetClaimRequest { mode: "tailnet" }` (`parseClaimRequest`); no bearer; 10/min per remote address | **Tailnet mode ([ADR 0017](../adr/0017-sign-in-with-tailscale.md)):** the controller whois-es the caller through its identity source; it issues a device token (`name` = caller node hostName, `accountId` = `tailnet:<caller loginName>`, so it never collides with account-service ids; a re-claim replaces the same device's token) only when the caller's user loginName equals the controller's own tailnet owner (LocalAPI status `Self` user), the caller node is untagged and is not the controller's own node; else 403 `wrong_account`; 404 `claim_disabled` without an identity source or with `TESSERACT_TAILNET_AUTOPAIR=0`. **Assertion mode:** `200 ClaimResponse { token, deviceId, name }`: verifies the assertion (`verifyClaimAssertion` in `@tesseract/protocol`: signature by a trusted `kid`, `exp` in the future with 30 s skew, `exp - iat` ≤ 300, `iss` = `TESSERACT_ACCOUNT_URL`, `sub` = `TESSERACT_ACCOUNT_ID`, `aud` = own tailnet hostname case-insensitive, `svc` = this daemon's role), rejects a seen `jti` (`assertion_replayed`, kept until expiry), then issues a new device token replacing one with the same `accountId` + `name` (`cnm`) + `service`. 404 `claim_disabled` when unconfigured; 401 `invalid_assertion`; 403 `wrong_account` / `wrong_audience`; 429 `rate_limited` |
+| GET | `/v1/auth/devices` | main token only | `ControllerDeviceList { devices: ControllerDevice { id, name, accountId, service, createdAt, lastUsedAt }[] }` |
+| DELETE | `/v1/auth/devices/:id` | main token only | `204`; revokes that device token |
 | GET | `/v1/status` | — | `SandboxStatus` |
 | GET | `/v1/identity` | — | `Identity`: Tailscale viewer, owner, node and tailnet (§5.4); never fails because Tailscale is unreachable, it reports `available: false` and nulls |
 | GET | `/v1/claude/accounts` | — | `ClaudeAccountList { defaultAccountId, accounts: ClaudeAccountProfile[] }`: primary first, then `TESSERACT_CLAUDE_ACCOUNTS` order, then `claude-token` (`kind: "token"`, always `present`/`loggedIn`, `configDir` = the primary's) when a token is stored; the others are `kind: "config_dir"` (clients default a missing `kind` to it); login, account, plan and expiry per dir; never contains a secret |
@@ -410,11 +428,12 @@ or `APPLE_KEYCHAIN_PROFILE` [`APPLE_KEYCHAIN`] (macOS notarization). E2E only: �
 | POST | `/v1/claude/import` | `ClaudeImport { credentials?, account?, files? }` (body limit 8 MiB) | `200 ClaudeImportResult { status, written, skipped }`: `credentials` replaces `claudeAiOauth` in `.credentials.json` (other keys kept); `account` merges only `CLAUDE_IMPORT_ACCOUNT_KEYS` into the global config (`projects` etc. kept); `files` must be normalized relative paths matching `CLAUDE_IMPORT_PATHS` that stay in `$CLAUDE_CONFIG_DIR` without symlinks leading out; `settings.json` must be a JSON object and loses `CLAUDE_IMPORT_DROPPED_SETTINGS` (`settings.json#<key>` in `skipped`). Files are written atomically; `settings.json`, `.credentials.json` and the global config are first copied to `<file>.tesseract-bak`. `written`/`skipped` paths are relative to `$CLAUDE_CONFIG_DIR`; the global config is `.claude.json` (inside it) or `~/.claude.json`. Refused parts go to `skipped`; only schema errors are 400 |
 | GET | `/v1/context` | — | `AgentContext { files: AgentContextFile[] }`: regular files `.agent/*.md` and `.agent/projects/<id>/*.md` (no symlinks, FIFOs or devices), content capped at 64 KiB each |
 | GET | `/v1/projects` | — | `Project[]` |
-| POST | `/v1/projects` | `CreateProject { name, gitUrl?, branch?, confidential? }` | `201 { project, processId? }` (clone runs as a tracked process); 409 if the directory exists; `confidential: true` marks the project confidential (§6.1, the client sends a pseudonym as `name`) |
+| POST | `/v1/projects` | `CreateProject { name, gitUrl?, branch?, confidential?, path? }` (`path`: `host` runtime only, an existing absolute folder inside an allowed root, not together with `gitUrl`/`branch`) | `201 { project, processId? }` (clone runs as a tracked process); 409 if the directory exists. On `host`: `path` is linked in place (idempotent; 400 on a sandbox, 403 outside both roots, 404 missing), else `<projectsRoot>/<id>` is created or cloned and linked (409 unless missing or empty, 503 when it cannot be made; a failed clone that left nothing removes link and folder and publishes `project.deleted`); `confidential: true` marks the project confidential (§6.1, the client sends a pseudonym as `name`) |
+| GET | `/v1/host/folders` | `?path=<abs>` (default: the home) | `HostFolders { path, parent: string \| null, home, root?, entries: { name, path, git, projectId: string \| null }[] }` on the `host` runtime (400 on `sandbox`): visible directories only, sorted, at most 500; two roots are allowed by realpath, the home and `projectsRoot` (its `parent` is the home; `root` names the one containing `path`); links that leave both are left out; 403 outside, 404 missing, 400 not a folder ([ADR 0015](../adr/0015-direct-access-by-default.md)) |
 | GET | `/v1/projects/:id` | — | `Project` |
 | PUT | `/v1/projects/:id/name` | `RenameProject { name: string \| null }` | `200 Project` and `project.updated`; sets the display name only (id and directory stay); null restores the package.json name or id; 404 unknown project |
 | PUT | `/v1/projects/:id/claude-account` | `SetProjectClaudeAccount { accountId: string \| null }` | `200 Project` and `project.updated`; null follows the default account; 404 unknown project or account, 400 for an account whose dir is not mounted |
-| DELETE | `/v1/projects/:id` | `?force=1` (or `true`) | `200 DeletedProject { id, trashPath }`: moves `/workspace/projects/<id>` to `<os tmpdir>/tesseract-deleted-projects/<id>-<ts>` (the host copy is never touched), drops the sync-back baseline and blobs (the confidential mark stays), publishes `sync.changed`, `project.deleted`; without `force`, 409 when the project has changes not synced back to the host or no baseline (never pushed from a host); 409 (even with `force`) while a process, build, terminal or agent run of the project is running or a `pending`/`claimed` sync request exists; 404 unknown project |
+| DELETE | `/v1/projects/:id` | `?force=1` (or `true`) | `200 DeletedProject { id, trashPath }`: on `host` only the link is removed and `trashPath` is the repository, which stays; on `sandbox` moves `/workspace/projects/<id>` to `<os tmpdir>/tesseract-deleted-projects/<id>-<ts>` (the host copy is never touched), drops the sync-back baseline and blobs (the confidential mark stays), publishes `sync.changed`, `project.deleted`; without `force`, 409 when the project has changes not synced back to the host or no baseline (never pushed from a host); 409 (even with `force`) while a process, build, terminal or agent run of the project is running or a `pending`/`claimed` sync request exists; 404 unknown project |
 | POST | `/v1/projects/:id/sync` | `?confidential=1`; tar archive body, `Content-Type` `application/x-tar` or `application/gzip` (body limit 1 GiB) | `201 Project` when the directory was created, else `200 Project`: `confidential=1` (exactly `1`) first marks the project confidential (one-way; other values or none leave the mark as is); extracts with `tar --no-same-owner` over `/workspace/projects/<id>`; files missing from the archive are kept; a bad archive is 400 (a directory created for it is removed), another content type 400; publishes `project.updated`. Sent by `tesseract --sync` (desktop), which archives the cwd (in a git checkout: tracked and unignored files, plus `.git` at the top level) |
 | GET | `/v1/projects/:id/git` | — | `GitDetails { branch, ahead, behind, files: GitFileStatus[], log: GitCommit[] }`; in a confidential project every `author` is `REDACTED` |
 | POST | `/v1/projects/:id/git` | `RunProjectGit { action: "pull" \| "push" \| "commit", message? }` (`commit` needs `message`, else 400) | `ProjectGitResult { action, output }`; `pull` is `git pull --ff-only`, `commit` is `git add --all` + `git commit -m`; runs with the user's git config, `GIT_TERMINAL_PROMPT=0`, 300 s timeout; 409 with git's output when it fails |
@@ -548,7 +567,8 @@ reconnect with a fresh ticket and rely on the replay. Client frames are capped a
 
 ```ts
 type ProjectRuntime = "sandbox" | "host";  // host: tesseract --unsafe-repo, no sandbox; older controllers omit it ("sandbox")
-type Health = { ok: true; version: string; protocolVersion: 1; sandboxId: string; runtime: ProjectRuntime };
+type Health = { ok: true; version: string; protocolVersion: 1; sandboxId: string; runtime: ProjectRuntime;
+                service?: ClaimService; name?: string; localSandbox?: string };  // localSandbox: host runtime only
 type Ticket = { ticket: string; expiresAt: string /* ISO */ };
 
 type ToolVersion = { name: string; version: string | null };   // node, bun, git, python3, java, wine, claude, adb …
@@ -779,7 +799,7 @@ type ServerEvent =
   | { type: "project.deleted"; id: string }  // ProjectId moved out by DELETE /v1/projects/:id
   | { type: "stt.updated"; stt: SttStatus }  // PUT /v1/stt changed the profile or the Gemini key
   | { type: "sync.updated"; request: SyncRequest }  // a sync request was created, claimed, completed, cancelled or timed out
-  | { type: "sync.changed"; projectId: string }  // the sync-back baseline moved (push, ack or get)
+  | { type: "sync.changed"; projectId: string }  // the sync-back baseline moved (push, ack or get), or (sandbox runtime) a pushed project's files drifted from it: a recursive watch on `projects/` (ignoring `.git`, `node_modules`) re-reads `SyncChanges` 1.5 s after the last edit and publishes when the changed set moved, so clients never poll it
   | { type: "deploy.updated"; deploy: Deploy }  // a deploy was created, claimed, progressed, completed, cancelled or timed out
   | { type: "issue.updated"; issue: Issue }  // created, edited, or moved by its agent run
   | { type: "issue.deleted"; id: string; projectId: string }  // DELETE /v1/issues/:id or its project was deleted
@@ -967,11 +987,14 @@ background and app restarts; the web build keeps it in memory only.
 
 | Method | Path | Auth | Body | Response |
 |---|---|---|---|---|
-| GET | `/v1/health` | — | — | `HostHealth { ok, service: "host-shell", version, protocolVersion, hostId }` |
+| GET | `/v1/health` | — | — | `HostHealth { ok, service: "host-shell", version, protocolVersion, hostId, name? }` |
 | GET | `/v1/host/lock` | host token | — | `HostLockStatus { pinSet, attemptsLeft, lockedUntil }` |
 | POST | `/v1/host/unlock` | host token | `HostUnlock { pin }` (6–12 digits, else 400 without counting) | `200 HostSession { session, expiresAt }`; 503 `No PIN is set; run tesseract-controller host pin on the host`; 403 `Wrong PIN (<n> attempts left)`; after `hostPinMaxAttempts` (5) wrong PINs 403 `Too many wrong PINs; try again after <time>` for `hostLockoutBaseMs` (5 min) × 2^lockouts, capped at `hostLockoutMaxMs` (24 h). Attempts are serialized; counters persist in `state.json`; a correct PIN resets them |
 | POST | `/v1/host/lock` | host token | `HostLock { session }` | `204`; ends that session |
 | POST | `/v1/auth/ticket` | session | — | `Ticket` (one-time, 60 s) |
+| POST | `/v1/auth/claim` | — | `ClaimRequest` | `ClaimResponse`, as §5.2 with `svc: "host-shell"`; the device token stands in for the host token (the PIN step is unchanged). The host workspace controller serves the §5.2 route with `svc: "host-workspace"` |
+| GET | `/v1/auth/devices` | host token | — | `ControllerDeviceList` |
+| DELETE | `/v1/auth/devices/:id` | host token | — | `204` |
 | GET | `/v1/host/workspace` | session | — | `HostWorkspaceAccess { url, token, name, projects: { id, path }[] }`: how to reach the host workspace controller (§3), i.e. the pairing URL and token of `host workspace pair` and the repositories linked into it; 404 before it has a token, 503 when it can't be read (e.g. no Tailscale IPv4). The phone pairs it from here after a PIN unlock (stored as an extra sandbox entry linked to the active sandbox's host, not made active) and shows a sandbox project's **This computer** section when the workspace has a project with the same id |
 | POST | `/v1/host/docker` | session | header `x-tesseract-docker` (`HOST_DOCKER_SPEC_HEADER`): JSON `HostDockerSpec { args: string[] (1–256), env?: { NAME: value } (names `^[A-Z][A-Z0-9_]{0,63}$`), timeoutMs? (≤ 1 h, default 30 min) }`; body: the command's stdin (up to `LIMITS.maxDeployBundleBytes` + 64 MiB) | `200 application/x-ndjson` of `HostDockerMessage`: `{ type: "stdout"\|"stderr", data }` per line, then one `{ type: "exit", code, timedOut }`; runs `docker <args>` on the host (PATH plus Homebrew's prefixes on macOS, current Docker context) and kills it on timeout or when the caller disconnects; 400 for a missing or invalid spec. The desktop app manages a Tesseract server's [server containers](server-containers.md#on-a-tesseract-server) through it |
 | GET | `/v1/terminals` | session | — | `TerminalInfo[]` (newest first) |
@@ -1196,6 +1219,7 @@ sandbox env file and Android SDK. Every command takes `--json`, `--verbose`, `--
 ```
 tesseract status [--json]                                # config, setup progress, connection, Docker, stack, Android
 tesseract open [overview|agents|projects|files|terminals|display|containers|domains]   # start or focus the app (else tesseract://<page>)
+tesseract add [path] [--name <name>] [--qr]              # open a folder as a direct access project (default: the cwd), print the pairing link
 tesseract doctor [docker|image|kvm|sdk|tailnet]... [--json]   # Docker, sandbox image, hardware acceleration, Android SDK; tailnet only when named
 tesseract sandbox status|up|down [--volumes]|restart [service]|logs [--tail N] [--follow]
 tesseract sandbox build [--with android,flutter,mono,whisper|all|none] [--pull | --existing] [--verbose]
@@ -1217,24 +1241,29 @@ tesseract config path | get [key] [--reveal] | set <key> <value> [--force] | uns
 tesseract version | help [command]
 tesseract --sync [--confidential] | --pull [--dry-run] [--force] | --revert [--force] | --sync-status   # GTK-compatible flags
 tesseract --gemini-key=KEY                               # save the Gemini key for voice notes on the sandbox (PUT /v1/stt)
-tesseract --unsafe-repo [--name <name>] [--qr]           # add the cwd as a host project (no sandbox) and print the host workspace pairing link
+tesseract --unsafe-repo [--name <name>] [--qr]           # same as `tesseract add` for the cwd
 ```
 
-The desktop app links every synced project's host copy into the host workspace as the sandbox project's id
-(`host workspace add <hostPath> --id <projectId> --json`, re-pointing an existing link) whenever the host shell is
-serving and on every change of the sync-back links, and starts `host workspace serve` detached (log
-`<desktop user data>/logs/host-workspace.log`) when it does not answer. It runs with
-`TESSERACT_CLAUDE_ACCOUNTS` = the sandbox's existing `TESSERACT_HOST_CLAUDE_ACCOUNTS` dirs as `name=/abs/path`, so host
-chats can use the same Claude accounts (per project, `PUT /v1/projects/:id/claude-account` on the workspace); when the
-running controller lists other account ids, the app restarts it (`host workspace stop`, which SIGTERMs the pid in
-`<data dir>/serve.pid`). Its project page's **This computer → Claude**
-opens a Claude chat on that host project (the agent-run API of the host workspace controller), not a terminal.
+The desktop app starts `host workspace serve` detached at launch, linked projects or not (log
+`<desktop user data>/logs/host-workspace.log`; not on Windows, in fixtures or with `TESSERACT_DISABLE_DISCOVERY=1`),
+checks it every 30 s, and links every synced project's host copy as the sandbox project's id
+(`host workspace add <hostPath> --id <projectId> --json`, which links under that id, or `-2`, `-3`, … while the id links another existing folder, and skips projects the user removed (`skipped: "removed"`) unless `--restore`) at launch and on every change of
+the sync-back links. It runs with `TESSERACT_CLAUDE_ACCOUNTS` = the sandbox's existing `TESSERACT_HOST_CLAUDE_ACCOUNTS`
+dirs as `name=/abs/path`. An **idle** controller is restarted (`host workspace stop`, which SIGTERMs the pid in
+`<data dir>/serve.pid`) when it lists other account ids, does not know `GET /v1/host/folders`, or listens on loopback
+while Tailscale is up (looked for every 5 minutes); a busy one is left alone. When the login service of `tesseract server
+install` is enabled (systemd user unit `tesseract-direct.service`, LaunchAgent `dev.tesseract.direct`), the app and the
+CLI neither start nor stop the controller, only wait for it; one the app started before is stopped once idle. A change of
+the Tesseract Network URLs moves a controller whose recorded bind or public URL differs, when it is idle, else on a later
+check. `serve` is launched only after 3 failed health checks and when `pair --json` reports no `running` one; its exit
+code 3 (already running) is not an error: the pairing is read again and the running one used. `add --id` may return
+another id or `skipped: "removed"`; `--restore` is passed only when the user opens the project, never by the sync. A project page's **This computer → Claude** on a sandbox opens a Claude chat on the host project.
 
-`--unsafe-repo` runs `tesseract-controller host workspace add <cwd> --json` (a symlink in the host workspace; the
+`add` (and `--unsafe-repo`) runs `tesseract-controller host workspace add <path> --json` (a symlink in the host workspace; the
 same repository keeps its id, another one with the same name gets `-2`, `-3`, …), reads `host workspace pair --json`,
 and starts `host workspace serve` detached when `GET /v1/health` does not answer. The controller command is resolved
-like the host shell daemon's (§4.3). The phone pairs the host workspace once; its projects carry a **Host shell** badge,
-and the app hides the display, the emulator and sync-back for them. Claude, processes and terminals run as the host
+like the host shell daemon's (§4.3). The phone pairs the host workspace once; on its projects
+the apps hide the display, the emulator and sync-back for them. Claude, processes and terminals run as the host
 user directly in the repository: nothing isolates them.
 
 `--get` on the host only prints that it runs inside the sandbox, where `tesseract` is the controller wrapper (`tesseract-controller tesseract --get`, §7).
@@ -1247,19 +1276,25 @@ bundled CLI (`Tesseract --sync` = `tesseract --sync`). Exit codes: 0 ok, 1 failu
 
 ### 7.2 Headless server (`tesseract server`, macOS and Linux)
 
-Runs the sandbox stack and the host shell daemon on a machine without the desktop app (the
-production sandbox host, e.g. a Mac on the tailnet). Runbook: `docs/runbooks/mac-server.md`.
+Runs direct access (ADR 0015) and the host shell daemon, optionally the sandbox stack, on a machine without the
+desktop app (e.g. a Mac on the tailnet). Runbook: `docs/runbooks/mac-server.md`.
 
 ```
-tesseract server install [--mode tailscale|host-tailscale|local] [--hostname <name>] [--tailnet-domain <x.ts.net>]
-                         [--authkey <key>] [--with <components>] [--image <ref>] [--build] [--claude-token <tok>]
-                         [--no-host-shell] [--ios] [--host-https-port 8443] [--reset-tailscale] [--dry-run]
-tesseract server uninstall [--volumes]
+tesseract server install [--no-host-shell] [--ios] [--host-https-port 8443] [--direct-https-port 8444] [--force] [--dry-run]
+                         [--sandbox [--mode tailscale|host-tailscale|local] [--hostname <name>] [--tailnet-domain <x.ts.net>]
+                         [--authkey <key>] [--with <components>] [--image <ref>] [--build] [--claude-token <tok>] [--reset-tailscale]]
+tesseract server uninstall [--volumes] [--force]
 tesseract server status
-tesseract server pair                                    # sandbox and host shell pairing links + QR codes
+tesseract server pair                                    # direct access, sandbox and host shell pairing links + QR codes
 ```
 
-`install` writes the sandbox env file (§12.4: macOS `~/Library/Application Support/Tesseract/sandbox/.env`,
+`install` sets up two login services behind `tailscale serve`: direct access (`tesseract-controller host workspace serve
+--bind <ip>`, HTTPS `--direct-https-port` → `:7702`) and the host shell (HTTPS `--host-https-port` → `:7701`). It refuses
+while the running direct controller has Claude runs, builds, processes or terminals (or its state can't be read), unless
+`--force`. The sandbox needs `--sandbox` or any sandbox option; an installed one is never removed, and left as it is
+without them. The service is recorded and enabled before the previous controller is stopped, and a service an install skips
+keeps its record. `uninstall` removes both services, also without a record, and refuses while direct access is busy unless
+`--force`. With the sandbox, `install` writes the sandbox env file (§12.4: macOS `~/Library/Application Support/Tesseract/sandbox/.env`,
 Linux `~/.config/Tesseract/sandbox/.env`), pulls `--image` or builds (`--build`, `--with`), runs `compose up`,
 installs the host shell service and runs `tailscale serve --bg --https=<host-https-port> http://<tailscale ip>:7701` (`http://127.0.0.1:7701` on macOS),
 then prints the pairing. On macOS, `--ios` sets `TESSERACT_IOS=1` for the service, and `TESSERACT_IOS`, `TESSERACT_XCRUN`,
@@ -1268,13 +1303,14 @@ into the LaunchAgent plist. `--authkey`, `--tailnet-domain` and `--claude-token`
 `TS_TAILNET_DOMAIN` and `CLAUDE_CODE_OAUTH_TOKEN` (passed to the sandbox, because Claude Code on macOS keeps its
 login in the keychain, which the sandbox can't read). The stack restarts with Docker (`restart: unless-stopped`).
 
-| Host shell service | macOS | Linux |
+| Service | macOS | Linux |
 |---|---|---|
-| Unit | LaunchAgent `~/Library/LaunchAgents/dev.tesseract.host-shell.plist` (`RunAtLoad`, `KeepAlive`) | systemd user unit `tesseract-host-shell.service` (`loginctl enable-linger` to run without a login) |
+| Direct access unit | LaunchAgent `~/Library/LaunchAgents/dev.tesseract.direct.plist` (`RunAtLoad`, `KeepAlive`) | systemd user unit `tesseract-direct.service` |
+| Host shell unit | LaunchAgent `~/Library/LaunchAgents/dev.tesseract.host-shell.plist` (`RunAtLoad`, `KeepAlive`) | systemd user unit `tesseract-host-shell.service` (`loginctl enable-linger` to run without a login) |
 | Command | `tesseract-controller host serve --bind <tailscale ip>` | same |
 | Logs | `~/Library/Logs/Tesseract/` | `journalctl --user -u tesseract-host-shell` |
 
-Installing on the server itself: `./setup-server.sh [--hostname NAME] [--with LIST] [--rebuild] [--yes]` from a repo checkout (builds the binaries for that machine, installs them into `~/.tesseract`, prompts for missing secrets and the host PIN, prints root-only steps such as `pmset` for the user to run, then runs `tesseract server install --mode tailscale`; see docs/runbooks/mac-server.md). On a Mac it also installs `~/.tesseract/bin/tesseract-simcap` when `cli:build` compiled it (a warning otherwise; the iOS screen then uses idb). On a fresh Mac, `./setup-mac.sh [--skip-server] [--skip-app] [--keep-sleep] [setup-server options]` asks for the admin password once, applies `pmset`, installs Homebrew, node, OrbStack and Tailscale, runs `./setup-server.sh`, then builds the universal dmg (`electron:dist`) and installs `/Applications/Tesseract.app`.
+Installing on the server itself: `./setup-server.sh [--sandbox [--hostname NAME] [--with LIST] [--rebuild]] [--yes]` from a repo checkout (builds the binaries for that machine, installs them into `~/.tesseract`, prompts for missing secrets and the host PIN, prints root-only steps such as `pmset` for the user to run, then runs `tesseract server install`, with `--sandbox --mode tailscale` when the sandbox is asked for; see docs/runbooks/mac-server.md). On a Mac it also installs `~/.tesseract/bin/tesseract-simcap` when `cli:build` compiled it (a warning otherwise; the iOS screen then uses idb). On a fresh Mac, `./setup-mac.sh [--skip-server] [--skip-app] [--keep-sleep] [setup-server options]` asks for the admin password once, applies `pmset`, installs Homebrew, node and Tailscale (OrbStack only with `--sandbox` or a sandbox option), runs `./setup-server.sh`, then builds the universal dmg (`electron:dist`) and installs `/Applications/Tesseract.app`.
 
 Deploying from the Linux dev box: `infra/scripts/deploy-mac <ssh-host> [--arch auto|arm64|x64] [--skip-build]
 [-- <install args>]` (`bun run deploy:mac`) builds `tesseract` + `tesseract-controller` for `mac-arm64`/`mac-x64`
@@ -1460,15 +1496,17 @@ lights, drawn window controls on Linux/Windows). Single instance; a second launc
 
 ### 12.2 Setup wizard
 
-Opens instead of the main window until `onboarding.completedAt` is set, unless a connection is already
-configured (file or env). Before opening it, the app runs Docker discovery ([onboarding spec](../electron/spec/onboarding.md) §3.4, 2.5 s
-timeout; off with `TESSERACT_DISABLE_DISCOVERY=1`): a sandbox whose controller answers `/v1/health` is saved as the
-connection and onboarding is marked complete (`docker`/`sandbox`/`build` done, the rest skipped), so the main
+Opens instead of the main window until `onboarding.completedAt` is set, unless a connection or machine other than
+direct access is already configured (file or env). Before opening it, the app runs Docker discovery ([onboarding spec](../electron/spec/onboarding.md) §3.4, 2.5 s
+timeout; off with `TESSERACT_DISABLE_DISCOVERY=1`): a sandbox whose controller answers `/v1/health` is saved as a
+machine (the connection only when there is none) and onboarding is marked complete (`docker`/`sandbox`/`build` done, the rest skipped), so the main
 window opens instead. `welcome` also offers **Connect to an existing Tesseract**: a pairing link or URL + token
 for a sandbox on another computer, checked with `/v1/health` and an authenticated `/v1/status`, then saved; onboarding is
 marked complete (everything but `welcome` skipped) and `sandboxAutostart` turned off, so no Docker is needed
-([onboarding spec](../electron/spec/onboarding.md) §4.1). Steps: `welcome` → `docker` → `claude` → `sandbox` (with its build phase; the id
-`build` is an alias) → `android` (optional) → `pair` (optional) → `finish`.
+([onboarding spec](../electron/spec/onboarding.md) §4.1). Default steps: `welcome` → `claude` → `android` (optional) → `pair`
+(optional) → `finish`, no Docker. `welcome` states that nothing isolates Claude. **Add a sandbox**, or opening `docker` /
+`sandbox` from Settings, adds both: `welcome` → `docker` → `claude` → `sandbox` (the id `build` is an alias) → ….
+`pair` shows direct access unless the wizard built a sandbox.
 
 | Step | Does |
 |---|---|
@@ -1508,16 +1546,19 @@ Contract details: [docs/electron/spec/onboarding.md](../electron/spec/onboarding
 
 `config.json` keys: the GTK ones (`url` (legacy `apiUrl`), `token`, `name`, `pairingUrl`, `appearance`, `zoom`,
 `sidebarWidth`, `host_shell_autostart`) plus `onboarding` (`{ version, step, statuses, completedAt }`),
-`sandboxStack`, `sandboxImageRef`, `sandboxAutostart`, `androidSdkRoot`, `androidAvd`. Writes are serialized
+`sandboxStack`, `sandboxImageRef`, `sandboxAutostart`, `androidSdkRoot`, `androidAvd`, `directAdopted` (true once direct
+access was saved, so it takes over from the local sandbox at most once) and `directNotice` (URL of the local sandbox it
+took over from; dropped when the notice is dismissed or another machine becomes active). Writes are serialized
 read-modify-write, keep unknown keys and are atomic with mode 0600. On macOS and Windows, at the default config
 path, the token is stored encrypted with Electron `safeStorage` as `tokenSealed`; on Linux it stays plain so the
 GTK app and the CLI can read it.
 
-The flat `url`/`token`/`name`/`pairingUrl` keys are the active sandbox. `machines` lists every saved sandbox
-(`[{ url, name?, pairingUrl?, local?, token | tokenSealed }]`, keyed by `url`); saving or adding a connection
+The flat `url`/`token`/`name`/`pairingUrl` keys are the active machine. `machines` lists every saved machine
+(`[{ url, name?, pairingUrl?, local?, direct?, token | tokenSealed }]`, keyed by `url`); saving or adding a connection
 upserts it there, and switching copies an entry back into the flat keys. `name` is the local display name and wins
 over the controller's `sandboxId` in the UI. `local: true` marks this computer's own sandbox (found by Docker
-discovery or on a loopback URL); removing it only drops its token so it stays listed. One Tesseract is active at a
+discovery or on a loopback URL) and `direct: true` (always with `local`) the direct access controller, whose entry follows
+its bind address and token; removing it only drops its token so it stays listed. One Tesseract is active at a
 time; the app's host shell features follow it (this computer's daemon for the local one, the `masterHosts` link
 for a remote one). Details: [docs/electron/spec/services-data.md](../electron/spec/services-data.md) §3.4.
 
@@ -1553,10 +1594,13 @@ Tesseract account service that issues device keys, and an embedded `tsnet` node 
 phone and desktop app, so neither needs the Tailscale app.
 
 - **Account service:** package `@tesseract/account` (`apps/account`), binary `tesseract-account`, image from `infra/docker/account/Dockerfile`, default port 7800 (`ACCOUNT_DEFAULT_PORT`). Routes `ACCOUNT_ROUTES`, schemas in `packages/protocol/src/schemas/account.ts`, route table in ADR 0014 §2.
-- **Env:** `ACCOUNT_PORT` (7800), `ACCOUNT_HOST` (0.0.0.0), `ACCOUNT_DATA_DIR` (./data; SQLite `account.sqlite`), `ACCOUNT_HEADSCALE_URL` (required), `ACCOUNT_HEADSCALE_API_KEY` (required), `ACCOUNT_LOGIN_SERVER` (required, public Headscale URL), `ACCOUNT_NET_DOMAIN` (tesseract.internal), `ACCOUNT_APPLE_AUDIENCES` (comma-separated; empty disables Apple), `ACCOUNT_APPLE_JWKS_URL` (https://appleid.apple.com/auth/keys), `ACCOUNT_DEMO_EMAIL`/`ACCOUNT_DEMO_PASSWORD` (App Review account, seeded on start), `ACCOUNT_TRUST_PROXY` (`1` = rate-limit by the last X-Forwarded-For entry).
-- **Error codes:** `invalid_request` 400/413, `unauthorized` 401, `invalid_credentials` 401, `invalid_apple_token` 401, `not_found` 404, `email_taken` 409, `rate_limited` 429 (+Retry-After), `tailnet_unavailable` 502, `internal` 500. Rate limits (per IP, in memory): sign-in and Apple sign-in 10/min, sign-up 5/min.
+- **Env:** `ACCOUNT_PORT` (7800), `ACCOUNT_HOST` (0.0.0.0), `ACCOUNT_DATA_DIR` (./data; SQLite `account.sqlite`), `ACCOUNT_HEADSCALE_URL` (required), `ACCOUNT_HEADSCALE_API_KEY` (required), `ACCOUNT_LOGIN_SERVER` (required, public Headscale URL), `ACCOUNT_NET_DOMAIN` (tesseract.internal), `ACCOUNT_APPLE_AUDIENCES` (comma-separated; empty disables Apple), `ACCOUNT_APPLE_JWKS_URL` (https://appleid.apple.com/auth/keys), `ACCOUNT_DEMO_EMAIL`/`ACCOUNT_DEMO_PASSWORD` (App Review account, seeded on start), `ACCOUNT_TRUST_PROXY` (`1` = rate-limit by the last X-Forwarded-For entry), `ACCOUNT_SIGNING_KEY` (Ed25519 PKCS8, PEM or base64; unset → generated once into `ACCOUNT_DATA_DIR/signing-key.pem`, 0600; `kid` = first 16 hex chars of SHA-256 of the raw public key), `ACCOUNT_PUBLIC_URL` (optional; the `iss` of claim assertions, else `DEFAULT_ACCOUNT_URL` with a startup warning; must equal the controllers' `TESSERACT_ACCOUNT_URL`). The demo account may not set a password (403 `forbidden`). `infra/headscale` derives `ACCOUNT_HOST`, `HEADSCALE_HOST`, `TESSERACT_LOGIN_SERVER` and `ACCOUNT_PUBLIC_URL` from `TESSERACT_DOMAIN` + `ACCOUNT_SUBDOMAIN` (`account`) / `NET_SUBDOMAIN` (`net`); its `bootstrap` stores a generated `ACCOUNT_SIGNING_KEY` in `.env` as single-line base64 DER.
+- **Error codes:** `invalid_request` 400/413, `unauthorized` 401, `invalid_credentials` 401, `invalid_apple_token` 401, `forbidden` 403 (assertion for a node of another account, a kind that does not fit the service, or a demo account targeting a non-sandbox node), `not_found` 404, `email_taken` 409, `rate_limited` 429 (+Retry-After), `tailnet_unavailable` 502, `internal` 500. Rate limits (per IP, in memory): sign-in and Apple sign-in 10/min, sign-up 5/min; per account: device assertions and device keys 30/hour.
+- **Zero-setup routes ([ADR 0016](../adr/0016-zero-setup-tesseract-network.md)):** `GET /v1/keys` (`ACCOUNT_ROUTES.keys`, no auth) → `AccountKeys`; `POST /v1/devices/assertion` (`deviceAssertion`, bearer) `DeviceAssertionRequest { deviceId, service, clientName }` → `DeviceAssertion { assertion, expiresAt }` (compact JWS, `typ: "tesseract-claim+jwt"`, 120 s); `POST /v1/me/password` (`password`, bearer) `SetPassword { currentPassword?, newPassword }` → 204, revokes the account's other sessions (`currentPassword` required only when the account has a password; wrong one → 401 `invalid_credentials`). Assertion helpers (`signClaimAssertion`, `verifyClaimAssertion`, `createClaimAssertionPayload`, `importClaimSigningKey`, `generateClaimSigningKey`, `accountKeyFromPublicKey`, `kidForPublicKey`) live in `packages/protocol/src/claim.ts`.
+- **Account URL:** `DEFAULT_ACCOUNT_URL` (`https://account.tesseract.invalid`, a placeholder until the hosted domain exists) in `@tesseract/protocol`. Resolution: user override (desktop Preferences) → build/env (`TESSERACT_ACCOUNT_URL` for the desktop, `EXPO_PUBLIC_ACCOUNT_URL` for the phone) → default (`resolveAccountUrl`). `isPlaceholderAccountUrl` (host ends in `.invalid`) → the UI says the account service is not configured in this build.
 - **Headscale stack:** `infra/headscale/` (compose project `tesseract-net`), `headscale/headscale:0.29.7` on 127.0.0.1:8080, STUN UDP 3478, embedded DERP at `/derp`, optional Caddy (profile `tls`) which blocks `/api/*` publicly. `.env`: `TESSERACT_LOGIN_SERVER`, `TESSERACT_NET_DOMAIN`, `HEADSCALE_VERSION`, `HEADSCALE_BIND_ADDR`, `ACCOUNT_BIND_ADDR`, `HEADSCALE_HOST`/`ACCOUNT_HOST`/`ACME_EMAIL`. Runbook: [tesseract-network.md](../runbooks/tesseract-network.md).
 - **Mapping:** one Headscale user `u-<accountId>` per account (accountId = 24 lowercase hex). Device keys are user-owned, untagged, single-use, 1 h; nodes never expire. Policy `autogroup:member -> autogroup:self:*`.
-- **Embedded node:** `native/tailnet` (Go module `tesseract/native/tailnet`, `tailscale.com` tsnet), API in ADR 0014 §3. Builds: `native/tailnet/scripts/build-android.sh` → `apps/mobile/modules/tesseract-tailnet/android/libs/tailnet.aar`, `build-ios.sh` (macOS) → `apps/mobile/modules/tesseract-tailnet/ios/Tailnet.xcframework`, `build-desktop.sh` → `apps/electron/resources/bin/<linux|mac|win>-<x64|arm64>/tesseract-tailnet[.exe]`. Outputs are not committed. `TESSERACT_TAILNET_VERBOSE=1` enables backend logs; log uploads are disabled.
+- **Sign in with Tailscale ([ADR 0017](../adr/0017-sign-in-with-tailscale.md)):** the default Tesseract Network. The embedded node uses Tailscale's hosted control plane (`TAILNET_DEFAULT_CONTROL_URL = ""`, i.e. `TAILSCALE_CONTROL_URL`) with no auth key: status `needs_login` carries `authUrl`, opened in the browser. Same Tailscale identity on phone and desktop = same tailnet. Controllers auto-pair same-owner devices (`POST /v1/auth/claim` tailnet mode); the phone finds them by probing `CLAIM_SERVICE_PORTS` (7700/7701/7702) on same-owner peers with `GET /v1/health`. Headscale + account service (below) stay as an optional self-hosted mode, shown only when a non-placeholder account URL is configured.
+- **Embedded node:** `native/tailnet` (Go module `tesseract/native/tailnet`, `tailscale.com` tsnet), API in ADR 0014 §3 and ADR 0017 §1 (`Login`, `WhoIs`, Taildrop). CLI `tesseract-tailnet up --state-dir D [--login-server URL] [--auth-key K] [--hostname H] [--serve P=ADDR ...] [--whois-socket PATH] [--taildrop-dir DIR]`; stdin commands `login`, `logout`. Builds: `native/tailnet/scripts/build-android.sh` → `apps/mobile/modules/tesseract-tailnet/android/libs/tailnet.aar`, `build-ios.sh` (macOS) → `apps/mobile/modules/tesseract-tailnet/ios/Tailnet.xcframework`, `build-desktop.sh` → `apps/electron/resources/bin/<linux|mac|win>-<x64|arm64>/tesseract-tailnet[.exe]`. Outputs are not committed. `TESSERACT_TAILNET_VERBOSE=1` enables backend logs; log uploads are disabled.
 - **Phone:** Expo module `TesseractTailnet` (`apps/mobile/modules/tesseract-tailnet`), feature `apps/mobile/src/features/tailnet` (tailnet URLs, i.e. MagicDNS suffix or `100.64.0.0/10`, are rewritten to `http://127.0.0.1:<forward>` by `tailnetTransport` in the sandbox and host clients), accounts in `apps/mobile/src/features/account` (routes `/sign-in`, `/sign-up`, `/settings/account`), service URL `EXPO_PUBLIC_ACCOUNT_URL`.
 

@@ -11,13 +11,18 @@ import (
 	"tailscale.com/types/logger"
 )
 
+// pairFunc is told about each proxied pair once both ends are connected;
+// the returned func runs when the pair closes.
+type pairFunc func(in, out net.Conn) (release func())
+
 // proxy accepts connections on ln and pipes each one to a connection made by
-// dial. It is used for both directions: loopback -> tailnet (Forward) and
-// tailnet -> loopback (Serve).
+// dial. Serve uses it for tailnet -> loopback; Forward (loopback -> tailnet)
+// uses httpForward instead, which can refuse ClaimPath per request.
 type proxy struct {
 	ln     net.Listener
 	dial   func(context.Context) (net.Conn, error)
 	logf   logger.Logf
+	onPair pairFunc
 	ctx    context.Context
 	cancel context.CancelFunc
 
@@ -26,9 +31,9 @@ type proxy struct {
 	conns  map[net.Conn]struct{}
 }
 
-func newProxy(parent context.Context, ln net.Listener, dial func(context.Context) (net.Conn, error), logf logger.Logf) *proxy {
+func newProxy(parent context.Context, ln net.Listener, dial func(context.Context) (net.Conn, error), logf logger.Logf, onPair pairFunc) *proxy {
 	ctx, cancel := context.WithCancel(parent)
-	p := &proxy{ln: ln, dial: dial, logf: logf, ctx: ctx, cancel: cancel, conns: map[net.Conn]struct{}{}}
+	p := &proxy{ln: ln, dial: dial, logf: logf, onPair: onPair, ctx: ctx, cancel: cancel, conns: map[net.Conn]struct{}{}}
 	go p.acceptLoop()
 	return p
 }
@@ -105,6 +110,9 @@ func (p *proxy) handle(in net.Conn) {
 		return
 	}
 	defer p.untrack(out)
+	if p.onPair != nil {
+		defer p.onPair(in, out)()
+	}
 	pipe(in, out)
 }
 

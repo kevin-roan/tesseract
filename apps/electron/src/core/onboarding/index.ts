@@ -3,6 +3,7 @@ import type { SetupChoices } from "../../shared/contracts/sandbox";
 import { readFile, statfs } from "node:fs/promises";
 import { cpus, homedir, release, totalmem } from "node:os";
 import { ONBOARDING_STEP_IDS, type OnboardingStepId } from "../../shared/routes";
+import { hasOtherMachines, isDirectConnection } from "../connection";
 import { initialConnection, type ConfigData } from "../config";
 
 export const ONBOARDING_KEY = "onboarding";
@@ -40,7 +41,8 @@ export function decideFirstRun(
 ): FirstRunDecision {
   const saved = persistedOnboarding(data);
   if (saved?.completedAt) return { open: false, reason: "completed" };
-  if (initialConnection(data, env)) return { open: false, reason: "configured" };
+  const connection = initialConnection(data, env);
+  if (hasOtherMachines(data) || (connection && !isDirectConnection(data, connection))) return { open: false, reason: "configured" };
   if (discovered) return { open: false, reason: "discovered" };
   return { open: true, step: saved?.step ?? "welcome" };
 }
@@ -64,6 +66,7 @@ export function initialOnboardingState(host: HostInfo, choices: SetupChoices, st
     android: { kind: "idle" },
     androidSupport: null,
     pair: null,
+    accountSignedIn: false,
     log: { docker: [], build: [], android: [] },
     completedAt: null,
   };

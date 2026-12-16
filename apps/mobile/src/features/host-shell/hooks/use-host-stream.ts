@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
-import type { MenuOption } from "@/components/menu-sheet/types";
+import type { MenuOption } from "../utils/menu";
 
 import { hostKeys } from "../api/query-keys";
 import type { HostDeviceKind } from "../types";

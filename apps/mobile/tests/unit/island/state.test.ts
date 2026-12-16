@@ -27,7 +27,7 @@ describe("runTitle", () => {
   it("keeps the first non-empty line and trims long prompts with an ellipsis", () => {
     expect(runTitle("\n\n  Fix the build  \nmore")).toBe("Fix the build");
     expect(runTitle("x".repeat(80), 10)).toBe("xxxxxxxxx…");
-    expect(runTitle("   ")).toBe("Claude run");
+    expect(runTitle("   ")).toBe("Agent run");
   });
 });
 
@@ -84,8 +84,8 @@ describe("labels", () => {
     expect(clockLabel("2026-09-23T10:00:00.000Z", NOW)).toBe("05:00");
     expect(clockLabel("2026-09-23T08:58:57.000Z", NOW)).toBe("1:06:03");
     expect(tokensTodayLabel(68400)).toBe("68.4k today");
-    expect(capsuleTitle(1, 0, 0, false)).toBe("Claude is working");
-    expect(capsuleTitle(2, 1, 0, false)).toBe("2 Claude runs");
+    expect(capsuleTitle(1, 0, 0, false)).toBe("Working");
+    expect(capsuleTitle(2, 1, 0, false)).toBe("2 runs");
     expect(capsuleTitle(0, 1, 0, false)).toBe("Command running");
     expect(capsuleTitle(0, 0, 2, false)).toBe("2 shared items");
     expect(capsuleTitle(0, 0, 0, true)).toBe("Draft ready");

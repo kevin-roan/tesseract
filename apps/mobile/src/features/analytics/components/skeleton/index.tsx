@@ -1,7 +1,7 @@
 import { useMemo } from "react";
 import { View } from "react-native";
 
-import Skeleton from "@/components/skeleton";
+import Skeleton from "@/components/ui/skeleton";
 import { useAppTheme } from "@/hooks/use-app-theme";
 
 import createStyles from "./styles";
@@ -20,11 +20,11 @@ const AnalyticsSkeleton = ({ tiles = 4 }: AnalyticsSkeletonProps) => {
         <Skeleton height={14} width="35%" />
         <Skeleton height={48} width="55%" />
       </View>
-      <Skeleton height={240} radius="card" />
+      <Skeleton height={240} />
       <View style={styles.tiles}>
         {Array.from({ length: tiles }, (_, index) => (
           <View key={index} style={styles.tile}>
-            <Skeleton height={96} radius="card" />
+            <Skeleton height={96} />
           </View>
         ))}
       </View>

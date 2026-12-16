@@ -93,6 +93,15 @@ describe("host store", () => {
     expect(persisted).not.toContain("host-token");
   });
 
+  it("pairs the host shell of another computer than the active one, keeping the active session", async () => {
+    useHostSessionStore.getState().start({ session: "hss_live", expiresAt: inMinutes(30) });
+    await useHostStore.getState().pair({ name: OTHER.name, baseUrl: OTHER.baseUrl, token: "token-b" }, "sbx_b");
+    expect(useHostStore.getState().hosts.sbx_b).toMatchObject({ name: OTHER.name, baseUrl: OTHER.baseUrl });
+    expect(useHostStore.getState().hosts.sbx_a).toBeUndefined();
+    expect(dumpSecure()[hostTokenKey("sbx_b")]).toBe("token-b");
+    expect(useHostSessionStore.getState().current?.session).toBe("hss_live");
+  });
+
   it("hydrates the hosts and their tokens", async () => {
     seedKv(HOST_STORE_NAME, JSON.stringify({ state: { hosts: { sbx_a: HOST, sbx_b: OTHER } }, version: 2 }));
     await setItemAsync(hostTokenKey("sbx_a"), "token-a");

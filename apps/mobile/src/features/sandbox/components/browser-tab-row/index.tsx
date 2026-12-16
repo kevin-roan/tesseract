@@ -1,14 +1,12 @@
-import { useMemo } from "react";
 import { View } from "react-native";
 import { ArrowSquareOutIcon, ExportIcon } from "phosphor-react-native";
 import type { BrowserTab } from "@tesseract/protocol";
 
-import IconButton from "@/components/icon-button";
-import { ThemedText } from "@/components/themed-text";
-import { useAppTheme } from "@/hooks/use-app-theme";
+import IconButton from "@/components/ui/icon-button";
+import Row from "@/components/ui/row";
 
-import { tabTitle } from "../../utils/browser";
-import createStyles from "./styles";
+import { BROWSER_COPY, tabTitle } from "../../utils/browser";
+import styles from "./styles";
 
 export type BrowserTabRowProps = {
   tab: BrowserTab;
@@ -17,23 +15,15 @@ export type BrowserTabRowProps = {
 };
 
 const BrowserTabRow = ({ tab, onOpen, onShare }: BrowserTabRowProps) => {
-  const theme = useAppTheme();
-  const styles = useMemo(() => createStyles(theme), [theme]);
   const title = tabTitle(tab);
   const reachable = tab.phoneUrl !== null;
-
   return (
-    <View style={styles.row}>
-      <View style={styles.text}>
-        <ThemedText variant="body" numberOfLines={1}>
-          {title}
-        </ThemedText>
-        <ThemedText variant="caption" color="textTertiary" numberOfLines={1}>
-          {tab.phoneUrl ?? tab.url}
-        </ThemedText>
+    <View style={styles.root}>
+      <View style={styles.row}>
+        <Row title={title} subtitle={tab.phoneUrl ?? tab.url} />
       </View>
-      <IconButton icon={ArrowSquareOutIcon} label={`Open ${title}`} disabled={!reachable} onPress={() => onOpen(tab)} />
-      <IconButton icon={ExportIcon} label={`Share ${title}`} disabled={!reachable} onPress={() => onShare(tab)} />
+      <IconButton icon={ArrowSquareOutIcon} label={BROWSER_COPY.openTab(title)} disabled={!reachable} onPress={() => onOpen(tab)} />
+      <IconButton icon={ExportIcon} label={BROWSER_COPY.shareTab(title)} disabled={!reachable} onPress={() => onShare(tab)} />
     </View>
   );
 };

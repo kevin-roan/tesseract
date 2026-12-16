@@ -4,6 +4,7 @@ import { basename, dirname, join } from "node:path";
 import { createId, type Artifact, type ArtifactSource, type BuildProfile, type ShareArtifact } from "@tesseract/protocol";
 import { badRequest, forbidden, notFound } from "../core/errors";
 import { isInside, locateConfiguredProject, realpathOrNull } from "../core/paths";
+import { projectOfPath } from "../core/project-links";
 import { nowIso } from "../core/time";
 import type { EventHub } from "../core/events";
 import type { Logger } from "../core/logger";
@@ -11,7 +12,6 @@ import type { Repositories } from "../db/repositories";
 import type { Config } from "../config";
 import type { ConfidentialProjects } from "./confidential";
 import type { InboxService } from "./inbox";
-import { projectForCwd } from "./ports";
 
 export type ArtifactMeta = {
   projectId: string;
@@ -205,7 +205,8 @@ export class ArtifactService {
     const real = realpathOrNull(path);
     if (!real) throw notFound(`File ${path} not found`);
     const workspace = realpathOrNull(this.config.workspace) ?? this.config.workspace;
-    if (!isInside(workspace, real)) throw forbidden(`${path} is outside the workspace ${this.config.workspace}`);
+    const shareable = isInside(workspace, real) || (this.config.runtime === "host" && projectOfPath(this.config, real) !== null);
+    if (!shareable) throw forbidden(`${path} is outside the workspace ${this.config.workspace}`);
     for (const dir of [this.config.artifactsDir, this.config.dataDir]) {
       const blocked = realpathOrNull(dir) ?? dir;
       if (isInside(blocked, real)) throw forbidden(`${path} is inside ${dir} and cannot be shared`);
@@ -220,9 +221,8 @@ export class ArtifactService {
       if (!project.exists) throw notFound(`Project ${project.id} not found`);
       return project.id;
     }
-    const projectsDir = realpathOrNull(this.config.projectsDir) ?? this.config.projectsDir;
-    const derived = projectForCwd(projectsDir, source);
-    if (derived === null || source === join(projectsDir, derived)) throw badRequest("Pass a project id (--project) or share a file inside a project");
+    const derived = projectOfPath(this.config, source);
+    if (derived === null || source === locateConfiguredProject(this.config, derived).path) throw badRequest("Pass a project id (--project) or share a file inside a project");
     return derived;
   }
 

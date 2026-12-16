@@ -7,13 +7,13 @@ import { ChoiceRow } from "../../shell";
 import { useAccountState } from "../../../features/account/hooks/use-account-state";
 import { useSignIn } from "../../../features/account/hooks/use-sign-in";
 import { ACCOUNT_FORM_LABELS } from "../../../features/account/labels";
-import { accountName } from "../../../features/account/model";
+import { accountConfigured, accountName } from "../../../features/account/model";
 import { SignInRows } from "../../../features/account/SignInRows";
-import { REACHABILITY_ORDER, REACHABILITY_SECTION, SANDBOX_QUERY_KEYS } from "../constants";
+import { REACHABILITY_ORDER, REACHABILITY_SECTION, RECOMMENDED_REACHABILITY, SANDBOX_QUERY_KEYS } from "../constants";
 import { useFocusSection } from "../hooks/use-focus-section";
 import type { SandboxForm } from "../hooks/use-sandbox-form";
 import { SANDBOX_STEP_LABELS } from "../labels";
-import { hostTailscaleAvailable as canUseHostTailscale, reachabilitySubtitle } from "../model";
+import { hostTailscaleAvailable as canUseHostTailscale, reachabilityModes, reachabilitySubtitle } from "../model";
 import { FieldRow } from "../parts/FieldRow";
 import styles from "../SandboxStep.module.css";
 
@@ -41,12 +41,13 @@ export function ReachabilitySection({ form, busy, tailscaleIp, onOpenKeys }: Rea
   return (
     <div ref={ref} className={styles.anchor}>
       <SettingsGroup title={L.title} listRole="radiogroup">
-        {REACHABILITY_ORDER.map((mode) => (
+        {reachabilityModes(REACHABILITY_ORDER, accountConfigured(account), choices.mode).map((mode) => (
           <ChoiceRow
             key={mode}
             title={L.choices[mode].title}
             subtitle={reachabilitySubtitle(mode, choices, tailscaleIp)}
             checked={choices.mode === mode}
+            badge={mode === RECOMMENDED_REACHABILITY ? L.recommended : null}
             disabled={busy || (mode === "host-tailscale" && !hostTailscaleAvailable)}
             onSelect={() =>
               update({
@@ -69,6 +70,7 @@ export function ReachabilitySection({ form, busy, tailscaleIp, onOpenKeys }: Rea
           />
           <FieldRow
             title={L.tailnetDomain.title}
+            subtitle={L.tailnetDomain.subtitle}
             placeholder={L.tailnetDomain.placeholder}
             value={choices.tailnetDomain}
             error={fieldIssues.tailnetDomain}

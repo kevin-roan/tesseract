@@ -4,6 +4,7 @@ import { join } from "node:path";
 import { HOST_DOCKER_SPEC_HEADER, HostDockerMessageSchema, HostSessionSchema, type HostDockerMessage } from "@tesseract/protocol";
 import { silentLogger } from "../src/core/logger";
 import { loadHostConfig, type HostConfig } from "../src/host/config";
+import { HostDocker } from "../src/host/docker";
 import { startHostShell, type HostShell } from "../src/host/server";
 import { HostStateStore } from "../src/host/state";
 import { containerShellArgv } from "../src/host/terminals";
@@ -132,5 +133,16 @@ describe("container terminals", () => {
     expect((await create({ kind: "claude", container: "api", cwd: "/tmp", cols: 80, rows: 24 })).status).toBe(400);
     expect((await create({ kind: "shell", container: "api", cwd: "/tmp", cols: 80, rows: 24 })).status).toBe(400);
     expect((await create({ kind: "shell", container: "Bad_Name", cols: 80, rows: 24 })).status).toBe(400);
+  });
+});
+
+describe("host docker exec", () => {
+  test("returns stdout and the exit code; null when docker cannot run", async () => {
+    const dir = makeTempDir("host-docker-exec");
+    const bin = join(dir, "docker");
+    writeFileSync(bin, FAKE_DOCKER);
+    chmodSync(bin, 0o755);
+    expect(await new HostDocker(silentLogger, { bin }).exec(["ps", "-q"], 5_000)).toEqual({ code: 3, stdout: "args:ps -q\ntoken:\n" });
+    expect(await new HostDocker(silentLogger, { bin: join(dir, "missing") }).exec(["ps"], 5_000)).toEqual({ code: null, stdout: "" });
   });
 });

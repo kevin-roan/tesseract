@@ -1,16 +1,12 @@
-import { useMemo } from "react";
 import { View } from "react-native";
 import { AppWindowIcon, SkullIcon, XIcon } from "phosphor-react-native";
 import type { DisplayWindow } from "@tesseract/protocol";
 
-import IconButton from "@/components/icon-button";
-import PressableScale from "@/components/pressable-scale";
-import { ThemedText } from "@/components/themed-text";
-import { useAppTheme } from "@/hooks/use-app-theme";
-import { IconSize } from "@/theme";
+import IconButton from "@/components/ui/icon-button";
+import Row from "@/components/ui/row";
 
-import { windowDetail, windowTitle } from "../../utils/windows";
-import createStyles from "./styles";
+import { WINDOWS_COPY, windowDetail, windowTitle } from "../../utils/windows";
+import styles from "./styles";
 
 export type DisplayWindowRowProps = {
   window: DisplayWindow;
@@ -21,39 +17,23 @@ export type DisplayWindowRowProps = {
 };
 
 const DisplayWindowRow = ({ window, busy, onActivate, onClose, onForceQuit }: DisplayWindowRowProps) => {
-  const theme = useAppTheme();
-  const styles = useMemo(() => createStyles(theme), [theme]);
   const title = windowTitle(window);
-  const detail = windowDetail(window);
-
   return (
-    <View style={styles.row}>
-      <PressableScale
-        accessibilityRole="button"
-        accessibilityLabel={`Bring ${title} to the front`}
-        accessibilityState={{ selected: window.active, disabled: busy }}
-        disabled={busy}
-        onPress={() => onActivate(window)}
-        style={styles.main}
-      >
-        <AppWindowIcon
-          size={IconSize.md}
-          color={window.active ? theme.colors.text : theme.colors.textSecondary}
-          weight={window.active ? "fill" : "regular"}
+    <View style={styles.root}>
+      <View style={styles.row}>
+        <Row
+          title={title}
+          subtitle={windowDetail(window) ?? undefined}
+          icon={AppWindowIcon}
+          iconColor={window.active ? "text" : "textSecondary"}
+          selected={window.active}
+          disabled={busy}
+          onPress={() => onActivate(window)}
+          accessibilityLabel={WINDOWS_COPY.activate(title)}
         />
-        <View style={styles.text}>
-          <ThemedText variant="body" numberOfLines={1} color={window.minimized ? "textSecondary" : undefined}>
-            {title}
-          </ThemedText>
-          {detail ? (
-            <ThemedText variant="caption" color="textTertiary" numberOfLines={1}>
-              {detail}
-            </ThemedText>
-          ) : null}
-        </View>
-      </PressableScale>
-      <IconButton icon={SkullIcon} label={`Force quit ${title}`} tone="danger" disabled={busy} onPress={() => onForceQuit(window)} />
-      <IconButton icon={XIcon} label={`Close ${title}`} disabled={busy} onPress={() => onClose(window)} />
+      </View>
+      <IconButton icon={SkullIcon} label={WINDOWS_COPY.forceQuit(title)} color="danger" disabled={busy} onPress={() => onForceQuit(window)} />
+      <IconButton icon={XIcon} label={WINDOWS_COPY.close(title)} disabled={busy} onPress={() => onClose(window)} />
     </View>
   );
 };

@@ -1,0 +1,3 @@
+# Local state when the stack runs from this checkout (see docs/runbooks/tesseract-network.md).
+/backups/
+/.env.pre-restore-*

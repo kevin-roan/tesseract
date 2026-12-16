@@ -35,7 +35,13 @@ export function useExitInert<T extends HTMLElement = HTMLDivElement>() {
   const isPresent = useIsPresent();
   useLayoutEffect(() => {
     const layer = ref.current;
-    if (isPresent || !layer) return;
+    if (!layer) return;
+    if (isPresent) {
+      // A layer that re-enters while still exiting (its key came back) is reused, so undo the exit marks.
+      layer.removeAttribute("inert");
+      layer.removeAttribute("aria-hidden");
+      return;
+    }
     const hadFocus = layer.contains(document.activeElement);
     layer.setAttribute("inert", "");
     layer.setAttribute("aria-hidden", "true");

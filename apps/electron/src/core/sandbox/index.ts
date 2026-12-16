@@ -10,10 +10,11 @@ export {
   SCRUBBED_ENV_PREFIXES,
 } from "./constants";
 export { SANDBOX_LABELS } from "./labels";
-export type { SandboxCallbacks, SandboxContext, SandboxDeps } from "./types";
+export type { SandboxAccountClaim, SandboxCallbacks, SandboxContext, SandboxDeps } from "./types";
 export {
   choicesFromEnv,
   defaultChoices,
+  defaultMode,
   maxMemoryGb,
   validateChoices,
   withoutSecrets,
@@ -37,12 +38,16 @@ export {
   composeStatus,
   composeUp,
   ensureTesseractNetKey,
+  saveTailnetDomain,
+  syncAccountEnv,
   containerLogs,
   findExisting,
   startExisting,
   stackProject,
 } from "./compose";
 export { adoptExisting, type AdoptTarget } from "./adopt";
+export { learnedTailnetDomain, parseSidecarStatus, SANDBOX_TAILNET_OFF, sidecarTailnetState } from "./tailnet";
+export { TAILSCALE_SIDECAR } from "./constants";
 export { planAutostart, runAutostart, type AutostartOutcome, type AutostartPlan } from "./autostart";
 export { currentStack, renderEnvFile, runBuild, savedChoices, writeStack, type RunBuildOptions } from "./build";
 export { BuildProgress, type BuildSnapshot, type BuildWeights } from "./buildkit";

@@ -20,6 +20,9 @@ export type AppRunEntry = {
   run: AppRun | null;
 };
 
+/** Direct access has no display and no linked emulator. */
+export const isHostViewer = (viewer: AppViewerKind): boolean => viewer !== "display" && viewer !== "android" && viewer !== "ios";
+
 export const isActiveAppRun = (run: AppRun): boolean => !isFinalAppRunState(run.state);
 
 export const viewerKindOf = (run: AppRun): AppViewerKind => run.viewer?.kind ?? RUN_TARGET_VIEWERS[run.target];

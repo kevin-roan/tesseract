@@ -13,6 +13,7 @@ export const SANDBOX_STEP_LABELS = {
   },
   reachability: {
     title: "Reachability",
+    recommended: "Recommended",
     choices: {
       local: {
         title: "This computer only",
@@ -20,9 +21,9 @@ export const SANDBOX_STEP_LABELS = {
           `The controller listens on 127.0.0.1:${port}. Phones can't reach it; use this to try Tesseract or for development.`,
       },
       tailscale: {
-        title: "Tailscale (sidecar)",
+        title: "Tesseract Network (Tailscale)",
         subtitle: (hostname: string) =>
-          `A Tailscale container joins your tailnet as ${hostname}; phones connect over HTTPS. Needs an auth key.`,
+          `The sandbox joins your Tailscale network as ${hostname}. After it starts, approve it in the browser with your Tailscale account; your phone signed in with the same account finds it by itself.`,
       },
       "host-tailscale": {
         title: "This computer's Tailscale",
@@ -31,9 +32,9 @@ export const SANDBOX_STEP_LABELS = {
         unknownIp: "unknown",
       },
       "tesseract-net": {
-        title: "Tesseract Network",
+        title: "Self-hosted Tesseract Network",
         subtitle: (hostname: string, domain: string) =>
-          `The sandbox joins your Tesseract account's network as ${hostname}.${domain}; the phone app connects with no VPN app. Needs a Tesseract account.`,
+          `The sandbox joins your Tesseract account's network as ${hostname}.${domain}. Sign in on your phone with the same account and it connects by itself, with no VPN app or QR code.`,
       },
     },
     account: {
@@ -43,10 +44,10 @@ export const SANDBOX_STEP_LABELS = {
     },
     authKey: {
       title: "Auth key",
-      subtitle: "Used once for the first login",
+      subtitle: "Optional: leave empty to approve the sandbox in the browser",
       placeholder: "tskey-auth-…",
     },
-    tailnetDomain: { title: "Tailnet domain", placeholder: "tail1234.ts.net" },
+    tailnetDomain: { title: "Tailnet domain", subtitle: "Optional: read from Tailscale after the sandbox signs in", placeholder: "tail1234.ts.net" },
     hostname: { title: "Hostname" },
     bindAddr: { title: "Bind address", placeholder: "100.64.0.1" },
     authKeyHelp: "How to create an auth key",

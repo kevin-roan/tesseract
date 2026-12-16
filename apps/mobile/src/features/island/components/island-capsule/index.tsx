@@ -1,25 +1,22 @@
-import { useMemo } from "react";
-import { Text, View, type ViewStyle } from "react-native";
-import { GestureDetector, type GestureType } from "react-native-gesture-handler";
+import { View, type ViewStyle } from "react-native";
+import { GestureDetector, GestureHandlerRootView, type GestureType } from "react-native-gesture-handler";
 import Animated, { type AnimatedStyle } from "react-native-reanimated";
 
-import DotShape from "@/components/dot-shape";
-import PressableScale from "@/components/pressable-scale";
-import { useAppTheme } from "@/hooks/use-app-theme";
-import { useHapticPress } from "@/hooks/use-haptic-press";
+import Pressable from "@/components/ui/pressable";
+import StatusDot from "@/components/ui/status-dot";
+import Text from "@/components/ui/text";
+import { useThemeStyles } from "@/hooks/use-theme-styles";
+import type { IslandState } from "@/modules/tesseract-island";
 import { MaxFontSizeMultiplier } from "@/theme";
 
-import type { IslandState } from "@/modules/tesseract-island";
-
 import { useIslandSummary } from "../../hooks/use-island-summary";
-import { ISLAND_CAPSULE_GLYPH_SIZE } from "../../utils/constants";
+import { ISLAND_COPY } from "../../utils/constants";
 import createStyles from "./styles";
 
 export type IslandCapsuleProps = {
   state: IslandState;
   sharedCount: number;
   hasDraft: boolean;
-  /** What is going on, read out before the value. */
   title: string;
   expanded: boolean;
   onPress: () => void;
@@ -28,11 +25,8 @@ export type IslandCapsuleProps = {
   testID?: string;
 };
 
-/** Collapsed island: a live glyph and one short value. Tap to expand, drag to move. */
 const IslandCapsule = ({ state, sharedCount, hasDraft, title, expanded, onPress, gesture, style, testID }: IslandCapsuleProps) => {
-  const theme = useAppTheme();
-  const styles = useMemo(() => createStyles(theme), [theme]);
-  const press = useHapticPress(onPress);
+  const { styles } = useThemeStyles(createStyles);
   const { value, live } = useIslandSummary(state, sharedCount, hasDraft);
 
   return (
@@ -42,30 +36,27 @@ const IslandCapsule = ({ state, sharedCount, hasDraft, title, expanded, onPress,
       accessibilityElementsHidden={expanded}
       importantForAccessibility={expanded ? "no-hide-descendants" : "auto"}
     >
+      <GestureHandlerRootView style={styles.fill}>
       <GestureDetector gesture={gesture}>
         <View style={styles.fill} collapsable={false}>
-          <PressableScale
+          <Pressable
+            haptic="tap"
             accessibilityRole="button"
             accessibilityLabel={live ? `${title}, ${value}` : title}
-            accessibilityHint="Shows running work and controls"
+            accessibilityHint={ISLAND_COPY.hint}
             accessibilityState={{ expanded }}
-            onPress={press}
+            onPress={onPress}
             style={styles.press}
             testID={testID}
           >
-            <DotShape
-              size={ISLAND_CAPSULE_GLYPH_SIZE}
-              color={live ? theme.colors.text : theme.colors.textTertiary}
-              dots={10}
-              dotSize={2}
-              animate={live}
-            />
-            <Text style={styles.value} numberOfLines={1} maxFontSizeMultiplier={MaxFontSizeMultiplier.chrome}>
+            <StatusDot tone={live ? "success" : "neutral"} live={live} />
+            <Text variant="label" numberOfLines={1} tabular maxFontSizeMultiplier={MaxFontSizeMultiplier.chrome} style={styles.value}>
               {value}
             </Text>
-          </PressableScale>
+          </Pressable>
         </View>
       </GestureDetector>
+      </GestureHandlerRootView>
     </Animated.View>
   );
 };

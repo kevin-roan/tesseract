@@ -7,7 +7,7 @@ export type PublishMode = "never" | "always" | "onTag" | "onTagOrDraft";
 
 export const DIST_PLATFORMS: readonly DistPlatform[] = ["linux", "mac", "win"];
 export const PUBLISH_MODES: readonly PublishMode[] = ["never", "always", "onTag", "onTagOrDraft"];
-export const DIST_VALUE_FLAGS = ["platform", "publish", "update-url", "channel"] as const;
+export const DIST_VALUE_FLAGS = ["platform", "publish", "update-url", "channel", "account-url"] as const;
 
 export const BUILDER_PLATFORM_FLAG: Record<DistPlatform, string> = { linux: "--linux", mac: "--mac", win: "--win" };
 export const CLI_TARGETS: Record<DistPlatform, readonly string[]> = {
@@ -16,7 +16,7 @@ export const CLI_TARGETS: Record<DistPlatform, readonly string[]> = {
   win: ["win-x64"],
 };
 
-export const DIST_ENV = { updateUrl: "TESSERACT_UPDATE_URL", channel: "TESSERACT_UPDATE_CHANNEL" } as const;
+export const DIST_ENV = { updateUrl: "TESSERACT_UPDATE_URL", channel: "TESSERACT_UPDATE_CHANNEL", accountUrl: "TESSERACT_ACCOUNT_URL" } as const;
 // electron-builder signs macOS builds with these (or a Developer ID found in the keychain); without any, the app is ad-hoc signed.
 export const MAC_SIGNING_ENV = ["CSC_LINK", "CSC_NAME"] as const;
 
@@ -26,6 +26,8 @@ export interface DistPlan {
   publish: PublishMode;
   updateUrl: string | null;
   channel: string | null;
+  /** Account service URL stamped into the build (electron.vite.config.ts `define`); null keeps `DEFAULT_ACCOUNT_URL`. */
+  accountUrl: string | null;
   build: boolean;
   cli: boolean;
   sandbox: boolean;
@@ -42,10 +44,10 @@ function oneOf<T extends string>(name: string, raw: string, allowed: readonly T[
   throw new Error(`--${name} must be one of ${allowed.join(", ")} (got ${raw})`);
 }
 
-function updateUrl(raw: string | undefined): string | null {
+function httpUrl(kind: string, raw: string | undefined): string | null {
   if (!raw) return null;
   const url = new URL(raw);
-  if (url.protocol !== "https:" && url.protocol !== "http:") throw new Error(`update URL must be http(s): ${raw}`);
+  if (url.protocol !== "https:" && url.protocol !== "http:") throw new Error(`${kind} URL must be http(s): ${raw}`);
   return raw.replace(/\/+$/, "");
 }
 
@@ -74,8 +76,9 @@ export function distPlan(
     platform,
     dir,
     publish: oneOf("publish", args.values.get("publish") ?? "never", PUBLISH_MODES),
-    updateUrl: updateUrl(args.values.get("update-url") ?? env[DIST_ENV.updateUrl]),
+    updateUrl: httpUrl("update", args.values.get("update-url") ?? env[DIST_ENV.updateUrl]),
     channel: channel(args.values.get("channel") ?? env[DIST_ENV.channel]),
+    accountUrl: httpUrl("account", args.values.get("account-url") ?? env[DIST_ENV.accountUrl]),
     build: !args.flags.has("skip-build"),
     cli: !args.flags.has("skip-cli"),
     sandbox: !args.flags.has("skip-sandbox"),
@@ -92,6 +95,11 @@ export function builderArgs(plan: DistPlan, config = "electron-builder.yml"): st
   if (plan.channel) args.push(`-c.publish.channel=${plan.channel}`);
   if (plan.adHocSign) args.push("-c.mac.identity=-");
   return args;
+}
+
+/** Env for `electron-vite build`: stamps the account URL, or clears one inherited from the shell when none was asked for. */
+export function buildEnv(plan: DistPlan, env: NodeJS.ProcessEnv): NodeJS.ProcessEnv {
+  return { ...env, [DIST_ENV.accountUrl]: plan.accountUrl ?? "" };
 }
 
 export const CLI_BINARIES = ["tesseract", "tesseract-controller"] as const;

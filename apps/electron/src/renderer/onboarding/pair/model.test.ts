@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { FIXTURE_LOCAL_PAIR, FIXTURE_PAIR } from "../../fixtures/onboarding-final/data";
-import { pairView } from "./model";
+import { pairAudience, pairView } from "./model";
 
 describe("pairView", () => {
   it("is ready with a caption when the link is known", () => {
@@ -8,7 +8,8 @@ describe("pairView", () => {
       kind: "ready",
       link: FIXTURE_PAIR.link,
       local: false,
-      caption: "Sandbox tesseract-sandbox · https://tesseract-sandbox.tail1234.ts.net",
+      direct: false,
+      caption: "tesseract-sandbox · https://tesseract-sandbox.tail1234.ts.net",
     });
   });
 
@@ -28,5 +29,15 @@ describe("pairView", () => {
     });
     expect(pairView(null, "boom", true)).toEqual({ kind: "loading" });
     expect(pairView(null, null, false)).toEqual({ kind: "loading" });
+  });
+});
+
+describe("pairAudience", () => {
+  it("leads with the same-account path when signed in, Tailscale wording for a signed-out Tailscale sandbox", () => {
+    expect(pairAudience({ signedIn: true, mode: "tailscale", sandbox: true })).toBe("account");
+    expect(pairAudience({ signedIn: false, mode: "host-tailscale", sandbox: true })).toBe("tailscale");
+    expect(pairAudience({ signedIn: true, mode: "tesseract-net", sandbox: true })).toBe("account");
+    expect(pairAudience({ signedIn: true, mode: "tailscale", sandbox: false })).toBe("account");
+    expect(pairAudience({ signedIn: false, mode: null, sandbox: false })).toBe("signed-out");
   });
 });

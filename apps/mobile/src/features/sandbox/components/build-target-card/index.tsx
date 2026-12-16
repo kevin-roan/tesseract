@@ -2,9 +2,9 @@ import { useState } from "react";
 import { HammerIcon } from "phosphor-react-native";
 import type { BuildProfile } from "@tesseract/protocol";
 
-import ActionButton from "@/components/action-button";
-import ChoiceGroup from "@/components/choice-group";
-import ResourceCard from "@/components/resource-card";
+import Button from "@/components/ui/button";
+import ResourceItem from "@/features/sandbox/components/resource-item";
+import ChoiceTabs from "../choice-tabs";
 
 import type { BuildTargetOption } from "../../types";
 import { BUILD_PROFILE_OPTIONS, isBuildProfile } from "../../utils/labels";
@@ -19,19 +19,18 @@ const BuildTargetCard = ({ option, onBuild, building = false }: BuildTargetCardP
   const [profile, setProfile] = useState<BuildProfile>("debug");
 
   return (
-    <ResourceCard
+    <ResourceItem
       icon={HammerIcon}
       title={option.label}
       subtitle={option.platform}
       footer={
         <>
-          <ChoiceGroup
+          <ChoiceTabs
             options={BUILD_PROFILE_OPTIONS}
             selectedId={profile}
             onSelect={(id) => isBuildProfile(id) && setProfile(id)}
-            label="Build profile"
           />
-          <ActionButton
+          <Button
             label="Build"
             icon={HammerIcon}
             size="sm"

@@ -1,7 +1,8 @@
+import { TESSERACT_NET_DEFAULT_DOMAIN } from "@tesseract/protocol";
 import type { HostShellState } from "../../../shared/contracts/hostShell";
 import type { MasterHostState } from "../../../shared/contracts/masterHost";
 import type { Tone } from "../../theme/colors";
-import { PAIR_TARGETS, type PairTarget } from "./constants";
+import { PAIR_TARGETS, TAILSCALE_MAGIC_DNS, type PairTarget } from "./constants";
 import { PAIR_COMMANDS, PAIR_LABELS } from "./labels";
 
 export interface PairNotice {
@@ -38,6 +39,10 @@ export type SandboxPairing =
   | { kind: "invalid"; error: string }
   | { kind: "ready"; link: string; url: string; name?: string | null; online: boolean };
 
+export type DirectPairing =
+  | { kind: "unavailable" }
+  | { kind: "ready"; link: string; url: string; name: string; local: boolean };
+
 export type HostPairingState = Pick<HostShellState, "status" | "pairing" | "error">;
 
 export interface PairActions {
@@ -66,14 +71,40 @@ export function fill(template: string, values: Record<string, string>): string {
   return template.replace(/\{(\w+)\}/g, (match, key: string) => values[key] ?? match);
 }
 
-export function sandboxPanel(input: SandboxPairing, actions: Pick<PairActions, "openPreferences">): PairPanelModel {
+/**
+ * A tailnet URL (Tailscale MagicDNS `*.ts.net`, ADR 0017, or the self-hosted Tesseract Network's domain): the machine
+ * accepts claims from phones signed in with the same account.
+ */
+export function isTesseractNetUrl(url: string): boolean {
+  try {
+    const host = new URL(url).hostname.toLowerCase().replace(/\.$/, "");
+    return host.endsWith(`.${TESSERACT_NET_DEFAULT_DOMAIN}`) || host.endsWith(TAILSCALE_MAGIC_DNS);
+  } catch {
+    return false;
+  }
+}
+
+/** ADR 0016/0017: signed in and on the tailnet, the same-account phone needs no code. */
+function accountNotices(account: string | null | undefined, url: string): PairNotice[] {
+  return account && isTesseractNetUrl(url) ? [{ id: "account", message: fill(PAIR_LABELS.accountHint, { account }), tone: "info" }] : [];
+}
+
+export function sandboxPanel(input: SandboxPairing, actions: Pick<PairActions, "openPreferences">, account: string | null = null): PairPanelModel {
   if (input.kind === "unconfigured") return panel(null, "", [unconfiguredNotice(actions.openPreferences)]);
   if (input.kind === "invalid") {
     return panel(null, "", [{ id: "invalid", message: fill(PAIR_LABELS.invalid, { error: input.error }), tone: "danger" }]);
   }
   const caption = input.name ? fill(PAIR_LABELS.sandbox, { name: input.name, url: input.url }) : input.url;
-  const notices: PairNotice[] = input.online ? [] : [{ id: "offline", message: PAIR_LABELS.offline, tone: "warning" }];
+  const notices: PairNotice[] = [...accountNotices(account, input.url), ...(input.online ? [] : [{ id: "offline", message: PAIR_LABELS.offline, tone: "warning" as const }])];
   return panel(input.link, caption, notices);
+}
+
+export function directPanel(input: DirectPairing | null | undefined, account: string | null = null): PairPanelModel {
+  if (!input || input.kind === "unavailable") return panel(null, "", [{ id: "unavailable", message: PAIR_LABELS.directUnavailable, tone: "warning" }]);
+  const notices: PairNotice[] = input.local
+    ? [{ id: "local", message: account ? PAIR_LABELS.directLocalSignedIn : PAIR_LABELS.directLocal, tone: "warning" }]
+    : accountNotices(account, input.url);
+  return panel(input.local ? null : input.link, fill(PAIR_LABELS.direct, { name: input.name, url: input.url }), notices);
 }
 
 function statusNotice(state: HostPairingState, actions: PairActions): PairNotice | null {
@@ -132,10 +163,14 @@ export const MASTER_LINK_INPUT: PairLinkInput = {
   submitLabel: PAIR_LABELS.link,
 };
 
-export function hostPanel(state: HostPairingState | null, actions: PairActions): PairPanelModel {
+export function hostPanel(state: HostPairingState | null, actions: PairActions, account: string | null = null): PairPanelModel {
   if (state === null) return panel(null, "", [{ id: "loading", message: PAIR_LABELS.hostLoading, tone: "neutral" }]);
-  const notices = [statusNotice(state, actions), pairingNotice(state, actions)].filter((notice): notice is PairNotice => notice !== null);
   const pairing = state.pairing;
+  const notices = [
+    ...(pairing ? accountNotices(account, pairing.publicUrl ?? pairing.url) : []),
+    statusNotice(state, actions),
+    pairingNotice(state, actions),
+  ].filter((notice): notice is PairNotice => notice !== null);
   const down = state.status === "stopped" || state.status === "failed";
   return panel(
     pairing?.link ?? null,
@@ -176,11 +211,22 @@ export function masterPanel(state: MasterHostState | null, actions: MasterAction
   }
 }
 
-export function pairTargets(master: MasterHostState | null | undefined): PairTarget[] {
-  return PAIR_TARGETS.map((option) => option.id).filter((id) => id !== "master" || (master !== undefined && master?.kind !== "local"));
+export interface DirectTarget {
+  pairing: DirectPairing;
+  /** The direct machine is the active connection, so it has no separate tab of its own. */
+  active: boolean;
+}
+
+export function pairTargets(master: MasterHostState | null | undefined, direct?: DirectTarget | null): PairTarget[] {
+  return PAIR_TARGETS.map((option) => option.id).filter((id) => {
+    if (id === "direct") return Boolean(direct);
+    if (id === "sandbox") return !direct?.active;
+    return id !== "master" || (master !== undefined && master?.kind !== "local");
+  });
 }
 
 export function visibleTarget(target: PairTarget, targets: readonly PairTarget[]): PairTarget {
   if (targets.includes(target)) return target;
-  return target === "master" ? "host" : "sandbox";
+  if (target === "master") return "host";
+  return targets[0] ?? "sandbox";
 }

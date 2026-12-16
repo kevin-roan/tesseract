@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 import { PAIR_SAMPLES } from "./gallery-samples";
 import { PAIR_COMMANDS, PAIR_LABELS } from "./labels";
 import { middleSplit } from "./middle-split";
-import { fill, hostPanel, masterPanel, pairTargets, sandboxPanel, visibleTarget } from "./model";
+import { directPanel, fill, hostPanel, isTesseractNetUrl, masterPanel, pairTargets, sandboxPanel, visibleTarget } from "./model";
 import { qrMatrix } from "./qr";
 
 const actions = { openPreferences: vi.fn(), startHost: vi.fn(), retryHost: vi.fn(), setPin: vi.fn() };
@@ -22,7 +22,7 @@ describe("sandboxPanel", () => {
 
   it("captions with the name and warns when offline", () => {
     const panel = sandboxPanel({ kind: "ready", link: "tesseract://pair", url: "https://s", name: "sb", online: false }, actions);
-    expect(panel.caption).toBe("Sandbox sb · https://s");
+    expect(panel.caption).toBe("sb · https://s");
     expect(panel.notices.map((notice) => notice.id)).toEqual(["offline"]);
     expect(sandboxPanel({ kind: "ready", link: "l", url: "https://s", online: true }, actions)).toEqual({
       link: "l",
@@ -156,5 +156,50 @@ describe("helpers", () => {
     const matrix = qrMatrix("tesseract://pair?url=x");
     expect(matrix.size).toBeGreaterThanOrEqual(21);
     expect(matrix.path.startsWith("M0 0h7")).toBe(true);
+  });
+});
+
+describe("direct pairing", () => {
+  const ready = { kind: "ready" as const, link: "tesseract://pair?x", url: "http://100.64.0.1:7702", name: "arch", local: false };
+
+  it("comes first and replaces the active machine's tab while it is active", () => {
+    expect(pairTargets(undefined, { pairing: ready, active: false })).toEqual(["direct", "sandbox", "host"]);
+    expect(pairTargets(undefined, { pairing: ready, active: true })).toEqual(["direct", "host"]);
+    expect(pairTargets(undefined, null)).toEqual(["sandbox", "host"]);
+    expect(visibleTarget("direct", ["sandbox", "host"])).toBe("sandbox");
+  });
+
+  it("offers no link while only this computer can reach it", () => {
+    expect(directPanel(ready).link).toBe(ready.link);
+    const local = directPanel({ ...ready, url: "http://127.0.0.1:7702", local: true });
+    expect(local.link).toBeNull();
+    expect(local.notices[0]?.message).toContain("127.0.0.1");
+  });
+});
+
+describe("same-account hint", () => {
+  const net = { kind: "ready" as const, link: "tesseract://pair?x", url: "http://pc-host.tesseract.internal:7702", name: "pc", local: false };
+
+  it("recognizes Tesseract Network URLs", () => {
+    expect(isTesseractNetUrl("http://box.u1.tesseract.internal:7700")).toBe(true);
+    expect(isTesseractNetUrl("https://box.tail1.ts.net")).toBe(true);
+    expect(isTesseractNetUrl("http://192.168.1.4:7700")).toBe(false);
+    expect(isTesseractNetUrl("nope")).toBe(false);
+  });
+
+  it("tells a signed-in user that same-account phones need no code on the Tesseract Network only", () => {
+    expect(directPanel(net, "Dev").notices.map((notice) => notice.id)).toEqual(["account"]);
+    expect(directPanel(net, "Dev").notices[0]?.message).toContain("same account (Dev)");
+    expect(directPanel(net).notices).toEqual([]);
+    expect(directPanel({ ...net, url: "http://192.168.1.4:7702" }, "Dev").notices).toEqual([]);
+    expect(directPanel({ ...net, url: "http://pc-host.tail1.ts.net:7702" }, "me@example.com").notices[0]?.id).toBe("account");
+    expect(sandboxPanel({ kind: "ready", link: "l", url: "http://tesseract-sandbox.tesseract.internal:7700", online: true }, actions, "Dev").notices[0]?.id).toBe("account");
+    expect(hostPanel({ status: "running", error: null, pairing: { ...pairing, url: "http://pc-host.tesseract.internal:7701" } }, actions, "Dev").notices[0]?.id).toBe("account");
+  });
+
+  it("points a local direct access at the account, not at Tailscale", () => {
+    const local = { ...net, url: "http://127.0.0.1:7702", local: true };
+    expect(directPanel(local).notices[0]?.message).toMatch(/Settings › Account/);
+    expect(directPanel(local, "Dev").notices[0]?.message).toMatch(/Tesseract Network/);
   });
 });

@@ -48,7 +48,7 @@ describe("MachinesGroup", () => {
 
   it("lists machines and refreshes their status on open", async () => {
     renderGroup();
-    expect(screen.getByText("This computer")).toBeTruthy();
+    expect(screen.getByText("Sandbox on this computer")).toBeTruthy();
     expect(screen.getByText("127.0.0.1:7700 · Online · No host linked")).toBeTruthy();
     expect(screen.getByText("mac.ts.net:7700 · Offline · Host linked: studio")).toBeTruthy();
     expect(screen.getByText("Active")).toBeTruthy();
@@ -71,7 +71,7 @@ describe("MachinesGroup", () => {
     fireEvent.click(screen.getByRole("button", { name: "More actions for mac" }));
     fireEvent.click(await screen.findByRole("menuitem", { name: "Replace host link…" }));
     expect(useMachineDialogs.getState().dialog).toEqual({ kind: "host-link", id: REMOTE.id });
-    fireEvent.click(screen.getByRole("button", { name: "More actions for This computer" }));
+    fireEvent.click(screen.getByRole("button", { name: "More actions for Sandbox on this computer" }));
     const remove = await screen.findByRole("menuitem", { name: "Remove…" });
     expect((remove as HTMLButtonElement).disabled).toBe(true);
     expect(screen.queryByRole("menuitem", { name: "Switch" })).toBeNull();

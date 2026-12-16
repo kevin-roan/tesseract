@@ -18,7 +18,7 @@ import {
   type Icon,
 } from "phosphor-react-native";
 
-import type { HeaderAction } from "@/components/screen-header";
+import type { HeaderAction } from "@/components/ui/header";
 import type { Tone } from "@/lib/tone";
 
 import type { IssueAssigneeChoice, IssueFilterId } from "./issues";
@@ -78,7 +78,7 @@ export const ISSUE_PRIORITY_TONES: Record<IssuePriority, Tone> = {
 
 export const ISSUE_ASSIGNEE_LABELS: Record<IssueAssigneeChoice, string> = {
   me: "Me",
-  claude: "Claude",
+  claude: "Agent",
   unassigned: "Unassigned",
 };
 
@@ -89,7 +89,7 @@ export const ISSUE_ASSIGNEE_ICONS: Record<Exclude<IssueAssigneeChoice, "claude">
 
 export const ISSUE_AUTHOR_LABELS: Record<IssueCommentAuthor, string> = {
   me: "You",
-  claude: "Claude",
+  claude: "Agent",
   system: "Tesseract",
 };
 
@@ -100,34 +100,34 @@ export const ISSUE_AUTHOR_ICONS: Record<Exclude<IssueCommentAuthor, "claude">, I
 
 export const ISSUE_FILTER_LABELS: Record<IssueFilterId, string> = {
   all: "All",
-  claude: "Claude",
+  claude: "Agent",
   mine: "Mine",
 };
 
 export const ISSUE_ACTIONS = {
   create: { id: "create-issue", icon: PlusIcon, label: "New issue" },
-  delete: { id: "delete-issue", icon: TrashIcon, label: "Delete issue", tone: "danger" },
+  delete: { id: "delete-issue", icon: TrashIcon, label: "Delete issue"},
 } satisfies Record<string, ActionTemplate>;
 
 export const ISSUES_COPY = {
   entry: "Issues",
-  entryDetail: (open: number): string | undefined => (open === 0 ? "Plan work for you and Claude" : undefined),
+  entryDetail: (open: number): string | undefined => (open === 0 ? "Plan work for you and the agent" : undefined),
   title: "Issues",
   loading: "Loading issues…",
   failedTitle: "Couldn't load issues",
   retry: "Try again",
   emptyTitle: "No issues yet",
-  emptyMessage: "Write down what needs doing. Assign it to Claude and it starts working right away.",
+  emptyMessage: "Write down what needs doing. Assign it to the agent and it starts working right away.",
   emptyFiltered: "Nothing matches this filter.",
   newIssue: "New issue",
   filterLabel: "Filter issues",
   statusSheet: "Change status",
   collapse: (label: string) => `Collapse ${label}`,
   expand: (label: string) => `Expand ${label}`,
-  running: "Claude is working",
+  running: "The agent is working",
   rowHint: "Long press to change the status",
   allProjects: "All projects",
-  emptyAllMessage: "Write down what needs doing in any project. Assign it to Claude and it starts working right away.",
+  emptyAllMessage: "Write down what needs doing in any project. Assign it to the agent and it starts working right away.",
   noProjectsTitle: "No projects yet",
   noProjectsMessage: "Create a project first, then plan its work here.",
 } as const;
@@ -141,10 +141,10 @@ export const ISSUE_FORM_COPY = {
   status: "Status",
   priority: "Priority",
   assignee: "Assignee",
-  assignClaude: "Assign to Claude",
-  claudeStarts: "Claude starts working as soon as the issue is created.",
-  claudeWaits: "Claude waits while the issue is in Backlog. Move it to Todo to start.",
-  claudeOff: "Claude works on the issue in this project and reports back in the activity.",
+  assignClaude: "Assign to the agent",
+  claudeStarts: "The agent starts working as soon as the issue is created.",
+  claudeWaits: "The agent waits while the issue is in Backlog. Move it to Todo to start.",
+  claudeOff: "The agent works on the issue in this project and reports back in the activity.",
   create: "Create issue",
   titleRequired: "Give the issue a title.",
   project: "Project",
@@ -167,17 +167,17 @@ export const ISSUE_DETAIL_COPY = {
   assignee: "Assignee",
   labels: "Labels",
   noLabels: "None",
-  claude: "Claude",
-  runNow: "Run Claude now",
-  rerun: "Run Claude again",
-  running: "Claude is working on this issue",
-  closedHint: "Reopen the issue to run Claude on it.",
-  backlogHint: "Claude waits while the issue is in Backlog.",
+  claude: "Agent",
+  runNow: "Run now",
+  rerun: "Run again",
+  running: "The agent is working on this issue",
+  closedHint: "Reopen the issue to run the agent on it.",
+  backlogHint: "The agent waits while the issue is in Backlog.",
   viewRun: "View run",
   activity: "Activity",
   noActivity: "No activity yet.",
   commentPlaceholder: "Leave a comment…",
-  claudeCommentPlaceholder: "Comment… Claude gets it as a follow-up",
+  claudeCommentPlaceholder: "Comment… the agent gets it as a follow-up",
   send: "Send comment",
   labelsSheet: "Labels",
   labelsField: "Labels",
@@ -191,7 +191,7 @@ export const ISSUE_DETAIL_COPY = {
 
 export const DELETE_ISSUE_CONFIRM = {
   title: "Delete this issue?",
-  message: "Its activity is deleted too, and a running Claude run on it is stopped. This can't be undone.",
+  message: "Its activity is deleted too, and a run in progress on it is stopped. This can't be undone.",
   confirmLabel: "Delete",
   cancelLabel: "Keep",
   destructive: true,

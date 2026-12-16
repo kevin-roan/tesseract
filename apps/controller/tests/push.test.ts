@@ -103,7 +103,7 @@ describe("inbox pushes", () => {
     const c = await start(expo.fetch, { TESSERACT_EXPO_ACCESS_TOKEN: "expo-secret" });
     await register(c, IOS, "ios");
     await register(c, ANDROID, "android");
-    const item = c.controller.services.inbox.add({ kind: "completed", title: "Claude finished", body: "All green", sessionId: "sess-1", projectId: "hello" });
+    const item = c.controller.services.inbox.add({ kind: "completed", title: "Completed", body: "All green", sessionId: "sess-1", projectId: "hello" });
     c.controller.services.inbox.add({ kind: "status", title: "Quota", body: "resumed" });
 
     await waitFor(() => expo.sent.length === 1);
@@ -116,8 +116,8 @@ describe("inbox pushes", () => {
     expect(PushDataSchema.parse(request?.messages[0]?.data)).toEqual(data);
     const common = { sound: "default", priority: "high", channelId: "inbox", data };
     expect(request?.messages).toEqual([
-      { to: ANDROID, title: "Tesseract", body: "hello · Claude finished: All green", ...common },
-      { to: IOS, title: "Tesseract", subtitle: "hello · Claude finished", body: "All green", ...common },
+      { to: ANDROID, title: "Tesseract", body: "hello · Completed: All green", ...common },
+      { to: IOS, title: "Tesseract", subtitle: "hello · Completed", body: "All green", ...common },
     ]);
   });
 
@@ -126,14 +126,14 @@ describe("inbox pushes", () => {
     const c = await start(expo.fetch);
     await register(c, IOS, "ios");
     const { inbox } = c.controller.services;
-    const first = inbox.add({ kind: "completed", title: "Claude finished", body: "hook", sessionId: "sess-1" });
-    const second = inbox.add({ kind: "completed", title: "Claude finished", body: "run end", sessionId: "sess-1", agentRunId: "run_1" });
+    const first = inbox.add({ kind: "completed", title: "Completed", body: "hook", sessionId: "sess-1" });
+    const second = inbox.add({ kind: "completed", title: "Completed", body: "run end", sessionId: "sess-1", agentRunId: "run_1" });
     expect(second.id).toBe(first.id);
-    inbox.add({ kind: "permission", title: "Claude needs permission", body: "Bash", sessionId: "sess-2" });
+    inbox.add({ kind: "permission", title: "Needs your permission", body: "Bash", sessionId: "sess-2" });
 
     await waitFor(() => expo.sent.length === 2);
     await Bun.sleep(20);
-    expect(expo.sent.map((request) => request.messages[0]?.subtitle)).toEqual(["Claude finished", "Claude needs permission"]);
+    expect(expo.sent.map((request) => request.messages[0]?.subtitle)).toEqual(["Completed", "Needs your permission"]);
   });
 
   test("a run's outcome is pushed once even when Claude stops again after the dedupe window", async () => {
@@ -142,10 +142,10 @@ describe("inbox pushes", () => {
     await register(c, IOS, "ios");
     const { inbox } = c.controller.services;
     const link = { sessionId: "sess-5", agentRunId: "run_5" };
-    inbox.add({ kind: "completed", title: "Claude finished", body: "first stop", ...link });
+    inbox.add({ kind: "completed", title: "Completed", body: "first stop", ...link });
     await waitFor(() => expo.sent.length === 1);
-    inbox.add({ kind: "completed", title: "Claude finished", body: "second stop", ...link });
-    inbox.add({ kind: "completed", title: "Claude finished", body: "next run", sessionId: "sess-5", agentRunId: "run_6" });
+    inbox.add({ kind: "completed", title: "Completed", body: "second stop", ...link });
+    inbox.add({ kind: "completed", title: "Completed", body: "next run", sessionId: "sess-5", agentRunId: "run_6" });
 
     await waitFor(() => expo.sent.length === 2);
     await Bun.sleep(20);
@@ -161,7 +161,7 @@ describe("inbox pushes", () => {
     const c = await start(expo.fetch);
     await register(c, IOS, "ios");
     await register(c, ANDROID, "android");
-    c.controller.services.inbox.add({ kind: "failed", title: "Claude run failed", body: "boom", agentRunId: "run_2" });
+    c.controller.services.inbox.add({ kind: "failed", title: "Failed", body: "boom", agentRunId: "run_2" });
 
     await waitFor(() => c.controller.services.push.list().length === 1);
     expect(c.controller.services.push.list().map((device) => device.token)).toEqual([IOS]);
@@ -183,7 +183,7 @@ describe("inbox pushes", () => {
     const expo = fakeExpo();
     const c = await start(expo.fetch, { TESSERACT_PUSH_URL: "off" });
     await register(c, IOS, "ios");
-    c.controller.services.inbox.add({ kind: "completed", title: "Claude finished", body: "done", sessionId: "sess-4" });
+    c.controller.services.inbox.add({ kind: "completed", title: "Completed", body: "done", sessionId: "sess-4" });
     await Bun.sleep(50);
     expect(expo.sent).toHaveLength(0);
   });

@@ -22,7 +22,7 @@ export const SHELL_LABELS = {
   sections: { sandbox: "Sandbox", host: "Host", app: "App" } satisfies Record<PageSection, string>,
   projectStates: {
     loading: "Loading projects…",
-    offline: "Connect to the sandbox to see your projects.",
+    offline: "Connect to a machine to see your projects.",
     empty: "No projects yet.",
     createProject: "Create a project",
   },
@@ -48,7 +48,7 @@ export const SHELL_LABELS = {
   about: {
     title: "About Tesseract",
     version: (version: string) => `Version ${version}`,
-    comments: "Monitor and control the Tesseract sandbox from the host, pair phones and keep an eye on this machine.",
+    comments: "Work with Claude on this computer and your other machines, and pair phones.",
     close: "Close",
   },
   conversationsUnavailable: "Conversations aren't available yet",

@@ -1,7 +1,7 @@
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { resetSettingsFixture, settingsFixtures } from "../../../fixtures/app-settings/ipc";
-import { TAILNET_RUNNING } from "../../../fixtures/account/data";
+import { TAILNET_NEEDS_LOGIN, TAILNET_RUNNING } from "../../../fixtures/account/data";
 import { overrideIpcFixtures } from "../../../fixtures/registry";
 import { skipMotionDuringTests } from "../../../onboarding/shell/test-motion";
 import { renderRoutes } from "../../../test/render";
@@ -54,10 +54,20 @@ describe("HostShellPreferences", () => {
     const setMode = vi.fn((mode: "auto" | "on" | "off") => ({ ...TAILNET_RUNNING, mode }));
     restores.push(overrideIpcFixtures({ tailnet: { state: () => TAILNET_RUNNING, setMode } }));
     render();
-    expect(await screen.findByText("Connected · http://devbox-host.tesseract.internal:7701")).toBeTruthy();
+    expect(await screen.findByText("Connected · http://devbox-host.tail1234.ts.net:7701")).toBeTruthy();
+    expect(screen.getByText("Signed in as dev@example.com. This computer is devbox-host.")).toBeTruthy();
+    expect(screen.getByText(/Taildrop are saved in \/home\/dev\/Downloads\/Tesseract/)).toBeTruthy();
     expect(screen.getByRole("radio", { name: /Automatic/ }).getAttribute("aria-checked")).toBe("true");
     fireEvent.click(screen.getByRole("radio", { name: /^Off/ }));
     await waitFor(() => expect(setMode).toHaveBeenCalledWith("off"));
+  });
+
+  it("signs in with Tailscale while the node waits for a login", async () => {
+    const signIn = vi.fn(() => TAILNET_RUNNING);
+    restores.push(overrideIpcFixtures({ tailnet: { state: () => TAILNET_NEEDS_LOGIN, signIn } }));
+    render();
+    fireEvent.click(await screen.findByRole("button", { name: "Sign in with Tailscale" }));
+    await waitFor(() => expect(signIn).toHaveBeenCalledTimes(1));
   });
 
   it("rotates the token after confirming", async () => {

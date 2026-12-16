@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from "@testing-library/react-native";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react-native";
 
 import UpdatePrompt from "@/features/settings/components/update-prompt";
 import { showsUpdatePrompt } from "@/features/settings/utils/about";
@@ -30,7 +30,6 @@ describe("showsUpdatePrompt", () => {
     expect(showsUpdatePrompt("/")).toBe(true);
     expect(showsUpdatePrompt("/settings")).toBe(true);
     expect(showsUpdatePrompt("/welcome")).toBe(false);
-    expect(showsUpdatePrompt("/setup")).toBe(false);
     expect(showsUpdatePrompt("/pair")).toBe(false);
     expect(showsUpdatePrompt("/host/terminal/1")).toBe(false);
   });
@@ -51,7 +50,7 @@ describe("UpdatePrompt", () => {
     mockUpdates.mockReturnValue(updates());
     await render(<UpdatePrompt />);
     await fireEvent.press(screen.getByTestId("update-sheet-later"));
-    expect(screen.queryByText(UPDATE_SHEET_COPY.title)).toBeNull();
+    await waitFor(() => expect(screen.queryByText(UPDATE_SHEET_COPY.title)).toBeNull());
 
     mockUpdates.mockReturnValue(updates({ nextUpdate: { id: "u-3", createdAt: new Date(0) } }));
     await screen.rerender(<UpdatePrompt />);

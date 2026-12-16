@@ -1,10 +1,7 @@
 import type { ProjectFile } from "@tesseract/protocol";
-import Animated from "react-native-reanimated";
 
-import ListCard from "@/components/list-card";
-import ResourceCard from "@/components/resource-card";
-import { useEntrance } from "@/hooks/use-entrance";
-import { useLayoutMotion } from "@/hooks/use-layout-motion";
+import Row from "@/components/ui/row";
+import ResourceItem from "@/features/sandbox/components/resource-item";
 
 import type { LocalFileStatus } from "../../hooks/use-local-downloads";
 import { isDownloadable, projectFileIcon, projectFileSubtitle } from "../../utils/project-files";
@@ -17,35 +14,26 @@ export type ProjectFileRowProps = {
   onDownload: () => void;
   onShare: () => void;
   onTaildrop?: () => void;
-  /** Position in the list, for the staggered entrance. */
-  index?: number;
 };
 
-const ProjectFileRow = ({ file, local, onOpen, onDownload, onShare, onTaildrop, index = 0 }: ProjectFileRowProps) => {
-  const entering = useEntrance(index, "tight");
-  const motion = useLayoutMotion();
-
-  return (
-    <Animated.View entering={entering} exiting={motion.fadeOut} layout={motion.layout}>
-      {isDownloadable(file) ? (
-        <ResourceCard
-          icon={projectFileIcon(file)}
-          title={file.name}
-          subtitle={projectFileSubtitle(file)}
-          footer={<LocalFileActions fileName={file.name} status={local} onDownload={onDownload} onShare={onShare} onTaildrop={onTaildrop} />}
-        >
-          <LocalFileProgress fileName={file.name} status={local} />
-        </ResourceCard>
-      ) : (
-        <ListCard
-          icon={projectFileIcon(file)}
-          title={file.name}
-          subtitle={projectFileSubtitle(file) || undefined}
-          onPress={file.kind === "dir" ? onOpen : undefined}
-        />
-      )}
-    </Animated.View>
+const ProjectFileRow = ({ file, local, onOpen, onDownload, onShare, onTaildrop }: ProjectFileRowProps) =>
+  isDownloadable(file) ? (
+    <ResourceItem
+      icon={projectFileIcon(file)}
+      title={file.name}
+      subtitle={projectFileSubtitle(file)}
+      footer={<LocalFileActions fileName={file.name} status={local} onDownload={onDownload} onShare={onShare} onTaildrop={onTaildrop} />}
+    >
+      <LocalFileProgress fileName={file.name} status={local} />
+    </ResourceItem>
+  ) : (
+    <Row
+      icon={projectFileIcon(file)}
+      title={file.name}
+      subtitle={projectFileSubtitle(file) || undefined}
+      chevron={file.kind === "dir"}
+      onPress={file.kind === "dir" ? onOpen : undefined}
+    />
   );
-};
 
 export default ProjectFileRow;

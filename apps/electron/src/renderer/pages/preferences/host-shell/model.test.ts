@@ -2,8 +2,8 @@ import { describe, expect, it } from "vitest";
 import type { HostShellState } from "../../../../shared/contracts/hostShell";
 import { LOG_TAIL_LINES } from "./constants";
 import { HOST_SHELL_LABELS } from "./labels";
-import { TAILNET_RUNNING, TAILNET_SIGNED_OUT } from "../../../fixtures/account/data";
-import { logText, pinButtonLabel, pinSubtitle, serveChecked, serveLocked, serveSubtitle, tailnetStatusText } from "./model";
+import { TAILNET_NEEDS_LOGIN, TAILNET_RUNNING } from "../../../fixtures/account/data";
+import { logText, pinButtonLabel, pinSubtitle, serveChecked, serveLocked, serveSubtitle, taildropSubtitle, tailnetStatusText } from "./model";
 
 const pairing = { link: "tesseract://host?x", url: "https://host.ts.net:8443", name: "host", pinSet: true };
 
@@ -49,10 +49,18 @@ describe("host shell model", () => {
 
 describe("host tailnet status", () => {
   it("describes the node", () => {
-    expect(tailnetStatusText(TAILNET_RUNNING)).toBe("Connected · http://devbox-host.tesseract.internal:7701");
-    expect(tailnetStatusText(TAILNET_SIGNED_OUT)).toBe("Sign in under Settings › Account to use it");
+    expect(tailnetStatusText(TAILNET_RUNNING)).toBe("Connected · http://devbox-host.tail1234.ts.net:7701");
+    expect(tailnetStatusText(TAILNET_NEEDS_LOGIN)).toBe("Waiting for Sign in with Tailscale");
     expect(tailnetStatusText({ ...TAILNET_RUNNING, status: "missing", error: "no binary" })).toBe("Not bundled with this build · no binary");
     expect(tailnetStatusText({ ...TAILNET_RUNNING, status: "off", enabled: false, tailscaleDetected: true })).toBe("Off · Tailscale is running on this computer");
+  });
+
+  it("shows where Taildrop files land", () => {
+    expect(taildropSubtitle({ taildropDir: null, received: [] })).toBeNull();
+    expect(taildropSubtitle(TAILNET_RUNNING)).toBe("Files sent from your phone with Taildrop are saved in /home/dev/Downloads/Tesseract");
+    expect(taildropSubtitle({ taildropDir: "/dl", received: ["/dl/b.txt", "/dl/a.txt"] })).toBe(
+      "Files sent from your phone with Taildrop are saved in /dl · Latest: /dl/b.txt",
+    );
   });
 
   it("shows the Tesseract Network URL as the serve address", () => {

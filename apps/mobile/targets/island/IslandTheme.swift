@@ -8,7 +8,7 @@ enum IslandTheme {
   static let secondary = Color(hex: 0x8F8F8F)
   static let hairline = Color.white.opacity(0.14)
   static let keyline = Color(hex: 0x6B6B6B)
-  static let appIcon = "appIcon"
+  static let glyph = "cube.fill"
 }
 
 enum IslandFont {

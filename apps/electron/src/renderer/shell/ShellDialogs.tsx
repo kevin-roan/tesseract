@@ -8,7 +8,7 @@ export function ShellDialogs() {
   const close = useShellDialogs((store) => store.close);
   return (
     <>
-      {dialog === "pair" || dialog === "pair-host" ? <PairPhoneDialog open target={dialog === "pair-host" ? "host" : "sandbox"} onClose={close} /> : null}
+      {dialog === "pair" || dialog === "pair-host" ? <PairPhoneDialog open target={dialog === "pair-host" ? "host" : "direct"} onClose={close} /> : null}
       <AboutDialog open={dialog === "about"} onClose={close} />
       <MachineDialogs />
     </>

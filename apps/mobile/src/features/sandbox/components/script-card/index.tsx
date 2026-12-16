@@ -2,10 +2,10 @@ import type { ReactNode } from "react";
 import { ArrowUpRightIcon, BookmarkSimpleIcon, CaretDownIcon, CaretUpIcon, MonitorIcon, PlayIcon, SparkleIcon, StopIcon, TerminalIcon } from "phosphor-react-native";
 import type { ProcessInfo } from "@tesseract/protocol";
 
-import ActionButton from "@/components/action-button";
-import Chip from "@/components/chip";
-import IconButton from "@/components/icon-button";
-import ResourceCard from "@/components/resource-card";
+import Button from "@/components/ui/button";
+import Chip from "@/components/ui/chip";
+import IconButton from "@/components/ui/icon-button";
+import ResourceItem from "@/features/sandbox/components/resource-item";
 
 import { useToggle } from "../../hooks/use-toggle";
 import { processMeta } from "../../utils/describe";
@@ -63,7 +63,7 @@ const ScriptCard = ({
   const onDisplay = active && run?.display === true && onShowDisplay !== undefined;
 
   return (
-    <ResourceCard
+    <ResourceItem
       icon={TerminalIcon}
       title={script}
       subtitle={command}
@@ -75,8 +75,8 @@ const ScriptCard = ({
           <IconButton
             icon={BookmarkSimpleIcon}
             label={bookmarked ? `Remove bookmark from ${script}` : `Bookmark ${script}`}
-            filled={bookmarked}
-            size="md"
+            active={bookmarked}
+            compact
             onPress={onToggleBookmark}
           />
         ) : null
@@ -84,7 +84,7 @@ const ScriptCard = ({
       footer={
         <>
           {onDisplay ? (
-            <ActionButton
+            <Button
               label="Show on display"
               icon={ArrowUpRightIcon}
               variant="secondary"
@@ -96,7 +96,7 @@ const ScriptCard = ({
             <Chip label="Run on display" icon={MonitorIcon} selected={display} onPress={toggleDisplay} />
           )}
           {active && onStop ? (
-            <ActionButton
+            <Button
               label="Stop"
               icon={StopIcon}
               variant="danger"
@@ -106,7 +106,7 @@ const ScriptCard = ({
               accessibilityLabel={`Stop ${script}`}
             />
           ) : (
-            <ActionButton
+            <Button
               label={run ? "Run again" : "Run"}
               icon={PlayIcon}
               size="sm"
@@ -116,7 +116,7 @@ const ScriptCard = ({
             />
           )}
           {fixable && onFix ? (
-            <ActionButton
+            <Button
               label="Fix with AI"
               icon={SparkleIcon}
               variant="secondary"
@@ -127,7 +127,7 @@ const ScriptCard = ({
             />
           ) : null}
           {run && onToggleLogs ? (
-            <ActionButton
+            <Button
               label={logsOpen ? "Hide logs" : "Logs"}
               icon={logsOpen ? CaretUpIcon : CaretDownIcon}
               variant="secondary"

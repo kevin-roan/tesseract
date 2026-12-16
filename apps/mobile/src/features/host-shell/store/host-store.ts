@@ -20,7 +20,8 @@ export type HostStore = PersistedHostState & {
   tokens: Record<string, string>;
   hydrated: boolean;
   hydrate: () => Promise<void>;
-  pair: (input: { name: string; baseUrl: string; token: string }) => Promise<PairedHost>;
+  /** Saves the host shell of `sandboxId` (the active computer by default). */
+  pair: (input: { name: string; baseUrl: string; token: string }, sandboxId?: string) => Promise<PairedHost>;
   unpair: () => Promise<void>;
   forget: (sandboxId: string) => Promise<void>;
   linkWorkspace: (sandboxId: string, workspaceId: string) => void;
@@ -74,12 +75,12 @@ export const useHostStore = create<HostStore>()(
         return hydration;
       },
 
-      pair: async ({ name, baseUrl, token }) => {
+      pair: async ({ name, baseUrl, token }, target) => {
         await get().hydrate();
-        const sandboxId = activeSandboxId();
+        const sandboxId = target ?? activeSandboxId();
         const host: PairedHost = { name, baseUrl, addedAt: new Date().toISOString() };
         await hostTokenStorage.write(sandboxId, token);
-        useHostSessionStore.getState().clear();
+        if (sandboxId === useSandboxStore.getState().activeId) useHostSessionStore.getState().clear();
         set((state) => ({ hosts: { ...state.hosts, [sandboxId]: host }, tokens: { ...state.tokens, [sandboxId]: token } }));
         return host;
       },
@@ -122,6 +123,10 @@ export const selectHost = (state: HostStore, sandboxId: string | null): PairedHo
 
 export const selectWorkspaceId = (state: HostStore, sandboxId: string | null): string | null =>
   (sandboxId ? state.workspaces?.[sandboxId] : undefined) ?? null;
+
+const NO_WORKSPACES: Record<string, string> = {};
+
+export const selectWorkspaceIds = (state: HostStore): Record<string, string> => state.workspaces ?? NO_WORKSPACES;
 
 export const selectHostToken = (state: HostStore, sandboxId: string | null): string | null =>
   (sandboxId ? state.tokens[sandboxId] : undefined) ?? null;

@@ -7,7 +7,7 @@ import { EmptyState } from "../../../components/EmptyState";
 import { Notice } from "../../../components/Notice";
 import { OverlayScrollbar } from "../../../components/OverlayScrollbar";
 import { Crossfade } from "../../../components/Presence";
-import { describeError, useWindowVisible } from "../../../app/connection";
+import { describeError, useHostRuntime, useWindowVisible } from "../../../app/connection";
 import { PROJECTS_ICONS } from "../../../features/projects/constants";
 import { useDetailPage } from "../../../features/projects/hooks/use-detail-page";
 import { useTabHost } from "../../../features/projects/hooks/use-tab-host";
@@ -45,7 +45,7 @@ export function ProjectDetail(props: ProjectDetailProps) {
 
 function ProjectDetailView({ projectId, initialTab, tabAt, onBack, onRemoved }: ProjectDetailProps) {
   const terminalPanel = useProjectTerminalPanel(projectId);
-  const syncCount = useSyncCount(projectId);
+  const syncCount = useSyncCount(useHostRuntime() ? null : projectId);
   const refreshSync = useSyncRefresh();
   const page = useDetailPage({ projectId, initialTab, tabAt, syncCount, refreshSync, onRemoved });
   const { detail, project } = page;
@@ -94,9 +94,10 @@ function ProjectDetailView({ projectId, initialTab, tabAt, onBack, onRemoved }: 
                   onError={detail.report}
                 />
                 <DetailActions
+                  hostRuntime={page.hostRuntime}
                   display={page.display}
                   displaySlot={
-                    EmulatorButtonSlot ? (
+                    EmulatorButtonSlot && !page.hostRuntime ? (
                       <EmulatorButtonSlot
                         projectId={project.id}
                         projectName={page.title}
@@ -109,7 +110,7 @@ function ProjectDetailView({ projectId, initialTab, tabAt, onBack, onRemoved }: 
                       />
                     ) : null
                   }
-                  hostSlot={<HostRepoActions projectId={project.id} projectName={page.title} report={detail.report} />}
+                  hostSlot={page.hostRuntime ? null : <HostRepoActions projectId={project.id} projectName={page.title} report={detail.report} />}
                   accountOptions={page.accountOptions}
                   accountValue={page.accountValue}
                   accountBusy={page.account.busy}

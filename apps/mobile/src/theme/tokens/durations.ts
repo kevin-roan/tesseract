@@ -1,41 +1,28 @@
-/**
- * Motion tokens. Durations are milliseconds; easings are cubic-bezier control
- * points that map directly onto `Easing.bezier(...)` (Reanimated / RN Easing)
- * and onto `cubic-bezier(...)` on web.
- *
- * Rule of thumb: the larger the element travels, the longer it takes. Anything
- * the user triggers by touch should land under ~250ms or it feels laggy.
- */
+/** Motion tokens (docs/mobile/rewrite.md). Milliseconds and cubic-bezier control points. */
 
 export const Durations = {
-  /** No animation — respect for reduced motion, or instant state flips. */
   instant: 0,
-  /** 80 — micro feedback: press highlight, checkbox tick */
+  /** Press feedback. */
   fastest: 80,
-  /** 140 — hover/focus, small fades, ripples */
-  fast: 140,
-  /** 220 — the default: expand/collapse, tab switch, toast in */
-  normal: 220,
-  /** 320 — sheets, dialogs, list item enter */
-  slow: 320,
-  /** 480 — full-screen transitions, hero moves */
-  slower: 480,
-  /** 720 — splash hand-off, onboarding illustrations */
-  slowest: 720,
+  /** Fades, tab and state changes. */
+  fast: 120,
+  /** List changes, screen push. */
+  normal: 180,
+  /** Sheets. */
+  slow: 240,
+  slower: 240,
+  slowest: 240,
 } as const;
 
 export type DurationToken = keyof typeof Durations;
 
-/** Cubic-bezier control points: [x1, y1, x2, y2]. */
+const EaseOut = [0.16, 1, 0.3, 1] as const;
+
 export const Easings = {
-  /** Everything that starts and ends on screen. */
-  standard: [0.2, 0, 0, 1],
-  /** Entering: fast start, soft landing. */
-  decelerate: [0, 0, 0, 1],
-  /** Exiting: soft start, fast off-screen. */
+  standard: EaseOut,
+  decelerate: EaseOut,
   accelerate: [0.3, 0, 1, 1],
-  /** Large, expressive moves (sheets, hero). */
-  emphasized: [0.2, 0, 0, 1],
+  emphasized: EaseOut,
   linear: [0, 0, 1, 1],
 } as const satisfies Record<string, readonly [number, number, number, number]>;
 
@@ -46,16 +33,6 @@ export const PressScale = {
   card: 0.98,
   control: 0.95,
 } as const;
-
-/** Delay between children in a staggered list/grid entrance. */
-export const Stagger = {
-  tight: 24,
-  normal: 40,
-  loose: 70,
-} as const;
-
-/** Items past this position in a staggered entrance arrive with the last delayed one. */
-export const StaggerCap = 10;
 
 /** Assistant-specific timings, shared between chat UI and voice UI. */
 export const Timings = {
@@ -75,36 +52,31 @@ export const Timings = {
   longPress: 500,
 } as const;
 
-/** Ambient chart motion on data visuals (cell matrices, bar strips). */
-export const ChartMotion = {
-  /** Bottom-up reveal when a chart becomes active. */
-  reveal: Durations.slowest * 2,
-  /** One pulse cycle of a matrix's live cells. */
-  pulse: Durations.slowest * 4,
-  /** One full scroll of a streaming bar strip. */
-  stream: Durations.slowest * 20,
-  /** Opacity a live cell dims to at the bottom of its pulse. */
+/** Loops, for live indicators only. */
+export const LoopMotion = {
+  spinner: 800,
+  pulse: 1600,
+  orbit: 7200,
   pulseFloor: 0.35,
 } as const;
 
-/** Launch splash: one intro clock, then the hand-off into the app. */
-export const SplashMotion = {
-  /** Wordmark, edge lines and light sweep play inside this window. */
-  intro: Durations.slowest * 2.5,
-  /** Overlay fade and image push once the app is ready. */
-  exit: Durations.slower,
-  /** Delay per step out from the middle wordmark letter, as a fraction of the intro. */
-  letterStagger: 0.07,
-  /** How long one letter takes to settle, as a fraction of the intro. */
-  letterSettle: 0.45,
+export const ChartMotion = {
+  reveal: Durations.slow,
+  pulse: 2880,
+  stream: 14400,
+  pulseFloor: 0.35,
 } as const;
 
 /** Wordmark easter egg: letters cycle through random capitals, then settle left to right. */
 export const ScrambleMotion = {
   /** From the first scrambled frame to the last letter settling. */
-  duration: Durations.slowest * 2,
+  duration: 480,
   /** How often the unsettled letters pick a new glyph. */
   frame: 45,
   /** Share of the run spent fully scrambled before the first letter settles. */
   hold: 0.25,
 } as const;
+
+export const Stagger = { tight: 0, normal: 0, loose: 0 } as const;
+
+export const StaggerCap = 0;

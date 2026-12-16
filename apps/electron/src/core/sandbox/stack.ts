@@ -24,6 +24,7 @@ import {
   TAILSCALE_TIMEOUT_MS,
   WILDCARD_BIND_ADDRS,
 } from "./constants";
+import { discoverClaudeAccounts, isAutoAccounts, type ClaudeAccount } from "./claude-accounts";
 import { isTruthyFlag, parseEnvFile, type EnvValues } from "./env-file";
 import { SANDBOX_LABELS } from "./labels";
 import { sandboxDeps, type SandboxContext, type SandboxDeps } from "./types";
@@ -140,6 +141,11 @@ export function parseClaudeAccounts(raw: string, home: string): { name: string; 
   return accounts;
 }
 
+/** The listed accounts, or the signed-in ones in the home when the list is empty or `auto`. */
+export function resolveClaudeAccounts(raw: string | undefined, home: string, discover: (home: string) => ClaudeAccount[] = discoverClaudeAccounts): ClaudeAccount[] {
+  return isAutoAccounts(raw) ? discover(home) : parseClaudeAccounts(raw ?? "", home);
+}
+
 async function writeClaudeAccounts(
   context: SandboxContext,
   deps: SandboxDeps,
@@ -148,7 +154,7 @@ async function writeClaudeAccounts(
   warnings: string[],
 ): Promise<string | null> {
   const home = context.env.HOME || deps.homeDir;
-  const accounts = parseClaudeAccounts(values.TESSERACT_HOST_CLAUDE_ACCOUNTS ?? "", home).filter((account) => {
+  const accounts = resolveClaudeAccounts(values.TESSERACT_HOST_CLAUDE_ACCOUNTS, home).filter((account) => {
     const ok = existsSync(account.path) && statSync(account.path).isDirectory();
     if (!ok) warnings.push(labels.accountSkipped(account.name, account.path));
     return ok;
@@ -189,7 +195,10 @@ export async function resolveStack(context: SandboxContext, command: string): Pr
   const baseEnv = scrubEnv(context.env, SCRUBBED_ENV_PREFIXES, SCRUBBED_ENV_NAMES);
 
   let bindAddr: string | null = null;
-  if (mode === "tailscale") files.push(join(composeDir, COMPOSE_FILES.tailscale));
+  if (mode === "tailscale") {
+    files.push(join(composeDir, COMPOSE_FILES.tailscale));
+    if (isTruthyFlag(values.TESSERACT_TAILSCALE_PUBLISH)) files.push(join(composeDir, COMPOSE_FILES.tailscaleLocal));
+  }
   if (mode === "tesseract-net") files.push(join(composeDir, COMPOSE_FILES.tesseractNet));
   if (mode === "host-tailscale") {
     bindAddr = values.TESSERACT_BIND_ADDR || (await tailscaleIpv4(deps, baseEnv));
@@ -257,12 +266,7 @@ export function composeArgs(stack: ResolvedStack, args: readonly string[]): stri
 }
 
 export async function checkUpPreconditions(stack: ResolvedStack, deps: SandboxDeps): Promise<void> {
-  if (stack.mode === "tailscale") {
-    if (!stack.values.TS_TAILNET_DOMAIN) throw new StackError(labels.tailnetDomain);
-    if (!stack.values.TS_AUTHKEY && !(await tailscaleVolumeExists(deps, stack.env, stack.volumePrefix))) {
-      throw new StackError(labels.authKey);
-    }
-  }
+  // tailscale mode needs neither TS_AUTHKEY nor TS_TAILNET_DOMAIN: the sidecar then waits for a browser login (ADR 0017).
   if (stack.mode === "tesseract-net") {
     if (!stack.values.TESSERACT_LOGIN_SERVER) throw new StackError(labels.loginServer);
     if (!stack.values.TS_AUTHKEY && !(await tailscaleVolumeExists(deps, stack.env, stack.volumePrefix))) {

@@ -1,7 +1,7 @@
 import type { Artifact, ArtifactSource } from "@tesseract/protocol";
 
-import type { ChoiceOption } from "@/components/choice-group";
-import type { SegmentedOption } from "@/components/segmented-pills";
+import type { ChoiceOption } from "@/features/sandbox/components/choice-tabs";
+import type { PillTab } from "@/components/ui/pill-tabs";
 import { newestFirst } from "@/features/sandbox/utils/collections";
 
 import { ALL_PROJECTS } from "./constants";
@@ -10,7 +10,7 @@ export type SourceFilter = "all" | ArtifactSource;
 
 export type FilesView = "shared" | "builds";
 
-export const FILES_VIEWS: readonly SegmentedOption<FilesView>[] = [
+export const FILES_VIEWS: readonly PillTab<FilesView>[] = [
   { value: "shared", label: "Shared files" },
   { value: "builds", label: "Project builds" },
 ];
@@ -21,7 +21,7 @@ export const DEFAULT_FILE_FILTERS: FileFilters = { projectId: null, source: "all
 
 export const SOURCE_FILTERS: readonly { id: SourceFilter; label: string }[] = [
   { id: "all", label: "All" },
-  { id: "agent", label: "Shared by Claude" },
+  { id: "agent", label: "Shared by the agent" },
   { id: "build", label: "Builds" },
 ];
 

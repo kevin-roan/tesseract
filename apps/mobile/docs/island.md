@@ -54,10 +54,10 @@ and `TESSERACT_APNS_ENV=sandbox` on the controller.
 
 ```text
 src/features/island/
-├── components/   island-host (mounted once in the root layout, paired only) · island-capsule · island-card
+├── components/   island-host (mounted once in the root layout, paired only) · island-capsule · island-panel · island-pager
 │                 · island-header · island-section · island-row · island-stats · capture-sheet
 │                 · capture-source-step · crop-step · text-confirm-step · attach-target-sheet
-│                 · draft-preview · destination-row
+│                 · draft-preview
 ├── hooks/        use-island-host (composes the rest) · use-island-state · use-live-activity · use-island-actions
 │                 · use-island-dispatch · use-island-route · use-capture-flow · use-crop-box · use-attach-target
 │                 · use-draft-injection · use-now

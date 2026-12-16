@@ -1,15 +1,16 @@
 import { useMemo } from "react";
-import { ScrollView, View } from "react-native";
+import { View } from "react-native";
 import { PlusIcon } from "phosphor-react-native";
 import { LIMITS } from "@tesseract/protocol";
 
-import ActionButton from "@/components/action-button";
-import BottomSheet from "@/components/bottom-sheet";
-import { ListGroup, ListSwitchRow } from "@/components/list-group";
-import Notice from "@/components/notice";
-import SegmentedPills from "@/components/segmented-pills";
-import TextField from "@/components/text-field";
-import { ThemedText } from "@/components/themed-text";
+import Button from "@/components/ui/button";
+import Notice from "@/components/ui/notice";
+import PillTabs from "@/components/ui/pill-tabs";
+import Sheet from "@/components/ui/sheet";
+import Text from "@/components/ui/text";
+import TextField from "@/components/ui/text-field";
+import ListSection from "@/components/ui/list-section";
+import { SwitchRow } from "@/components/ui/row";
 import { useAppTheme } from "@/hooks/use-app-theme";
 
 import type { IssueFormState } from "../../hooks/use-issue-form";
@@ -27,19 +28,18 @@ const CreateIssueSheet = ({ state, testID = "create-issue" }: CreateIssueSheetPr
   const styles = useMemo(() => createStyles(theme), [theme]);
 
   return (
-    <BottomSheet visible={state.visible} onClose={state.close} title={ISSUE_FORM_COPY.title} avoidKeyboard testID={`${testID}-sheet`}>
-      <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
+    <Sheet visible={state.visible} onClose={state.close} title={ISSUE_FORM_COPY.title} avoidKeyboard testID={`${testID}-sheet`}>
+      <View style={styles.content}>
         {state.projects.length > 0 ? (
           <View style={styles.field} testID={`${testID}-project`}>
-            <ThemedText variant="caption" color="textSecondary">
+            <Text variant="caption" color="textSecondary">
               {ISSUE_FORM_COPY.project}
-            </ThemedText>
-            <SegmentedPills
+            </Text>
+            <PillTabs
               options={state.projects}
               value={state.project ?? ""}
               onChange={state.setProject}
-              scrollable
-              label={ISSUE_FORM_COPY.project}
+             
             />
           </View>
         ) : null}
@@ -69,43 +69,42 @@ const CreateIssueSheet = ({ state, testID = "create-issue" }: CreateIssueSheetPr
           testID={`${testID}-description`}
         />
         <View style={styles.field} testID={`${testID}-status`}>
-          <ThemedText variant="caption" color="textSecondary">
+          <Text variant="caption" color="textSecondary">
             {ISSUE_FORM_COPY.status}
-          </ThemedText>
-          <SegmentedPills options={STATUS_SEGMENTS} value={state.status} onChange={state.setStatus} scrollable label={ISSUE_FORM_COPY.status} />
+          </Text>
+          <PillTabs options={STATUS_SEGMENTS} value={state.status} onChange={state.setStatus} />
         </View>
         <View style={styles.field} testID={`${testID}-priority`}>
-          <ThemedText variant="caption" color="textSecondary">
+          <Text variant="caption" color="textSecondary">
             {ISSUE_FORM_COPY.priority}
-          </ThemedText>
-          <SegmentedPills
+          </Text>
+          <PillTabs
             options={PRIORITY_SEGMENTS}
             value={state.priority}
             onChange={state.setPriority}
-            scrollable
-            label={ISSUE_FORM_COPY.priority}
+           
           />
         </View>
-        <ListGroup>
-          <ListSwitchRow
-            label={ISSUE_FORM_COPY.assignClaude}
-            detail={state.claudeHint}
+        <ListSection>
+          <SwitchRow
+            title={ISSUE_FORM_COPY.assignClaude}
+            subtitle={state.claudeHint}
             value={state.claude}
             onValueChange={state.setClaude}
             disabled={state.saving}
             testID={`${testID}-claude`}
           />
-        </ListGroup>
+        </ListSection>
         {state.claude ? null : (
           <View style={styles.field} testID={`${testID}-assignee`}>
-            <ThemedText variant="caption" color="textSecondary">
+            <Text variant="caption" color="textSecondary">
               {ISSUE_FORM_COPY.assignee}
-            </ThemedText>
-            <SegmentedPills options={HUMAN_ASSIGNEE_SEGMENTS} value={state.human} onChange={state.setHuman} label={ISSUE_FORM_COPY.assignee} />
+            </Text>
+            <PillTabs options={HUMAN_ASSIGNEE_SEGMENTS} value={state.human} onChange={state.setHuman} />
           </View>
         )}
         {state.error ? <Notice tone="danger" message={state.error} /> : null}
-        <ActionButton
+        <Button
           label={ISSUE_FORM_COPY.create}
           icon={PlusIcon}
           onPress={state.submit}
@@ -113,8 +112,8 @@ const CreateIssueSheet = ({ state, testID = "create-issue" }: CreateIssueSheetPr
           stretch
           testID={`${testID}-submit`}
         />
-      </ScrollView>
-    </BottomSheet>
+      </View>
+    </Sheet>
   );
 };
 

@@ -1,0 +1,366 @@
+#!/usr/bin/env bash
+# Deploys the Tesseract Network (Headscale + account service + Caddy) to a Debian/Ubuntu VPS over SSH.
+# Run it from a checkout on your workstation; it needs docker, ssh, rsync, git and curl locally.
+#
+#   infra/headscale/deploy --host user@vps --domain example.com --email you@example.com
+#       [--account-subdomain NAME] [--net-subdomain NAME]
+#       [--ssh-key PATH] [--demo-email EMAIL] [--apple-audiences IDS]
+#       [--remote-dir DIR] [--platform linux/amd64|linux/arm64] [--backup-keep N] [--no-backup-timer]
+#       [--skip-dns-check] [--dry-run]
+#
+# It installs Docker when missing (get.docker.com), opens 80/tcp 443/tcp 3478/udp when ufw is active, builds the
+# account image here and ships it with `docker save | ssh docker load` (tag tesseract/account:<git sha>), rsyncs
+# infra/headscale to the remote directory (default /opt/tesseract-net), writes .env on the first run (later runs
+# keep every secret), runs ./bootstrap --tls, installs a daily backup timer, checks both health endpoints and prints
+# the values to build the apps with. The remote user must be root or have passwordless sudo.
+# --dry-run prints every local and remote command without running anything. Printed commands never show secrets.
+# With --demo-email the demo password comes from TESSERACT_DEMO_PASSWORD, else a prompt (never argv: it would end up
+# in shell history and `ps`).
+set -euo pipefail
+
+SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd -P)"
+REPO_ROOT="$(cd -- "${SCRIPT_DIR}/../.." && pwd -P)"
+readonly SCRIPT_DIR REPO_ROOT
+# shellcheck disable=SC2034 # read by lib.sh
+LOG_PREFIX=deploy
+# shellcheck source=lib.sh
+source "${SCRIPT_DIR}/lib.sh"
+
+readonly DEFAULT_REMOTE_DIR=/opt/tesseract-net
+readonly DEFAULT_BACKUP_KEEP=14
+readonly DOCKER_INSTALL_URL=https://get.docker.com
+readonly ACCOUNT_DOCKERFILE=infra/docker/account/Dockerfile
+readonly ACCOUNT_IMAGE_REPO=tesseract/account
+readonly PROTOCOL_CONSTANTS=packages/protocol/src/constants.ts
+readonly HEALTH_ATTEMPTS=30
+readonly HEALTH_DELAY_SECONDS=10
+readonly REDACTED='<redacted>'
+readonly TEMPLATE_HOST_PATTERN='example.com'
+
+host=""
+domain=""
+account_sub=${DEFAULT_ACCOUNT_SUBDOMAIN}
+net_sub=${DEFAULT_NET_SUBDOMAIN}
+email=""
+ssh_key=""
+demo_email=""
+demo_password=${TESSERACT_DEMO_PASSWORD:-}
+unset TESSERACT_DEMO_PASSWORD
+apple_audiences=""
+remote_dir=${DEFAULT_REMOTE_DIR}
+platform=""
+backup_keep=${DEFAULT_BACKUP_KEEP}
+backup_timer=true
+skip_dns=false
+dry_run=false
+
+usage() {
+  sed -n '2,18s/^# \{0,1\}//p' "$0"
+}
+
+need_value() {
+  [[ $# -ge 2 && -n "$2" ]] || die "$1 needs a value"
+}
+
+while (($# > 0)); do
+  case "$1" in
+    --host | --domain | --account-subdomain | --net-subdomain | --email | --ssh-key | --demo-email | --apple-audiences | --remote-dir | \
+      --platform | --backup-keep)
+      need_value "$@"
+      case "$1" in
+        --host) host=$2 ;;
+        --domain) domain=${2,,} ;;
+        --account-subdomain) account_sub=${2,,} ;;
+        --net-subdomain) net_sub=${2,,} ;;
+        --email) email=$2 ;;
+        --ssh-key) ssh_key=$2 ;;
+        --demo-email) demo_email=$2 ;;
+        --apple-audiences) apple_audiences=$2 ;;
+        --remote-dir) remote_dir=${2%/} ;;
+        --platform) platform=$2 ;;
+        --backup-keep) backup_keep=$2 ;;
+      esac
+      shift
+      ;;
+    --demo-password | --demo-password=*) die "--demo-password is gone: set TESSERACT_DEMO_PASSWORD or answer the prompt" ;;
+    --no-backup-timer) backup_timer=false ;;
+    --skip-dns-check) skip_dns=true ;;
+    --dry-run) dry_run=true ;;
+    -h | --help)
+      usage
+      exit 0
+      ;;
+    *) die "unknown option: $1 (see --help)" ;;
+  esac
+  shift
+done
+
+[[ -n "${host}" ]] || die "--host user@vps is required"
+[[ -n "${domain}" ]] || die "--domain is required"
+for sub in "${account_sub}" "${net_sub}"; do
+  [[ "${sub}" =~ ^[a-z0-9]([a-z0-9-]*[a-z0-9])?$ ]] || die "not a subdomain label: ${sub}"
+done
+[[ "${account_sub}" != "${net_sub}" ]] || die "--account-subdomain and --net-subdomain must differ"
+[[ -n "${email}" ]] || die "--email is required (Let's Encrypt contact)"
+[[ "${domain}" =~ ^([a-z0-9]([a-z0-9-]*[a-z0-9])?\.)+[a-z]{2,}$ ]] || die "not a domain name: ${domain}"
+[[ "${email}" =~ ^[^@[:space:]]+@[^@[:space:]]+\.[^@[:space:]]+$ ]] || die "not an email address: ${email}"
+[[ -z "${ssh_key}" || -f "${ssh_key}" ]] || die "no such SSH key: ${ssh_key}"
+[[ "${remote_dir}" =~ ^/[A-Za-z0-9._/-]+$ ]] || die "--remote-dir must be an absolute path of [A-Za-z0-9._/-]: ${remote_dir}"
+[[ "${backup_keep}" =~ ^[1-9][0-9]*$ ]] || die "--backup-keep must be a positive number: ${backup_keep}"
+[[ -z "${platform}" || "${platform}" =~ ^linux/(amd64|arm64)$ ]] || die "--platform must be linux/amd64 or linux/arm64"
+if [[ -n "${demo_email}" && -z "${demo_password}" ]]; then
+  [[ -t 0 ]] || die "--demo-email needs TESSERACT_DEMO_PASSWORD (no terminal to prompt on)"
+  read -rsp "Demo account password for ${demo_email}: " demo_password
+  printf '\n' >&2
+fi
+if [[ -n "${demo_email}" || -n "${demo_password}" ]]; then
+  [[ -n "${demo_email}" ]] || die "TESSERACT_DEMO_PASSWORD needs --demo-email"
+  ((${#demo_password} >= DEMO_PASSWORD_MIN_LENGTH)) || die "the demo password needs at least ${DEMO_PASSWORD_MIN_LENGTH} characters"
+fi
+
+readonly ACCOUNT_URL="https://${account_sub}.${domain}"
+readonly LOGIN_SERVER="https://${net_sub}.${domain}"
+
+ctl_dir="$(mktemp -d "${TMPDIR:-/tmp}/tesseract-deploy.XXXXXX")"
+ssh_opts=(-o ControlMaster=auto -o "ControlPath=${ctl_dir}/%C" -o ControlPersist=120 -o ServerAliveInterval=30)
+[[ -z "${ssh_key}" ]] || ssh_opts+=(-i "${ssh_key}" -o IdentitiesOnly=yes)
+cleanup() {
+  if [[ "${dry_run}" == false ]]; then
+    ssh "${ssh_opts[@]}" -O exit "${host}" > /dev/null 2>&1 || true
+  fi
+  rm -rf -- "${ctl_dir}"
+}
+trap cleanup EXIT
+
+step() {
+  printf '\n==> %s\n' "$*" >&2
+}
+
+show() {
+  printf '+' >&2
+  printf ' %q' "$@" >&2
+  printf '\n' >&2
+}
+
+# Runs a local command (printed first; only printed with --dry-run).
+run() {
+  show "$@"
+  [[ "${dry_run}" == true ]] || "$@"
+}
+
+remote_sudo=""
+
+# Runs a bash script on the host as root (sudo -n when the SSH user is not root), fed through stdin. Prints the
+# script first, or `shown` (the same script with secrets redacted) when given: the script itself may carry secrets.
+remote() {
+  local script=$1 shown=${2:-$1}
+  printf '+ ssh %s %s <<REMOTE\n%s\nREMOTE\n' "${host}" "${remote_sudo}bash -s" "${shown}" >&2
+  [[ "${dry_run}" == true ]] || ssh "${ssh_opts[@]}" "${host}" "${remote_sudo}bash -s" <<< "${script}"
+}
+
+q() {
+  printf '%q' "$1"
+}
+
+check_local_tools() {
+  local tool
+  for tool in docker ssh rsync git curl; do
+    command -v "${tool}" > /dev/null 2>&1 || die "${tool} is required on this machine"
+  done
+  [[ -f "${REPO_ROOT}/${ACCOUNT_DOCKERFILE}" ]] || die "run deploy from a full checkout (${ACCOUNT_DOCKERFILE} missing)"
+}
+
+image_tag() {
+  local sha suffix=""
+  sha="$(git -C "${REPO_ROOT}" rev-parse --short=12 HEAD 2> /dev/null || echo unknown)"
+  if [[ -n "$(git -C "${REPO_ROOT}" status --porcelain -- apps/account packages/protocol "${ACCOUNT_DOCKERFILE}" 2> /dev/null)" ]]; then
+    suffix="-dirty-$(date -u +%Y%m%d%H%M%S)"
+    log "warning: apps/account or packages/protocol has uncommitted changes; tagging the image ${sha}${suffix}"
+  fi
+  printf '%s:%s%s' "${ACCOUNT_IMAGE_REPO}" "${sha}" "${suffix}"
+}
+
+probe_host() {
+  step "probing ${host}"
+  local script='uname -m; id -u; if [ "$(id -u)" = 0 ] || sudo -n true 2>/dev/null; then echo root-ok; else echo no-root; fi'
+  printf '+ ssh %s %s\n' "${host}" "$(q "${script}")" >&2
+  if [[ "${dry_run}" == true ]]; then
+    remote_arch=x86_64
+    remote_sudo=""
+    log "dry run: assuming ${remote_arch} and a root login"
+    return
+  fi
+  local out
+  out="$(ssh "${ssh_opts[@]}" "${host}" "${script}")" || die "cannot reach ${host} over SSH"
+  remote_arch="$(sed -n 1p <<< "${out}")"
+  [[ "$(sed -n 3p <<< "${out}")" == root-ok ]] || die "${host}: the SSH user needs root or passwordless sudo"
+  [[ "$(sed -n 2p <<< "${out}")" == 0 ]] || remote_sudo="sudo -n "
+}
+
+resolve_platform() {
+  [[ -z "${platform}" ]] || return 0
+  case "${remote_arch}" in
+    x86_64 | amd64) platform=linux/amd64 ;;
+    aarch64 | arm64) platform=linux/arm64 ;;
+    *) die "unsupported remote architecture ${remote_arch}; pass --platform" ;;
+  esac
+}
+
+prepare_host() {
+  step "preparing ${host}: packages, Docker, firewall, ${remote_dir}"
+  remote "set -euo pipefail
+export DEBIAN_FRONTEND=noninteractive
+missing=''
+for tool in curl rsync openssl; do command -v \"\$tool\" >/dev/null 2>&1 || missing=\"\$missing \$tool\"; done
+if [ -n \"\$missing\" ]; then
+  command -v apt-get >/dev/null 2>&1 || { echo \"install\$missing on the host first\" >&2; exit 1; }
+  apt-get update -qq && apt-get install -y -qq ca-certificates\$missing
+fi
+if ! command -v docker >/dev/null 2>&1; then
+  . /etc/os-release
+  case \"\$ID\" in debian|ubuntu) ;; *) echo \"unsupported OS \$ID: install Docker Engine yourself\" >&2; exit 1 ;; esac
+  curl -fsSL $(q "${DOCKER_INSTALL_URL}") | sh
+fi
+docker compose version >/dev/null 2>&1 || apt-get install -y -qq docker-compose-plugin
+systemctl enable --now docker >/dev/null 2>&1 || true
+if command -v ufw >/dev/null 2>&1 && ufw status | grep -q '^Status: active'; then
+  for rule in 22/tcp 80/tcp 443/tcp 3478/udp; do ufw allow \"\$rule\" >/dev/null; done
+  echo 'ufw: allowed 22/tcp 80/tcp 443/tcp 3478/udp'
+fi
+mkdir -p $(q "${remote_dir}")
+chmod 750 $(q "${remote_dir}")"
+}
+
+ship_image() {
+  local tag=$1
+  if [[ "${dry_run}" == false && "${tag}" != *-dirty-* ]] \
+    && ssh "${ssh_opts[@]}" "${host}" "${remote_sudo}docker image inspect ${tag}" > /dev/null 2>&1; then
+    log "${host} already has ${tag}; not rebuilding"
+    return 0
+  fi
+  step "building ${tag} for ${platform}"
+  run docker build --platform "${platform}" -f "${REPO_ROOT}/${ACCOUNT_DOCKERFILE}" -t "${tag}" "${REPO_ROOT}"
+  step "shipping ${tag} to ${host}"
+  local load_cmd="${remote_sudo}docker load"
+  printf '+ docker save %s | gzip -1 | ssh %s %s\n' "${tag}" "${host}" "$(q "gunzip | ${load_cmd}")" >&2
+  [[ "${dry_run}" == true ]] || docker save "${tag}" | gzip -1 | ssh "${ssh_opts[@]}" "${host}" "gunzip | ${load_cmd}"
+}
+
+sync_files() {
+  step "syncing infra/headscale to ${host}:${remote_dir}"
+  local rsh
+  rsh="ssh$(printf ' %q' "${ssh_opts[@]}")"
+  local args=(-rltz --delete '--chmod=D750,F640' --exclude=/.env '--exclude=/.env.*' --exclude=/backups/ -e "${rsh}")
+  [[ -z "${remote_sudo}" ]] || args+=(--rsync-path="sudo -n rsync")
+  run rsync "${args[@]}" "${SCRIPT_DIR}/" "${host}:${remote_dir}/"
+  remote "chmod 750 $(q "${remote_dir}")/bootstrap $(q "${remote_dir}")/deploy $(q "${remote_dir}")/backup $(q "${remote_dir}")/restore"
+}
+
+# Prints the remote .env script; with `redact` its secret values are ${REDACTED}.
+env_script() {
+  local tag=$1 redact=${2:-} lines="" password=${demo_password}
+  [[ -z "${redact}" ]] || password=${REDACTED}
+  lines+="env_set TESSERACT_DOMAIN $(q "${domain}")"$'\n'
+  lines+="env_set ACCOUNT_SUBDOMAIN $(q "${account_sub}")"$'\n'
+  lines+="env_set NET_SUBDOMAIN $(q "${net_sub}")"$'\n'
+  lines+="env_set ACME_EMAIL $(q "${email}")"$'\n'
+  lines+="env_set ACCOUNT_IMAGE $(q "${tag}")"$'\n'
+  if [[ -n "${demo_email}" ]]; then
+    lines+="env_set ACCOUNT_DEMO_EMAIL $(q "${demo_email}")"$'\n'
+    lines+="env_set ACCOUNT_DEMO_PASSWORD $(q "${password}")"$'\n'
+  fi
+  [[ -z "${apple_audiences}" ]] || lines+="env_set ACCOUNT_APPLE_AUDIENCES $(q "${apple_audiences}")"$'\n'
+  printf '%s' "set -euo pipefail
+cd $(q "${remote_dir}")
+umask 077
+LOG_PREFIX=deploy
+ENV_FILE=.env
+source ./lib.sh
+[ -f .env ] || { cp .env.example .env; chmod 600 .env; log 'created .env from .env.example'; }
+for key in HEADSCALE_HOST ACCOUNT_HOST TESSERACT_LOGIN_SERVER ACCOUNT_PUBLIC_URL; do
+  case \"\$(env_file_get \"\$key\")\" in *${TEMPLATE_HOST_PATTERN}*) env_unset \"\$key\" ;; esac
+done
+${lines}ensure_signing_key"
+}
+
+write_env() {
+  local tag=$1
+  step "writing ${remote_dir}/.env (existing secrets are kept)"
+  remote "$(env_script "${tag}")" "$(env_script "${tag}" redact)"
+}
+
+run_bootstrap() {
+  step "bootstrapping the stack on ${host}"
+  local flags=(--tls)
+  [[ "${skip_dns}" == false ]] || flags+=(--skip-dns-check)
+  remote "cd $(q "${remote_dir}") && ./bootstrap ${flags[*]}"
+}
+
+install_backup_timer() {
+  [[ "${backup_timer}" == true ]] || return 0
+  step "installing the daily backup timer"
+  remote "set -euo pipefail
+command -v systemctl >/dev/null 2>&1 || { echo 'no systemd: schedule ${remote_dir}/backup yourself' >&2; exit 0; }
+cd ${remote_dir}/systemd
+sed -e 's|@DIR@|${remote_dir}|g' -e 's|@KEEP@|${backup_keep}|g' tesseract-net-backup.service > /etc/systemd/system/tesseract-net-backup.service
+cp tesseract-net-backup.timer /etc/systemd/system/tesseract-net-backup.timer
+systemctl daemon-reload
+systemctl enable --now tesseract-net-backup.timer"
+}
+
+wait_healthy() {
+  local url=$1 attempt
+  printf '+ curl -fsS %s (up to %s tries)\n' "${url}" "${HEALTH_ATTEMPTS}" >&2
+  [[ "${dry_run}" == false ]] || return 0
+  for ((attempt = 1; attempt <= HEALTH_ATTEMPTS; attempt++)); do
+    if curl -fsS --max-time 10 "${url}" > /dev/null 2>&1; then
+      log "healthy: ${url}"
+      return 0
+    fi
+    sleep "${HEALTH_DELAY_SECONDS}"
+  done
+  die "${url} is not healthy after $((HEALTH_ATTEMPTS * HEALTH_DELAY_SECONDS))s (DNS? certificates? docker compose logs on the host)"
+}
+
+check_health() {
+  step "checking the public endpoints"
+  wait_healthy "${ACCOUNT_URL}/v1/health"
+  wait_healthy "${LOGIN_SERVER}/health"
+}
+
+print_app_values() {
+  local keys="(run: curl -fsS ${ACCOUNT_URL}/v1/keys)"
+  if [[ "${dry_run}" == false ]]; then
+    keys="$(curl -fsS --max-time 10 "${ACCOUNT_URL}/v1/keys" 2> /dev/null || echo "${keys}")"
+  fi
+  local headline="Tesseract Network is up."
+  [[ "${dry_run}" == false ]] || headline="Dry run finished; after a real deploy:"
+  cat << EOF
+
+${headline}
+  Account service : ${ACCOUNT_URL}
+  Login server    : ${LOGIN_SERVER}
+  Signing keys    : ${keys}
+
+Point the apps at it:
+  Mobile (EAS env / apps/mobile/.env)  EXPO_PUBLIC_ACCOUNT_URL=${ACCOUNT_URL}
+  Desktop (build or runtime env)       TESSERACT_ACCOUNT_URL=${ACCOUNT_URL}
+  Built-in default for every app       ${PROTOCOL_CONSTANTS}: DEFAULT_ACCOUNT_URL = "${ACCOUNT_URL}"
+
+Backups: ${remote_dir}/backup (daily timer: $([[ "${backup_timer}" == true ]] && echo "on, keeps ${backup_keep}" || echo off)); restore with ${remote_dir}/restore <archive>.
+EOF
+}
+
+check_local_tools
+[[ "${dry_run}" == false ]] || log "dry run: nothing is executed"
+tag="$(image_tag)"
+probe_host
+resolve_platform
+prepare_host
+ship_image "${tag}"
+sync_files
+write_env "${tag}"
+run_bootstrap
+install_backup_timer
+check_health
+print_app_values

@@ -1,6 +1,6 @@
 import type { FetchLike, SocketCloseEvent, SocketConstructor, SocketLike, SocketMessageEvent } from "@tesseract/client";
 
-import { peekTailnetUrl, resolveTailnetUrl } from "../services/tailnet";
+import { claimOverTailnet, peekTailnetUrl, resolveTailnetUrl } from "../services/tailnet";
 
 const CONNECTING = 0;
 const CLOSING = 2;
@@ -16,6 +16,39 @@ export const tailnetFetch: FetchLike = (url, init) => {
   const resolved = peekTailnetUrl(url);
   return resolved !== null ? nativeFetch(resolved, init) : resolveTailnetUrl(url).then((target) => nativeFetch(target, init));
 };
+
+function abortError(): Error {
+  const error = new Error("Aborted");
+  error.name = "AbortError";
+  return error;
+}
+
+/**
+ * A `FetchLike` for the tailnet claim only: the node posts `{ mode: "tailnet" }` to the URL's host and port itself
+ * (the request body is fixed natively), so no other app on the phone can claim through a loopback forward.
+ */
+export const tailnetClaimFetch: FetchLike = (url, init) =>
+  new Promise((resolve, reject) => {
+    if (init.signal.aborted) {
+      reject(abortError());
+      return;
+    }
+    const onAbort = () => reject(abortError());
+    init.signal.addEventListener("abort", onAbort);
+    claimOverTailnet(url)
+      .then(({ status, body }) =>
+        resolve({
+          ok: status >= 200 && status < 300,
+          status,
+          statusText: "",
+          headers: { get: () => null },
+          text: async () => body,
+          arrayBuffer: async () => new TextEncoder().encode(body).buffer as ArrayBuffer,
+        }),
+      )
+      .catch(reject)
+      .finally(() => init.signal.removeEventListener("abort", onAbort));
+  });
 
 class DeferredSocket implements SocketLike {
   onopen: SocketLike["onopen"] = null;

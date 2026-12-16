@@ -3,15 +3,15 @@ import { existsSync } from "node:fs";
 import { createRequire } from "node:module";
 import { join } from "node:path";
 import { parseArgs } from "./lib/args.ts";
-import { builderArgs, CLI_TARGETS, DIST_VALUE_FLAGS, distPlan, missingCliMessage, requiredCliFiles, requiredTailnetFiles, tailnetGoTargets } from "./lib/dist-plan.ts";
+import { builderArgs, buildEnv, CLI_TARGETS, DIST_VALUE_FLAGS, distPlan, missingCliMessage, requiredCliFiles, requiredTailnetFiles, tailnetGoTargets } from "./lib/dist-plan.ts";
 import { APP_DIR, REPO_ROOT, SANDBOX_BUNDLE_DIR } from "./lib/paths.ts";
 
 const require = createRequire(import.meta.url);
 const USAGE =
-  "usage: node scripts/dist.ts [--platform linux|mac|win] [--dir] [--publish never|always|onTag] [--update-url <url>] [--channel <name>] [--skip-build] [--skip-cli] [--skip-sandbox] [--skip-tailnet] [--smoke]";
+  "usage: node scripts/dist.ts [--platform linux|mac|win] [--dir] [--publish never|always|onTag] [--update-url <url>] [--channel <name>] [--account-url <url>] [--skip-build] [--skip-cli] [--skip-sandbox] [--skip-tailnet] [--smoke]";
 
-function run(command: string, args: string[]): void {
-  const result = spawnSync(command, args, { cwd: APP_DIR, stdio: "inherit" });
+function run(command: string, args: string[], env: NodeJS.ProcessEnv = process.env): void {
+  const result = spawnSync(command, args, { cwd: APP_DIR, stdio: "inherit", env });
   if (result.status !== 0) throw new Error(`${command} ${args.join(" ")} failed (exit ${result.status ?? result.signal})`);
 }
 
@@ -29,7 +29,7 @@ function main(): number {
     return 0;
   }
   const plan = distPlan(args, process.env, undefined, keychainHasDeveloperId(process.env));
-  if (plan.build) run("bun", ["run", "build"]);
+  if (plan.build) run("bun", ["run", "build"], buildEnv(plan, process.env));
   if (plan.cli) run(process.execPath, ["scripts/cli-build.ts", "--target", CLI_TARGETS[plan.platform].join(",")]);
   if (plan.sandbox) run(process.execPath, ["scripts/bundle-sandbox.ts"]);
   if (plan.tailnet) run("bash", [join(REPO_ROOT, "native/tailnet/scripts/build-desktop.sh"), ...tailnetGoTargets(plan.platform)]);

@@ -148,6 +148,8 @@ Tabs report failures through the detail page's danger `Notice`, which sits above
 
 ---
 
+On a `host` runtime project there is no Sync tab, no "Run on display" and no display switch in the run dialog.
+
 ## 2. Processes tab
 
 Reference: `page-projects-tabs-processes.png` (dark, live data, project `nimble-lotus`/"northwind" with one running process) and `page-projects-tabs-processes-light.png`.

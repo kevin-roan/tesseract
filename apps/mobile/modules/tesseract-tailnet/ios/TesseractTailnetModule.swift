@@ -15,6 +15,7 @@ struct StartOptions: Record {
 public class TesseractTailnetModule: Module {
   private static let statusEvent = "status"
   private static let stateDirName = "tailnet"
+  private static let receivedDirName = "Taildrop"
   private static let pollInterval: DispatchTimeInterval = .seconds(1)
 
   private let worker = DispatchQueue(label: "com.kevinroan.tesseract.tailnet.worker", qos: .userInitiated, attributes: .concurrent)
@@ -77,6 +78,14 @@ public class TesseractTailnetModule: Module {
       }
     }
 
+    AsyncFunction("login") { (promise: Promise) in
+      self.perform(promise) {
+        try TailnetLibrary.login()
+        self.setStarted(true)
+        return nil
+      }
+    }
+
     AsyncFunction("logout") { (promise: Promise) in
       self.perform(promise) {
         self.setStarted(false)
@@ -100,6 +109,53 @@ public class TesseractTailnetModule: Module {
         return nil
       }
     }
+
+    AsyncFunction("claim") { (host: String, port: Int, promise: Promise) in
+      self.perform(promise) { try TailnetLibrary.claim(host: host, port: port) }
+    }
+
+    AsyncFunction("fileTargets") { (promise: Promise) in
+      self.perform(promise) { try TailnetLibrary.fileTargets() }
+    }
+
+    AsyncFunction("sendFile") { (peerId: String, uri: String, name: String, promise: Promise) in
+      self.perform(promise) {
+        try TailnetLibrary.sendFile(peerId: peerId, name: name, path: Self.filePath(uri))
+        return nil
+      }
+    }
+
+    AsyncFunction("waitingFiles") { (promise: Promise) in
+      self.perform(promise) { try TailnetLibrary.waitingFiles() }
+    }
+
+    AsyncFunction("receiveFile") { (name: String, promise: Promise) in
+      self.perform(promise) {
+        try TailnetLibrary.receiveFile(name: name, destDir: try Self.receivedDirectory().path)
+      }
+    }
+
+    AsyncFunction("deleteWaitingFile") { (name: String, promise: Promise) in
+      self.perform(promise) {
+        try TailnetLibrary.deleteWaitingFile(name: name)
+        return nil
+      }
+    }
+  }
+
+  private static func filePath(_ uri: String) -> String {
+    if let url = URL(string: uri), url.isFileURL {
+      return url.path
+    }
+    return uri
+  }
+
+  private static func receivedDirectory() throws -> URL {
+    let url = try FileManager.default
+      .url(for: .documentDirectory, in: .userDomainMask, appropriateFor: nil, create: true)
+      .appendingPathComponent(receivedDirName, isDirectory: true)
+    try FileManager.default.createDirectory(at: url, withIntermediateDirectories: true)
+    return url
   }
 
   private func perform(_ promise: Promise, _ body: @escaping () throws -> Any?) {

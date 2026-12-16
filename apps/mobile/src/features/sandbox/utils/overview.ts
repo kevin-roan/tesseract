@@ -7,7 +7,6 @@ import {
   type Project,
 } from "@tesseract/protocol";
 
-import type { AvatarPerson } from "@/components/avatar-stack";
 import { latestTurns } from "@/features/chat/utils/messages";
 
 import type { ActiveWork, ProjectActivity, ProjectCardModel } from "../types";
@@ -16,10 +15,10 @@ import { formatRelativeTime, pluralize, shortSha } from "./format";
 import { buildTargetLabel, frameworkLabel } from "./labels";
 import { isActiveProcess } from "./projects";
 import { frameworkIcon, projectActivityIcon } from "./icons";
-import { runtimeBadge } from "./runtime";
+import { isHostRuntime, runtimeBadge } from "./runtime";
 import { projectActivityLabel, projectActivityTone } from "./states";
 
-const CLAUDE = "Claude";
+const CLAUDE = "Agent";
 
 export type WorkSources = {
   processes?: readonly ProcessInfo[];
@@ -84,7 +83,7 @@ export function projectActivity(
   return "idle";
 }
 
-function workMembers(work: ActiveWork): AvatarPerson[] {
+function workMembers(work: ActiveWork): ProjectCardModel["members"] {
   return [
     ...work.builds.map((build) => ({ id: build.id, name: buildTargetLabel(build.target) })),
     ...work.runs.map((run) => ({ id: run.id, name: CLAUDE })),
@@ -143,6 +142,9 @@ export function projectCardModel(
     members: workMembers(work),
     membersTitle: count > 0 ? pluralize(count, "active task") : "No active tasks",
     membersCaption: "in this project",
+    branch: git ? (git.branch ?? "detached") : null,
+    dirty: git?.dirty ?? false,
+    confidential: project.confidential && !isHostRuntime(project.runtime),
   };
 }
 

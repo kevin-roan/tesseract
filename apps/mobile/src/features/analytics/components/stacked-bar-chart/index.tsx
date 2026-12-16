@@ -43,7 +43,7 @@ const StackedBarChart = ({
   const { width, onLayout } = useLayoutWidth();
   const plotWidth = Math.max(0, width - ChartFrame.axisGutter);
   const { selected, handlers } = useChartSelection(buckets.length, plotWidth);
-  const grow = useGrowIn("y", 0, width > 0);
+  const grow = useGrowIn("y", width > 0);
 
   const ticks = useMemo(() => niceTicks(Math.max(0, ...buckets.map(bucketTotal)), 3, integer), [buckets, integer]);
   const layout = useMemo(

@@ -7,6 +7,7 @@
 # Output: apps/electron/resources/bin/<os>-<arch>/tesseract-tailnet[.exe], where
 # <os>-<arch> uses electron-builder names (linux|mac|win, x64|arm64) to match
 # apps/electron/src/core/host-tailnet.
+# shellcheck source=common.sh
 source "$(dirname "${BASH_SOURCE[0]}")/common.sh"
 
 targets=("$@")
@@ -15,7 +16,7 @@ if [[ ${#targets[@]} -eq 0 ]]; then
 fi
 
 out_root="$REPO_ROOT/apps/electron/resources/bin"
-cd "$MODULE_DIR"
+cd "$MODULE_DIR" || exit 1
 for target in "${targets[@]}"; do
   goos="${target%/*}"
   goarch="${target#*/}"

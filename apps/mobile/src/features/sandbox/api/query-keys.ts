@@ -8,6 +8,7 @@ export const sandboxKeys = {
   root: ["sandbox"] as const,
   all: (sandboxId: string) => ["sandbox", sandboxId] as const,
   status: (sandboxId: string) => ["sandbox", sandboxId, "status"] as const,
+  health: (sandboxId: string) => ["sandbox", sandboxId, "health"] as const,
   stt: (sandboxId: string) => ["sandbox", sandboxId, "stt"] as const,
   identity: (sandboxId: string) => ["sandbox", sandboxId, "identity"] as const,
   display: (sandboxId: string) => ["sandbox", sandboxId, "display"] as const,
@@ -15,6 +16,7 @@ export const sandboxKeys = {
   displayWindows: (sandboxId: string) => ["sandbox", sandboxId, "display", "windows"] as const,
   activity: (sandboxId: string) => ["sandbox", sandboxId, "activity"] as const,
   projects: (sandboxId: string) => ["sandbox", sandboxId, "projects"] as const,
+  hostFolders: (sandboxId: string, path: string) => ["sandbox", sandboxId, "host-folders", path] as const,
   project: (sandboxId: string, projectId: string) => ["sandbox", sandboxId, "projects", projectId] as const,
   projectGit: (sandboxId: string, projectId: string) => ["sandbox", sandboxId, "projects", projectId, "git"] as const,
   projectFiles: (sandboxId: string, projectId: string, path: string) =>

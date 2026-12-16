@@ -8,6 +8,7 @@ export type TicketParam = { ticket?: string };
 export type BuildOutputParams = { path: string; ticket?: string };
 export type ProjectPathParams = { path?: string };
 export type ProjectFileParams = { path: string; ticket?: string };
+export type HostFoldersParams = { path?: string };
 export type UsageFilter = { days?: number };
 export type SessionsFilter = { limit?: number; projectId?: string };
 export type InboxFilter = { limit?: number; unread?: boolean };
@@ -32,6 +33,9 @@ const api = (path: string) => `${API_PREFIX}${path}`;
 export const restPaths = {
   health: () => api("/health"),
   authTicket: () => api("/auth/ticket"),
+  authClaim: () => api("/auth/claim"),
+  authDevices: () => api("/auth/devices"),
+  authDevice: (id: string) => api(`/auth/devices/${segment(id)}`),
   status: () => api("/status"),
   context: () => api("/context"),
   identity: () => api("/identity"),
@@ -123,6 +127,7 @@ export const restPaths = {
   hostLock: () => api("/host/lock"),
   hostUnlock: () => api("/host/unlock"),
   hostWorkspace: () => api("/host/workspace"),
+  hostFolders: (query?: HostFoldersParams) => api(`/host/folders${buildQuery(query)}`),
   hostDocker: () => api("/host/docker"),
   projectRunTargets: (id: string) => api(`/projects/${segment(id)}/run-targets`),
   projectAppRuns: (id: string) => api(`/projects/${segment(id)}/app-runs`),
@@ -172,6 +177,9 @@ export const routePatterns = {
   rest: {
     health: api("/health"),
     authTicket: api("/auth/ticket"),
+    authClaim: api("/auth/claim"),
+    authDevices: api("/auth/devices"),
+    authDevice: api("/auth/devices/:id"),
     status: api("/status"),
     context: api("/context"),
     identity: api("/identity"),
@@ -262,6 +270,7 @@ export const routePatterns = {
     hostLock: api("/host/lock"),
     hostUnlock: api("/host/unlock"),
     hostWorkspace: api("/host/workspace"),
+    hostFolders: api("/host/folders"),
     hostDocker: api("/host/docker"),
     projectRunTargets: api("/projects/:id/run-targets"),
     projectAppRuns: api("/projects/:id/app-runs"),

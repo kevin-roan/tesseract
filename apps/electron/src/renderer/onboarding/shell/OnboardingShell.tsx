@@ -1,5 +1,5 @@
 import { AnimatePresence, motion } from "motion/react";
-import { Suspense, useState } from "react";
+import { Suspense, useEffect, useState } from "react";
 import { Navigate, useParams } from "react-router";
 import { isOnboardingStepId, ONBOARDING_STEP_ALIASES, ROUTE } from "../../../shared/routes";
 import type { OnboardingStepDefinition } from "../../app/define";
@@ -17,6 +17,7 @@ import { useFooterKeys } from "./use-footer-keys";
 import { useOnboardingNavigation } from "./use-onboarding-navigation";
 import { useOnboardingState } from "./use-onboarding-state";
 import { useStepDirection } from "./use-step-direction";
+import { isSandboxStep, useSandboxTrack, useSandboxTrackStore, wizardSteps } from "./wizard-steps";
 import styles from "./OnboardingShell.module.css";
 
 export function OnboardingShell() {
@@ -34,10 +35,15 @@ function ShellFrame({ step }: { step: OnboardingStepDefinition }) {
   const overrides = useStatusOverrides((store) => store.overrides);
   const navigation = useOnboardingNavigation();
   const [footer, setFooter] = useState<HTMLElement | null>(null);
-  const { index, total } = stepPosition(ONBOARDING_STEPS, step.id);
+  const steps = wizardSteps(useSandboxTrack(step.id));
+  const choose = useSandboxTrackStore((store) => store.choose);
+  const { index, total } = stepPosition(steps, step.id);
   const direction = useStepDirection(index);
-  const items = railItems(ONBOARDING_STEPS, step.id, state?.statuses ?? {}, overrides);
+  const items = railItems(steps, step.id, state?.statuses ?? {}, overrides);
   useFooterKeys(footer);
+  useEffect(() => {
+    if (isSandboxStep(step.id)) choose();
+  }, [choose, step.id]);
   const Content = step.component;
 
   return (

@@ -10,6 +10,8 @@ export interface PageDefinition {
   icon: IconName;
   section: PageSection;
   order: number;
+  /** Needs a sandbox: hidden while the active machine is direct access. */
+  sandboxOnly?: boolean;
   component: ViewComponent;
 }
 

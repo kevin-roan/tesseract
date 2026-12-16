@@ -250,8 +250,8 @@ doesn't exist ([rebrand-migration.md](../../runbooks/rebrand-migration.md)). Wri
 | `host_shell_autostart` | boolean (`true` only counts if exactly `true`) | Host shell › Start with Tesseract | false |
 | `host_tailnet` | `"auto" \| "on" \| "off"` | Host shell › Tesseract Network | `"auto"` |
 
-The Tesseract account is not in `config.json`: `<userData>/account-session.json` (0600) holds the account server URL
-and the session, its token sealed with Electron `safeStorage` (never written in clear; without a keychain the session
+The Tesseract account is not in `config.json`: `<userData>/account-session.json` (0600) holds the custom account server
+URL (only when one was saved) and the session (with the account service's `GET /v1/keys`), its token sealed with Electron `safeStorage` (never written in clear; without a keychain the session
 lives only until the app quits). The host's Tesseract Network node keeps its state in `<userData>/tailnet/` and what it
 joined with in `<userData>/tailnet.json`.
 
@@ -311,6 +311,15 @@ Description: "The URL phones use. Leave empty to reuse the API URL."
     name); buttons "Unlink" (`masterHost.unlink()`, toast "Master host unlinked", failure "Couldn't unlink the master
     host: {error}") and "Pair a phone…" (Pair dialog on `Master host`).
 
+### Group 2b — "Phones" (ADR 0016)
+Phones that claimed a device token on the active machine with the Tesseract account instead of a QR code:
+`GET /v1/auth/devices` with the machine's (main) token through the HTTP proxy. Hidden when there is no machine or the
+controller answers 401/403/404 (no device list, or not the main token). Description "Phones that connected with your
+Tesseract account instead of a QR code. Forget one to make it sign in again." One row per device: title = its name,
+subtitle `{Sandbox | Host shell | This computer} · {last used … | not used yet}`, destructive "Forget" →
+`DELETE /v1/auth/devices/:id` (toast "Forgot {name}", failure "Couldn't forget the phone: {error}"). Empty: "No phone has
+connected with your account yet".
+
 ### Group 3 — "Connection status"
 - "Status" row (plain row). Subtitle = `state.error_message` ‖ sandbox name (`health.sandboxId` ‖ `config.name`) ‖ "".
   Suffix StatusBadge: label/tone from connection status:
@@ -356,15 +365,35 @@ stripped; trailing dot in host removed. Result `scheme://host[:port][path]`.
 
 ## 5a. Page: Account (`account`)
 
-The desktop's Tesseract account (ADR 0014 §2, §6), against the account service at the saved server URL or
-`TESSERACT_ACCOUNT_URL`. Password only (no Sign in with Apple on desktop). Main process: `src/core/account/`
+ADR 0017: first a group "Sign in with Tailscale" (description "Your phone finds this computer and its sandbox by itself
+when it is signed in to Tesseract with the same Tailscale account (Google, Apple, Microsoft or GitHub). No VPN app
+needed.") with the shared `TailscaleSignInRow` (status of the host node as in onboarding.md §4.0, button "Sign in with
+Tailscale" / "Sign out"). The self-hosted Tesseract account below is optional: without a configured account server
+(placeholder URL, signed out) the page shows only a collapsed ExpanderRow "Self-hosted account server" (subtitle "For
+your own Tesseract account service (apps/account with Headscale) instead of Tailscale") with the "Custom server"
+EntryRow; once a real server is saved (or comes from env / the build) the account UI below appears.
+
+The desktop's Tesseract account (ADR 0014 §2, §6, ADR 0016 §1). Account service URL, first match wins: the custom
+server saved here → `TESSERACT_ACCOUNT_URL` at runtime → the URL stamped at build time (`TESSERACT_ACCOUNT_URL` or
+`node scripts/dist.ts --account-url <url>`, electron-vite `define` `import.meta.env.TESSERACT_BUILD_ACCOUNT_URL`) →
+`DEFAULT_ACCOUNT_URL` (`https://account.tesseract.invalid`). `AccountState` reports `serverUrl`, `serverSource`
+(`saved | env | build | default`) and `placeholder` (`*.invalid`): with a placeholder no request is made and sign-in
+answers "This build of Tesseract has no account service configured. Set a custom server under Advanced.". Password only (no Sign in with Apple on desktop). Main process: `src/core/account/`
 (client parses every response with the `@tesseract/protocol` account schemas), IPC service `account`.
 
 Signed out — Group "Tesseract account", description "Sign in to use the Tesseract Network for the sandbox, the host
 shell and the host workspace." (or the last error, e.g. "Your Tesseract session expired; sign in again"):
-EntryRows "Account server" (url, saved on blur; another server drops the session), "Email", "Password", "Name"
-(placeholder "Optional", sign-up only), then a row with "Create account" (secondary) and "Sign in" (primary); errors
-show in that row ("Couldn't sign in: …", "Couldn't create the account: …").
+EntryRows "Email", "Password", "Name" (placeholder "Optional", sign-up only), then a row with "Create account"
+(secondary) and "Sign in" (primary); errors show in that row ("Couldn't sign in: …", "Couldn't create the account: …"),
+and with a placeholder URL it reads "This build of Tesseract has no account service configured yet. To sign in, set a
+custom server under Advanced." (buttons disabled). Last, an ExpanderRow "Advanced" (subtitle "Account server: {url}",
+open when a custom server is saved) with EntryRow "Custom server" (url, empty = the built-in one, saved on blur; another
+server drops the session).
+
+Signed in, `GET /v1/keys` is fetched at sign-in and on refresh and kept with the session. The account id, the resolved
+URL and those keys (`AccountService.claim()`) go to the controllers so phones signed in to the same account can claim
+them (ADR 0016 §2g): the tesseract-net sandbox env file (onboarding.md §6.2) and the host shell / host workspace daemon
+env (§8, "Tesseract Network"); a change restarts them.
 
 Signed in:
 - Group "Tesseract account" (description about the Tesseract Network; header suffix refresh → `GET /v1/me` and devices):
@@ -495,28 +524,40 @@ it in the background and stops it when you quit."
   to config.json immediately. At app start, if true → start, else probe.
 
 ### Group 1a — "Tesseract Network"
-Description: "Puts the host shell and the host workspace on your Tesseract account's network, so phones reach them
-without Tailscale. They then listen on 127.0.0.1 only." RadioRows (`host_tailnet`): "Automatic" ("When you're signed in
-and Tailscale isn't running on this computer", default), "On" ("Whenever you're signed in, also next to Tailscale"),
-"Off" ("Only Tailscale"). Below, an untitled group with a "Status" row: "Off", "Sign in under Settings › Account to use
-it" (button "Account…"), "Not bundled with this build · …", "Connecting…", "Connected · http://<host>-host.<suffix>:7701"
-(button "Reconnect"), "Needs a new key; sign in again", "Failed · <error>". Tailscale counts as running when
-`tailscale ip -4` prints an address (checked at start and on Reconnect).
+Description: "Puts the host shell and the host workspace on your Tailscale network, so your phone reaches them when it is
+signed in with the same account, without the Tailscale app. They then listen on 127.0.0.1 only." RadioRows
+(`host_tailnet`): "Automatic" ("When Tailscale isn't running on this computer", default), "On" ("Always, also next to
+Tailscale"), "Off" ("Only Tailscale"). No account is needed (ADR 0017). Below, an untitled group with the shared
+`TailscaleSignInRow` (Tailscale control only), a "Status" row ("Off", "Not bundled with this build · …", "Connecting…",
+"Connected · http://<host>-host.<tailnet>.ts.net:7701" with button "Reconnect", "Waiting for Sign in with Tailscale",
+"Failed · <error>") and, while enabled, "Received files" ("Files sent from your phone with Taildrop are saved in
+<Downloads>/Tesseract", plus "· Latest: <path>" after a file arrived) with button "Open folder" (`tailnet.openTaildrop`).
+Tailscale counts as running when `tailscale ip -4` prints an address (checked at start and on Reconnect).
 
 Supervisor (main process, `src/core/host-tailnet/`, IPC service `tailnet`): while enabled it runs the bundled
-`tesseract-tailnet up --state-dir <userData>/tailnet --login-server <url> [--auth-key <key>] --hostname <computer>-host
---serve 7701=127.0.0.1:7701 --serve 7702=127.0.0.1:7702` (packaged: `<resources>/bin/tesseract-tailnet`; checkout:
-`apps/electron/resources/bin/<os>-<arch>/tesseract-tailnet` from `native/tailnet/scripts/build-desktop.sh`). The first
-run (empty state dir, or another hostname) fetches a `desktop` device key; `loginServer`/`magicDnsSuffix` are kept in
-`<userData>/tailnet.json`, so restarts need no key. A `needs_login` status from a keyless run fetches a fresh key once.
+`tesseract-tailnet up --state-dir <userData>/tailnet [--login-server <url> --auth-key <key>] --hostname <computer>-host
+--serve 7701=127.0.0.1:7701 --serve 7702=127.0.0.1:7702 --whois-socket <userData>/tailnet-whois.sock
+--taildrop-dir <Downloads>/Tesseract` (no whois socket on Windows; packaged: `<resources>/bin/tesseract-tailnet`;
+checkout: `apps/electron/resources/bin/<os>-<arch>/tesseract-tailnet` from `native/tailnet/scripts/build-desktop.sh`),
+with stdin piped for the `login` / `logout` commands.
+- Control `tailscale` (default): no login server and no key; a fresh node reports `needs_login` with `authUrl`
+  (Tailscale's login page), which `tailnet.signIn()` opens in the browser. `HostTailnetState` carries `control`,
+  `authUrl` (only in `needs_login`), `user` (`selfUser`), `keyExpiry`, `taildropDir` and `received` (from the
+  `taildrop: received <path>` stderr lines). Sign out writes `logout`, waits for the exit, wipes the state and starts
+  again.
+- Control `account` (signed in to an explicitly configured Tesseract account, ADR 0014/0016): the first run fetches a
+  `desktop` device key and passes `--login-server`; a `needs_login` status from a keyless run fetches a fresh key once.
+  Switching control wipes the node state (`<userData>/tailnet.json` records `loginServer`, null for Tailscale).
 Stdout lines are `TailnetStatus` JSON; other lines go to a 200-line log. A crash restarts it after 1, 2, 5, 10, then
 30 s (reset after a run of 60 s or a `running` status); quitting sends SIGTERM (SIGKILL after 3 s).
-While enabled, both daemons get `TESSERACT_HOST_SHELL_BIND=127.0.0.1`,
-`TESSERACT_HOST_SHELL_PUBLIC_URL=http://<dns name>:7701`, `TESSERACT_HOST_WORKSPACE_BIND=127.0.0.1` and
-`TESSERACT_HOST_WORKSPACE_PUBLIC_URL=http://<dns name>:7702` (the reported MagicDNS name, else
-`<hostname>.<suffix>`), so pairing links carry the Tesseract Network name; when these change the host shell restarts
-(or starts, when it failed for lack of Tailscale or autostart is on) and the host workspace restarts. `host pair --json`
-then also prints `localUrl` (`http://127.0.0.1:7701`): the app talks to the daemon there and shows the link's URL.
+Once the node's MagicDNS name is known, both daemons get `TESSERACT_HOST_SHELL_BIND=127.0.0.1`,
+`TESSERACT_HOST_SHELL_PUBLIC_URL=http://<dns name>:7701`, `TESSERACT_HOST_WORKSPACE_BIND=127.0.0.1`,
+`TESSERACT_HOST_WORKSPACE_PUBLIC_URL=http://<dns name>:7702`, `TESSERACT_TAILNET_HOSTNAME` (first DNS label) and
+`TESSERACT_TAILNET_WHOIS_SOCKET` (so `POST /v1/auth/claim` pairs phones of the same Tailscale user, ADR 0017). With the
+`account` control they also get `TESSERACT_ACCOUNT_ID`, `TESSERACT_ACCOUNT_URL` and `TESSERACT_ACCOUNT_KEYS`. When any of
+these change the host shell restarts (or starts, when it failed for lack of Tailscale or autostart is on) and the host
+workspace restarts. `host pair --json` then also prints `localUrl` (`http://127.0.0.1:7701`): the app talks to the daemon
+there and shows the link's URL.
 
 ### Group 2 — "Security"
 - "PIN" row: subtitle "Set · phones unlock with it" / "Not set · phones can't unlock the shell"; suffix secondary

@@ -29,7 +29,7 @@ export class FakeHeadscale {
   }
 
   /** Simulates `tsnet` joining with a pre-auth key, the way Headscale's registration consumes it. */
-  register(authKey: string, hostname: string, online = true): Node {
+  register(authKey: string, hostname: string, online = true, givenName = hostname): Node {
     const key = this.keys.find((entry) => entry.key === authKey);
     if (!key) throw new Error("unknown key");
     if (key.used && !key.reusable) throw new Error("key already used");
@@ -39,7 +39,7 @@ export class FakeHeadscale {
     const node: Node = {
       id,
       name: hostname,
-      givenName: hostname,
+      givenName,
       ipAddresses: [`100.64.0.${id}`, `fd7a:115c:a1e0::${id}`],
       online,
       lastSeen: online ? new Date().toISOString() : "0001-01-01T00:00:00Z",

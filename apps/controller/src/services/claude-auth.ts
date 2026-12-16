@@ -12,6 +12,7 @@ import {
   type ClaudeImportResult,
 } from "@tesseract/protocol";
 import type { Config } from "../config";
+import { badRequest } from "../core/errors";
 import { resolveExecutable } from "../core/exec";
 import { readRegularFile, writeFileAtomic } from "../core/files";
 import type { Logger } from "../core/logger";
@@ -132,7 +133,9 @@ export class ClaudeAuthService {
     };
   }
 
+  /** The host runtime already uses the user's own Claude config, so importing would overwrite it. */
   import(input: ClaudeImport): ClaudeImportResult {
+    if (this.config.runtime === "host") throw badRequest("Direct access already uses this computer's Claude configuration");
     const written: string[] = [];
     const skipped: Skipped[] = [];
     mkdirSync(this.config.claudeConfigDir, { recursive: true, mode: DIR_MODE });

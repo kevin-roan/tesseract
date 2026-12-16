@@ -1,0 +1,82 @@
+import { sampleAgentRun, sampleClaudeSession, sampleInbox } from "@tesseract/protocol/fixtures";
+import type { AgentRun, ClaudeSession } from "@tesseract/protocol";
+
+import { buildConversations, filterConversations, groupConversations, promptTitle } from "@/features/chats/utils/conversations";
+
+const run = (patch: Partial<AgentRun>): AgentRun => ({ ...sampleAgentRun, sessionId: null, resumedSessionId: null, ...patch });
+const session = (patch: Partial<ClaudeSession>): ClaudeSession => ({ ...sampleClaudeSession, agentRunId: null, terminalId: null, active: false, ...patch });
+const name = (id: string | null) => (id ? `Project ${id}` : null);
+
+describe("buildConversations", () => {
+  it("merges a session with its newest run and lists runs without a session", () => {
+    const items = buildConversations({
+      sessions: [session({ sessionId: "s1", lastActiveAt: "2026-11-25T10:00:00.000Z" })],
+      runs: [
+        run({ id: "run_a", sessionId: "s1", state: "failed", startedAt: "2026-11-25T09:00:00.000Z" }),
+        run({ id: "run_b", state: "running", startedAt: "2026-11-25T11:00:00.000Z", endedAt: null, prompt: "# Ship it" }),
+      ],
+    });
+    expect(items.map(({ id, state, title }) => ({ id, state, title }))).toEqual([
+      { id: "run_b", state: "running", title: "Ship it" },
+      { id: "s1", state: "failed", title: sampleClaudeSession.title },
+    ]);
+    expect(items[1]!.target).toEqual({ kind: "agentRun", id: "run_a" });
+  });
+
+  it("shows a follow-up that got a new session id once", () => {
+    const items = buildConversations({
+      sessions: [session({ sessionId: "old" }), session({ sessionId: "new" })],
+      runs: [
+        run({ id: "run_1", sessionId: "old", startedAt: "2026-11-25T09:00:00.000Z" }),
+        run({ id: "run_2", sessionId: "new", resumedSessionId: "old", startedAt: "2026-11-25T10:00:00.000Z" }),
+      ],
+    });
+    expect(items.map((item) => item.id)).toEqual(["new"]);
+  });
+
+  it("keeps terminal and plain sessions openable", () => {
+    const [live, plain] = buildConversations({
+      sessions: [
+        session({ sessionId: "t", terminalId: "trm_1", active: true, lastActiveAt: "2026-11-25T10:00:00.000Z" }),
+        session({ sessionId: "p", lastActiveAt: "2026-11-25T09:00:00.000Z" }),
+      ],
+    });
+    expect(live).toMatchObject({ terminal: true, state: "running", target: { kind: "terminal", id: "trm_1" } });
+    expect(plain!.target).toEqual({ kind: "resume", id: "p" });
+  });
+
+  it("flags only unread requests", () => {
+    const waiting = { ...sampleInbox.items[0]!, kind: "permission" as const, readAt: null, agentRunId: "run_a", sessionId: null };
+    const runs = [run({ id: "run_a" })];
+    expect(buildConversations({ runs, inbox: [waiting] })[0]!.attention).toBe(true);
+    expect(buildConversations({ runs, inbox: [{ ...waiting, readAt: "2026-11-25T10:00:00.000Z" }] })[0]!.attention).toBe(false);
+  });
+});
+
+describe("filtering and grouping", () => {
+  const now = new Date(2026, 10, 25, 12).getTime();
+  const items = buildConversations({
+    runs: [
+      run({ id: "r1", projectId: "a", state: "running", prompt: "Fix login", startedAt: new Date(now - 3_600_000).toISOString(), endedAt: null }),
+      run({ id: "r2", projectId: null, state: "succeeded", prompt: "Write docs", startedAt: new Date(now - 26 * 3_600_000).toISOString(), endedAt: null }),
+    ],
+  });
+  const ids = (query: Partial<Parameters<typeof filterConversations>[1]>) =>
+    filterConversations(items, { filter: "all", projectId: null, query: "", projectName: name, ...query }).map((item) => item.id);
+
+  it("filters by state, project and text", () => {
+    expect(ids({ filter: "running" })).toEqual(["r1"]);
+    expect(ids({ projectId: "none" })).toEqual(["r2"]);
+    expect(ids({ query: " DOCS " })).toEqual(["r2"]);
+    expect(ids({ query: "project a" })).toEqual(["r1"]);
+  });
+
+  it("groups by day or project", () => {
+    expect(groupConversations(items, "date", name, "No project", now).map((section) => section.title)).toEqual(["Today", "Yesterday"]);
+    expect(groupConversations(items, "project", name, "No project", now).map((section) => section.title)).toEqual(["Project a", "No project"]);
+  });
+
+  it("titles a prompt by its first line of text", () => {
+    expect(promptTitle("\n- **do** it\nmore")).toBe("**do** it");
+  });
+});

@@ -111,6 +111,7 @@ export const FIXTURE_CHOICES: SetupChoices = {
 
 const DONE_STATUSES: Record<OnboardingStepId, StepStatus> = {
   welcome: "done",
+  account: "done",
   docker: "done",
   claude: "done",
   sandbox: "done",
@@ -157,6 +158,7 @@ export function fixtureOnboardingState(overrides: Partial<OnboardingState> = {})
     },
     androidSupport: null,
     pair: FIXTURE_PAIR,
+    accountSignedIn: true,
     log: { docker: [], build: [], android: [] },
     completedAt: null,
     ...overrides,

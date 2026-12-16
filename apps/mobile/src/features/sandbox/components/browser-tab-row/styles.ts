@@ -1,23 +1,6 @@
 import { StyleSheet } from "react-native";
 
-import type { Theme } from "@/theme";
-
-export default function createStyles(theme: Theme) {
-  return StyleSheet.create({
-    row: {
-      flexDirection: "row",
-      alignItems: "center",
-      gap: theme.spacing.xs,
-      paddingVertical: theme.spacing.xs,
-      paddingLeft: theme.spacing.base,
-      paddingRight: theme.spacing.xs,
-      borderTopWidth: StyleSheet.hairlineWidth,
-      borderTopColor: theme.colors.divider,
-    },
-    text: {
-      flex: 1,
-      minWidth: 0,
-      gap: theme.spacing.xxs,
-    },
-  });
-}
+export default StyleSheet.create({
+  root: { flexDirection: "row", alignItems: "center" },
+  row: { flex: 1, minWidth: 0 },
+});

@@ -1,7 +1,7 @@
 import { useCallback, useMemo, useState } from "react";
 import type { IssueStatus } from "@tesseract/protocol";
 
-import type { HeaderAction } from "@/components/screen-header";
+import type { HeaderAction } from "@/components/ui/header";
 import { useProject, useProjects } from "@/features/sandbox/hooks/use-sandbox-queries";
 import { useSandboxRefresh } from "@/features/sandbox/hooks/use-sandbox-refresh";
 import { describeError } from "@/features/sandbox/utils/errors";

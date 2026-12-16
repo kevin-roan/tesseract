@@ -4,9 +4,7 @@ export const SANDBOX_LABELS = {
     image: "Enter an image name such as tesseract/sandbox:latest",
     port: "Enter a port between 1 and 65535",
     portsClash: "The controller and VNC ports must be different",
-    tailnetDomainRequired: "Enter your tailnet domain, such as tail1234.ts.net",
     tailnetDomain: "Use the tailnet DNS name, such as tail1234.ts.net",
-    authKeyRequired: "An auth key is needed for the first start",
     hostname: "Use lowercase letters, digits and '-', at most 63 characters",
     bindAddrRequired: "Enter this computer's Tailscale IPv4 address",
     whisperModels: "Pick at least one model",
@@ -32,8 +30,7 @@ export const SANDBOX_LABELS = {
       "TESSERACT_LOGIN_SERVER is required in tesseract-net mode: sign in to your Tesseract account so Tesseract can fetch a sandbox key",
     tesseractNetKey: "TS_AUTHKEY is required for the first start in tesseract-net mode: sign in to your Tesseract account (Settings › Account)",
     fetchingKey: (hostname: string) => `Fetching a Tesseract Network key for ${hostname}`,
-    tailnetDomain: "TS_TAILNET_DOMAIN is required in tailscale mode (e.g. tail1234.ts.net, see infra/compose/.env.example)",
-    authKey: "TS_AUTHKEY is required for the first start in tailscale mode (see infra/compose/.env.example)",
+    accountChanged: "Tesseract account changed: restarting the sandbox so phones on that account can connect",
     socketDir: (value: string) => `TESSERACT_TAILSCALE_HOST_SOCKET_DIR=${value} must be an absolute path`,
     noSocket: (dir: string) =>
       `--tailscale-api: no tailscaled socket at ${dir}/tailscaled.sock (set TESSERACT_TAILSCALE_HOST_SOCKET_DIR)`,
@@ -72,6 +69,12 @@ export const SANDBOX_LABELS = {
   },
   docker: {
     missing: "docker is not installed on this machine",
+  },
+  tailnet: {
+    unreadable: "Couldn't read the sandbox's Tailscale status",
+    needsApproval: "Approve the sandbox in the Tailscale admin console (device approval is on)",
+    stopped: "The sandbox's Tailscale is stopped",
+    domainLearned: (domain: string) => `The sandbox joined ${domain}: restarting it with its tailnet address`,
   },
   autostart: {
     starting: (project: string) => `Starting the ${project} sandbox`,

@@ -8,6 +8,7 @@ import type { DisplayButtonModel } from "../../../features/projects/types";
 import styles from "./ProjectDetail.module.css";
 
 export interface DetailActionsProps {
+  hostRuntime?: boolean;
   display: DisplayButtonModel;
   displaySlot: ReactNode;
   hostSlot?: ReactNode;
@@ -22,6 +23,7 @@ export interface DetailActionsProps {
 }
 
 export function DetailActions({
+  hostRuntime = false,
   display,
   displaySlot,
   hostSlot,
@@ -36,11 +38,11 @@ export function DetailActions({
 }: DetailActionsProps) {
   return (
     <div className={styles.actions}>
-      <ActionGroup label={DETAIL_LABELS.sandboxGroup}>
+      <ActionGroup label={hostRuntime ? DETAIL_LABELS.directGroup : DETAIL_LABELS.sandboxGroup}>
         <ActionButton variant="primary" icon={PROJECTS_ICONS.agents} label={DETAIL_LABELS.askClaude} onClick={onAsk} />
         <ActionButton icon={PROJECTS_ICONS.terminal} label={DETAIL_LABELS.claudeTerminal} onClick={onClaudeTerminal} />
         <ActionButton icon={PROJECTS_ICONS.terminal} label={DETAIL_LABELS.shell} onClick={onShell} />
-        {displaySlot ?? (
+        {hostRuntime ? null : displaySlot ?? (
           <ActionButton
             icon={display.icon}
             label={display.label}

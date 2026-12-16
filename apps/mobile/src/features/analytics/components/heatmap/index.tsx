@@ -1,9 +1,8 @@
 import { useMemo } from "react";
 import { StyleSheet, View } from "react-native";
-import Animated from "react-native-reanimated";
 import Svg, { G, Rect, Text as SvgText } from "react-native-svg";
 
-import { ThemedText } from "@/components/themed-text";
+import Text from "@/components/ui/text";
 import { useAppTheme } from "@/hooks/use-app-theme";
 
 import { useChartColors } from "../../hooks/use-chart-colors";
@@ -12,7 +11,6 @@ import { useLayoutWidth } from "../../hooks/use-layout-width";
 import type { HeatmapGrid } from "../../types";
 import { busiestCell, heatLevel } from "../../utils/activity";
 import { WEEKDAYS, formatHour, plural } from "../../utils/format";
-import { rowFadeIn } from "../../utils/motion";
 import SeriesReadout from "../series-readout";
 import createStyles, { GRID_HEIGHT, HeatmapFrame } from "./styles";
 
@@ -36,7 +34,6 @@ const Heatmap = ({ grid, unit, testID }: HeatmapProps) => {
   const ramp = colors.heat;
   const cellWidth = Math.max(1, (plotWidth - (HOURS - 1) * HeatmapFrame.gap) / HOURS);
   const columnStep = cellWidth + HeatmapFrame.gap;
-  const rowEntrances = useMemo(() => WEEKDAYS.map((_, row) => rowFadeIn(row)), []);
   const busiest = busiestCell(grid);
   const font = theme.text.caption.fontFamily;
 
@@ -85,9 +82,8 @@ const Heatmap = ({ grid, unit, testID }: HeatmapProps) => {
               </G>
             </Svg>
             {grid.cells.map((cells, row) => (
-              <Animated.View
+              <View
                 key={WEEKDAYS[row]}
-                entering={rowEntrances[row]}
                 style={[styles.row, { top: row * ROW_STEP }]}
                 pointerEvents="none"
               >
@@ -107,7 +103,7 @@ const Heatmap = ({ grid, unit, testID }: HeatmapProps) => {
                     );
                   })}
                 </Svg>
-              </Animated.View>
+              </View>
             ))}
             {selected ? (
               <Svg width={width} height={GRID_HEIGHT} style={styles.selection} pointerEvents="none">
@@ -135,15 +131,15 @@ const Heatmap = ({ grid, unit, testID }: HeatmapProps) => {
         />
       </View>
       <View style={styles.scale} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-        <ThemedText variant="caption" color="textTertiary">
+        <Text variant="caption" color="textTertiary">
           Fewer
-        </ThemedText>
+        </Text>
         {[colors.empty, ...ramp].map((color) => (
           <View key={color} style={[styles.swatch, { backgroundColor: color }]} />
         ))}
-        <ThemedText variant="caption" color="textTertiary">
+        <Text variant="caption" color="textTertiary">
           More
-        </ThemedText>
+        </Text>
       </View>
     </View>
   );

@@ -1,4 +1,5 @@
 import { AnimatePresence, motion } from "motion/react";
+import { useHostRuntime } from "../../app/connection";
 import { KeyValueList } from "../../components/KeyValueList";
 import { Notice } from "../../components/Notice";
 import { OVERVIEW_GAP, PageBody } from "../../components/PageBody";
@@ -19,6 +20,7 @@ export interface OverviewContentProps {
 
 export function OverviewContent({ overview, content }: OverviewContentProps) {
   const { notice } = overview;
+  const hostRuntime = useHostRuntime();
   return (
     <PageBody gap={OVERVIEW_GAP} label={OVERVIEW_LABELS.title}>
       <OverviewHeader
@@ -43,9 +45,11 @@ export function OverviewContent({ overview, content }: OverviewContentProps) {
         <Section title={SECTION_LABELS.activity} variant="overview" className={styles.section}>
           <ActivityList items={content.activity} onOpen={overview.openTarget} label={SECTION_LABELS.activity} />
         </Section>
-        <Section title={SECTION_LABELS.display} variant="overview" className={styles.section}>
-          <KeyValueList rows={content.display} flat />
-        </Section>
+        {hostRuntime ? null : (
+          <Section title={SECTION_LABELS.display} variant="overview" className={styles.section}>
+            <KeyValueList rows={content.display} flat />
+          </Section>
+        )}
       </div>
       <Section title={SECTION_LABELS.tools} variant="overview" className={styles.section} empty={content.tools.length === 0} emptyLabel={SECTION_LABELS.toolsEmpty}>
         <KeyValueList rows={content.tools} monospace flat />

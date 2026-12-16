@@ -1,6 +1,7 @@
 import type { Tone } from "../../../shared/contracts/common";
 import { BANNERLESS_STATUSES, CONNECTION_TONES, EVENTS_TONES } from "./constants";
 import { BANNER_LABELS, CONNECTION_LABELS, CONNECTION_STATUS_LABELS, EVENTS_STATUS_LABELS, SOURCE_LABELS } from "./labels";
+import { isActiveDirect } from "./active-direct";
 import type { BannerAction, ConnectionState, ConnectionStatus } from "./types";
 
 export interface ConnectionBanner {
@@ -29,8 +30,9 @@ export interface ConnectionView {
   banner: ConnectionBanner | null;
 }
 
-export function sandboxName(state: Pick<ConnectionState, "health" | "config">): string | null {
-  return state.config?.name || state.health?.sandboxId || null;
+export function sandboxName(state: Pick<ConnectionState, "health" | "config"> & Partial<Pick<ConnectionState, "machines">>): string | null {
+  const direct = isActiveDirect({ config: state.config, machines: state.machines ?? [] });
+  return state.config?.name || (direct ? CONNECTION_LABELS.direct : null) || state.health?.sandboxId || null;
 }
 
 export function statusTitle(state: Pick<ConnectionState, "status" | "health" | "config">): string {

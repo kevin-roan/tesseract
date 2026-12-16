@@ -59,6 +59,18 @@ flowchart LR
 - The `sandbox` service uses `network_mode: service:tailscale`, so both share
   one network namespace. `127.0.0.1:7700` inside the sandbox is the same
   socket that serve proxies to.
+- When only the sidecar restarts (`docker restart`, a crash under
+  `restart: unless-stopped`, a Docker or Colima VM hiccup), Docker gives it a
+  new namespace while the sandbox keeps the old one: serve gets "connection
+  refused" on `127.0.0.1:7700` and the app sees HTTP 502. A watchdog
+  (`@tesseract/protocol/netns`) repairs this every 30 s in the desktop app's
+  main process (the configured `TESSERACT_COMPOSE_PROJECT`) and in the host shell
+  daemon (`TESSERACT_COMPOSE_PROJECT` when set, else every compose project with a
+  `sandbox` + `tailscale` pair): when the sandbox's `NetworkMode` is
+  `container:<sidecar id>` and the sidecar started more than 5 s after the
+  sandbox, it runs `docker restart` on the sandbox only, at most once per 2
+  minutes per container, and logs it. After a restart the check is false again,
+  so both agents running on one host do not fight.
 - Sidecar settings (`compose.tailscale.yml`; values from `infra/compose/.env`):
 
   | Variable | Value / source | Purpose |

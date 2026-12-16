@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useReducer } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
 
-import type { PinKey } from "@/components/pin-pad";
+import type { PinKey } from "@/features/host-shell/components/pin-pad";
 import { playHaptic } from "@/lib/haptics";
 
 import { hostKeys } from "../api/query-keys";

@@ -114,6 +114,22 @@ export class HostDocker {
     });
   }
 
+  /** Runs a short `docker` command for the daemon itself (the sandbox network watchdog); null code when it could not run. */
+  async exec(args: string[], timeoutMs: number): Promise<{ code: number | null; stdout: string }> {
+    const env = this.env(undefined);
+    const bin = this.options.bin ?? Bun.which("docker", { PATH: env.PATH ?? "" }) ?? "docker";
+    let proc: Bun.Subprocess<"ignore", "pipe", "ignore">;
+    try {
+      proc = Bun.spawn([bin, ...args], { env, stdin: "ignore", stdout: "pipe", stderr: "ignore" });
+    } catch {
+      return { code: null, stdout: "" };
+    }
+    const timer = setTimeout(() => proc.kill("SIGKILL"), timeoutMs);
+    const [stdout, code] = await Promise.all([new Response(proc.stdout).text(), proc.exited]);
+    clearTimeout(timer);
+    return { code: proc.signalCode ? null : code, stdout };
+  }
+
   private env(extra: Record<string, string> | undefined): Env {
     const base = { ...hostShellEnv(), ...this.options.env?.() };
     return { ...base, PATH: hostToolPath(base, this.options.platform ?? process.platform), ...extra };

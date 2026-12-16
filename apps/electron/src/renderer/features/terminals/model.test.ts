@@ -139,7 +139,7 @@ describe("terminals model", () => {
 
   it("describes the connection empty states", () => {
     expect(connectionEmpty("online", null)).toBeNull();
-    expect(connectionEmpty("offline", "ECONNREFUSED")).toMatchObject({ title: "Sandbox unreachable", message: "ECONNREFUSED", action: "retry", icon: "offline" });
+    expect(connectionEmpty("offline", "ECONNREFUSED")).toMatchObject({ title: "Machine unreachable", message: "ECONNREFUSED", action: "retry", icon: "offline" });
     expect(connectionEmpty("connecting", null)).toMatchObject({ loading: true, message: null });
     expect(connectionEmpty("unconfigured", null)).toMatchObject({ action: "preferences", icon: "sandbox" });
   });

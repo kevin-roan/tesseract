@@ -57,7 +57,7 @@ describe("overview model", () => {
   it("builds the header title and meta line", () => {
     expect(overviewTitle(status, state({}))).toBe("tesseract-sandbox");
     expect(overviewTitle(null, state({ config: { apiUrl: "http://x", token: "t", name: "box", pairingUrl: null, source: "file" } }))).toBe("box");
-    expect(overviewTitle(null, state({}))).toBe("Sandbox");
+    expect(overviewTitle(null, state({}))).toBe("Tesseract");
     expect(overviewMeta(status)).toBe("up 7h 46m · tesseract-sandbox · v0.1.0");
     expect(overviewMeta(null)).toBeNull();
   });
@@ -98,15 +98,15 @@ describe("overview model", () => {
 
   it("maps connection states to empty states", () => {
     expect(emptyModel(state({ status: "unconfigured" }))).toMatchObject({
-      title: "Connect to your sandbox",
+      title: "Connect to a machine",
       icon: "sandbox",
       loading: false,
       primary: { label: "Discover", action: "rediscover" },
       secondary: { label: "Preferences", action: "preferences" },
     });
     expect(emptyModel(state({ status: "online" }))).toMatchObject({ title: "Connecting…", loading: true, icon: null, primary: null });
-    expect(emptyModel(state({ status: "discovering" }))).toMatchObject({ title: "Looking for the sandbox…", loading: true });
-    expect(emptyModel(state({ status: "offline", errorMessage: "boom" }))).toMatchObject({ title: "Sandbox unreachable", message: "boom", primary: { action: "retry" } });
+    expect(emptyModel(state({ status: "discovering" }))).toMatchObject({ title: "Connecting…", loading: true });
+    expect(emptyModel(state({ status: "offline", errorMessage: "boom" }))).toMatchObject({ title: "Machine unreachable", message: "boom", primary: { action: "retry" } });
     expect(emptyModel(state({ status: "unauthorized" }))).toMatchObject({ title: "Token rejected", primary: { label: "Rediscover" } });
     expect(emptyModel(state({ status: "incompatible", errorMessage: "v2" }))).toMatchObject({
       title: "Version mismatch",

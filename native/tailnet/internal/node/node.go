@@ -10,11 +10,13 @@ import (
 	"net"
 	"os"
 	"strconv"
+	"strings"
 	"sync"
 	"time"
 
 	"tailscale.com/client/local"
 	"tailscale.com/envknob"
+	_ "tailscale.com/feature/taildrop"
 	"tailscale.com/ipn"
 	"tailscale.com/logtail"
 	"tailscale.com/tsnet"
@@ -22,8 +24,8 @@ import (
 )
 
 func init() {
-	// The Tesseract Network runs on a self-hosted control server; never
-	// upload client logs to Tailscale's log catcher.
+	// Never upload client logs to Tailscale's log catcher, whichever control
+	// server (Tailscale's or a self-hosted Headscale) the node uses.
 	envknob.SetNoLogsNoSupport()
 	logtail.Disable()
 }
@@ -34,15 +36,19 @@ var ErrNotStarted = errors.New("tailnet: node is not started")
 const (
 	dialTimeout    = 15 * time.Second
 	logoutTimeout  = 10 * time.Second
+	loginTimeout   = 10 * time.Second
 	refreshEvery   = 15 * time.Second
 	watchRetryWait = time.Second
+	// loginRetryWait spaces automatic interactive logins while the node needs
+	// a login URL and has none (after a key expiry, say).
+	loginRetryWait = 30 * time.Second
 )
 
 // Config describes a node.
 type Config struct {
 	StateDir   string // required; holds tailscaled.state
-	ControlURL string // login server; empty means the tsnet default
-	AuthKey    string // may be empty when StateDir already holds a node
+	ControlURL string // login server; empty means Tailscale's hosted control plane
+	AuthKey    string // empty: reuse the node in StateDir, else log in interactively (Status.AuthURL)
 	Hostname   string
 
 	Ephemeral bool
@@ -70,8 +76,12 @@ type Node struct {
 	closed   bool
 	status   Status
 	errMsg   string
-	forwards map[string]*proxy
+	forwards map[string]*httpForward
 	serves   map[int]*serveEntry
+	// peerAddrs maps the loopback address a Serve proxy dials from to the
+	// tailnet address of the peer it proxies, for WhoIs.
+	peerAddrs map[string]string
+	lastLogin time.Time
 
 	emitMu   sync.Mutex // serializes refresh + OnChange
 	lastJSON string
@@ -99,6 +109,7 @@ func Start(cfg Config) (*Node, error) {
 	if userLogf == nil {
 		userLogf = logger.Discard
 	}
+	userLogf = withoutAuthURLNags(userLogf)
 	srv := &tsnet.Server{
 		Dir:        cfg.StateDir,
 		ControlURL: cfg.ControlURL,
@@ -118,20 +129,21 @@ func Start(cfg Config) (*Node, error) {
 	}
 	ctx, cancel := context.WithCancel(context.Background())
 	n := &Node{
-		cfg:      cfg,
-		srv:      srv,
-		lc:       lc,
-		ctx:      ctx,
-		cancel:   cancel,
-		kick:     make(chan struct{}, 1),
-		forwards: map[string]*proxy{},
-		serves:   map[int]*serveEntry{},
+		cfg:       cfg,
+		srv:       srv,
+		lc:        lc,
+		ctx:       ctx,
+		cancel:    cancel,
+		kick:      make(chan struct{}, 1),
+		forwards:  map[string]*httpForward{},
+		serves:    map[int]*serveEntry{},
+		peerAddrs: map[string]string{},
 	}
 	n.status = Status{
 		State:       StateStarting,
 		HostName:    strOrNil(cfg.Hostname),
 		IPs:         []string{},
-		LoginServer: strOrNil(cfg.ControlURL),
+		LoginServer: strOrNil(controlURLOrDefault(cfg.ControlURL)),
 		Peers:       []Peer{},
 	}
 	n.emit(n.status)
@@ -269,8 +281,45 @@ func (n *Node) refresh() {
 	usingAuthKey := n.cfg.AuthKey != "" && st.AuthURL == ""
 	n.status = buildStatus(st, n.cfg, usingAuthKey, n.errMsg)
 	out := n.status
+	relogin := st.BackendState == ipn.NeedsLogin.String() && st.AuthURL == "" && n.cfg.AuthKey == "" &&
+		time.Since(n.lastLogin) >= loginRetryWait
+	if relogin {
+		n.lastLogin = time.Now()
+	}
 	n.mu.Unlock()
 	n.emitLocked(out)
+	if relogin {
+		go n.startLogin()
+	}
+}
+
+// startLogin asks the backend for a fresh interactive login URL.
+func (n *Node) startLogin() error {
+	ctx, cancel := context.WithTimeout(n.ctx, loginTimeout)
+	defer cancel()
+	if err := n.lc.StartLoginInteractive(ctx); err != nil {
+		return fmt.Errorf("tailnet: login: %w", err)
+	}
+	n.requestRefresh()
+	return nil
+}
+
+// Login starts (or restarts) an interactive login; Status.AuthURL carries the
+// URL to open once the control server answers. It is a no-op while running.
+func (n *Node) Login() error {
+	n.mu.Lock()
+	closed, running := n.closed, n.status.State == StateRunning
+	if !closed && !running {
+		n.lastLogin = time.Now()
+	}
+	n.mu.Unlock()
+	if closed {
+		return ErrNotStarted
+	}
+	if running {
+		return nil
+	}
+	return n.startLogin()
 }
 
 func (n *Node) emit(st Status) {
@@ -299,7 +348,8 @@ func (n *Node) Stop() error {
 	}
 	n.closed = true
 	forwards, serves := n.forwards, n.serves
-	n.forwards, n.serves = map[string]*proxy{}, map[int]*serveEntry{}
+	n.forwards, n.serves = map[string]*httpForward{}, map[int]*serveEntry{}
+	n.peerAddrs = map[string]string{}
 	n.mu.Unlock()
 
 	for _, p := range forwards {
@@ -340,15 +390,27 @@ func (n *Node) Logout() error {
 	return stopErr
 }
 
+// withoutAuthURLNags drops tsnet's "go to <login URL>" line, repeated every
+// few seconds while waiting for a login; Status.AuthURL carries the URL.
+func withoutAuthURLNags(logf logger.Logf) logger.Logf {
+	return func(format string, args ...any) {
+		if strings.HasPrefix(format, "To start this tsnet server") {
+			return
+		}
+		logf(format, args...)
+	}
+}
+
 func forwardKey(host string, port int) string {
 	return net.JoinHostPort(host, strconv.Itoa(port))
 }
 
 func validPort(port int) bool { return port > 0 && port < 65536 }
 
-// Forward listens on 127.0.0.1:<random> and proxies each connection to
-// host:port over the tailnet. It returns the same local port for repeated
-// calls with the same host and port.
+// Forward listens on 127.0.0.1:<random> and reverse-proxies HTTP and
+// WebSocket requests to host:port over the tailnet. Any local process can
+// open that port, so requests to ClaimPath are refused (see Claim). It
+// returns the same local port for repeated calls with the same host and port.
 func (n *Node) Forward(host string, port int) (int, error) {
 	if host == "" || !validPort(port) {
 		return 0, fmt.Errorf("tailnet: invalid forward target %q:%d", host, port)
@@ -366,12 +428,7 @@ func (n *Node) Forward(host string, port int) (int, error) {
 	if err != nil {
 		return 0, fmt.Errorf("tailnet: forward listen: %w", err)
 	}
-	srv := n.srv
-	p := newProxy(n.ctx, ln, func(ctx context.Context) (net.Conn, error) {
-		ctx, cancel := context.WithTimeout(ctx, dialTimeout)
-		defer cancel()
-		return srv.Dial(ctx, "tcp", key)
-	}, n.userLogf())
+	p := newHTTPForward(n.ctx, ln, key, n.srv.Dial, n.userLogf())
 	n.forwards[key] = p
 	return p.port(), nil
 }
@@ -418,7 +475,7 @@ func (n *Node) Serve(tailnetPort int, localAddr string) error {
 	p := newProxy(n.ctx, ln, func(ctx context.Context) (net.Conn, error) {
 		d := net.Dialer{Timeout: dialTimeout}
 		return d.DialContext(ctx, "tcp", localAddr)
-	}, n.userLogf())
+	}, n.userLogf(), n.trackPeerAddr)
 	n.serves[tailnetPort] = &serveEntry{localAddr: localAddr, p: p}
 	return nil
 }

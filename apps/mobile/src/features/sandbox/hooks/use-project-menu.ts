@@ -1,28 +1,30 @@
 import { useCallback, useMemo, useRef, useState } from "react";
 
-import type { MenuOption } from "@/components/menu-sheet";
 
+import type { OptionMenuItem } from "../components/option-menu";
 import { PROJECT_MENU_ACTIONS } from "../utils/actions";
-import { PROJECT_REMOVAL_DETAIL } from "../utils/project-removal";
+import { projectRemovalDetail } from "../utils/project-removal";
 import { PROJECT_RENAME_DETAIL } from "../utils/project-rename";
 import { useProjectRemoval, type ProjectTarget } from "./use-project-removal";
+import { useSandboxRuntime } from "./use-sandbox-runtime";
 import { useProjectRename } from "./use-project-rename";
 
 type Queued = { id: string; project: ProjectTarget };
 
-/** A project card's overflow menu: rename, or delete from the sandbox. */
+/** A project card's overflow menu: rename, or remove it. */
 export function useProjectMenu() {
   const removal = useProjectRemoval();
   const rename = useProjectRename();
+  const { onHost } = useSandboxRuntime();
   const [target, setTarget] = useState<ProjectTarget | null>(null);
   const queued = useRef<Queued | null>(null);
 
-  const options = useMemo<MenuOption[]>(
+  const options = useMemo<OptionMenuItem[]>(
     () => [
       { ...PROJECT_MENU_ACTIONS.rename, description: PROJECT_RENAME_DETAIL },
-      { ...PROJECT_MENU_ACTIONS.remove, description: PROJECT_REMOVAL_DETAIL, disabled: removal.busy },
+      { ...PROJECT_MENU_ACTIONS.remove, description: projectRemovalDetail(onHost), disabled: removal.busy },
     ],
-    [removal.busy],
+    [removal.busy, onHost],
   );
 
   const select = useCallback(

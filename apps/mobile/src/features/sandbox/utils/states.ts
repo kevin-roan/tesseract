@@ -66,7 +66,7 @@ const PAGE_TONES: Record<PageConnection, Tone> = {
 
 const PROJECT_ACTIVITY: Record<ProjectActivity, { label: string; tone: Tone }> = {
   building: { label: "Building", tone: "info" },
-  agent: { label: "Claude working", tone: "info" },
+  agent: { label: "Agent working", tone: "info" },
   running: { label: "Running", tone: "success" },
   failed: { label: "Failed", tone: "danger" },
   idle: { label: "Idle", tone: "neutral" },
@@ -75,12 +75,12 @@ const PROJECT_ACTIVITY: Record<ProjectActivity, { label: string; tone: Tone }> =
 const ISSUE_NOTICES: Record<SandboxIssue, IssueNotice> = {
   unauthorized: {
     title: "Pairing no longer valid",
-    message: "The sandbox rejected this device's token, probably because it was rotated. Pair again with a fresh link.",
+    message: "The computer rejected this device's token, probably because it was rotated. Pair again with a fresh link.",
     actionLabel: "Pair again",
   },
   incompatible: {
     title: "Version mismatch",
-    message: "This sandbox speaks a different protocol version than the app. Update the app or the sandbox image so they match.",
+    message: "This computer speaks a different protocol version than the app. Update the app or Tesseract on the computer so they match.",
     actionLabel: "Pair again",
   },
 };

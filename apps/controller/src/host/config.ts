@@ -1,9 +1,10 @@
-import { existsSync } from "node:fs";
 import { hostname, homedir } from "node:os";
 import { join } from "node:path";
 import { HOST_SHELL_PORT } from "@tesseract/protocol";
+import { accountClaimConfig, ConfigError, tailnetClaimConfig, type AccountClaimConfig, type TailnetClaimConfig } from "../config";
 import type { Env } from "../core/exec";
 import { adoptLegacyPath } from "../core/paths";
+import { systemTailscaleCli, tailscaleBin } from "../core/tailscale-cli";
 import { adoptLegacySdkRoot, loadAndroidConfig, type AndroidConfig } from "./android/config";
 import { loadIosConfig, type IosConfig } from "./ios/config";
 
@@ -18,6 +19,10 @@ export type HostConfig = {
   shell: string[];
   android: AndroidConfig;
   ios: IosConfig;
+  /** Claim flow (ADR 0016); the audience is `TESSERACT_TAILNET_HOSTNAME`, set by the desktop app. */
+  account: AccountClaimConfig;
+  /** Tailnet auto-pairing (ADR 0017): the embedded node's whois socket (`TESSERACT_TAILNET_WHOIS_SOCKET`), else the system tailscaled (its CLI on macOS/Windows). */
+  tailnet: TailnetClaimConfig;
 };
 
 export type HostOverrides = { bind?: string; port?: string };
@@ -56,22 +61,10 @@ export function validatePort(value: string): number {
   return port;
 }
 
-/** Homebrew's prefixes: launchd starts the daemon with only `/usr/bin:/bin:/usr/sbin:/sbin` on PATH. */
-const DARWIN_TOOL_DIRS = ["/opt/homebrew/bin", "/usr/local/bin"];
-const TAILSCALE_APP_CLI = "/Applications/Tailscale.app/Contents/MacOS/Tailscale";
+/** tailscaled's LocalAPI socket on Linux (the macOS app and Windows have none; there the Tailscale CLI answers instead). */
+const SYSTEM_TAILSCALED_SOCKET = "/var/run/tailscale/tailscaled.sock";
 
-/** PATH for finding host tools (adb, scrcpy, ffmpeg, tailscale), with Homebrew's prefixes appended on macOS. */
-export function hostToolPath(env: Env, platform: NodeJS.Platform = process.platform): string {
-  const path = env.PATH ?? "";
-  if (platform !== "darwin") return path;
-  return [path, ...DARWIN_TOOL_DIRS].filter(Boolean).join(":");
-}
-
-/** The CLI inside the macOS app (it crashes when run through a symlink on PATH), else `tailscale` on PATH plus Homebrew's prefixes. */
-export function tailscaleBin(env: Env = process.env, platform: NodeJS.Platform = process.platform, exists: (path: string) => boolean = existsSync): string | null {
-  if (platform === "darwin" && exists(TAILSCALE_APP_CLI)) return TAILSCALE_APP_CLI;
-  return Bun.which("tailscale", { PATH: hostToolPath(env, platform) });
-}
+export { hostToolPath, tailscaleBin } from "../core/tailscale-cli";
 
 export function tailscaleIpv4(env: Env = process.env): string {
   const bin = tailscaleBin(env);
@@ -141,6 +134,16 @@ export function loadHostConfig(env: Env, overrides: HostOverrides = {}, resolveB
   const home = env.HOME || homedir();
   if (!env.TESSERACT_HOST_SHELL_DIR) adoptLegacyPath(join(configBase(env), "theone", "host-shell"), stateDir);
   adoptLegacySdkRoot(home, platform);
+  let account: AccountClaimConfig;
+  let tailnet: TailnetClaimConfig;
+  try {
+    account = accountClaimConfig(env, null);
+    const { socket, autopair, cli } = tailnetClaimConfig(env, SYSTEM_TAILSCALED_SOCKET, systemTailscaleCli(env, platform));
+    tailnet = { socket, autopair, cli };
+  } catch (error) {
+    if (error instanceof ConfigError) throw new HostConfigError(error.message);
+    throw error;
+  }
   return {
     bind,
     port,
@@ -152,5 +155,7 @@ export function loadHostConfig(env: Env, overrides: HostOverrides = {}, resolveB
     shell: [env.SHELL || defaultShell(platform), "-l"],
     android: loadAndroidConfig(env, platform),
     ios: loadIosConfig(env, platform),
+    account,
+    tailnet,
   };
 }

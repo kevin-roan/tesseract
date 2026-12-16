@@ -8,16 +8,25 @@ import {
   AppleSignInSchema,
   CreateAccountSchema,
   CreateDeviceKeySchema,
+  createClaimAssertionPayload,
+  DeviceAssertionRequestSchema,
   PasswordSignInSchema,
+  SetPasswordSchema,
+  signClaimAssertion,
   TESSERACT_NET_TAG_PREFIX,
+  accountKeyFromPublicKey,
   type AccountDevice,
   type AccountDeviceKind,
   type AccountDeviceList,
   type AccountError,
+  type AccountKeys,
   type AccountSession,
+  type ClaimSigningKey,
+  type DeviceAssertion,
   type DeviceKey,
 } from "@tesseract/protocol";
 import { AppleTokenError, type AppleVerifier } from "./apple";
+import { DEMO_ASSERTION_KINDS, DEMO_DEVICE_KEY_KINDS, kindFitsService } from "./assertions";
 import type { Config } from "./config";
 import { HeadscaleError, type HeadscaleClient, type HeadscaleNode } from "./headscale";
 import { RateLimiter } from "./rate-limit";
@@ -32,6 +41,7 @@ export type Services = {
   store: Store;
   headscale: HeadscaleClient;
   apple: AppleVerifier;
+  signingKey: ClaimSigningKey;
   /** A password hash verified when the email is unknown, so sign-in takes the same time either way. */
   dummyPasswordHash: string;
   now?: () => number;
@@ -100,13 +110,19 @@ export function createApp(services: Services): Hono<Env> {
   const now = services.now ?? Date.now;
   const signInLimiter = new RateLimiter(config.signInLimit, now);
   const signUpLimiter = new RateLimiter(config.signUpLimit, now);
+  const accountLimiter = new RateLimiter(config.accountLimit, now);
   const app = new Hono<Env>();
+  const keysPromise: Promise<AccountKeys> = accountKeyFromPublicKey(services.signingKey.publicKey).then((key) => ({ keys: [key] }));
 
-  function limit(c: Context, limiter: RateLimiter): void {
-    const wait = limiter.hit(clientIp(c, config.trustProxy));
+  function limitKey(key: string, limiter: RateLimiter): void {
+    const wait = limiter.hit(key);
     if (wait > 0) {
       throw new HttpError(429, "rate_limited", "Too many attempts, try again later", { "Retry-After": String(wait) });
     }
+  }
+
+  function limit(c: Context, limiter: RateLimiter): void {
+    limitKey(clientIp(c, config.trustProxy), limiter);
   }
 
   function issueSession(account: AccountRow): AccountSession {
@@ -166,14 +182,21 @@ export function createApp(services: Services): Hono<Env> {
     const header = c.req.header("authorization") ?? "";
     const token = header.startsWith("Bearer ") ? header.slice(7).trim() : "";
     const tokenHash = token ? hashToken(token) : "";
-    const account = tokenHash ? store.sessionAccount(tokenHash, now()) : null;
-    if (!account) throw new HttpError(401, "unauthorized", "Sign in to continue");
-    c.set("account", account);
+    const at = now();
+    const session = tokenHash ? store.sessionAccount(tokenHash, at) : null;
+    if (!session) throw new HttpError(401, "unauthorized", "Sign in to continue");
+    if (session.session_expires_at - at < SESSION_TTL_MS / 2) store.extendSession(tokenHash, at + SESSION_TTL_MS);
+    c.set("account", session);
     c.set("tokenHash", tokenHash);
     await next();
   };
 
   app.get(ACCOUNT_ROUTES.health, (c) => c.json({ ok: true as const }));
+
+  app.get(ACCOUNT_ROUTES.keys, async (c) => {
+    c.header("Cache-Control", "public, max-age=300");
+    return c.json(await keysPromise);
+  });
 
   app.post(ACCOUNT_ROUTES.accounts, async (c) => {
     limit(c, signUpLimiter);
@@ -237,6 +260,22 @@ export function createApp(services: Services): Hono<Env> {
 
   app.get(ACCOUNT_ROUTES.me, requireSession, (c) => c.json(toAccount(c.get("account"))));
 
+  app.post(ACCOUNT_ROUTES.password, requireSession, async (c) => {
+    const account = c.get("account");
+    limitKey(`password:${account.id}`, signInLimiter);
+    if (account.is_demo) throw new HttpError(403, "forbidden", "The demo account cannot change its password");
+    const body = await parseBody(c, SetPasswordSchema);
+    if (account.password_hash) {
+      if (!body.currentPassword) throw new HttpError(400, "invalid_request", "currentPassword: Required");
+      if (!(await Bun.password.verify(body.currentPassword, account.password_hash))) {
+        throw new HttpError(401, "invalid_credentials", "Current password is incorrect");
+      }
+    }
+    store.setPasswordHash(account.id, await hashPassword(body.newPassword));
+    store.deleteOtherSessions(account.id, c.get("tokenHash"));
+    return c.body(null, 204);
+  });
+
   app.delete(ACCOUNT_ROUTES.me, requireSession, async (c) => {
     const account = c.get("account");
     const name = headscaleUserName(account.id);
@@ -251,7 +290,11 @@ export function createApp(services: Services): Hono<Env> {
 
   app.post(ACCOUNT_ROUTES.deviceKeys, requireSession, async (c) => {
     const account = c.get("account");
+    limitKey(account.id, accountLimiter);
     const body = await parseBody(c, CreateDeviceKeySchema);
+    if (account.is_demo && !DEMO_DEVICE_KEY_KINDS.includes(body.kind)) {
+      throw new HttpError(403, "forbidden", "The demo account can only add phones and sandboxes");
+    }
     const userId = await ensureHeadscaleUser(account);
     const key = await headscale.createPreAuthKey({
       userId,
@@ -286,6 +329,32 @@ export function createApp(services: Services): Hono<Env> {
       };
     });
     const result: AccountDeviceList = { devices };
+    return c.json(result);
+  });
+
+  app.post(ACCOUNT_ROUTES.deviceAssertion, requireSession, async (c) => {
+    const account = c.get("account");
+    limitKey(account.id, accountLimiter);
+    const body = await parseBody(c, DeviceAssertionRequestSchema);
+    const node = (await accountNodes(account)).find((entry) => entry.id === body.deviceId);
+    if (!node) throw new HttpError(403, "forbidden", "This device is not in your account");
+    const kind = deviceKind(node, store.deviceKinds(account.id));
+    if (!kindFitsService(kind, body.service)) {
+      throw new HttpError(403, "forbidden", `This device does not run the ${body.service} service`);
+    }
+    if (account.is_demo && (kind === null || !DEMO_ASSERTION_KINDS.includes(kind))) {
+      throw new HttpError(403, "forbidden", "The demo account can only connect to sandboxes");
+    }
+    const payload = createClaimAssertionPayload({
+      iss: config.publicUrl,
+      sub: account.id,
+      aud: node.givenName || node.name,
+      svc: body.service,
+      cnm: body.clientName,
+      now: now(),
+    });
+    const assertion = await signClaimAssertion(services.signingKey.privateKey, services.signingKey.kid, payload);
+    const result: DeviceAssertion = { assertion, expiresAt: new Date(payload.exp * 1000).toISOString() };
     return c.json(result);
   });
 

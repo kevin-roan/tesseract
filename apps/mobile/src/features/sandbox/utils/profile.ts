@@ -8,18 +8,16 @@ import type {
   TailscaleUser,
 } from "@tesseract/protocol";
 
-import type { ChoiceRow } from "@/components/choice-list";
-import type { ProfileStat } from "@/components/profile-hero";
 import { formatTokens } from "@/features/home/utils/tokens";
 
-import type { ActivityActor, ActivityEntry, PairedSandbox, ProfileView } from "../types";
+import type { ActivityActor, ActivityEntry, MachineChoice, PairedSandbox, ProfileView } from "../types";
 import { ACTIVITY_FEED_LIMIT } from "./constants";
 import { elapsedSeconds, formatDuration, formatRelativeTime } from "./format";
 import { agentRunActivityAction, buildActivityAction, processActivityAction } from "./labels";
 import { stateLabel } from "./states";
 
 const EMPTY_VALUE = "—";
-const WHOLE_SANDBOX = "the sandbox";
+const WHOLE_MACHINE = "the computer";
 
 const join = (parts: (string | null | undefined)[]) => parts.filter(Boolean).join(" · ");
 
@@ -55,7 +53,7 @@ export function profileView(
   };
 }
 
-export function sandboxChoices(sandboxes: PairedSandbox[], activeId: string | null): ChoiceRow[] {
+export function sandboxChoices(sandboxes: PairedSandbox[], activeId: string | null): MachineChoice[] {
   return sandboxes.map((sandbox) => ({
     id: sandbox.id,
     label: sandbox.name,
@@ -67,16 +65,6 @@ export function sandboxChoices(sandboxes: PairedSandbox[], activeId: string | nu
 export function activityActor(identity: Identity | undefined, sandbox: PairedSandbox): ActivityActor {
   const person = profilePerson(identity);
   return { name: person?.displayName || sandbox.name, photo: person?.profilePicUrl ?? undefined };
-}
-
-export function profileStats(status: SandboxStatus | undefined): ProfileStat[] {
-  const count = (value: number | undefined) => (value === undefined ? EMPTY_VALUE : String(value));
-  const counts = status?.counts;
-  return [
-    { id: "projects", value: count(counts?.projects), label: "Projects" },
-    { id: "running", value: count(counts?.runningProcesses), label: "Running" },
-    { id: "builds", value: count(counts?.activeBuilds), label: "Builds" },
-  ];
 }
 
 export type ActivitySources = {
@@ -93,7 +81,7 @@ export function activityFeed(
   limit: number = ACTIVITY_FEED_LIMIT,
 ): ActivityEntry[] {
   const names = new Map(projects.map((project) => [project.id, project.name]));
-  const projectName = (id: string | null) => (id ? (names.get(id) ?? id) : WHOLE_SANDBOX);
+  const projectName = (id: string | null) => (id ? (names.get(id) ?? id) : WHOLE_MACHINE);
   const timeAgo = (iso: string) => formatRelativeTime(iso, now);
 
   const entries: ActivityEntry[] = [

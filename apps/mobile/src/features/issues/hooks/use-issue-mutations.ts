@@ -39,7 +39,7 @@ export function useUpdateIssue() {
   const sandboxId = sandbox?.id ?? null;
   return useMutation<Issue, Error, IssuePatch, { previous: Issue | undefined }>({
     mutationFn: ({ id, ...body }) => {
-      if (!client) throw new Error("No sandbox is paired.");
+      if (!client) throw new Error("No computer is added.");
       return client.updateIssue(id, body);
     },
     onMutate: async ({ id, ...body }) => {

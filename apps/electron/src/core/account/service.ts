@@ -1,21 +1,40 @@
-import type { AccountDevice, AccountDeviceKind, DeviceKey } from "@tesseract/protocol";
+import { DEFAULT_ACCOUNT_URL, type AccountDevice, type AccountDeviceKind, type AccountKeys, type DeviceKey } from "@tesseract/protocol";
 import type { AccountState } from "../../shared/contracts/account";
 import { IpcError } from "../../shared/ipc-types";
 import { AccountApiError, AccountClient, normalizeServerUrl, type AccountFetch } from "./client";
 import { ACCOUNT_ERROR_CODES } from "./constants";
 import { ACCOUNT_LABELS } from "./labels";
 import type { AccountStore, StoredAccount, StoredSession } from "./store";
+import { resolveAccountServer, type ResolvedAccountServer } from "./url";
 
 export interface AccountServiceDeps {
   store: AccountStore;
-  /** `TESSERACT_ACCOUNT_URL`, used while no server URL is saved. */
+  /** `TESSERACT_ACCOUNT_URL` at runtime, used while no server URL is saved. */
   envUrl?: string | null;
+  /** `TESSERACT_ACCOUNT_URL` stamped into this build, used when neither a saved URL nor the env var is set. */
+  buildUrl?: string | null;
   fetch?: AccountFetch;
   now?(): number;
   onChange?(state: AccountState): void;
 }
 
-export const SIGNED_OUT: AccountState = { serverUrl: null, account: null, expiresAt: null, persisted: true, error: null };
+export const SIGNED_OUT: AccountState = {
+  serverUrl: DEFAULT_ACCOUNT_URL,
+  serverSource: "default",
+  placeholder: true,
+  account: null,
+  expiresAt: null,
+  persisted: true,
+  error: null,
+};
+
+/** What a controller needs to accept claims from this account's phones (ADR 0016 §2e–g). */
+export interface AccountClaim {
+  accountId: string;
+  accountUrl: string;
+  /** Pinned `GET /v1/keys`; null when the service hasn't answered (the controller then fetches them itself). */
+  keys: AccountKeys | null;
+}
 
 function toIpcError(error: unknown): IpcError {
   if (error instanceof IpcError) return error;
@@ -64,7 +83,7 @@ export class AccountService {
 
   async signIn(email: string, password: string): Promise<AccountState> {
     const session = await this.run((client) => client.signIn({ email, password }));
-    await this.save({ ...(await this.stored()), session });
+    await this.save({ ...(await this.stored()), session: { ...session, keys: await this.fetchKeys() } });
     return this.current;
   }
 
@@ -72,24 +91,26 @@ export class AccountService {
     const session = await this.run((client) =>
       client.signUp({ email, password, ...(displayName?.trim() ? { displayName: displayName.trim() } : {}) }),
     );
-    await this.save({ ...(await this.stored()), session });
+    await this.save({ ...(await this.stored()), session: { ...session, keys: await this.fetchKeys() } });
     return this.current;
   }
 
   async signOut(): Promise<AccountState> {
     const stored = await this.stored();
-    if (stored.session) await this.client(stored.session.token).signOut().catch(() => undefined);
+    const token = stored.session?.token;
+    if (token) await Promise.resolve().then(() => this.client(token).signOut()).catch(() => undefined);
     await this.save({ ...stored, session: null });
     return this.current;
   }
 
-  /** Re-reads `GET /v1/me`; a rejected session signs out locally. */
+  /** Re-reads `GET /v1/me` and `GET /v1/keys`; a rejected session signs out locally. */
   async refresh(): Promise<AccountState> {
     const stored = await this.stored();
     if (!stored.session) return this.current;
     try {
       const account = await this.authed((client) => client.me());
-      await this.save({ ...stored, session: { ...stored.session, account } });
+      const keys = (await this.fetchKeys()) ?? stored.session.keys ?? null;
+      await this.save({ ...stored, session: { ...stored.session, account, keys } });
     } catch (error) {
       if (error instanceof IpcError && error.code === "forbidden") return this.current;
       this.publish(error instanceof Error ? error.message : String(error));
@@ -117,6 +138,25 @@ export class AccountService {
     return this.authed((client) => client.createDeviceKey({ kind, hostname }));
   }
 
+  /** Owner id, issuer URL and pinned keys for the sandbox and host daemons; null while signed out. */
+  claim(): AccountClaim | null {
+    const session = this.loaded?.session;
+    if (!session || !this.live(session)) return null;
+    return { accountId: session.account.id, accountUrl: this.server().url, keys: session.keys ?? null };
+  }
+
+  private async fetchKeys(): Promise<AccountKeys | null> {
+    try {
+      return await this.client(null).keys();
+    } catch {
+      return null;
+    }
+  }
+
+  private server(stored: StoredAccount | null = this.loaded): ResolvedAccountServer {
+    return resolveAccountServer({ saved: stored?.serverUrl ?? null, env: this.deps.envUrl, build: this.deps.buildUrl });
+  }
+
   private live(session: StoredSession): boolean {
     const expires = Date.parse(session.expiresAt);
     return !Number.isFinite(expires) || expires > (this.deps.now?.() ?? Date.now());
@@ -127,15 +167,10 @@ export class AccountService {
     return this.loaded;
   }
 
-  private serverUrl(stored: StoredAccount): string {
-    const url = stored.serverUrl ?? (this.deps.envUrl ? normalizeServerUrl(this.deps.envUrl) : null);
-    if (!url) throw new IpcError("invalid_argument", ACCOUNT_LABELS.noServer);
-    return url;
-  }
-
   private client(token: string | null): AccountClient {
-    const stored = this.loaded ?? { serverUrl: null, session: null };
-    return new AccountClient({ baseUrl: this.serverUrl(stored), token, fetch: this.deps.fetch });
+    const server = this.server();
+    if (server.placeholder) throw new IpcError("unavailable", ACCOUNT_LABELS.notConfigured);
+    return new AccountClient({ baseUrl: server.url, token, fetch: this.deps.fetch });
   }
 
   private async run<T>(call: (client: AccountClient) => Promise<T>): Promise<T> {
@@ -173,9 +208,11 @@ export class AccountService {
 
   private publish(error: string | null): void {
     const stored = this.loaded ?? { serverUrl: null, session: null };
-    const envUrl = this.deps.envUrl ? normalizeServerUrl(this.deps.envUrl) : null;
+    const server = this.server(stored);
     this.current = {
-      serverUrl: stored.serverUrl ?? envUrl,
+      serverUrl: server.url,
+      serverSource: server.source,
+      placeholder: server.placeholder,
       account: stored.session?.account ?? null,
       expiresAt: stored.session?.expiresAt ?? null,
       persisted: this.deps.store.canPersist(),

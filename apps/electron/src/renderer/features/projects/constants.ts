@@ -1,4 +1,5 @@
 import type { Framework } from "@tesseract/protocol";
+import { CREATE_SOURCE_LABELS } from "./labels";
 import type { ActivityKind, ListTab, ProjectTabId } from "./types";
 
 export const PROJECTS_ROOT = "/workspace/projects";
@@ -81,6 +82,12 @@ export const RELATIVE_LABELS = {
   days: (n: number) => `${n}d ago`,
 } as const;
 
+export const PROJECT_SOURCES = [
+  { id: "folder", label: CREATE_SOURCE_LABELS.folder },
+  { id: "clone", label: CREATE_SOURCE_LABELS.clone },
+  { id: "create", label: CREATE_SOURCE_LABELS.create },
+] as const;
+
 export const PROJECTS_ICONS = {
   project: "project",
   refresh: "refresh",
@@ -106,6 +113,7 @@ export const PROJECTS_ICONS = {
   clean: "status-done",
   storage: "disk",
   sandbox: "sandbox",
+  folder: "folder",
 } as const;
 
 export const PSEUDONYM_ADJECTIVES: readonly string[] = [

@@ -35,9 +35,9 @@ describe("project storage", () => {
 
   it("sums regenerable bytes and describes what clearing removes", () => {
     expect(regenerableBytes(storage)).toBe(110 * MB);
-    expect(clearPrompt(storage, ["builds"])).toEqual({ heading: "Clear build outputs?", body: "Deletes dist (10 MB) from the sandbox. Source files are kept." });
+    expect(clearPrompt(storage, ["builds"])).toEqual({ heading: "Clear build outputs?", body: "Deletes dist (10 MB) from the project. Source files are kept." });
     expect(clearPrompt(storage, ["dependencies", "builds", "caches"]).body).toBe(
-      "Deletes node_modules, web/node_modules, api/node_modules and 2 more (110 MB) from the sandbox. Source files are kept.",
+      "Deletes node_modules, web/node_modules, api/node_modules and 2 more (110 MB) from the project. Source files are kept.",
     );
   });
 });

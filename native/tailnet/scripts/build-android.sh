@@ -6,6 +6,7 @@
 #
 # Needs ANDROID_HOME (or ANDROID_SDK_ROOT) with an NDK installed; set
 # ANDROID_NDK_HOME to pick one, otherwise the newest under $ANDROID_HOME/ndk is used.
+# shellcheck source=common.sh
 source "$(dirname "${BASH_SOURCE[0]}")/common.sh"
 
 export ANDROID_HOME="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-}}"
@@ -27,7 +28,7 @@ ensure_gomobile
 
 out_dir="$REPO_ROOT/apps/mobile/modules/tesseract-tailnet/android/libs"
 mkdir -p "$out_dir"
-cd "$MODULE_DIR"
+cd "$MODULE_DIR" || exit 1
 gomobile bind \
   -target android \
   -androidapi "${ANDROID_API:-24}" \

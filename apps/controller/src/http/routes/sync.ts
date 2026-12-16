@@ -1,4 +1,4 @@
-import type { Context, Hono } from "hono";
+import type { Context, Hono, MiddlewareHandler } from "hono";
 import {
   ClaimSyncRequestSchema,
   CompleteSyncRequestSchema,
@@ -21,6 +21,12 @@ export function registerSyncRoutes(app: Hono, services: Services): void {
   const { rest } = routePatterns;
   const { syncBack } = services;
   const projectId = (c: Context) => c.req.param("id") ?? "";
+
+  const requireSandbox: MiddlewareHandler = async (_c, next) => {
+    if (services.config.runtime === "host") throw badRequest("Direct access works on the repository itself, so there is nothing to sync");
+    await next();
+  };
+  for (const path of [rest.projectSyncExport, rest.projectSyncAck, rest.projectSyncDiscard, rest.projectSyncRequests]) app.post(path, requireSandbox);
 
   app.get(rest.projectSyncChanges, async (c) => c.json(await syncBack.changes(projectId(c))));
 

@@ -4,6 +4,7 @@ import {
   AccountErrorSchema,
   AccountSchema,
   AccountSessionSchema,
+  DeviceAssertionSchema,
   DeviceKeySchema,
   type Account,
   type AccountDeviceList,
@@ -11,11 +12,14 @@ import {
   type AppleSignIn,
   type CreateAccount,
   type CreateDeviceKey,
+  type DeviceAssertion,
+  type DeviceAssertionRequest,
   type DeviceKey,
   type PasswordSignIn,
+  type SetPassword,
 } from "@tesseract/protocol";
 
-import { accountServiceUrl } from "../utils/config";
+import { accountServiceUrl, isAccountServiceConfigured } from "../utils/config";
 import { AccountApiError, INVALID_RESPONSE_CODE, NETWORK_ERROR_CODE, NOT_CONFIGURED_CODE } from "./errors";
 
 const REQUEST_TIMEOUT_MS = 15_000;
@@ -45,7 +49,7 @@ async function errorFrom(response: Response): Promise<AccountApiError> {
 
 export function createAccountApi({ baseUrl = accountServiceUrl(), fetch: fetchImpl = fetch, timeoutMs = REQUEST_TIMEOUT_MS }: AccountApiOptions = {}) {
   async function send({ method, path, token, body }: RequestOptions): Promise<Response> {
-    if (!baseUrl) throw new AccountApiError(0, NOT_CONFIGURED_CODE, "Account service URL is not configured");
+    if (!isAccountServiceConfigured(baseUrl)) throw new AccountApiError(0, NOT_CONFIGURED_CODE, "Account service URL is not configured");
     const headers: Record<string, string> = { Accept: "application/json" };
     if (body !== undefined) headers["Content-Type"] = "application/json";
     if (token) headers.Authorization = `Bearer ${token}`;
@@ -96,6 +100,10 @@ export function createAccountApi({ baseUrl = accountServiceUrl(), fetch: fetchIm
       json({ method: "GET", path: ACCOUNT_ROUTES.devices, token }, AccountDeviceListSchema),
     removeDevice: (token: string, id: string): Promise<void> =>
       empty({ method: "DELETE", path: `${ACCOUNT_ROUTES.devices}/${encodeURIComponent(id)}`, token }),
+    deviceAssertion: (token: string, body: DeviceAssertionRequest): Promise<DeviceAssertion> =>
+      json({ method: "POST", path: ACCOUNT_ROUTES.deviceAssertion, token, body }, DeviceAssertionSchema),
+    setPassword: (token: string, body: SetPassword): Promise<void> =>
+      empty({ method: "POST", path: ACCOUNT_ROUTES.password, token, body }),
   };
 }
 

@@ -1,9 +1,12 @@
 import type { OnboardingState, StepStatus } from "../../../shared/contracts/onboarding";
 import type { OnboardingStepId } from "../../../shared/routes";
+import { sandboxStarted } from "../shell";
 import { DONE_LABELS } from "./labels";
 
 export type SummaryStatus = "done" | "warning" | "error" | "skipped" | "pending";
 export type SummaryId = keyof typeof DONE_LABELS.rows;
+
+const PENDING_ROWS: readonly SummaryId[] = ["direct", "claude", "android", "pair"];
 
 export interface SummaryItem {
   id: SummaryId;
@@ -26,6 +29,10 @@ export function summaryStatus(status: StepStatus | undefined): SummaryStatus {
 
 function statusOf(state: OnboardingState, step: OnboardingStepId): SummaryStatus {
   return summaryStatus(state.statuses[step]);
+}
+
+function directItem(): SummaryItem {
+  return { id: "direct", title: DONE_LABELS.rows.direct, detail: DONE_LABELS.directDetail, status: "done" };
 }
 
 function dockerItem(state: OnboardingState): SummaryItem {
@@ -87,12 +94,13 @@ function pairItem(state: OnboardingState): SummaryItem {
 
 export function summarize(state: OnboardingState | null | undefined): SummaryItem[] {
   if (!state) {
-    return (Object.keys(DONE_LABELS.rows) as SummaryId[]).map((id) => ({
+    return PENDING_ROWS.map((id) => ({
       id,
       title: DONE_LABELS.rows[id],
       detail: DONE_LABELS.notChecked,
       status: "pending",
     }));
   }
+  if (!sandboxStarted(state.statuses)) return [directItem(), claudeItem(state), androidItem(state), pairItem(state)];
   return [dockerItem(state), claudeItem(state), sandboxItem(state), androidItem(state), pairItem(state)];
 }

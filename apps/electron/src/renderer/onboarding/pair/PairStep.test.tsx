@@ -32,7 +32,7 @@ describe("PairStep", () => {
     renderStep(<PairStep />, "/onboarding/pair");
     expect(await screen.findByTestId("pair-qr")).toBeTruthy();
     expect(screen.getByTestId("pair-link").textContent).toContain("tesseract://pair");
-    expect(screen.getByText("Sandbox tesseract-sandbox · https://tesseract-sandbox.tail1234.ts.net")).toBeTruthy();
+    expect(screen.getByText("tesseract-sandbox · https://tesseract-sandbox.tail1234.ts.net")).toBeTruthy();
     expect(screen.getByText(PAIR_STEP_LABELS.secret)).toBeTruthy();
   });
 

@@ -2,7 +2,7 @@ import { useMemo } from "react";
 import { Pressable, View } from "react-native";
 import Svg, { Line } from "react-native-svg";
 
-import { ThemedText } from "@/components/themed-text";
+import Text from "@/components/ui/text";
 import { DashArrays, type ChartDash } from "@/components/time-series-chart/geometry";
 import { useAppTheme } from "@/hooks/use-app-theme";
 import { HitSlop, MaxFontSizeMultiplier } from "@/theme";
@@ -53,23 +53,23 @@ const ChartLegend = ({ items, onToggle }: ChartLegendProps) => {
               strokeDasharray={DashArrays[item.dash ?? "solid"]}
             />
           </Svg>
-          <ThemedText
+          <Text
             variant="caption"
             color={item.active ? "textSecondary" : "textTertiary"}
             numberOfLines={1}
             maxFontSizeMultiplier={MaxFontSizeMultiplier.chrome}
           >
             {item.label}
-          </ThemedText>
+          </Text>
           {item.value ? (
-            <ThemedText
+            <Text
               variant="caption"
               color={item.active ? "text" : "textTertiary"}
               maxFontSizeMultiplier={MaxFontSizeMultiplier.chrome}
               style={styles.value}
             >
               {item.value}
-            </ThemedText>
+            </Text>
           ) : null}
         </Pressable>
       ))}

@@ -1,6 +1,6 @@
 import { LIMITS } from "@tesseract/protocol";
 
-export const SANDBOX_RENAME_HINT = "Only changes the name on this device. The sandbox keeps running as it is.";
+export const SANDBOX_RENAME_HINT = "Only changes the name on this device. The computer keeps its own name.";
 
 export function sandboxRenameError(name: string): string | null {
   const trimmed = name.trim();

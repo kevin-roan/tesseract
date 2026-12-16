@@ -46,7 +46,7 @@ describe("VoiceScreen", () => {
     expect(value.stt.geminiKey.onChange).toHaveBeenCalledWith("AIza");
     await fireEvent.press(screen.getByTestId("gemini-key-remove"));
     expect(value.stt.geminiKey.remove).toHaveBeenCalled();
-    await fireEvent.press(screen.getByLabelText("Go back"));
+    await fireEvent.press(screen.getByLabelText("Back"));
     expect(value.back).toHaveBeenCalled();
   });
 

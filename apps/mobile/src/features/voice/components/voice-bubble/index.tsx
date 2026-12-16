@@ -1,13 +1,14 @@
 import { memo, useMemo } from "react";
-import { ActivityIndicator, View } from "react-native";
+import { View } from "react-native";
 import { PauseIcon, PlayIcon } from "phosphor-react-native";
 
-import { ThemedText } from "@/components/themed-text";
-import Waveform from "@/components/waveform";
-import PressableScale from "@/components/pressable-scale";
+import Spinner from "@/components/ui/spinner";
+import Text from "@/components/ui/text";
+import Pressable from "@/components/ui/pressable";
 import { useAppTheme } from "@/hooks/use-app-theme";
 import { IconSize } from "@/theme";
 
+import Waveform from "../waveform";
 import createStyles from "./styles";
 
 export type VoiceBubbleProps = {
@@ -37,8 +38,8 @@ const VoiceBubble = ({
 
   return (
     <View style={styles.bubble}>
-      <PressableScale
-        depth="control"
+      <Pressable
+        feedback="control"
         accessibilityRole="button"
         accessibilityLabel={playing ? pauseLabel : playLabel}
         accessibilityState={{ busy: loading }}
@@ -46,16 +47,16 @@ const VoiceBubble = ({
         style={styles.toggle}
       >
         {loading ? (
-          <ActivityIndicator size="small" color={theme.colors.textOnAccent} />
+          <Spinner color="textOnAccent" />
         ) : (
           <ToggleIcon size={IconSize.md} color={theme.colors.textOnAccent} weight="regular" />
         )}
-      </PressableScale>
+      </Pressable>
       <Waveform levels={levels} progress={progress} activeColor="voiceActive" inactiveColor="textTertiary" />
       {durationLabel ? (
-        <ThemedText variant="label" color="textSecondary" style={styles.duration}>
+        <Text variant="label" color="textSecondary" style={styles.duration}>
           {durationLabel}
-        </ThemedText>
+        </Text>
       ) : null}
     </View>
   );

@@ -29,7 +29,7 @@ export const EMPTY_USAGE: IslandUsage = { todayTokens: 0, weekTokens: 0, runsTod
 
 export function runTitle(prompt: string, max: number = RUN_TITLE_MAX): string {
   const line = prompt.split(/\r?\n/).find((candidate) => candidate.trim().length > 0)?.trim() ?? "";
-  if (!line) return "Claude run";
+  if (!line) return "Agent run";
   return line.length > max ? `${line.slice(0, max - 1).trimEnd()}…` : line;
 }
 

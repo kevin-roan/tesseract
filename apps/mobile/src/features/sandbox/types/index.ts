@@ -2,21 +2,23 @@ import type { ConnectionState } from "@tesseract/client";
 import type { AgentRun, BuildJob, BuildTarget, ProcessInfo, TerminalKind, VncAction } from "@tesseract/protocol";
 import type { Icon } from "phosphor-react-native";
 
-import type { ActivityItemProps } from "@/components/activity-item";
-import type { ProjectCardProps } from "@/components/project-card";
-import type { SurfaceTone } from "@/theme";
+import type { Tone } from "@/lib/tone";
+import type { BadgeProps } from "@/components/ui/badge";
 
 export type PairedSandbox = {
   id: string;
   name: string;
   baseUrl: string;
   addedAt: string;
+  /** `runtime:sandboxId` of the controller; entries paired by older versions lack it. */
+  machineKey?: string;
 };
 
 export type NewSandbox = {
   name: string;
   baseUrl: string;
   token: string;
+  machineKey?: string;
 };
 
 export type RenameSheetState = {
@@ -67,17 +69,6 @@ export type PageInsets = { top: number; bottom: number };
 
 export type PageConnection = "loading" | "connecting" | "connected" | "disconnected" | "exited";
 
-export type HubActionId = "display" | "terminal" | "claude" | "build";
-
-export type HubAction = {
-  id: HubActionId;
-  label: string;
-  icon: Icon;
-  tone?: SurfaceTone;
-  hint?: string;
-  unavailableHint?: string;
-};
-
 export type ResourceGauge = {
   fraction: number;
   value: string;
@@ -115,6 +106,8 @@ export type DisplayOutage = {
   message: string;
 };
 
+export type MachineChoice = { id: string; label: string; detail: string; selected: boolean };
+
 export type ProfileView = {
   name: string;
   tagline: string;
@@ -126,6 +119,19 @@ export type ActivityRef =
   | { kind: "build"; id: string }
   | { kind: "run"; id: string }
   | { kind: "process"; id: string; projectId: string | null };
+
+export type ActivityMetric = { id: string; value: string; label: string };
+
+export type ActivityItemProps = {
+  actor: string;
+  action: string;
+  target: string;
+  timeAgo: string;
+  photo?: string;
+  metrics?: ActivityMetric[];
+  testID?: string;
+  onPress?: () => void;
+};
 
 export type ActivityEntry = {
   id: string;
@@ -147,6 +153,20 @@ export type ActiveWork = {
 
 export type ProjectActivity = "building" | "agent" | "running" | "failed" | "idle";
 
-export type ProjectCardModel = Omit<ProjectCardProps, "onPress" | "onPressMenu" | "onPressChat" | "chatLabel" | "testID"> & {
+export type ProjectCardField = { caption: string; value: string; tone?: Tone; icon?: Icon };
+
+export type ProjectCardModel = {
   id: string;
+  title: string;
+  subtitle?: string;
+  badge?: BadgeProps;
+  status: ProjectCardField;
+  tag: ProjectCardField;
+  detail: ProjectCardField;
+  members: { id: string; name: string }[];
+  membersTitle: string;
+  membersCaption?: string;
+  branch: string | null;
+  dirty: boolean;
+  confidential: boolean;
 };

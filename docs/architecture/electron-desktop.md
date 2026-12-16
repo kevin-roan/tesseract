@@ -37,6 +37,17 @@ flowchart LR
   r -->|"WebSocket (one-time ticket)"| sb
 ```
 
+## Direct access
+
+`src/main/services/direct-access.ts` starts the host workspace controller at launch (not on Windows, in fixtures, tests or
+with `TESSERACT_DISABLE_DISCOVERY=1`), checks it every 30 s and saves it as the machine marked `local` + `direct` in
+`config.json` (`core/connection/direct.ts`). It becomes the connection when there is none, and once (`directAdopted`) when
+the connection is this computer's sandbox; remote connections are never switched, saved machines never dropped. While it
+listens on loopback, Tailscale is looked for every 5 minutes and an idle controller is restarted on the tailnet address; a
+busy one is left alone. Nothing is launched before 3 failed health checks, while a recorded controller is alive or when a
+login service owns it. The renderer hides the Display page, sync, the linked emulator and confidential projects when the
+machine's `runtime` is `host` (`useHostRuntime`).
+
 ## 1. Layout and process split
 
 | Path | Runs in | What it holds |

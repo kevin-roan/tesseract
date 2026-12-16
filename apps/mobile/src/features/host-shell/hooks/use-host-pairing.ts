@@ -4,24 +4,15 @@ import { useMutation } from "@tanstack/react-query";
 import type { PairingDraft, PairingErrors, PairingField, PairingStatus } from "@/features/sandbox/types";
 import { EMPTY_PAIRING_DRAFT, isPairingLink, validatePairingDraft, type ValidPairing } from "@/features/sandbox/utils/pairing";
 
-import { createHostProbeClient } from "../api/client";
-import { useHostStore } from "../store/host-store";
+import { pairHost } from "../api/pairing";
 import type { PairedHost } from "../types";
 import { describeHostError } from "../utils/errors";
-import { hostName, parseHostPairingText } from "../utils/pairing";
+import { parseHostPairingText } from "../utils/pairing";
 
 type FormState = { draft: PairingDraft; errors: PairingErrors; message: string | null };
 
-async function probeAndPair(input: ValidPairing, pair: ReturnType<typeof useHostStore.getState>["pair"]): Promise<PairedHost> {
-  const probe = createHostProbeClient(input.baseUrl, input.token);
-  const health = await probe.hostHealth();
-  await probe.lockStatus();
-  return pair({ name: hostName(input.name, health.hostId), baseUrl: input.baseUrl, token: input.token });
-}
-
 export function useHostPairing(initial: PairingDraft | null, onPaired: (host: PairedHost) => void) {
-  const pair = useHostStore((state) => state.pair);
-  const mutation = useMutation({ mutationFn: (input: ValidPairing) => probeAndPair(input, pair) });
+  const mutation = useMutation({ mutationFn: (input: ValidPairing) => pairHost(input) });
   const [form, setForm] = useState<FormState>({ draft: initial ?? EMPTY_PAIRING_DRAFT, errors: {}, message: null });
 
   const setField = useCallback((field: PairingField, value: string) => {

@@ -56,6 +56,16 @@ export function parentRun<T extends ChainRun>(runs: readonly T[], run: ChainRun)
   return parent;
 }
 
+/**
+ * The session a chat continues that no run of the app started, e.g. one begun with Claude in a terminal
+ * or on the desktop: its earlier messages are not runs, so the feed cannot show them.
+ */
+export function externalOrigin<T extends ChainRun>(runs: readonly T[] | undefined, firstTurn: ChainRun): string | null {
+  const session = firstTurn.resumedSessionId;
+  if (!session || !runs) return null;
+  return runs.some((candidate) => candidate.id !== firstTurn.id && candidate.sessionId === session && candidate.startedAt < firstTurn.startedAt) ? null : session;
+}
+
 /** Every run the chat went through before `run`, oldest first, following each follow-up back to its parent. */
 export function earlierTurns<T extends ChainRun>(runs: readonly T[] | undefined, run: ChainRun): T[] {
   if (!runs) return [];

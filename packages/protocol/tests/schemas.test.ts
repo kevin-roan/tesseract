@@ -226,6 +226,10 @@ describe("request schemas", () => {
     rejects(CreateProjectSchema, { name: "app", gitUrl: "--upload-pack=evil" });
     rejects(CreateProjectSchema, { name: "app", branch: "-f" });
     rejects(CreateProjectSchema, { name: "app", branch: "a..b" });
+    roundTrip(CreateProjectSchema, { name: "app", path: "/home/me/app" });
+    rejects(CreateProjectSchema, { name: "app", path: "relative/app" });
+    rejects(CreateProjectSchema, { name: "app", path: "/a\0b" });
+    rejects(CreateProjectSchema, { name: "app", path: "/home/me/app", gitUrl: "https://github.com/a/b.git" });
   });
 
   test("StartProcess", () => {

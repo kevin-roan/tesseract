@@ -3,9 +3,9 @@ import { View } from "react-native";
 import { ArrowSquareOutIcon, GlobeIcon } from "phosphor-react-native";
 import type { ListeningPort } from "@tesseract/protocol";
 
-import ActionButton from "@/components/action-button";
-import ResourceCard from "@/components/resource-card";
-import { ThemedText } from "@/components/themed-text";
+import Button from "@/components/ui/button";
+import Text from "@/components/ui/text";
+import ResourceItem from "@/features/sandbox/components/resource-item";
 import { useAppTheme } from "@/hooks/use-app-theme";
 
 import { siteLabel, siteUrl } from "../../utils/sites";
@@ -24,7 +24,7 @@ const WebLinkCard = ({ site, onOpen, onPress }: WebLinkCardProps) => {
   const label = siteLabel(site);
 
   return (
-    <ResourceCard
+    <ResourceItem
       icon={GlobeIcon}
       title={label}
       subtitle={site.command}
@@ -32,7 +32,7 @@ const WebLinkCard = ({ site, onOpen, onPress }: WebLinkCardProps) => {
       onPress={onPress}
       footer={
         url && onOpen ? (
-          <ActionButton
+          <Button
             label="Open in browser"
             icon={ArrowSquareOutIcon}
             variant="secondary"
@@ -45,16 +45,16 @@ const WebLinkCard = ({ site, onOpen, onPress }: WebLinkCardProps) => {
     >
       {url ? (
         <View style={styles.well}>
-          <ThemedText variant="code" selectable>
+          <Text variant="code" selectable>
             {url}
-          </ThemedText>
+          </Text>
         </View>
       ) : (
-        <ThemedText variant="caption" color="textTertiary">
+        <Text variant="caption" color="textTertiary">
           {"No Tailscale IP yet, so this site can't be reached from your phone."}
-        </ThemedText>
+        </Text>
       )}
-    </ResourceCard>
+    </ResourceItem>
   );
 };
 

@@ -146,7 +146,8 @@ banner.
 | Method | Path | Request | Response |
 |---|---|---|---|
 | GET | `/v1/projects` | none | `Project[]` |
-| POST | `/v1/projects` | `CreateProject { name, gitUrl?, branch?, confidential? }` | `201 { project, processId? }` |
+| GET | `/v1/host/folders` | `?path=` | `HostFolders` (`host` runtime only) |
+| POST | `/v1/projects` | `CreateProject { name, gitUrl?, branch?, confidential?, path? }` (`path`: `host` runtime only) | `201 { project, processId? }` |
 | GET | `/v1/projects/:id` | none | `Project` |
 | GET | `/v1/projects/:id/git` | none | `GitDetails` (`author` is `REDACTED` in a confidential project) |
 | GET | `/v1/projects/:id/sync/changes` | none | `SyncChanges` |

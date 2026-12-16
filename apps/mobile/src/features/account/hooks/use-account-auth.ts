@@ -17,7 +17,10 @@ export function isCanceledSignIn(error: unknown): boolean {
 function useSessionMutation<T>(request: (api: AccountApi, input: T) => Promise<AccountSession>) {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: async (input: T): Promise<StartResult> => startSession(await request(accountApi(), input)),
+    mutationFn: async (input: T): Promise<StartResult> => {
+      const api = accountApi();
+      return startSession(await request(api, input), api, queryClient);
+    },
     onSuccess: () => queryClient.invalidateQueries({ queryKey: accountKeys.all }),
   });
 }
@@ -47,7 +50,7 @@ export function useAppleSignIn() {
 export function useSignOut() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: () => signOut(),
+    mutationFn: () => signOut(accountApi(), queryClient),
     onSettled: () => queryClient.removeQueries({ queryKey: accountKeys.all }),
   });
 }
@@ -55,7 +58,7 @@ export function useSignOut() {
 export function useDeleteAccount() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: () => deleteAccount(),
+    mutationFn: () => deleteAccount(accountApi(), queryClient),
     onSuccess: () => queryClient.removeQueries({ queryKey: accountKeys.all }),
   });
 }

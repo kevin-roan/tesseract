@@ -1,13 +1,17 @@
 import { HOST_TAILNET_MODES, type HostTailnetMode } from "../../shared/contracts/tailnet";
 import { IpcError } from "../../shared/ipc-types";
 import { mainContext } from "../context";
-import { onAccountChanged } from "../services/account";
+import { onAccountChanged, onAccountClaimChanged } from "../services/account";
 import {
   hostTailnetState,
   initHostTailnet,
+  onHostClaimChanged,
+  openTaildropFolder,
   resetHostTailnet,
   restartHostTailnet,
   setHostTailnetMode,
+  signInHostTailnet,
+  signOutHostTailnet,
   stopHostTailnet,
   syncHostTailnet,
 } from "../services/host-tailnet";
@@ -25,6 +29,9 @@ export default defineService(
     state: () => hostTailnetState(),
     setMode: (_context, mode) => setHostTailnetMode(requireMode(mode)),
     restart: () => restartHostTailnet(),
+    signIn: () => signInHostTailnet(),
+    signOut: () => signOutHostTailnet(),
+    openTaildrop: () => openTaildropFolder(),
   },
   {
     start: () => {
@@ -32,16 +39,19 @@ export default defineService(
       const stopAccount = onAccountChanged((next, previous) => {
         const sameAccount = next.account?.id === previous.account?.id && next.serverUrl === previous.serverUrl;
         if (sameAccount) return;
-        // Signed out, deleted, or another account/server: the node's identity belongs to the old one.
+        // Signed out, deleted, or another account/server: the node's identity belongs to the old one. Signing in
+        // moves the node from Tailscale to the account's network (ADR 0017: accounts are the optional mode).
         if (previous.account) void resetHostTailnet().then(() => syncHostTailnet());
-        else void syncHostTailnet();
+        else void restartHostTailnet();
       });
       const stopSettings = onSettingsChanged((next, previous) => {
         if (next.hostTailnet !== previous.hostTailnet) void syncHostTailnet();
       });
+      const stopClaim = onAccountClaimChanged(() => onHostClaimChanged());
       void initHostTailnet();
       return async () => {
         stopAccount();
+        stopClaim();
         stopSettings();
         await stopHostTailnet();
       };

@@ -2,6 +2,7 @@ import { motion } from "motion/react";
 import { ActionButton } from "../../components/ActionButton";
 import { Notice } from "../../components/Notice";
 import { Skeleton } from "../../components/Skeleton";
+import { SandboxTailnetGroup } from "../../features/sandbox-tailnet/SandboxTailnetGroup";
 import { fade } from "../../theme/motion";
 import { ONBOARDING_LABELS } from "../labels";
 import { OnboardingFooter } from "../shared/OnboardingFooter";
@@ -17,12 +18,14 @@ export default function PairStep() {
   const { view } = step;
   return (
     <>
-      <StepHero icon="pair" title={ONBOARDING_LABELS.titles.pair} description={PAIR_STEP_LABELS.description} />
+      <StepHero icon="pair" title={ONBOARDING_LABELS.titles.pair} description={step.description} />
+      <SandboxTailnetGroup />
       <motion.div key={view.kind} className={styles.body} variants={fade} initial="initial" animate="animate">
         {view.kind === "ready" ? (
           <PairPanel
             link={view.link}
             local={view.local}
+            direct={view.direct}
             caption={view.caption}
             onCopy={step.copy}
             onChangeReachability={step.changeReachability}

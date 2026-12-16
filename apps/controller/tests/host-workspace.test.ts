@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
-import { existsSync, lstatSync, readFileSync, realpathSync } from "node:fs";
+import { existsSync, lstatSync, readFileSync, realpathSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { HealthSchema, parsePairingLink, ProjectGitResultSchema, ProjectListSchema, ProjectSchema, SandboxStatusSchema } from "@tesseract/protocol";
 import { runCli, type Output } from "../src/cli/commands";
@@ -21,7 +21,8 @@ beforeAll(async () => {
   repo = join(root, "My Repo");
   writeFiles(repo, { "package.json": JSON.stringify({ name: "my-repo", scripts: { dev: "vite" } }) });
   const workspace = join(root, "workspace");
-  t = await startTestController({ workspace, env: { TESSERACT_RUNTIME: "host" } });
+  writeFiles(join(root, "stack"), { ".env": "TESSERACT_MODE=tailscale\nTESSERACT_HOSTNAME=pc-sandbox\n" });
+  t = await startTestController({ workspace, env: { TESSERACT_RUNTIME: "host", TESSERACT_LOCAL_SANDBOX_ENV_FILE: join(root, "stack", ".env") } });
   linkRepository(t.config, repo);
 });
 
@@ -65,7 +66,7 @@ describe("linkRepository", () => {
 });
 
 describe("linkRepositoryAs", () => {
-  test("links under the exact id and re-points a link that targets another repository", () => {
+  test("links under the exact id and re-points only a link whose repository is gone", () => {
     const home = makeTempDir("home");
     const config = loadHostWorkspaceConfig({ HOME: home }, { bind: "127.0.0.1" });
     ensureDirectories(config);
@@ -75,12 +76,14 @@ describe("linkRepositoryAs", () => {
     writeFiles(second, { "README.md": "b" });
     expect(linkRepositoryAs(config, first, "nimble-lotus")).toEqual({ id: "nimble-lotus", path: realpathSync(first), created: true });
     expect(linkRepositoryAs(config, first, "nimble-lotus")).toMatchObject({ created: false });
+    rmSync(first, { recursive: true });
     expect(linkRepositoryAs(config, second, "nimble-lotus")).toEqual({ id: "nimble-lotus", path: realpathSync(second), created: true });
     expect(realpathSync(join(config.projectsDir, "nimble-lotus"))).toBe(realpathSync(second));
     expect(linkedRepositories(config)).toEqual([{ id: "nimble-lotus", path: realpathSync(second) }]);
-    expect(() => linkRepositoryAs(config, first, "Not Valid")).toThrow(/not a valid project id/);
+    expect(() => linkRepositoryAs(config, second, "Not Valid")).toThrow(/not a valid project id/);
     writeFiles(join(config.projectsDir, "real"), { "README.md": "x" });
-    expect(() => linkRepositoryAs(config, first, "real")).toThrow(/is a directory/);
+    expect(linkRepositoryAs(config, second, "real")).toMatchObject({ id: "real-2", created: true });
+    expect(lstatSync(join(config.projectsDir, "real")).isDirectory()).toBe(true);
   });
 
   test("hostWorkspaceAccess is null until the workspace has a token", () => {
@@ -97,8 +100,10 @@ describe("linkRepositoryAs", () => {
 });
 
 describe("host runtime controller", () => {
-  test("reports the host runtime", async () => {
-    expect(HealthSchema.parse((await t.json("GET", "/v1/health")).body).runtime).toBe("host");
+  test("reports the host runtime and the sandbox on the same computer", async () => {
+    const health = HealthSchema.parse((await t.json("GET", "/v1/health")).body);
+    expect(health.runtime).toBe("host");
+    expect(health.localSandbox).toBe("pc-sandbox");
     expect(SandboxStatusSchema.parse((await t.json("GET", "/v1/status")).body).runtime).toBe("host");
   });
 
@@ -108,8 +113,7 @@ describe("host runtime controller", () => {
     expect(list[0]).toMatchObject({ id: "my-repo", name: "my-repo", path: realpathSync(repo), runtime: "host", scripts: ["dev"] });
   });
 
-  test("refuses to create or sync projects", async () => {
-    expect((await t.json("POST", "/v1/projects", { name: "fresh" })).status).toBe(400);
+  test("refuses to sync projects", async () => {
     const sync = await t.request("POST", "/v1/projects/my-repo/sync", new Uint8Array(), { "Content-Type": "application/x-tar" });
     expect(sync.status).toBe(400);
   });

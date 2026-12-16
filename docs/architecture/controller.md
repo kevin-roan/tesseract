@@ -17,17 +17,21 @@ apps/controller/src/
 ├── version.ts
 ├── auth/
 │   ├── token.ts        resolve (env → file → generate 0600), rotate, constant-time compare
-│   └── tickets.ts      in-memory one-time tickets (60 s, consumed on first use)
+│   ├── tickets.ts      in-memory one-time tickets (60 s, consumed on first use)
+│   ├── device-claims.ts claim flow (ADR 0016 assertions, ADR 0017 tailnet identity): issue/list/revoke device tokens, fetch account keys
+│   ├── tailnet-identity.ts LocalAPI `status`/`whois` for tailnet claims: own owner and node, caller's user, node and tags
+│   └── rate-limit.ts   sliding-window limiter (claims: 10/min per remote address)
 ├── core/               errors · events (EventHub) · exec (child env) · files (safe reads) · logger · log-store
 │                       · ring-buffer · line-splitter · paths (workspace confinement) · process-group · proc
 │                       · net (TCP/RFB probes) · ports · concurrency · time
 ├── db/
 │   ├── database.ts     bun:sqlite, WAL, migrations via PRAGMA user_version
-│   └── repositories.ts typed row access, restart recovery
+│   ├── repositories.ts typed row access, restart recovery
+│   └── device-tokens.ts device_tokens and used_claim_jtis (claim flow)
 ├── http/
 │   ├── app.ts          Hono: request log, CORS, 1 MiB body limit, auth, routes, error mapping
 │   ├── middleware/     auth (bearer, or ticket for artifact downloads and upload content), request-log (redacts tickets)
-│   ├── routes/         system · projects · processes · terminals · builds · artifacts · agent · inbox · push (devices, live activities) · uploads · runtime
+│   ├── routes/         system · auth (claim, devices) · projects · processes · terminals · builds · artifacts · agent · inbox · push (devices, live activities) · uploads · runtime
 │   └── validation.ts   zod schemas from @tesseract/protocol → 400 bad_request
 ├── ws/                 WebSocket route matching, ticket check, upgrade, per-socket handlers
 ├── services/           one class per domain (below)
@@ -49,7 +53,7 @@ apps/controller/src/
 | `push` | registered Expo push tokens and pushes of inbox items through `TESSERACT_PUSH_URL` ([below](#inbox-and-claude-hooks)) |
 | `live-activity`, `apns` | `IslandState` of the sandbox and its mirror into the iOS Live Activity through ActivityKit pushes over HTTP/2 to APNs ([below](#live-activities)) |
 | `status`, `tools` | `SandboxStatus`: cgroup/OS resources, tool versions (`node`, `bun`, `git`, `python3`, `java`, `wine`, `claude`, `adb`) |
-| `identity` | `GET /v1/identity`: Tailscale serve headers (loopback peers only) or LocalAPI `whois`, plus LocalAPI `status` (30 s cache) over `TESSERACT_TAILSCALE_SOCKET`; 1.5 s timeout, unavailable → nulls |
+| `identity` | `GET /v1/identity`: Tailscale serve headers (loopback peers only; never on the Tesseract Network or behind `TESSERACT_TAILNET_WHOIS_SOCKET`) or LocalAPI `whois`, plus LocalAPI `status` (30 s cache) over `TESSERACT_TAILNET_WHOIS_SOCKET`, else `TESSERACT_TAILSCALE_SOCKET`; 1.5 s timeout, unavailable → nulls |
 | `context` | `.agent/*.md` and `.agent/projects/<id>/*.md` for `GET /v1/context` (no symlinks, 64 KiB cap) |
 | `runtime-mirror` | debounced, atomic rewrite of `/workspace/.agent/RUNTIME.md` |
 | `sandbox-runtime` | `GET /v1/runtime` / `DELETE /v1/runtime/:kind/:id`: everything stoppable in the sandbox with `/proc` CPU and memory, graceful stop or force kill ([below](#runtime-control)) |
@@ -97,6 +101,7 @@ running, which is how it runs on a laptop for development and tests.
 |---|---|---|
 | Processes, terminals (metadata), builds, artifacts, agent runs and their events, the inbox (newest 1 000 items), uploads, push devices, live activity tokens, settings (the STT profile) | `$TESSERACT_DATA_DIR/state.db` | SQLite, WAL. Back up with the controller stopped ([operations](../runbooks/operations.md#back-up-volumes)) |
 | Token | `$TESSERACT_DATA_DIR/token` | 0600, unless `TESSERACT_TOKEN` is set |
+| Device tokens, used claim `jti`s | `state.db` tables `device_tokens` (SHA-256 of each token, never the token) and `used_claim_jtis` (kept until `exp` + 30 s) | [Claim and device tokens](#claim-and-device-tokens) |
 | Process and build logs | `$TESSERACT_DATA_DIR/logs/<id>.log` | rotated to `<id>.log.1` at 5 MiB (one rotation kept) |
 | Live log tail | memory | ring buffer of 2 000 lines per live process or build; WS streams replay 200 lines |
 | Tickets | memory | lost on restart, which is harmless: they live 60 s |
@@ -117,8 +122,14 @@ DELETE; exposes `Content-Disposition`, `X-Content-SHA256`) → body limit (1 MiB
 `ERROR_STATUS`. Unknown errors are logged and returned as `500 internal`
 without details. Request logs redact `ticket` query parameters.
 
-`requireAuth` lets `GET /v1/health` through, accepts a bearer token compared
-in constant time (SHA-256 of both sides, then `timingSafeEqual`), and for
+`GET /v1/health` is unauthenticated and non-sensitive: `ok`, `version`, `protocolVersion`, `sandboxId`,
+`runtime`, plus `service` (`sandbox` or `host-workspace`; the host shell answers `host-shell`) and
+`name` (the name a claim returns), so the phone can recognise Tesseract machines among its tailnet
+peers by probing 7700/7701/7702 (`describeServiceHealth` in `@tesseract/protocol`).
+
+`requireAuth` lets `GET /v1/health` and `POST /v1/auth/claim` through, accepts the main
+bearer token compared in constant time (SHA-256 of both sides, then `timingSafeEqual`) or a
+device token ([below](#claim-and-device-tokens)), and for
 `GET /v1/artifacts/:id/download` and `GET /v1/uploads/:id/content` also accept a one-time `?ticket=`.
 WebSocket upgrades are handled before Hono: the WS router matches the path,
 consumes the ticket (401 if missing, expired or reused), checks that the
@@ -126,6 +137,71 @@ target exists (404), and upgrades. A non-upgrade request on a WS-only path gets
 400. Sockets close with 1000 when their process, build, run or terminal has
 ended. `closeOnBackpressureLimit` drops a socket whose send buffer passes
 16 MiB; clients reconnect with a fresh ticket.
+
+### Claim and device tokens
+
+`POST /v1/auth/claim` (no bearer, 10 per minute per remote address, else 429 `rate_limited`) pairs a
+phone without a QR code in one of two modes (`parseClaimRequest` in `@tesseract/protocol`; anything
+else is 400):
+
+- **Tailnet** ([ADR 0017](../adr/0017-sign-in-with-tailscale.md), the default): an empty body, `{}`
+  or `{ "mode": "tailnet" }`. Phone and computer are signed in to Tailscale with the same account.
+- **Assertion** ([ADR 0016](../adr/0016-zero-setup-tesseract-network.md), self-hosted Tesseract
+  Network): `{ assertion }`, a short-lived assertion from the account service.
+
+#### Tailnet mode
+
+The controller asks a tailscaled-compatible LocalAPI (1.5 s timeout) for its own node
+(`/localapi/v0/status`: `Self.ID`, `Self.Tags`, the `User` entry of `Self.UserID`) and for the TCP
+peer of the request (`/localapi/v0/whois?addr=ip:port`: `Node.StableID`, `Node.Tags`, host name,
+`UserProfile.LoginName`). Loopback peers are looked up too: a userspace tailscaled and
+`tesseract-tailnet --serve` hand tailnet connections over from 127.0.0.1 and map that ip:port back to
+the caller; a plain local caller is unknown to whois.
+
+- **LocalAPI.** Sandbox: the tailscale sidecar's socket (`TESSERACT_TAILSCALE_SOCKET`, mounted by
+  `--tailscale-api`). Host workspace controller and host shell: `TESSERACT_TAILNET_WHOIS_SOCKET`
+  (the desktop's embedded node, `tesseract-tailnet up --whois-socket`) when set, else
+  `TESSERACT_TAILSCALE_SOCKET`, else the system tailscaled (`/run/tailscale/tailscaled.sock` for the
+  controller, `/var/run/tailscale/tailscaled.sock` for the host shell).
+- **Decision.** 404 `claim_disabled` when `TESSERACT_TAILNET_AUTOPAIR=0` (also `false`/`off`/`no`;
+  on by default) or the LocalAPI does not answer. 403 `wrong_account` when this node has no user
+  owner (tagged or signed out), the caller is unknown to whois, the caller is tagged (`Node.Tags`, or
+  the `tagged-devices` user), the caller is this node (`StableID` = `Self.ID`), or the caller's login
+  name differs from this node's owner. Otherwise a device token is issued with `name` = the caller's
+  host name and `accountId` = `tailnet:<loginName>`. Serve headers are never used for claims.
+- **Owner changes.** The owner read from `status` is remembered and refreshed at most once a minute
+  while device tokens are used. Tailnet tokens count while their `accountId` is `tailnet:<owner>`;
+  before the first successful read (LocalAPI down, just restarted) they keep working, so a restart
+  does not log phones out. Once another user owns the node they stop working.
+
+#### Assertion mode
+
+- **Config.** `TESSERACT_ACCOUNT_ID` (owner), `TESSERACT_ACCOUNT_URL` (the expected `iss`) and the
+  own hostname (the expected `aud`: `TESSERACT_TAILNET_HOSTNAME`, else `TESSERACT_HOSTNAME`, else
+  `TESSERACT_SANDBOX_ID` on the sandbox runtime; never guessed on the host runtime). Without all
+  three an assertion claim answers 404 `claim_disabled`. Keys: `TESSERACT_ACCOUNT_KEYS` (pinned
+  `AccountKeys` JSON; invalid JSON is a startup error) or, when unset, `GET <url>/v1/keys` at
+  startup, again on an unknown `kid` at most every 5 min, and every 30 s while none could be
+  fetched yet (503 `not_configured` meanwhile).
+- **Role.** The sandbox controller verifies `svc: "sandbox"`, the host workspace controller
+  (`runtime: "host"`) `svc: "host-workspace"`, the host shell daemon `svc: "host-shell"`.
+- **Verification** is `verifyClaimAssertion` from `@tesseract/protocol` (signature, lifetime ≤ 300 s,
+  30 s skew, `iss`, `sub`, `aud`, `svc`), then the `jti` is recorded; a seen one is 401
+  `assertion_replayed` (also across restarts).
+- **Device tokens.** A claim returns `ClaimResponse { token, deviceId, name }`: 32 random bytes,
+  base64url, stored only as SHA-256 with `id` (`dvc_…`), `accountId`, `name` (the assertion's
+  `cnm`), `service`, `createdAt`, `lastUsedAt` (updated at most once a minute). A new claim with the
+  same account, name and service replaces the old token. `requireAuth` compares the presented token's
+  hash with every stored hash in constant time; a device token mints tickets and opens WebSockets
+  like the main token. Device tokens count only while their `accountId` is the configured
+  `TESSERACT_ACCOUNT_ID`, so another account signing in on the computer (or signing out) locks them
+  out without deleting them (tailnet tokens: see above).
+- **Management.** `GET /v1/auth/devices` lists them (never the token) and
+  `DELETE /v1/auth/devices/:id` revokes one; both need the main token (403 for a device token).
+- **Host shell.** Same flow in both modes; device tokens and used `jti`s live in `state.json` (`deviceTokens`,
+  `claimJtis`). A device token stands in for the host token: it can read the lock status and
+  unlock with the PIN, and a session dies when its device token is revoked. Listing and forgetting
+  devices needs the host token.
 
 Paths are confined: project ids are validated against
 `^[a-z0-9][a-z0-9._-]{0,63}$`, and resolved paths (after `realpath`) must stay
@@ -404,13 +480,13 @@ come from three sources:
 
 | Hook | Inbox |
 |---|---|
-| `Notification`, `notification_type` `permission_prompt` (or no type and a message mentioning "permission") | `permission` "Claude needs permission", body = message |
-| `Notification`, `idle_prompt`, `agent_needs_input`, `elicitation_dialog`, `elicitation_url_dialog`, unknown types | `needs_input` "Claude is waiting for input" |
+| `Notification`, `notification_type` `permission_prompt` (or no type and a message mentioning "permission") | `permission` "Needs your permission", body = message |
+| `Notification`, `idle_prompt`, `agent_needs_input`, `elicitation_dialog`, `elicitation_url_dialog`, unknown types | `needs_input` "Waiting for your input" |
 | `Notification`, `elicitation_complete`, `elicitation_response` | clears the session's attention items |
-| `Notification`, `quota_*` | `status` "Claude usage quota" |
+| `Notification`, `quota_*` | `status` "Usage quota" |
 | `Notification`, `auth_success`, `agent_completed` | ignored |
-| `Stop` | clears attention, then `completed` "Claude finished"; body = `last_assistant_message`, else the last assistant text in the last 64 KiB of `transcript_path`, else the project id or cwd |
-| `StopFailure` | clears attention, then `failed` "Claude stopped with an error" (`error_type`) |
+| `Stop` | clears attention, then `completed` "Completed"; body = `last_assistant_message`, else the last assistant text in the last 64 KiB of `transcript_path`, else the project id or cwd |
+| `StopFailure` | clears attention, then `failed` "Stopped with an error" (`error_type`) |
 | `UserPromptSubmit` | clears the session's attention items (the human answered) |
 | anything else (`SubagentStop`, …) | ignored |
 
@@ -462,7 +538,7 @@ session per host reused and reopened on close, 10 s per request):
   registers a new one);
 - with no `activity` token, a run that just started is sent as `event: "start"` to every
   `push-to-start` token with `attributes-type: "IslandAttributes"`, `attributes: { sandboxId,
-  sandboxName }` and an `alert` (`title: "Tesseract"`, `subtitle: "<project> · Claude started"`,
+  sandboxName }` and an `alert` (`title: "Tesseract"`, `subtitle: "<project> · Started"`,
   `body`: the run title).
 
 Headers: `authorization: bearer <JWT>` (ES256 over the `.p8` key, `iss` = team id, cached
@@ -598,3 +674,24 @@ bun run controller:build                        # dist/tesseract-controller for 
 
 On a laptop without X, VNC, wine or Claude, the controller still starts, and
 those features report `available: false` / `version: null` / 503.
+
+## Direct access (`runtime: "host"`)
+
+[ADR 0015](../adr/0015-direct-access-by-default.md). `tesseract-controller host workspace serve` runs this controller on
+the host; `projects/<id>` are links to real folders.
+
+- `core/project-links.ts` reads the links; `projectOfPath` maps a host path (port owner, Claude session cwd, hook cwd,
+  shared file) to the innermost linked project.
+- `services/host-folders.ts` is the folder browser; `requireAllowedDirectory` (realpath containment in the home or
+  `projectsRoot`) also guards `CreateProject.path`.
+- A dangling link (folder gone or drive not mounted) is kept; new projects get a suffixed id, `DELETE` unlinks it.
+- Git never looks above the project folder and ignores `GIT_DIR` and friends from the daemon's env; status and commits are
+  limited to the project when its work tree starts above it.
+- Storage clear uses only repositories from the project down, keeps folders with a `.git`, tracked files or a linked project,
+  refuses (409) while an overlapping project is busy, and checks each folder again right before deleting it.
+- The user's own desktop is never touched: the display and the VNC bridge are unavailable, `GET /v1/display/browser` is
+  empty, and `/v1/runtime` lists neither browsers nor Xvnc. `display: true` processes keep the inherited environment;
+  `electron-dev` and `flutter-linux` run targets are unavailable.
+- `POST /v1/claude/import` is 400 (it would overwrite the user's Claude config); sync writes are 400.
+- `serve` adds Homebrew, `~/.local/bin`, `~/.bun/bin` and `~/.claude/local` to `PATH`, because GUI apps and service
+  managers start it with a short one. Without procfs (macOS), ports and per-process CPU/memory are empty.

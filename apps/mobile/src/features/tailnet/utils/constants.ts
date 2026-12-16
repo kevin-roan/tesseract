@@ -1,6 +1,7 @@
 export const TAILNET_CONFIG_KEY = "tesseract.tailnet.config";
 export const TAILNET_LOOPBACK_HOST = "127.0.0.1";
 export const TAILNET_READY_TIMEOUT_MS = 15_000;
+export const TAILNET_LOGIN_TIMEOUT_MS = 30_000;
 export const CGNAT_FIRST_OCTET = 100;
 export const CGNAT_SECOND_OCTET_MIN = 64;
 export const CGNAT_SECOND_OCTET_MAX = 127;

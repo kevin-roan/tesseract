@@ -10,10 +10,12 @@ export type PageSection = (typeof PAGE_SECTIONS)[number];
 export const PREFERENCES_SECTION_IDS = ["connection", "account", "appearance", "claude", "host-shell", "containers", "stt", "sandbox", "android", "about"] as const;
 export type PreferencesSectionId = (typeof PREFERENCES_SECTION_IDS)[number];
 
-export const ONBOARDING_STEP_IDS = ["welcome", "docker", "claude", "sandbox", "build", "android", "pair", "finish"] as const;
+export const ONBOARDING_STEP_IDS = ["welcome", "account", "docker", "claude", "sandbox", "build", "android", "pair", "finish"] as const;
 export type OnboardingStepId = (typeof ONBOARDING_STEP_IDS)[number];
 export const ONBOARDING_STEP_ALIASES: Partial<Record<OnboardingStepId, OnboardingStepId>> = { build: "sandbox" };
-export const OPTIONAL_ONBOARDING_STEPS: readonly OnboardingStepId[] = ["android", "pair"];
+/** Only part of the wizard when the user adds a sandbox (ADR 0015). */
+export const SANDBOX_ONBOARDING_STEPS: readonly OnboardingStepId[] = ["docker", "sandbox", "build"];
+export const OPTIONAL_ONBOARDING_STEPS: readonly OnboardingStepId[] = ["account", "android", "pair"];
 
 export const ROUTE = {
   page: (id: PageId, sub = "") => `/${id}${sub ? `/${sub.replace(/^\/+/, "")}` : ""}`,

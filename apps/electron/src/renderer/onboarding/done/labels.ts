@@ -2,6 +2,7 @@ export const DONE_LABELS = {
   description: "Everything below can be changed later in Settings.",
   summary: "Summary",
   rows: {
+    direct: "This computer",
     docker: "Docker",
     claude: "Claude Code",
     sandbox: "Sandbox",
@@ -17,6 +18,7 @@ export const DONE_LABELS = {
     orbstack: "OrbStack",
     unknown: "Docker",
   },
+  directDetail: "Direct access, no isolation",
   notChecked: "Not checked",
   ready: "Ready",
   signedInAs: (email: string) => `Signed in as ${email}`,

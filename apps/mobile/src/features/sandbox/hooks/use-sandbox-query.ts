@@ -23,7 +23,7 @@ export function useSandboxQuery<T>(
   return useQuery({
     queryKey: sandbox ? key(sandbox.id) : sandboxKeys.root,
     queryFn: ({ signal }) => {
-      if (!client) throw new Error("No sandbox is paired.");
+      if (!client) throw new Error("No computer is added.");
       return fetcher(client, signal);
     },
     enabled,

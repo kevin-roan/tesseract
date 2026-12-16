@@ -22,7 +22,7 @@ const first = (value: SearchParam): string => (Array.isArray(value) ? (value[0] 
 export function validatePairingDraft(draft: PairingDraft): PairingValidation {
   const errors: PairingErrors = {};
   const url = parseBaseUrl(draft.url);
-  if (!url.ok) errors.url = url.error.code === "empty" ? "Enter the controller URL." : url.error.message;
+  if (!url.ok) errors.url = url.error.code === "empty" ? "Enter the computer's address." : url.error.message;
 
   const token = draft.token.trim();
   if (!token) errors.token = "Enter the pairing token.";
@@ -48,6 +48,13 @@ export function draftFromSearchParams(params: { url?: SearchParam; token?: Searc
   return { url, token, name: first(params.name).trim() };
 }
 
+const LOOPBACK_HOST = /^(localhost|127(\.\d{1,3}){3}|\[::1\])$/i;
+
+export function isLoopbackAddress(text: string): boolean {
+  const url = parseBaseUrl(text);
+  return url.ok && LOOPBACK_HOST.test(new URL(url.value).hostname);
+}
+
 const LINK_PREFIX = new RegExp(`^\\s*${PAIRING_SCHEME}:`, "i");
 
 export function isPairingLink(text: string): boolean {
@@ -66,5 +73,5 @@ export function parsePairingText(text: string): LinkParseResult {
 }
 
 export function fallbackSandboxName(draftName: string, sandboxId: string, hostname: string): string {
-  return draftName.trim() || sandboxId.trim() || hostname.trim() || "Sandbox";
+  return draftName.trim() || sandboxId.trim() || hostname.trim() || "Computer";
 }

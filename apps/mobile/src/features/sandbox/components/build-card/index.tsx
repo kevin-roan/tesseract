@@ -1,8 +1,8 @@
 import { HammerIcon } from "phosphor-react-native";
 import { isFinalBuildState, type BuildJob } from "@tesseract/protocol";
 
-import ProgressBar from "@/components/progress-bar";
-import ResourceCard from "@/components/resource-card";
+import JobProgress from "@/features/sandbox/components/job-progress";
+import ResourceItem from "@/features/sandbox/components/resource-item";
 
 import { buildMeta, buildSubtitle } from "../../utils/describe";
 import { buildTargetLabel } from "../../utils/labels";
@@ -16,7 +16,7 @@ export type BuildCardProps = {
 };
 
 const BuildCard = ({ build, projectName, onPress }: BuildCardProps) => (
-  <ResourceCard
+  <ResourceItem
     icon={HammerIcon}
     title={buildTargetLabel(build.target)}
     subtitle={buildSubtitle(build, projectName)}
@@ -25,9 +25,9 @@ const BuildCard = ({ build, projectName, onPress }: BuildCardProps) => (
     onPress={onPress}
   >
     {isFinalBuildState(build.state) ? null : (
-      <ProgressBar progress={build.progress} tone={buildTone(build.state)} label="Build progress" />
+      <JobProgress value={build.progress} tone={buildTone(build.state)} label="Build progress" />
     )}
-  </ResourceCard>
+  </ResourceItem>
 );
 
 export default BuildCard;

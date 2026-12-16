@@ -292,11 +292,6 @@ last_env() {
   write_env TESSERACT_MODE=tailscale TESSERACT_MODE=local 'TESSERACT_BIND_ADDR=x' \
     'TS_TAILNET_DOMAIN=a=b#c' 'TESSERACT_HOSTNAME=host#1'
   run "${SANDBOX}" --mode tailscale up
-  assert_failure
-  assert_output --partial "TS_AUTHKEY is required"
-
-  printf 'TS_AUTHKEY=tskey\n' >> "${COMPOSE}/.env"
-  run "${SANDBOX}" --mode tailscale up
   assert_success
   assert_output --partial "controller: https://host#1.a=b#c  VNC: host#1:5901"
 }
@@ -435,27 +430,27 @@ last_env() {
   done
 }
 
-@test "tailscale up requires TS_TAILNET_DOMAIN" {
-  TS_AUTHKEY=tskey run "${SANDBOX}" up
-  assert_failure 1
-  assert_output --partial "TS_TAILNET_DOMAIN is required in tailscale mode"
-  assert_equal "$(calls)" ""
+@test "tailscale up without TS_AUTHKEY or TS_TAILNET_DOMAIN waits for a browser login (ADR 0017)" {
+  write_env TESSERACT_VOLUME_PREFIX=pfx
+  run "${SANDBOX}" up
+  assert_success
+  assert_equal "$(calls_of docker)" "$(compose_prefix tesseract tailscale) up --detach"
+  assert_output --partial "approve the sandbox at the login URL in: sandbox logs tailscale"
+  assert_output --partial "controller: http://tesseract-sandbox:7700 on the tailnet"
 }
 
-@test "tailscale up requires TS_AUTHKEY while the state volume does not exist" {
-  write_env TS_TAILNET_DOMAIN=tail1234.ts.net TESSERACT_VOLUME_PREFIX=pfx
-  run "${SANDBOX}" up
-  assert_failure 1
-  assert_output --partial "TS_AUTHKEY is required for the first start"
-  assert_equal "$(calls_of docker)" "volume inspect pfx-tailscale"
+@test "tailscale mode adds compose.tailscale-local.yml when TESSERACT_TAILSCALE_PUBLISH is set" {
+  write_env TESSERACT_TAILSCALE_PUBLISH=1 TESSERACT_TAILSCALE_LOCALAPI=1
+  run "${SANDBOX}" ps
+  assert_success
+  assert_equal "$(calls_of docker)" "$(compose_prefix tesseract tailscale tailscale-local tailscale-api-sidecar) ps"
 }
 
 @test "tailscale up without TS_AUTHKEY works once the state volume exists" {
   write_env TS_TAILNET_DOMAIN=tail1234.ts.net
   STUB_VOLUME_EXISTS=1 run "${SANDBOX}" up
   assert_success
-  assert_equal "$(calls_of docker)" "volume inspect tesseract-tailscale
-$(compose_prefix tesseract tailscale) up --detach"
+  assert_equal "$(calls_of docker)" "$(compose_prefix tesseract tailscale) up --detach"
   assert_output --partial "controller: https://tesseract-sandbox.tail1234.ts.net  VNC: tesseract-sandbox:5901"
   assert_output --partial "pair the mobile app with: sandbox pair"
 }
@@ -621,12 +616,13 @@ ${prefix} exec -T -u dev sandbox tesseract-controller status"
   assert_equal "$(calls)" ""
 }
 
-@test "custom project and volume prefix reach compose and the tailscale volume check" {
-  write_env TESSERACT_COMPOSE_PROJECT=tesseract-two TESSERACT_VOLUME_PREFIX=two TS_TAILNET_DOMAIN=t.ts.net
+@test "custom project and volume prefix reach compose and the tesseract-net volume check" {
+  write_env TESSERACT_MODE=tesseract-net TESSERACT_LOGIN_SERVER=https://net.example \
+    TESSERACT_COMPOSE_PROJECT=tesseract-two TESSERACT_VOLUME_PREFIX=two
   STUB_VOLUME_EXISTS=1 run "${SANDBOX}" up
   assert_success
   assert_equal "$(calls_of docker)" "volume inspect two-tailscale
-$(compose_prefix tesseract-two tailscale) up --detach"
+$(compose_prefix tesseract-two tesseract-net) up --detach"
   assert_equal "$(last_env)" "unset|tesseract-two|two|7700|5901"
 }
 
@@ -889,7 +885,7 @@ $(compose_prefix tesseract local) up --detach"
 
 @test "legacy: a copied tailscale volume counts as the existing node state" {
   legacy_stub
-  write_env TS_TAILNET_DOMAIN=tail1234.ts.net TESSERACT_HOSTNAME=box
+  write_env TESSERACT_MODE=tesseract-net TESSERACT_LOGIN_SERVER=https://net.example TESSERACT_HOSTNAME=box
   STUB_VOLUMES="theone-tailscale" run "${SANDBOX}" up
   assert_success
   refute_output --partial "TS_AUTHKEY is required"

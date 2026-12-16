@@ -1,7 +1,7 @@
 import { ApiError, NetworkError, ProtocolError, ProtocolVersionError } from "@tesseract/client";
 import type { HostLockStatus } from "@tesseract/protocol";
 
-import { PIN_KEYS, pinDotCount, pinKeyId, pinKeyLabel } from "@/components/pin-pad/utils/keys";
+import { PIN_KEYS, pinDotCount, pinKeyId, pinKeyLabel } from "@/features/host-shell/components/pin-pad/utils/keys";
 import { describeHostError, hostIssueFor, isPinMissing, isPinRejected, isSessionLost } from "@/features/host-shell/utils/errors";
 import { hostName, parseHostPairingText } from "@/features/host-shell/utils/pairing";
 import { EMPTY_PIN, isCompletePin, pinReducer } from "@/features/host-shell/utils/pin";

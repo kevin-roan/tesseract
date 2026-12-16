@@ -2,11 +2,14 @@ export { PairDialog, type PairDialogProps } from "./PairDialog";
 export { PAIR_COMMANDS, PAIR_LABELS } from "./labels";
 export { PAIR_TARGETS, PAIR_WIDTH, QR_SIZE, type PairTarget } from "./constants";
 export {
+  directPanel,
   fill,
   hostPanel,
   masterPanel,
   pairTargets,
   sandboxPanel,
+  type DirectPairing,
+  type DirectTarget,
   type HostPairingState,
   type MasterActions,
   type PairActions,

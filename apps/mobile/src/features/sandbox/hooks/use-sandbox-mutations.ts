@@ -8,6 +8,7 @@ import type {
   CreateTranscription,
   CreateUpload,
   RenameProject,
+  RunProjectGit,
   SendArtifact,
   SendProjectFile,
   StartAgentRun,
@@ -17,10 +18,6 @@ import type {
   UpdateStt,
 } from "@tesseract/protocol";
 
-import { useHostStore } from "@/features/host-shell/store/host-store";
-import { unregisterPushToken } from "@/features/inbox/api/push";
-
-import { forgetSandboxClient } from "../api/client";
 import {
   removeArtifact,
   removeProject,
@@ -35,7 +32,7 @@ import {
 } from "../api/cache";
 import { sandboxKeys } from "../api/query-keys";
 import { pairSandbox } from "../api/pairing";
-import { useConnectionStore } from "../store/connection-store";
+import { removePairedSandbox } from "../api/removal";
 import { useSandboxStore } from "../store/sandbox-store";
 import { UPLOAD_TIMEOUT_MS } from "../utils/constants";
 import type { ValidPairing } from "../utils/pairing";
@@ -51,7 +48,7 @@ export function useSandboxMutation<TVars, TData>(
   const queryClient = useQueryClient();
   return useMutation<TData, Error, TVars>({
     mutationFn: async (variables) => {
-      if (!client || !sandbox) throw new Error("No sandbox is paired.");
+      if (!client || !sandbox) throw new Error("No computer is added.");
       const data = await run(client, variables);
       await effects(queryClient, sandbox.id, data, variables);
       return data;
@@ -233,19 +230,17 @@ export function usePairSandbox() {
 
 export function useRemoveSandbox() {
   const queryClient = useQueryClient();
-  const removeSandbox = useSandboxStore((state) => state.removeSandbox);
-  const clearLink = useConnectionStore((state) => state.clearLink);
-  const forgetHost = useHostStore((state) => state.forget);
   return useMutation({
-    mutationFn: (sandboxId: string) => {
-      unregisterPushToken(sandboxId);
-      return removeSandbox(sandboxId);
-    },
-    onSuccess: (_data, sandboxId) => {
-      forgetSandboxClient(sandboxId);
-      clearLink(sandboxId);
-      void forgetHost(sandboxId).catch(() => undefined);
-      queryClient.removeQueries({ queryKey: sandboxKeys.all(sandboxId) });
-    },
+    mutationFn: (sandboxId: string) => removePairedSandbox(sandboxId, queryClient),
   });
 }
+
+export const useRunProjectGit = () =>
+  useSandboxMutation(
+    (client, { projectId, ...body }: RunProjectGit & { projectId: string }) => client.runProjectGit(projectId, body),
+    (queryClient, sandboxId, _result, { projectId }) =>
+      Promise.all([
+        queryClient.invalidateQueries({ queryKey: sandboxKeys.project(sandboxId, projectId), exact: true }),
+        queryClient.invalidateQueries({ queryKey: sandboxKeys.projectGit(sandboxId, projectId) }),
+      ]),
+  );

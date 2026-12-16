@@ -2,9 +2,9 @@ import type { ReactNode } from "react";
 import { CaretDownIcon, CaretUpIcon, PlayIcon, SparkleIcon, StopIcon } from "phosphor-react-native";
 import type { AppRunAction } from "@tesseract/protocol";
 
-import ActionButton from "@/components/action-button";
-import ResourceCard from "@/components/resource-card";
-import { ThemedText } from "@/components/themed-text";
+import Button from "@/components/ui/button";
+import Text from "@/components/ui/text";
+import ResourceItem from "@/features/sandbox/components/resource-item";
 import { canFixAppRun } from "@/features/sandbox/utils/fix-prompt";
 import { stateLabel } from "@/features/sandbox/utils/states";
 
@@ -71,7 +71,7 @@ const AppRunCard = ({
       : undefined;
 
   return (
-    <ResourceCard
+    <ResourceItem
       icon={VIEWER_ICONS[viewer]}
       title={label}
       subtitle={VIEWER_DESCRIPTIONS[viewer]}
@@ -80,7 +80,7 @@ const AppRunCard = ({
       footer={
         <>
           {active ? null : (
-            <ActionButton
+            <Button
               label={run ? APP_RUNS_COPY.startAgain : APP_RUNS_COPY.start}
               icon={PlayIcon}
               size="sm"
@@ -91,7 +91,7 @@ const AppRunCard = ({
             />
           )}
           {needsEmulator ? (
-            <ActionButton
+            <Button
               label={EMULATOR_ACTION_LABELS.setup}
               icon={VIEWER_ICONS.android}
               variant="secondary"
@@ -101,11 +101,11 @@ const AppRunCard = ({
             />
           ) : null}
           {openable ? (
-            <ActionButton label={OPEN_LABELS[viewer]} icon={OPEN_ICON} size="sm" onPress={onOpen} accessibilityLabel={APP_RUN_A11Y.labelled(OPEN_LABELS[viewer], label)} />
+            <Button label={OPEN_LABELS[viewer]} icon={OPEN_ICON} size="sm" onPress={onOpen} accessibilityLabel={APP_RUN_A11Y.labelled(OPEN_LABELS[viewer], label)} />
           ) : null}
           {run
             ? runActions(run).map((action) => (
-                <ActionButton
+                <Button
                   key={action}
                   label={RUN_ACTION_LABELS[action]}
                   icon={RUN_ACTION_ICONS[action]}
@@ -118,7 +118,7 @@ const AppRunCard = ({
               ))
             : null}
           {run && onFix && canFixAppRun(run) ? (
-            <ActionButton
+            <Button
               label={APP_RUNS_COPY.fix}
               icon={SparkleIcon}
               variant="secondary"
@@ -129,7 +129,7 @@ const AppRunCard = ({
             />
           ) : null}
           {run && onToggleLogs ? (
-            <ActionButton
+            <Button
               label={logsOpen ? APP_RUNS_COPY.hideLogs : APP_RUNS_COPY.logs}
               icon={logsOpen ? CaretUpIcon : CaretDownIcon}
               variant="secondary"
@@ -139,7 +139,7 @@ const AppRunCard = ({
             />
           ) : null}
           {active ? (
-            <ActionButton
+            <Button
               label={APP_RUNS_COPY.stop}
               icon={StopIcon}
               variant="danger"
@@ -154,11 +154,11 @@ const AppRunCard = ({
       expanded={logsOpen ? logs : null}
     >
       {note ? (
-        <ThemedText variant="caption" color={run?.error ? "danger" : "textTertiary"} selectable>
+        <Text variant="caption" color={run?.error ? "danger" : "textTertiary"} selectable>
           {note}
-        </ThemedText>
+        </Text>
       ) : null}
-    </ResourceCard>
+    </ResourceItem>
   );
 };
 

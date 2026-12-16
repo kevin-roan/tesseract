@@ -41,17 +41,19 @@ export function RunCommandDialog({ project, client, open, onStarted, onClose }: 
           <FormEntry inputMode="numeric" disabled={form.busy} {...form.port} />
         </FormField>
       </FieldGroup>
-      <PropertyChips hints={form.display ? [L.displayHint] : []}>
-        <Chip
-          kind="switch"
-          size="property"
-          icon="display"
-          label={L.display}
-          selected={form.display}
-          disabled={form.busy}
-          onClick={form.toggleDisplay}
-        />
-      </PropertyChips>
+      {project.runtime === "host" ? null : (
+        <PropertyChips hints={form.display ? [L.displayHint] : []}>
+          <Chip
+            kind="switch"
+            size="property"
+            icon="display"
+            label={L.display}
+            selected={form.display}
+            disabled={form.busy}
+            onClick={form.toggleDisplay}
+          />
+        </PropertyChips>
+      )}
     </FormDialog>
   );
 }

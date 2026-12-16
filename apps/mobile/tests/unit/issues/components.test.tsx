@@ -101,7 +101,7 @@ describe("IssueComment", () => {
   it("renders Claude's markdown and links to its run", async () => {
     const onOpenRun = jest.fn();
     await render(<IssueComment comment={sampleComment} onOpenRun={onOpenRun} />);
-    expect(screen.getByText("Claude")).toBeOnTheScreen();
+    expect(screen.getByText("Agent")).toBeOnTheScreen();
     expect(screen.getByText("Finished.")).toBeOnTheScreen();
     await fireEvent.press(screen.getByTestId(`issue-comment-${sampleComment.id}-run`));
     expect(onOpenRun).toHaveBeenCalledWith(sampleComment.agentRunId);

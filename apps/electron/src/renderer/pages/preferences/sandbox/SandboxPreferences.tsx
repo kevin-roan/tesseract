@@ -1,4 +1,5 @@
 import { ConfirmDialog } from "../../../components/ConfirmDialog";
+import { SandboxTailnetGroup } from "../../../features/sandbox-tailnet/SandboxTailnetGroup";
 import { useNow } from "../../../onboarding/shared/use-now";
 import { formatRelative } from "../../../onboarding/sandbox/model";
 import { PreferencesPage } from "../shared/PreferencesPage";
@@ -39,6 +40,7 @@ export default function SandboxPreferences() {
         onAutostart={actions.setAutostart}
         onOpenSetup={() => openSetup("sandbox")}
       />
+      <SandboxTailnetGroup />
       {sources.phase.kind !== "idle" ? (
         <BuildGroup
           phase={sources.phase}

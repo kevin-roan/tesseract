@@ -67,12 +67,12 @@ describe("projectCardModel", () => {
       membersTitle: "3 active tasks",
       membersCaption: "in this project",
     });
-    expect(card.members.map((member) => member.name)).toEqual(["Windows installer", "Claude", "dev"]);
+    expect(card.members.map((member) => member.name)).toEqual(["Windows installer", "Agent", "dev"]);
   });
 
-  it("badges only host runtime projects", () => {
-    expect(projectCardModel(sampleProject, idle, {}, NOW).badge).toBeUndefined();
-    expect(projectCardModel({ ...sampleProject, runtime: "host" }, idle, {}, NOW).badge).toMatchObject({ label: "Host shell", tone: "warning" });
+  it("badges only sandbox projects", () => {
+    expect(projectCardModel({ ...sampleProject, runtime: "host" }, idle, {}, NOW).badge).toBeUndefined();
+    expect(projectCardModel({ ...sampleProject, runtime: "sandbox" }, idle, {}, NOW).badge).toMatchObject({ label: "Sandbox" });
   });
 
   it("marks a failed, dirty or git-less project", () => {

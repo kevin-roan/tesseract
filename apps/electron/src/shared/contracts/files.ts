@@ -29,6 +29,8 @@ export type FilesContract = DefineContract<{
     canShare(): boolean;
     saveBytes(suggestedName: string, dataBase64: string): FileSaveResult | null;
     cancel(id: string): void;
+    /** Folder chosen in the native dialog; `null` when cancelled. */
+    pickFolder(): string | null;
     readClipboard(): string;
     writeClipboard(text: string): void;
   };

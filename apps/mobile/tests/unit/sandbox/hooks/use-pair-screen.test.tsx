@@ -6,6 +6,8 @@ import type { BarcodeScanningResult } from "expo-camera";
 
 import { usePairScreen } from "@/features/sandbox/hooks/use-pair-screen";
 import { useQrScanner } from "@/features/sandbox/hooks/use-qr-scanner";
+import { PAIR_SCREEN } from "@/features/sandbox/utils/pair-content";
+import { isLoopbackAddress } from "@/features/sandbox/utils/pairing";
 import { useSandboxStore } from "@/features/sandbox/store/sandbox-store";
 
 import { __setPermission } from "../../../mocks/expo-camera";
@@ -116,14 +118,14 @@ describe("usePairScreen", () => {
 
     await waitFor(() => expect(useSandboxStore.getState().sandboxes).toHaveLength(1));
     expect(useSandboxStore.getState().sandboxes[0].name).toBe("Studio");
-    expect(mockRouter.dismissTo).toHaveBeenCalledWith("/agents");
+    expect(mockRouter.dismissTo).toHaveBeenCalledWith("/");
   });
 
   it("replaces the route when there is nothing to go back to", async () => {
     mockRouter.canGoBack.mockReturnValue(false);
     const { result } = await renderScreen();
     await act(async () => result.current.scanner.onBarcodeScanned(scan(LINK)));
-    await waitFor(() => expect(mockRouter.replace).toHaveBeenCalledWith("/agents"));
+    await waitFor(() => expect(mockRouter.replace).toHaveBeenCalledWith("/"));
   });
 
   it("explains a foreign code and offers a rescan", async () => {
@@ -155,8 +157,26 @@ describe("usePairScreen", () => {
     expect(result.current.form.draft).toEqual({ url: URL, token: TOKEN, name: "Desk" });
 
     await act(async () => result.current.pair());
-    await waitFor(() => expect(mockRouter.dismissTo).toHaveBeenCalledWith("/agents"));
+    await waitFor(() => expect(mockRouter.dismissTo).toHaveBeenCalledWith("/"));
     expect(useSandboxStore.getState().sandboxes[0].name).toBe("Desk");
+  });
+
+  it("explains a loopback address that cannot be reached from the phone", async () => {
+    probe.health.mockRejectedValue(new NetworkError("offline"));
+    const { result } = await renderScreen();
+    await act(async () => result.current.scanner.onBarcodeScanned(scan(buildPairingLink({ url: "http://127.0.0.1:7702", token: TOKEN }))));
+    await waitFor(() => expect(result.current.form.message).toBe(PAIR_SCREEN.loopback));
+    expect(isLoopbackAddress("http://localhost:7702")).toBe(true);
+    expect(isLoopbackAddress("http://[::1]:7702")).toBe(true);
+    expect(isLoopbackAddress("http://127.example.com")).toBe(false);
+    expect(isLoopbackAddress(URL)).toBe(false);
+  });
+
+  it("skips the scanner for manual entry", async () => {
+    mockParams = { manual: "1" };
+    const { result } = await renderScreen();
+    expect(result.current.manualOnly).toBe(true);
+    expect(result.current.fromLink).toBe(false);
   });
 
   it("does not leave the screen when manual pairing is invalid", async () => {

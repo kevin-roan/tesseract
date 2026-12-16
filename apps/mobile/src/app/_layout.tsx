@@ -1,81 +1,80 @@
-import { useCallback, useState } from 'react';
+import { useEffect } from 'react';
 import { Stack } from 'expo-router';
 import { ThemeProvider } from 'expo-router/react-navigation';
-import * as SplashScreen from 'expo-splash-screen';
 
+import { useAfterLaunch } from '@/hooks/use-after-launch';
 import { useAppReady } from '@/hooks/use-app-ready';
 import { useNavigationTheme } from '@/hooks/use-navigation-theme';
 import { usePortraitLock } from '@/hooks/use-orientation-lock';
+import { useStackOptions } from '@/hooks/use-stack-options';
 import { useSandboxSwitch } from '@/hooks/use-sandbox-switch';
-import InboxNotifier from '@/features/inbox/components/inbox-notifier';
-import IslandHost from '@/features/island/components/island-host';
-import UpdatePrompt from '@/features/settings/components/update-prompt';
 import { useAppScheme } from '@/features/settings/hooks/use-app-scheme';
 import AppProviders from '@/providers/app-providers';
+import DeferredHosts from '@/components/deferred-hosts';
 import SchemeScope from '@/components/scheme-scope';
-import SplashOverlay from '@/components/splash-overlay';
+import ToastHost from '@/components/ui/toast';
+import { beginLaunch, endLaunch } from '@/lib/launch';
 import { initMonitoring, useMonitoredNavigation, withMonitoring } from '@/lib/monitoring';
 
 initMonitoring();
 
-// Held until the splash overlay has the same image on screen; the overlay then
-// stays up until the fonts are registered and the paired sandboxes are known.
-SplashScreen.preventAutoHideAsync();
+beginLaunch();
 
 function RootNavigator() {
   const navigationTheme = useNavigationTheme();
+  const screenOptions = useStackOptions();
   const { ready, paired } = useAppReady();
   useSandboxSwitch();
-  const [splashDone, setSplashDone] = useState(false);
-  const finishSplash = useCallback(() => setSplashDone(true), []);
+  const afterLaunch = useAfterLaunch();
+
+  useEffect(() => {
+    if (ready) endLaunch();
+  }, [ready]);
+
+  if (!ready) return null;
 
   return (
-    <>
-      {ready ? (
-        <ThemeProvider value={navigationTheme}>
-          <Stack screenOptions={{ headerShown: false, orientation: 'portrait_up' }}>
-            <Stack.Protected guard={paired}>
-              <Stack.Screen name="(tabs)" options={{ animation: 'fade', title: 'Tesseract' }} />
-              <Stack.Screen name="sandbox/display" options={{ gestureEnabled: false, title: 'Display' }} />
-              <Stack.Screen name="sandbox/preview" options={{ title: 'Preview' }} />
-              <Stack.Screen name="sandbox/terminal/[id]" options={{ gestureEnabled: false, title: 'Terminal' }} />
-              <Stack.Screen name="sandbox/projects/new" options={{ title: 'New project' }} />
-              <Stack.Screen name="sandbox/projects/[id]" options={{ title: 'Project' }} />
-              <Stack.Screen name="sandbox/files/[id]" options={{ title: 'Files' }} />
-              <Stack.Screen name="sandbox/builds/[id]" options={{ title: 'Build' }} />
-              <Stack.Screen name="sandbox/agent/[id]" options={{ title: 'Claude run' }} />
-              <Stack.Screen name="sandbox/issues/index" options={{ title: 'Issues' }} />
-              <Stack.Screen name="sandbox/issues/[id]" options={{ title: 'Issue' }} />
-              <Stack.Screen name="sandbox/claude" options={{ title: 'Claude accounts' }} />
-              <Stack.Screen name="sandbox/activity" options={{ title: 'Activity' }} />
-              <Stack.Screen name="settings/voice" options={{ title: 'Speech to text' }} />
-              <Stack.Screen name="settings/about" options={{ title: 'About' }} />
-              <Stack.Screen name="inbox" options={{ title: 'Inbox' }} />
-              <Stack.Screen name="files" options={{ title: 'Files' }} />
-              <Stack.Screen name="chats/index" options={{ title: 'Chats' }} />
-              <Stack.Screen name="chats/[id]" options={{ title: 'Continue chat' }} />
-              <Stack.Screen name="analytics/index" options={{ title: 'Analytics' }} />
-              <Stack.Screen name="analytics/projects/[id]" options={{ title: 'Project usage' }} />
-              <Stack.Screen name="island/[action]" options={{ animation: 'none', title: 'Island' }} />
-              <Stack.Screen name="island/run/[id]" options={{ animation: 'none', title: 'Island' }} />
-            </Stack.Protected>
-            <Stack.Protected guard={!paired}>
-              <Stack.Screen name="(onboarding)" options={{ animation: 'fade' }} />
-            </Stack.Protected>
-            <Stack.Screen name="pair" options={{ presentation: 'modal', title: 'Pair a sandbox' }} />
-            <Stack.Screen name="host/index" options={{ title: 'Host shell' }} />
-            <Stack.Screen name="host/terminal/[id]" options={{ gestureEnabled: false, title: 'Host shell' }} />
-            <Stack.Screen name="host/android" options={{ gestureEnabled: false, title: 'Android emulator' }} />
-            <Stack.Screen name="host/ios" options={{ gestureEnabled: false, title: 'iOS Simulator' }} />
-            <Stack.Screen name="host/stream" options={{ title: 'Stream settings' }} />
-          </Stack>
-          {paired ? <InboxNotifier /> : null}
-          {paired ? <IslandHost /> : null}
-          {paired ? <UpdatePrompt /> : null}
-        </ThemeProvider>
-      ) : null}
-      {splashDone ? null : <SplashOverlay ready={ready} title="Tesseract" onDone={finishSplash} />}
-    </>
+    <ThemeProvider value={navigationTheme}>
+      <Stack screenOptions={screenOptions}>
+        <Stack.Protected guard={paired}>
+          <Stack.Screen name="(tabs)" options={{ animation: 'none', title: 'Tesseract' }} />
+          <Stack.Screen name="sandbox/display" options={{ gestureEnabled: false, title: 'Display' }} />
+          <Stack.Screen name="sandbox/preview" options={{ title: 'Preview' }} />
+          <Stack.Screen name="sandbox/terminal/[id]" options={{ gestureEnabled: false, title: 'Terminal' }} />
+          <Stack.Screen name="sandbox/projects/new" options={{ title: 'New project' }} />
+          <Stack.Screen name="sandbox/projects/[id]" options={{ title: 'Project' }} />
+          <Stack.Screen name="sandbox/files/[id]" options={{ title: 'Files' }} />
+          <Stack.Screen name="sandbox/builds/[id]" options={{ title: 'Build' }} />
+          <Stack.Screen name="sandbox/agent/[id]" options={{ title: 'Agent run' }} />
+          <Stack.Screen name="sandbox/issues/index" options={{ title: 'Issues' }} />
+          <Stack.Screen name="sandbox/issues/[id]" options={{ title: 'Issue' }} />
+          <Stack.Screen name="sandbox/claude" options={{ title: 'Claude accounts' }} />
+          <Stack.Screen name="sandbox/activity" options={{ title: 'Activity' }} />
+          <Stack.Screen name="settings/index" options={{ title: 'Settings' }} />
+          <Stack.Screen name="settings/voice" options={{ title: 'Speech to text' }} />
+          <Stack.Screen name="settings/about" options={{ title: 'About' }} />
+          <Stack.Screen name="inbox" options={{ title: 'Inbox' }} />
+          <Stack.Screen name="files" options={{ title: 'Files' }} />
+          <Stack.Screen name="chats/index" options={{ title: 'Chats' }} />
+          <Stack.Screen name="chats/[id]" options={{ title: 'Continue chat' }} />
+          <Stack.Screen name="analytics/index" options={{ title: 'Analytics' }} />
+          <Stack.Screen name="analytics/projects/[id]" options={{ title: 'Project usage' }} />
+          <Stack.Screen name="island/[action]" options={{ animation: 'none', title: 'Island' }} />
+          <Stack.Screen name="island/run/[id]" options={{ animation: 'none', title: 'Island' }} />
+        </Stack.Protected>
+        <Stack.Protected guard={!paired}>
+          <Stack.Screen name="(onboarding)" options={{ animation: 'fade' }} />
+        </Stack.Protected>
+        <Stack.Screen name="pair" options={{ presentation: 'modal', title: 'Add a computer' }} />
+        <Stack.Screen name="host/index" options={{ title: 'Host shell' }} />
+        <Stack.Screen name="host/terminal/[id]" options={{ gestureEnabled: false, title: 'Host shell' }} />
+        <Stack.Screen name="host/android" options={{ gestureEnabled: false, title: 'Android emulator' }} />
+        <Stack.Screen name="host/ios" options={{ gestureEnabled: false, title: 'iOS Simulator' }} />
+        <Stack.Screen name="host/stream" options={{ title: 'Stream settings' }} />
+      </Stack>
+      <ToastHost />
+      {paired && afterLaunch ? <DeferredHosts /> : null}
+    </ThemeProvider>
   );
 }
 

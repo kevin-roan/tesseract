@@ -1,7 +1,7 @@
 import type { ProjectDirectory, ProjectFile, ProjectFileKind } from "@tesseract/protocol";
 import { FileIcon, FolderIcon, LinkSimpleIcon, type Icon } from "phosphor-react-native";
 
-import type { ChoiceOption } from "@/components/choice-group";
+import type { ChoiceOption } from "@/features/sandbox/components/choice-tabs";
 import { formatBytes, formatRelativeTime, pluralize } from "@/features/sandbox/utils/format";
 
 export const PROJECT_FILES_COPY = {

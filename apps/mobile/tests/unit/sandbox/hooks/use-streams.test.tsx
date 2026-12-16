@@ -81,7 +81,7 @@ describe("useLogStream", () => {
     const { result } = await renderHook(() => useLogStream(processSource), { wrapper: createWrapper(createTestQueryClient()) });
 
     await act(async () => handlers.onError?.(new NetworkError("socket dropped")));
-    expect(result.current.error).toMatch(/Can't reach the sandbox/);
+    expect(result.current.error).toMatch(/Can't reach the computer/);
 
     await act(async () => result.current.reconnect());
     expect(connections[0].close).toHaveBeenCalled();

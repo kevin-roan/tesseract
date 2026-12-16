@@ -1,4 +1,3 @@
-import ConnectionDot from "@/components/connection-dot";
 import DisplayStage from "@/features/sandbox/components/display-stage";
 import RemoteSurface from "@/features/sandbox/components/remote-surface";
 
@@ -21,7 +20,7 @@ const HostDeviceScreen = ({ kind }: HostDeviceScreenProps) => {
       toolbar={{
         title: screen.title,
         subtitle: screen.subtitle,
-        accessory: <ConnectionDot tone={screen.badge.tone} label={screen.badge.label} />,
+        status: screen.badge,
         onBack: screen.nav.back,
         actions: screen.barActions,
         onLayout: screen.onBarLayout,

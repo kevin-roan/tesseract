@@ -88,6 +88,6 @@ describe("claudeStatusView", () => {
   it("flags a missing Claude Code install and an environment token", () => {
     const view = claudeStatusView(status({ available: false, oauthTokenFromEnv: true }), NOW);
     expect(view).toMatchObject({ title: "Claude Code not installed", badge: { tone: "danger" } });
-    expect(rowValue(view, "env")).toBe("Sandbox environment");
+    expect(rowValue(view, "env")).toBe("Controller environment");
   });
 });

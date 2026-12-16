@@ -17,6 +17,11 @@ export function useRemoveProject(project: Project | null, onRemoved: () => void)
 
   const start = useCallback(async () => {
     if (!project || !client || checking) return;
+    if (project.runtime === "host") {
+      setPrompt({ heading: REMOVE_LABELS.unlinkHeading(name), body: REMOVE_LABELS.unlinkBody(project.path), confirm: REMOVE_LABELS.unlink, force: false });
+      setOpen(true);
+      return;
+    }
     setChecking(true);
     try {
       const sync = await client.syncChanges(project.id);
@@ -35,7 +40,7 @@ export function useRemoveProject(project: Project | null, onRemoved: () => void)
     try {
       await client.deleteProject(project.id, force ? { force: true } : undefined);
       workspace.removeProject(project.id);
-      showToast(REMOVE_LABELS.deleted(name));
+      showToast(project.runtime === "host" ? REMOVE_LABELS.unlinked(name) : REMOVE_LABELS.deleted(name));
       onRemoved();
     } catch (error) {
       showToast(REMOVE_LABELS.failed(name, describeError(error)));

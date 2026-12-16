@@ -135,7 +135,7 @@ export function HostRepoActions({ projectId, projectName, report }: HostRepoActi
         <MenuSeparator />
         <div className={styles.sync}>{repo.sync.map((button) => actionButton(button, "secondary", true))}</div>
       </Floating>
-      <HostChatDialog open={repo.chat.open} client={repo.chat.client} projectId={projectId} folder={repo.folder.name} onClose={repo.chat.close} />
+      <HostChatDialog open={repo.chat.open} client={repo.chat.client} projectId={repo.chat.projectId} folder={repo.folder.name} onClose={repo.chat.close} />
       <HostUnlockDialog open={repo.unlockOpen} onUnlock={repo.unlock} onClose={repo.closeUnlock} onUnlocked={repo.onUnlocked} />
     </ActionGroup>
   );

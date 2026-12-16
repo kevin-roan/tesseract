@@ -5,7 +5,16 @@ import { forbidden, HttpError, unavailable } from "../core/errors";
 import type { Logger } from "../core/logger";
 import type { HostState, HostStateStore } from "./state";
 
-type StoredSession = { expiresAt: number; token: string; pinSetAt: string };
+/** What a bearer proved: the host token, or a device token issued by a claim (it stands in for the host token). */
+type Credential = { kind: "host"; token: string } | { kind: "device"; id: string };
+
+type StoredSession = { expiresAt: number; credential: Credential; pinSetAt: string };
+
+/** Device tokens of the claim flow (ADR 0016). */
+export type HostDeviceCredentials = {
+  authenticate(token: string): { id: string } | null;
+  has(id: string): boolean;
+};
 
 export type HostAuthOptions = {
   now?: () => number;
@@ -27,7 +36,7 @@ function lockoutMs(lockouts: number): number {
   return Math.min(LIMITS.hostLockoutBaseMs * 2 ** lockouts, LIMITS.hostLockoutMaxMs);
 }
 
-/** Host token + PIN → short-lived session. State is re-read per call so `host pin` and `host token --rotate` apply live. */
+/** Host token (or a claimed device token) + PIN → short-lived session. State is re-read per call so `host pin` and `host token --rotate` apply live. */
 export class HostAuth {
   private readonly sessions = new Map<string, StoredSession>();
   private queue: Promise<unknown> = Promise.resolve();
@@ -38,17 +47,35 @@ export class HostAuth {
     private readonly store: HostStateStore,
     private readonly logger: Logger,
     options: HostAuthOptions = {},
+    private readonly devices: HostDeviceCredentials | null = null,
   ) {
     this.now = options.now ?? Date.now;
     this.sessionTtlMs = options.sessionTtlMs ?? LIMITS.hostSessionTtlMs;
   }
 
-  /** Throws 401 unless `header` carries the host token. */
+  /** Throws 401 unless `header` carries the host token or a device token. */
   requireToken(header: string | null): HostState {
+    return this.authenticate(header).state;
+  }
+
+  /** Throws 401 without a valid token and 403 for a device token: only the host token manages device tokens. */
+  requireHostToken(header: string | null): HostState {
+    const { state, credential } = this.authenticate(header);
+    if (credential.kind !== "host") throw forbidden("Only the host token can manage device tokens");
+    return state;
+  }
+
+  private authenticate(header: string | null): { state: HostState; credential: Credential } {
     const state = this.store.read();
     const candidate = bearer(header);
-    if (!candidate || !state.token || !tokensEqual(candidate, state.token)) throw unauthorized("Missing or invalid host token");
-    return state;
+    if (candidate && state.token && tokensEqual(candidate, state.token)) return { state, credential: { kind: "host", token: state.token } };
+    const device = candidate ? this.devices?.authenticate(candidate) : null;
+    if (device) return { state, credential: { kind: "device", id: device.id } };
+    throw unauthorized("Missing or invalid host token");
+  }
+
+  private credentialValid(state: HostState, credential: Credential): boolean {
+    return credential.kind === "host" ? state.token === credential.token : (this.devices?.has(credential.id) ?? false);
   }
 
   /** Throws 401 unless `header` carries a live session issued for the current token and PIN. */
@@ -58,7 +85,7 @@ export class HostAuth {
     const session = key ? this.sessions.get(key) : undefined;
     if (!key || !session) throw unauthorized("Missing or expired host session; unlock with the PIN");
     const state = this.store.read();
-    const valid = session.expiresAt > this.now() && state.token === session.token && state.pinHash !== null && state.pinSetAt === session.pinSetAt;
+    const valid = session.expiresAt > this.now() && this.credentialValid(state, session.credential) && state.pinHash !== null && state.pinSetAt === session.pinSetAt;
     if (!valid) {
       this.sessions.delete(key);
       throw unauthorized("Missing or expired host session; unlock with the PIN");
@@ -91,7 +118,7 @@ export class HostAuth {
   }
 
   private async tryUnlock(header: string | null, pin: string, remote: string | null): Promise<HostSession> {
-    const state = this.requireToken(header);
+    const { state, credential } = this.authenticate(header);
     if (!state.pinHash || !state.pinSetAt) throw unavailable("No PIN is set; run tesseract-controller host pin on the host");
     const now = this.now();
     if (state.lockedUntil !== null && Date.parse(state.lockedUntil) > now) {
@@ -99,7 +126,7 @@ export class HostAuth {
     }
     if (await Bun.password.verify(pin, state.pinHash)) {
       this.store.update((current) => ({ ...current, failures: 0, lockedUntil: null, lockouts: 0 }));
-      return this.issue(state.token ?? "", state.pinSetAt, now);
+      return this.issue(credential, state.pinSetAt, now);
     }
     const failures = state.failures + 1;
     if (failures >= LIMITS.hostPinMaxAttempts) {
@@ -114,11 +141,11 @@ export class HostAuth {
     throw forbidden(`Wrong PIN (${left} ${left === 1 ? "attempt" : "attempts"} left)`);
   }
 
-  private issue(token: string, pinSetAt: string, now: number): HostSession {
+  private issue(credential: Credential, pinSetAt: string, now: number): HostSession {
     for (const [key, stored] of this.sessions) if (stored.expiresAt <= now) this.sessions.delete(key);
     const session = randomBytes(SESSION_BYTES).toString("base64url");
     const expiresAt = now + this.sessionTtlMs;
-    this.sessions.set(sessionKey(session), { expiresAt, token, pinSetAt });
+    this.sessions.set(sessionKey(session), { expiresAt, credential, pinSetAt });
     return { session, expiresAt: new Date(expiresAt).toISOString() };
   }
 }

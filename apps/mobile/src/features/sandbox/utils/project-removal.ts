@@ -7,7 +7,19 @@ import { syncPathsPreview } from "./sync";
 
 export type ProjectRemovalPrompt = ConfirmOptions & { force: boolean };
 
-export const PROJECT_REMOVAL_DETAIL = "Moves it to /tmp in the sandbox. The project on your computer is not touched.";
+const SANDBOX_REMOVAL_DETAIL = "Moves it to /tmp in the sandbox. The project on your computer is not touched.";
+const HOST_REMOVAL_DETAIL = "Removes it from Tesseract. The folder and its files stay.";
+
+export const projectRemovalDetail = (onHost: boolean): string => (onHost ? HOST_REMOVAL_DETAIL : SANDBOX_REMOVAL_DETAIL);
+
+/** Direct access only drops the link, so nothing has to be checked first. */
+export const hostRemovalPrompt = (title: string, path: string): ProjectRemovalPrompt => ({
+  title: `Remove ${title}?`,
+  message: `It leaves the project list. The folder stays at ${path}.`,
+  confirmLabel: "Remove",
+  destructive: true,
+  force: false,
+});
 
 /** The confirmation before `DELETE /v1/projects/:id`: unsynced work needs a force delete. */
 export function projectRemovalPrompt(title: string, sync: SyncChanges): ProjectRemovalPrompt {

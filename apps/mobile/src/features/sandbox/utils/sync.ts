@@ -63,6 +63,9 @@ export const SYNC_REQUEST_PREVIEW = 5;
 export const SYNC_CONFLICT_PREVIEW = 3;
 
 export const SYNC_COPY = {
+  host: "Computer",
+  notPushed: "Not pushed yet",
+  recent: "Recent syncs",
   neverPushed: "Run tesseract --sync in the project folder on your computer",
   upToDate: "Host is up to date",
   hostUnchanged: "No changes on your computer",

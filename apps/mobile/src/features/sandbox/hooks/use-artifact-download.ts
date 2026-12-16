@@ -8,7 +8,7 @@ export function useArtifactDownload() {
   const { client } = useSandboxClient();
   const mutation = useMutation({
     mutationFn: async (artifactId: string) => {
-      if (!client) throw new Error("No sandbox is paired.");
+      if (!client) throw new Error("No computer is added.");
       await Linking.openURL(await client.artifactDownloadUrl(artifactId));
     },
   });

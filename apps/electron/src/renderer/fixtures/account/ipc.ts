@@ -1,10 +1,10 @@
-import type { AccountDevice } from "@tesseract/protocol";
+import { isPlaceholderAccountUrl, type AccountDevice } from "@tesseract/protocol";
 import type { AccountState } from "../../../shared/contracts/account";
 import type { HostTailnetState } from "../../../shared/contracts/tailnet";
 import type { ServiceName } from "../../../shared/ipc";
 import { currentScenario } from "../scenario";
 import { defineIpcFixtures } from "../types";
-import { ACCOUNT_SCENARIOS, FIXTURE_DEVICES, SIGNED_IN, SIGNED_OUT, TAILNET_RUNNING, TAILNET_SIGNED_OUT } from "./data";
+import { ACCOUNT_SCENARIOS, FIXTURE_DEVICES, SIGNED_IN, SIGNED_OUT, TAILNET_NEEDS_LOGIN, TAILNET_RUNNING } from "./data";
 
 let account: AccountState | null = null;
 let devices: AccountDevice[] = [...FIXTURE_DEVICES];
@@ -20,15 +20,19 @@ function accountState(): AccountState {
 }
 
 function tailnetState(): HostTailnetState {
-  tailnet ??= accountState().account ? TAILNET_RUNNING : TAILNET_SIGNED_OUT;
+  tailnet ??= currentScenario() === ACCOUNT_SCENARIOS.signedOut ? TAILNET_NEEDS_LOGIN : TAILNET_RUNNING;
   return tailnet;
+}
+
+function setTailnet(next: HostTailnetState): HostTailnetState {
+  tailnet = next;
+  emit("tailnet", "state", next);
+  return next;
 }
 
 function setAccount(next: AccountState): AccountState {
   account = next;
-  tailnet = null;
   emit("account", "state", next);
-  emit("tailnet", "state", tailnetState());
   return next;
 }
 
@@ -41,7 +45,8 @@ export function resetAccountFixture(): void {
 export const accountFixtures = defineIpcFixtures({
   account: {
     state: () => accountState(),
-    setServer: (serverUrl) => setAccount({ ...SIGNED_OUT, serverUrl: serverUrl || null }),
+    setServer: (serverUrl) =>
+      setAccount(serverUrl ? { ...SIGNED_OUT, serverUrl, serverSource: "saved", placeholder: isPlaceholderAccountUrl(serverUrl) } : SIGNED_OUT),
     signIn: (email) => setAccount({ ...SIGNED_IN, account: { ...SIGNED_IN.account!, email } }),
     signUp: (email, _password, displayName) => setAccount({ ...SIGNED_IN, account: { ...SIGNED_IN.account!, email, displayName: displayName ?? null } }),
     signOut: () => setAccount(SIGNED_OUT),
@@ -55,13 +60,16 @@ export const accountFixtures = defineIpcFixtures({
   },
   tailnet: {
     state: () => tailnetState(),
-    setMode: (mode) => {
-      const on = Boolean(accountState().account) && mode !== "off";
-      tailnet = on ? { ...TAILNET_RUNNING, mode } : { ...TAILNET_SIGNED_OUT, mode, status: accountState().account ? "off" : "signed-out" };
-      emit("tailnet", "state", tailnet);
-      return tailnet;
-    },
+    setMode: (mode) =>
+      setTailnet(
+        mode === "off"
+          ? { ...tailnetState(), mode, enabled: false, status: "off", shellUrl: null, workspaceUrl: null, authUrl: null, node: null }
+          : { ...TAILNET_RUNNING, mode },
+      ),
     restart: () => tailnetState(),
+    signIn: () => setTailnet({ ...TAILNET_RUNNING, mode: tailnetState().mode }),
+    signOut: () => setTailnet({ ...TAILNET_NEEDS_LOGIN, mode: tailnetState().mode }),
+    openTaildrop: () => undefined,
   },
 });
 

@@ -1,5 +1,5 @@
 import type { OnboardingState, StepStatus } from "../../shared/contracts/onboarding";
-import { ONBOARDING_STEP_ALIASES as STEP_ALIASES, ONBOARDING_STEP_IDS, type OnboardingStepId } from "../../shared/routes";
+import { ONBOARDING_STEP_ALIASES as STEP_ALIASES, ONBOARDING_STEP_IDS, SANDBOX_ONBOARDING_STEPS, type OnboardingStepId } from "../../shared/routes";
 import { isDockerReady } from "../docker";
 
 const RUNNING_BUILD: readonly OnboardingState["build"]["kind"][] = ["preflight", "building", "pulling", "starting", "waiting", "pairing"];
@@ -20,6 +20,8 @@ export function derivedStatus(id: OnboardingStepId, state: OnboardingState, plat
   switch (id) {
     case "welcome":
       return ONBOARDING_STEP_IDS.indexOf(canonicalStep(state.step)) > 0 ? "done" : null;
+    case "account":
+      return state.accountSignedIn ? "done" : null;
     case "docker":
       if (state.docker && isDockerReady(state.docker, platform)) return "done";
       if (state.dockerPhase.kind === "installing" || state.dockerPhase.kind === "starting") return "running";
@@ -61,7 +63,8 @@ export function resolveStatuses(
 }
 
 export function nextStep(step: OnboardingStepId): OnboardingStepId {
-  const ids = ONBOARDING_STEP_IDS.filter((id) => !STEP_ALIASES[id]);
-  const index = ids.indexOf(canonicalStep(step));
+  const current = canonicalStep(step);
+  const ids = ONBOARDING_STEP_IDS.filter((id) => id === current || (!STEP_ALIASES[id] && !SANDBOX_ONBOARDING_STEPS.includes(id)));
+  const index = ids.indexOf(current);
   return ids[Math.min(index + 1, ids.length - 1)] ?? step;
 }

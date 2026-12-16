@@ -1,7 +1,7 @@
 import { useMemo } from "react";
 import type { VncAction } from "@tesseract/protocol";
 
-import type { HeaderAction } from "@/components/screen-header";
+import type { HeaderAction } from "@/components/ui/header";
 
 import { PAGE_ACTIONS } from "../utils/actions";
 import { displayOutage, displaySubtitle } from "../utils/display";

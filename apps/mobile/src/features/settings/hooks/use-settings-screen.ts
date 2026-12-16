@@ -1,0 +1,59 @@
+import { useState } from "react";
+import { router, type Href } from "expo-router";
+
+import { useAccountEntry } from "@/features/account/hooks/use-account-entry";
+import { isAccountServiceConfigured } from "@/features/account/utils/config";
+import { useClaudeAccountEntry } from "@/features/claude-account/hooks/use-claude-account-entry";
+import { useHostEntry } from "@/features/host-shell/hooks/use-host-entry";
+import { useNetworkEntry } from "@/features/network/hooks/use-network-entry";
+import { TAB_ROUTES } from "@/features/shell/utils/tabs";
+
+import { SETTINGS_COPY } from "../utils/constants";
+import { usePreferences } from "./use-preferences";
+
+type PickerId = "appearance" | "inputMode" | "islandPlacement";
+
+export function useSettingsScreen() {
+  const prefs = usePreferences();
+  const [picker, setPicker] = useState<PickerId | null>(null);
+  const [shown, setShown] = useState<PickerId>("appearance");
+  const accountEntry = useAccountEntry();
+  const networkEntry = useNetworkEntry();
+  const account = isAccountServiceConfigured() ? accountEntry : networkEntry;
+  const claude = useClaudeAccountEntry();
+  const host = useHostEntry();
+
+  const labels: Record<PickerId, string> = {
+    appearance: SETTINGS_COPY.appearanceLabel,
+    inputMode: SETTINGS_COPY.inputModeLabel,
+    islandPlacement: SETTINGS_COPY.islandPlacementLabel,
+  };
+  const rowFor = (id: PickerId) => ({
+    title: labels[id],
+    value: prefs[id].options.find((option) => option.id === prefs[id].selectedId)?.label,
+    onPress: () => {
+      setShown(id);
+      setPicker(id);
+    },
+  });
+
+  return {
+    back: () => (router.canGoBack() ? router.back() : router.replace(TAB_ROUTES.machine as Href)),
+    account,
+    claude,
+    host,
+    voice: prefs.voice,
+    about: prefs.about,
+    liveActivity: prefs.liveActivity,
+    appearance: rowFor("appearance"),
+    inputMode: rowFor("inputMode"),
+    islandPlacement: rowFor("islandPlacement"),
+    picker: {
+      visible: picker !== null,
+      title: labels[shown],
+      items: prefs[shown].options.map((option) => ({ ...option, selected: option.id === prefs[shown].selectedId })),
+      onSelect: prefs[shown].select,
+      onClose: () => setPicker(null),
+    },
+  };
+}

@@ -16,7 +16,7 @@ export function useMarkInboxRead() {
   const queryClient = useQueryClient();
   return useMutation<InboxCounts, Error, MarkInboxRead>({
     mutationFn: async (body) => {
-      if (!client || !sandbox) throw new Error("No sandbox is paired.");
+      if (!client || !sandbox) throw new Error("No computer is added.");
       const counts = await client.markInboxRead(body);
       storeInboxRead(queryClient, sandbox.id, "ids" in body ? body.ids : "all", counts);
       return counts;

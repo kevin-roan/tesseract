@@ -1,3 +1,5 @@
+import { HOST_WORKSPACE } from "../src/core/host-workspace/constants";
+
 export const CLI_ENV = {
   appPath: "TESSERACT_APP_PATH",
   sandboxContext: "TESSERACT_SANDBOX_CONTEXT",
@@ -64,6 +66,10 @@ export const STATUS_MARK = { ok: "ok", warning: "warn", error: "FAIL", pending: 
 export const SERVER = {
   serviceLabel: "dev.tesseract.host-shell",
   systemdUnit: "tesseract-host-shell.service",
+  directLabel: HOST_WORKSPACE.serviceLabel,
+  directUnit: HOST_WORKSPACE.serviceUnit,
+  directLogFiles: { out: "direct.log", err: "direct.err.log" },
+  defaultDirectHttpsPort: 8444,
   launchAgentDir: ["Library", "LaunchAgents"],
   logDir: ["Library", "Logs", "Tesseract"],
   systemdUserDir: [".config", "systemd", "user"],
@@ -72,7 +78,7 @@ export const SERVER = {
   defaultMode: "tailscale",
   defaultHttpsPort: 8443,
   servicePath: ["/opt/homebrew/bin", "/usr/local/bin", "/usr/bin", "/bin", "/usr/sbin", "/sbin"],
-  serviceEnvKeys: ["HOME", "SHELL", "LANG", "USER"],
+  serviceEnvKeys: ["HOME", "SHELL", "LANG", "USER", "XDG_DATA_HOME", "TESSERACT_HOST_WORKSPACE", "TESSERACT_PROJECTS_ROOT", "TESSERACT_CLAUDE_ACCOUNTS", "TESSERACT_COMPOSE_PROJECT"],
   iosSwitch: "TESSERACT_IOS",
   iosEnvKeys: ["TESSERACT_IOS", "TESSERACT_XCRUN", "TESSERACT_IDB", "TESSERACT_IDB_COMPANION", "TESSERACT_FFMPEG", "TESSERACT_SIMCAP"],
   switchOn: ["1", "on", "true", "yes"],

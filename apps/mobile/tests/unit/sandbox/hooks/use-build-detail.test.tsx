@@ -128,6 +128,6 @@ describe("useArtifactDownload", () => {
     useSandboxStore.setState({ sandboxes: [], activeId: null, tokens: {} });
     const { result } = await renderHook(() => useArtifactDownload(), { wrapper: wrapper() });
     await act(async () => result.current.download("art_1"));
-    await waitFor(() => expect(result.current.error).toBe("No sandbox is paired."));
+    await waitFor(() => expect(result.current.error).toBe("No computer is added."));
   });
 });

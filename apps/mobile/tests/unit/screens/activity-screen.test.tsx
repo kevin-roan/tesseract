@@ -41,7 +41,7 @@ describe("ActivityScreen", () => {
 
     await fireEvent.press(screen.getByTestId("activity-build-bld_1"));
     expect(item.onPress).toHaveBeenCalled();
-    await fireEvent.press(screen.getByLabelText("Go back"));
+    await fireEvent.press(screen.getByLabelText("Back"));
     expect(value.back).toHaveBeenCalled();
   });
 
@@ -51,14 +51,14 @@ describe("ActivityScreen", () => {
     await render(<ActivityScreen />);
 
     expect(screen.getByText("No activity yet")).toBeOnTheScreen();
-    await fireEvent.press(screen.getByLabelText("Ask Claude"));
+    await fireEvent.press(screen.getByLabelText("Ask AI"));
     expect(value.askClaude).toHaveBeenCalled();
   });
 
   it("shows a spinner while the activity loads", async () => {
     mockActivity.mockReturnValue(state({ loading: true }));
     await render(<ActivityScreen />);
-    expect(screen.getByLabelText("Loading activity…")).toBeOnTheScreen();
+    expect(screen.getByText("Loading activity…")).toBeOnTheScreen();
   });
 
   it("shows a failed feed with a retry instead of an empty feed", async () => {

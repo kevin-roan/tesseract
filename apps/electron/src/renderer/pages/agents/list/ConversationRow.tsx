@@ -8,7 +8,7 @@ import { projectName, rowDetail, runTitle, type ProjectNames } from "../../../fe
 import type { ProjectBadge } from "../../../features/agents/tints";
 import { cx } from "../../../lib/cx";
 import { rise } from "../../../theme/motion";
-import { ProjectLogo } from "../shared/ProjectLogo";
+import { ProjectLogo } from "../../../components/ProjectLogo";
 import { StateGlyph } from "../shared/StateGlyph";
 import { useRowMenu } from "./use-row-menu";
 import styles from "./ConversationList.module.css";

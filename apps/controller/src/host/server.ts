@@ -36,6 +36,8 @@ import {
   type Schema,
   type TerminalServerMessage,
 } from "@tesseract/protocol";
+import { NETNS_WATCHDOG, NetnsWatchdog } from "@tesseract/protocol/netns";
+import { DeviceClaims, parseClaimBody, type DeviceClaimsOptions } from "../auth/device-claims";
 import { TicketStore } from "../auth/tickets";
 import { badRequest, errorMessage, HttpError, notFound, unavailable } from "../core/errors";
 import { createLogger, type Logger } from "../core/logger";
@@ -50,7 +52,7 @@ import { HostDocker, type HostDockerOptions } from "./docker";
 import type { HostConfig } from "./config";
 import { HostIos, type HostIosOptions } from "./ios";
 import type { IosScreenRequest } from "./ios/screen";
-import { HostStateStore } from "./state";
+import { HostDeviceTokenStore, HostStateStore } from "./state";
 import { HostTerminals } from "./terminals";
 import { HostToolchainSettings, type HostToolchainOptions } from "./toolchain";
 import { hostWorkspaceAccess } from "./workspace";
@@ -73,14 +75,18 @@ export type HostShellOptions = HostAuthOptions & {
   ios?: HostIosOptions;
   toolchain?: Omit<HostToolchainOptions, "emulatorActive">;
   docker?: HostDockerOptions;
+  /** How often to look for a sandbox left in its tailscale sidecar's old network namespace; 0 turns it off. */
+  netnsIntervalMs?: number;
   /** The host workspace controller a session may reach (tests replace it); `null` before it was set up. */
   workspace?: () => HostWorkspaceAccess | null;
+  claims?: DeviceClaimsOptions;
 };
 
 export type HostShell = {
   server: Server<WsData>;
   url: URL;
   auth: HostAuth;
+  claims: DeviceClaims;
   terminals: HostTerminals;
   android: HostAndroid;
   ios: HostIos;
@@ -103,6 +109,7 @@ const ACTIVE_EMULATOR_STATES = new Set<string>(["starting", "running", "stopping
 const TERMINAL_PATH = new RegExp(`^${routePatterns.rest.terminal.replace(":id", "([^/]+)")}$`);
 const STREAM_PATH = new RegExp(`^${routePatterns.ws.terminalStream.replace(":id", "([^/]+)")}$`);
 const IOS_INSTALL_PATH = new RegExp(`^${routePatterns.rest.iosInstall.replace(":id", "([^/]+)")}$`);
+const DEVICE_PATH = new RegExp(`^${routePatterns.rest.authDevice.replace(":id", "([^/]+)")}$`);
 
 const CORS_HEADERS = {
   "Access-Control-Allow-Origin": "*",
@@ -157,7 +164,9 @@ export function startHostShell(config: HostConfig, options: HostShellOptions = {
   const logger = options.logger ?? createLogger("info", "host-shell");
   const store = new HostStateStore(config.stateDir, config.stateFile);
   store.ensureToken();
-  const auth = new HostAuth(store, logger, options);
+  const claims = new DeviceClaims(config.account, "host-shell", config.hostId, new HostDeviceTokenStore(store), logger, config.tailnet, { now: options.now, ...options.claims });
+  void claims.start();
+  const auth = new HostAuth(store, logger, options, claims);
   const tickets = new TicketStore();
   const workspace = options.workspace ?? (() => hostWorkspaceAccess(process.env));
   const toolchain = new HostToolchainSettings(config.android, store, logger, {
@@ -166,6 +175,17 @@ export function startHostShell(config: HostConfig, options: HostShellOptions = {
   });
   toolchain.init();
   const docker = new HostDocker(logger, options.docker);
+  const netns = new NetnsWatchdog({
+    docker: (args, timeoutMs) => docker.exec(args, timeoutMs),
+    project: () => process.env.TESSERACT_COMPOSE_PROJECT || null,
+    log: (message, repair) => {
+      if (repair.ok) logger.info("sandbox network repaired", { detail: message, project: repair.project });
+      else logger.warn("sandbox network repair failed", { detail: message, project: repair.project });
+    },
+  });
+  const netnsInterval = options.netnsIntervalMs ?? NETNS_WATCHDOG.intervalMs;
+  const netnsTimer = netnsInterval > 0 ? setInterval(() => void netns.check().catch(() => undefined), netnsInterval) : null;
+  netnsTimer?.unref();
   const terminals = new HostTerminals(config.shell, config.home, logger, undefined, options.stopGraceMs, options.claudeBin, () => toolchain.terminalEnv());
   const android = new HostAndroid(config.android, store, { hostId: config.hostId, version: VERSION }, logger, options.android);
   const ios = new HostIos(config.ios, store, { hostId: config.hostId, version: VERSION }, logger, options.ios);
@@ -173,7 +193,7 @@ export function startHostShell(config: HostConfig, options: HostShellOptions = {
     android.init().catch((error: unknown) => logger.error("android init failed", { error: errorMessage(error) })),
     ios.init().catch((error: unknown) => logger.error("ios init failed", { error: errorMessage(error) })),
   ]).then(() => undefined);
-  const health: HostHealth = { ok: true, service: HOST_SHELL_SERVICE, version: VERSION, protocolVersion: PROTOCOL_VERSION, hostId: config.hostId };
+  const health: HostHealth = { ok: true, service: HOST_SHELL_SERVICE, version: VERSION, protocolVersion: PROTOCOL_VERSION, hostId: config.hostId, name: config.hostId };
 
   async function route(request: Request, server: Server<WsData>): Promise<Response | undefined> {
     const url = new URL(request.url);
@@ -221,6 +241,22 @@ export function startHostShell(config: HostConfig, options: HostShellOptions = {
       const { ticket: _ticket, ...screen } = query.value;
       if (server.upgrade(request, { data: { kind: "iosScreen", id: "ios-screen", request: {}, ios: screen, screen: null, cleanup: null } })) return undefined;
       throw badRequest("WebSocket upgrade failed");
+    }
+
+    if (path === restPaths.authClaim() && method === "POST") {
+      const peer = server.requestIP(request);
+      claims.admit(peer?.address ?? null);
+      return respond(await claims.claim(parseClaimBody(await request.text()), peer ? { address: peer.address, port: peer.port } : null));
+    }
+    if (path === restPaths.authDevices() && method === "GET") {
+      auth.requireHostToken(authorization);
+      return respond(claims.list());
+    }
+    const deviceId = decodeId(DEVICE_PATH.exec(path));
+    if (deviceId !== null && method === "DELETE") {
+      auth.requireHostToken(authorization);
+      claims.revoke(deviceId);
+      return new Response(null, { status: 204, headers: CORS_HEADERS });
     }
 
     if (path === restPaths.hostLock() && method === "GET") return respond(auth.status(auth.requireToken(authorization)));
@@ -372,6 +408,7 @@ export function startHostShell(config: HostConfig, options: HostShellOptions = {
   let stopping: Promise<void> | null = null;
   const stop = () => {
     stopping ??= (async () => {
+      if (netnsTimer) clearInterval(netnsTimer);
       void server.stop(false);
       await Promise.all([terminals.shutdown(), android.shutdown(), ios.shutdown()]);
       await server.stop(true);
@@ -381,5 +418,5 @@ export function startHostShell(config: HostConfig, options: HostShellOptions = {
 
   const url = new URL(server.url.href);
   logger.info("host shell listening", { url: url.href, host: config.hostId, state: config.stateFile });
-  return { server, url, auth, terminals, android, ios, toolchain, ready, stop };
+  return { server, url, auth, claims, terminals, android, ios, toolchain, ready, stop };
 }

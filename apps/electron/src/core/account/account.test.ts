@@ -5,11 +5,13 @@ import { afterEach, describe, expect, it } from "vitest";
 import { AccountClient, normalizeServerUrl, type AccountFetch } from "./client";
 import { AccountService } from "./service";
 import { AccountStore } from "./store";
+import { resolveAccountServer } from "./url";
 
 const ACCOUNT = { id: "a1", email: "me@example.com", displayName: null, provider: "password", createdAt: "2026-11-08T10:00:00.000Z" };
 const SESSION = { token: "secret-token", expiresAt: "2026-12-08T10:00:00.000Z", account: ACCOUNT };
 const KEY = { authKey: "hskey", loginServer: "https://net.example", magicDnsSuffix: "tesseract.internal", hostname: "pc-host", tags: [], expiresAt: "2026-11-08T11:00:00.000Z" };
 const NOW = Date.parse("2026-11-08T12:00:00.000Z");
+const KEYS = { keys: [{ kid: "0123456789abcdef", alg: "EdDSA", publicKey: "A".repeat(43) }] };
 
 const cipher = {
   available: () => true,
@@ -43,13 +45,20 @@ afterEach(() => {
   dir = "";
 });
 
-function setup(routes: Parameters<typeof fakeFetch>[0], options: { cipher?: typeof cipher | null; envUrl?: string } = {}) {
+function setup(routes: Parameters<typeof fakeFetch>[0], options: { cipher?: typeof cipher | null; envUrl?: string; buildUrl?: string } = {}) {
   dir = mkdtempSync(join(tmpdir(), "account-"));
   const file = join(dir, "account-session.json");
   const { fetch, calls } = fakeFetch(routes);
   const store = new AccountStore(file, options.cipher === undefined ? cipher : options.cipher);
   const changes: unknown[] = [];
-  const service = new AccountService({ store, fetch, envUrl: options.envUrl ?? "https://account.example/", now: () => NOW, onChange: (state) => changes.push(state) });
+  const service = new AccountService({
+    store,
+    fetch,
+    envUrl: options.envUrl ?? "https://account.example/",
+    buildUrl: options.buildUrl,
+    now: () => NOW,
+    onChange: (state) => changes.push(state),
+  });
   return { service, calls, file, store, changes, fetch };
 }
 
@@ -131,8 +140,45 @@ describe("AccountService", () => {
     expect(moved).toMatchObject({ serverUrl: "https://other.example", account: null });
   });
 
-  it("needs a server URL", async () => {
-    const { service } = setup({}, { envUrl: "" });
-    await expect(service.signIn("me@example.com", "pw")).rejects.toMatchObject({ code: "invalid_argument" });
+  it("refuses to call the placeholder default URL with a clear not-configured error", async () => {
+    const { service, calls } = setup({}, { envUrl: "" });
+    expect(await service.load()).toMatchObject({ serverUrl: "https://account.tesseract.invalid", serverSource: "default", placeholder: true });
+    await expect(service.signIn("me@example.com", "pw")).rejects.toMatchObject({ code: "unavailable", message: expect.stringMatching(/no account service configured/) });
+    expect(calls).toEqual([]);
+  });
+
+  it("fetches and persists the signing keys at sign-in and exposes the claim settings", async () => {
+    const { service, file } = setup({
+      "POST /v1/sessions": () => ({ status: 200, body: SESSION }),
+      "GET /v1/keys": () => ({ status: 200, body: KEYS }),
+    });
+    expect(service.claim()).toBeNull();
+    await service.signIn("me@example.com", "pw");
+    expect(service.claim()).toEqual({ accountId: "a1", accountUrl: "https://account.example", keys: KEYS });
+    const restored = new AccountService({ store: new AccountStore(file, cipher), envUrl: "https://account.example", now: () => NOW });
+    await restored.load();
+    expect(restored.claim()?.keys).toEqual(KEYS);
+    await service.signOut();
+    expect(service.claim()).toBeNull();
+  });
+
+  it("signs in without keys when GET /v1/keys fails", async () => {
+    const { service } = setup({ "POST /v1/sessions": () => ({ status: 200, body: SESSION }) });
+    await service.signIn("me@example.com", "pw");
+    expect(service.claim()).toEqual({ accountId: "a1", accountUrl: "https://account.example", keys: null });
+  });
+});
+
+describe("resolveAccountServer", () => {
+  it("prefers saved, then runtime env, then the build, then the placeholder default", () => {
+    expect(resolveAccountServer({ saved: "https://saved.example/", env: "https://env.example", build: "https://build.example" })).toEqual({
+      url: "https://saved.example",
+      source: "saved",
+      placeholder: false,
+    });
+    expect(resolveAccountServer({ saved: null, env: "https://env.example", build: "https://build.example" }).source).toBe("env");
+    expect(resolveAccountServer({ saved: null, env: " ", build: "https://build.example" })).toMatchObject({ url: "https://build.example", source: "build" });
+    expect(resolveAccountServer({ saved: null, env: "not a url", build: null })).toEqual({ url: "https://account.tesseract.invalid", source: "default", placeholder: true });
+    expect(resolveAccountServer({ saved: "https://account.dev.invalid" }).placeholder).toBe(true);
   });
 });

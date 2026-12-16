@@ -1,24 +1,23 @@
-import { useMemo } from "react";
 import { View } from "react-native";
 
-import { ListGroup, ListRow, ListStepperRow } from "@/components/list-group";
-import Notice from "@/components/notice";
-import OptionSheet from "@/components/option-sheet";
-import { useAppTheme } from "@/hooks/use-app-theme";
+import ListSection from "@/components/ui/list-section";
+import Menu from "@/components/ui/menu";
+import Notice from "@/components/ui/notice";
+import Row from "@/components/ui/row";
+import { useThemeStyles } from "@/hooks/use-theme-styles";
 
 import type { HostStreamState } from "../../hooks/use-host-stream";
 import { STREAM_COPY } from "../../utils/content";
+import { menuItems } from "../../utils/menu";
+import StepperRow from "../stepper-row";
 import createStyles from "./styles";
 
 export type HostStreamProps = {
   stream: HostStreamState;
 };
 
-const steps = { decreaseLabel: STREAM_COPY.decrease, increaseLabel: STREAM_COPY.increase };
-
 const HostStream = ({ stream }: HostStreamProps) => {
-  const theme = useAppTheme();
-  const styles = useMemo(() => createStyles(theme), [theme]);
+  const { styles } = useThemeStyles(createStyles);
 
   return (
     <View style={styles.stack} testID="host-stream">
@@ -27,51 +26,51 @@ const HostStream = ({ stream }: HostStreamProps) => {
       {stream.ready ? (
         <>
           {stream.device ? (
-            <ListGroup title={STREAM_COPY.deviceGroup} dividerInset="text">
-              <ListRow
-                label={STREAM_COPY.device}
-                detail={STREAM_COPY.deviceDetail}
+            <ListSection title={STREAM_COPY.deviceGroup}>
+              <Row
+                title={STREAM_COPY.device}
+                subtitle={STREAM_COPY.deviceDetail}
                 value={stream.device.label}
                 chevron
+                subtitleLines={2}
                 onPress={stream.device.open}
                 testID="stream-device"
               />
-            </ListGroup>
+            </ListSection>
           ) : null}
-          <ListGroup title={STREAM_COPY.videoGroup} footnote={stream.footnote} dividerInset="text">
-            <ListRow
-              label={STREAM_COPY.encoding}
-              detail={STREAM_COPY.encodingDetail}
+          <ListSection title={STREAM_COPY.videoGroup} footnote={stream.footnote}>
+            <Row
+              title={STREAM_COPY.encoding}
+              subtitle={STREAM_COPY.encodingDetail}
               value={stream.encoding.label}
               chevron
               onPress={stream.encoding.open}
               testID="stream-encoding"
             />
-            <ListStepperRow label={STREAM_COPY.bitRate} detail={STREAM_COPY.bitRateDetail} {...stream.bitRate} {...steps} />
-            <ListStepperRow label={STREAM_COPY.maxFps} detail={STREAM_COPY.maxFpsDetail} {...stream.maxFps} {...steps} />
-            <ListRow
-              label={STREAM_COPY.maxSize}
-              detail={STREAM_COPY.maxSizeDetail}
+            <StepperRow title={STREAM_COPY.bitRate} subtitle={STREAM_COPY.bitRateDetail} {...stream.bitRate} />
+            <StepperRow title={STREAM_COPY.maxFps} subtitle={STREAM_COPY.maxFpsDetail} {...stream.maxFps} />
+            <Row
+              title={STREAM_COPY.maxSize}
+              subtitle={STREAM_COPY.maxSizeDetail}
               value={stream.maxSize.label}
               chevron
               onPress={stream.maxSize.open}
               testID="stream-max-size"
             />
-            <ListStepperRow
-              label={STREAM_COPY.keyFrameInterval}
-              detail={STREAM_COPY.keyFrameIntervalDetail}
+            <StepperRow
+              title={STREAM_COPY.keyFrameInterval}
+              subtitle={STREAM_COPY.keyFrameIntervalDetail}
               {...stream.keyFrameInterval}
-              {...steps}
+             
             />
-            <ListStepperRow label={STREAM_COPY.jpegQuality} detail={STREAM_COPY.jpegQualityDetail} {...stream.jpegQuality} {...steps} />
-          </ListGroup>
+            <StepperRow title={STREAM_COPY.jpegQuality} subtitle={STREAM_COPY.jpegQualityDetail} {...stream.jpegQuality} />
+          </ListSection>
         </>
       ) : null}
-      <OptionSheet
+      <Menu
         visible={stream.sheet.visible}
         title={stream.sheet.title}
-        options={stream.sheet.options}
-        selectedId={stream.sheet.selectedId}
+        items={menuItems(stream.sheet.options, stream.sheet.selectedId)}
         onSelect={stream.sheet.select}
         onClose={stream.sheet.close}
         footnote={stream.sheet.footnote}

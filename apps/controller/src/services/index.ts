@@ -1,5 +1,6 @@
 import type { Database } from "bun:sqlite";
 import { LIMITS } from "@tesseract/protocol";
+import { DeviceClaims, type DeviceClaimsOptions } from "../auth/device-claims";
 import { TicketStore } from "../auth/tickets";
 import { mirrorTokenToFile, resolveToken, type TokenSource } from "../auth/token";
 import { ensureDirectories, localApiUrl, type Config } from "../config";
@@ -9,6 +10,7 @@ import { createLogger, type Logger } from "../core/logger";
 import { realpathOrNull } from "../core/paths";
 import { nowIso } from "../core/time";
 import { openDatabase } from "../db/database";
+import { SqliteDeviceTokenStore } from "../db/device-tokens";
 import { Repositories } from "../db/repositories";
 import { VERSION } from "../version";
 import { AgentRunService } from "./agent-runs";
@@ -26,6 +28,7 @@ import { ClaudeHookService } from "./claude-hooks";
 import { readAgentContext } from "./context";
 import { DeployService, type DeployOptions } from "./deploys";
 import { DisplayService } from "./display";
+import { HostFolderService } from "./host-folders";
 import { GitService } from "./git";
 import { IdentityService, type IdentityOptions } from "./identity";
 import { InboxService } from "./inbox";
@@ -39,6 +42,7 @@ import { RuntimeMirror } from "./runtime-mirror";
 import { SandboxRuntimeService, type SandboxRuntimeOptions } from "./sandbox-runtime";
 import { StatusService } from "./status";
 import { SyncBackService, type SyncBackOptions } from "./sync-back";
+import { SyncWatcher, type SyncWatchOptions } from "./sync-watch";
 import { TaildropService, type TaildropOptions } from "./taildrop";
 import { ProjectFileService } from "./project-files";
 import { TerminalService } from "./terminals";
@@ -60,12 +64,14 @@ export type ServiceOptions = {
   push?: PushOptions;
   liveActivity?: LiveActivityOptions;
   syncBack?: SyncBackOptions;
+  syncWatch?: SyncWatchOptions;
   deploys?: DeployOptions;
   appRuns?: AppRunOptions;
   androidLink?: AndroidLinkOptions;
   iosLink?: IosLinkOptions;
   sandboxRuntime?: SandboxRuntimeOptions;
   claudeCommands?: ClaudeCommandOptions;
+  claims?: DeviceClaimsOptions;
 };
 
 export type Services = {
@@ -79,6 +85,7 @@ export type Services = {
   repos: Repositories;
   logs: LogStore;
   tickets: TicketStore;
+  claims: DeviceClaims;
   tools: ToolService;
   processes: ProcessService;
   projects: ProjectService;
@@ -90,6 +97,7 @@ export type Services = {
   projectFiles: ProjectFileService;
   builds: BuildService;
   display: DisplayService;
+  hostFolders: HostFolderService;
   browser: BrowserService;
   agentRuns: AgentRunService;
   issues: IssueService;
@@ -138,14 +146,27 @@ export function createServices(config: Config, options: ServiceOptions = {}): Se
     logger.info("marked work from the previous run as ended", recovered);
   }
 
+  const claims = new DeviceClaims(
+    config.account,
+    config.runtime === "host" ? "host-workspace" : "sandbox",
+    config.runtime === "host" ? `${config.sandboxId} (host)` : config.sandboxId,
+    new SqliteDeviceTokenStore(db),
+    logger.child("claims"),
+    config.tailnet,
+    options.claims,
+  );
+  void claims.start();
+
   const stopGraceMs = options.stopGraceMs ?? LIMITS.processStopGraceMs;
   const hub = new EventHub(logger.child("events"));
   const logs = new LogStore(config.logsDir, logger.child("logs"));
   const tools = new ToolService(options.toolProbes ?? defaultProbes(config.claudeBin));
-  const git = new GitService(realpathOrNull(config.projectsDir) ?? config.projectsDir);
+  const git = new GitService(config.runtime === "host" ? null : (realpathOrNull(config.projectsDir) ?? config.projectsDir));
   const processes = new ProcessService(config, repos, logs, hub, logger.child("processes"), stopGraceMs);
   const syncBack = new SyncBackService(config, git, repos, hub, logger.child("sync-back"), options.syncBack);
   syncBack.start();
+  const syncWatch = new SyncWatcher(config, syncBack, hub, logger.child("sync-watch"), options.syncWatch);
+  syncWatch.start();
   const claudeAccounts = new ClaudeAccountService(config, repos);
   const projects = new ProjectService(config, git, hub, processes, syncBack, repos, logger.child("projects"), (id): string[] => [
     ...processes.running().filter((process) => process.projectId === id).map((process) => `process ${process.name}`),
@@ -165,6 +186,7 @@ export function createServices(config: Config, options: ServiceOptions = {}): Se
   const buildOutputs = new BuildOutputService(projects);
   const projectFiles = new ProjectFileService(projects, logger.child("files"));
   const builds = new BuildService(config, repos, logs, hub, projects, artifacts, tools, logger.child("builds"), stopGraceMs);
+  const hostFolders = new HostFolderService(config);
   const display = new DisplayService(config);
   const uploads = new UploadService(config, repos, logger.child("uploads"));
   uploads.prune();
@@ -224,6 +246,7 @@ export function createServices(config: Config, options: ServiceOptions = {}): Se
   const close = () => {
     closing ??= (async () => {
       syncBack.stop();
+      syncWatch.stop();
       deploys.stop();
       await appRuns.shutdown();
       await Promise.allSettled([android.shutdown(), ios.shutdown(), builds.shutdown(), processes.shutdown(), terminals.shutdown(), agentRuns.shutdown()]);
@@ -246,6 +269,7 @@ export function createServices(config: Config, options: ServiceOptions = {}): Se
     repos,
     logs,
     tickets: new TicketStore(options.ticketTtlMs),
+    claims,
     tools,
     processes,
     projects,
@@ -257,6 +281,7 @@ export function createServices(config: Config, options: ServiceOptions = {}): Se
     projectFiles,
     builds,
     display,
+    hostFolders,
     browser,
     agentRuns,
     issues,

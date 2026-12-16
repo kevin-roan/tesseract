@@ -4,7 +4,7 @@ import { useLocalSearchParams } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import type { TesseractClient } from "@tesseract/client";
 
-import type { GlassToolbarAction } from "@/components/glass-toolbar";
+import type { HeaderAction } from "@/components/ui/header";
 import { useFullscreen } from "@/features/sandbox/hooks/use-fullscreen";
 import { usePageImmersiveSync, usePageInsetsSync } from "@/features/sandbox/hooks/use-page-insets-sync";
 import { useWebPageSession } from "@/features/sandbox/hooks/use-web-page-session";
@@ -77,9 +77,9 @@ export function useHostDeviceScreen(kind: HostDeviceKind) {
   }, []);
 
   const { reconnect } = page;
-  const barActions = useMemo<GlassToolbarAction[]>(
+  const barActions = useMemo<HeaderAction[]>(
     () => [
-      ...(rotation.supported ? [{ ...DISPLAY_ACTIONS.rotate, onPress: rotation.toggle, selected: rotation.landscape }] : []),
+      ...(rotation.supported ? [{ ...DISPLAY_ACTIONS.rotate, onPress: rotation.toggle, active: rotation.landscape }] : []),
       { ...DISPLAY_ACTIONS.fullscreen, onPress: enterFullscreen },
       { ...PAGE_ACTIONS.reconnect, onPress: reconnect },
     ],

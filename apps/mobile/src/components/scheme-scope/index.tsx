@@ -3,6 +3,7 @@ import { View } from "react-native";
 import { StatusBar } from "expo-status-bar";
 
 import { useAppTheme } from "@/hooks/use-app-theme";
+import { useStatusBarStyle } from "@/hooks/use-status-bar-style";
 import { SchemeOverrideContext } from "@/hooks/use-scheme-override";
 import type { ColorSchemeName } from "@/theme";
 
@@ -15,10 +16,11 @@ export type SchemeScopeProps = {
 
 const Canvas = ({ children }: { children: ReactNode }) => {
   const theme = useAppTheme();
+  const statusBarStyle = useStatusBarStyle();
 
   return (
     <View style={[styles.fill, { backgroundColor: theme.colors.background }]}>
-      <StatusBar style={theme.mode === "light" ? "dark" : "light"} />
+      <StatusBar style={statusBarStyle} />
       {children}
     </View>
   );

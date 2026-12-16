@@ -623,6 +623,17 @@ it reconnects, resets the inbox counts and re-polls health/status. Controller da
 
 ---
 
+### Direct access (ADR 0015)
+
+- The first sidebar section is titled after the active machine (`useMachineTitle`), "This computer" for direct access.
+- `sandboxOnly` pages (Display) are hidden from the sidebar and palette on a `host` runtime and redirect to Overview.
+- Under the connection banner, `DirectAccessNotice` (warning banner) is shown while the snapshot has `directNotice`:
+  "Claude now works directly on the files on this computer, with no isolation.", **Switch back to sandbox** (switches to
+  that machine) and a close button (`connection.dismissDirectNotice`). It never returns after either.
+- Local machines without a name: "This computer" (direct), "Sandbox on this computer".
+- **Pair a device** opens on the "This computer" tab (direct access); "Active machine" is hidden while direct access is
+  active; "Host shell" and "Master host" follow. On loopback the panel shows a warning and no link.
+
 ## 4. Navigation model
 
 ### 4.1 Page ids and params
@@ -955,7 +966,12 @@ Property chips:
        - the value is `code` (Geist Mono 12) `textSecondary`, selectable, ellipsized in the **middle**
        - inline copy button (24×24, tooltip `Copy link`)
      - Caption: `caption` `textTertiary`, centred, margin-top −4.
-     - Notices: an 8 px gap between them, hidden when empty.
+     - Notices: an 8 px gap between them, hidden when empty. Signed in to a Tesseract account and the panel's
+       URL is a Tesseract Network name (`*.tesseract.internal`), the first notice (info) is `Phones signed in to
+       {account} find this machine by themselves. The code below is for other phones.` (ADR 0016). `This computer`
+       on loopback: `Direct access listens on 127.0.0.1 because this computer isn't on a network your phone can
+       reach. Sign in under Settings › Account (or start Tailscale), then pair the phone.`; signed in: `Direct access
+       listens on 127.0.0.1 until this computer joins your Tesseract Network (Settings › Host shell).`
      - **Setup steps** (hidden when the panel has none): an ordered list (aria-label `Setup steps`), padding
        12, radius 8, border `1px border`, background `surfaceNested`, 12 px between steps. Each step = a
        20 px round number badge (11 px / 600, `textSecondary`, background `surfaceElevated`, border

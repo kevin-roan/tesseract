@@ -307,11 +307,15 @@ describe("states and errors", () => {
   });
 
   test("status and code mappings agree", () => {
+    // Specific codes (claim_disabled, wrong_account, ...) share a status with a generic one; the status maps back to the generic code.
+    const specific = new Set<ErrorCode>(["claim_disabled", "invalid_assertion", "assertion_replayed", "wrong_audience", "wrong_account", "rate_limited", "not_configured"]);
     for (const code of ERROR_CODES) {
       expect(statusForErrorCode(code)).toBe(ERROR_STATUS[code]);
-      expect(errorCodeForStatus(statusForErrorCode(code))).toBe(code);
+      if (!specific.has(code)) expect(errorCodeForStatus(statusForErrorCode(code))).toBe(code);
       expect(errorBody(code, "m")).toEqual({ error: { code, message: "m" } });
     }
+    expect(errorCodeForStatus(statusForErrorCode("wrong_account"))).toBe("forbidden");
+    expect(errorCodeForStatus(statusForErrorCode("claim_disabled"))).toBe("not_found");
   });
 });
 

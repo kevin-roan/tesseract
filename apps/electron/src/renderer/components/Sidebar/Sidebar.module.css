@@ -190,14 +190,6 @@
   background: var(--to-background-selected);
 }
 
-.tinted {
-  background: rgba(var(--side-tint), var(--to-tint-rest));
-}
-
-.tinted:hover {
-  background: rgba(var(--side-tint), var(--to-tint-hover));
-}
-
 .sideMain {
   display: flex;
   flex: 1 1 auto;

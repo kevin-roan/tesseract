@@ -109,7 +109,7 @@ describe("filters", () => {
     const attention = [item({ agentRunId: null, sessionId: "s2" })];
     expect(filterRuns(runs, "attention", "", names, attention).map((r) => r.id)).toEqual(["run_2"]);
     expect(filterRuns(runs, "all", "  BOOM ", names).map((r) => r.id)).toEqual(["run_3"]);
-    expect(filterRuns(runs, "all", "sandbox root", names).map((r) => r.id)).toEqual(["run_3"]);
+    expect(filterRuns(runs, "all", "no project", names).map((r) => r.id)).toEqual(["run_3"]);
   });
 
   it("matches attention by run id or by session when the item has no run", () => {

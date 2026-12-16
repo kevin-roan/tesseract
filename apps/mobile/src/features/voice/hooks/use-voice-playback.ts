@@ -35,7 +35,7 @@ export function useVoicePlayback(upload: Pick<Upload, "id">) {
       if (!loadedRef.current) {
         setResolving(true);
         const source = localUri ? { uri: localUri } : remote;
-        if (!source) throw new Error("No sandbox is paired.");
+        if (!source) throw new Error("No computer is paired.");
         player.replace(source);
         loadedRef.current = true;
       } else if (status.didJustFinish || atEnd) {

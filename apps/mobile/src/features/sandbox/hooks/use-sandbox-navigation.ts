@@ -41,9 +41,9 @@ export function useSandboxNavigation() {
         }),
       replaceWithTerminal: (id: string) => router.replace({ pathname: "/sandbox/terminal/[id]", params: { id, ...on } }),
       replaceWithAgentRun: (id: string) => router.replace({ pathname: "/sandbox/agent/[id]", params: { id, ...on } }),
-      back: () => (router.canGoBack() ? router.back() : router.replace("/agents")),
-      sandboxHub: () => router.navigate("/agents"),
-      hub: () => (router.canGoBack() ? router.dismissTo("/agents") : router.replace("/agents")),
+      back: () => (router.canGoBack() ? router.back() : router.replace("/")),
+      sandboxHub: () => router.navigate("/machine" as Href),
+      hub: () => (router.canGoBack() ? router.dismissTo("/") : router.replace("/")),
     };
   }, [scopeId]);
 }

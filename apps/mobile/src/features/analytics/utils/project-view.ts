@@ -32,7 +32,7 @@ export function buildProjectView(
     hasUsage: !!row && row.totalTokens > 0,
     kpis: [
       { id: "tokens", label: "Tokens", value: formatCompact(usage.totalTokens), caption: `${formatPercent(share)} of all usage` },
-      { id: "messages", label: "Messages", value: formatCount(row?.messages ?? 0), caption: "Replies from Claude" },
+      { id: "messages", label: "Messages", value: formatCount(row?.messages ?? 0), caption: "Replies from the agent" },
       { id: "sessions", label: "Sessions", value: formatCount(row?.sessions ?? 0), caption: "With activity in range" },
       {
         id: "cache",

@@ -6,6 +6,7 @@ import { deleteAccount, signOut, startSession } from "@/features/account/service
 import { useAccountStore } from "@/features/account/store/account-store";
 import { SESSION_STORAGE_KEY } from "@/features/account/utils/session";
 import { connectTailnet, disconnectTailnet } from "@/features/tailnet";
+import { forgetClaimedMachines } from "@/features/account-devices/services/claim";
 
 import { sampleDeviceKey, sampleSession } from "./fixtures";
 
@@ -14,6 +15,7 @@ jest.mock("@/features/tailnet", () => ({
   disconnectTailnet: jest.fn(async () => undefined),
 }));
 jest.mock("expo-device", () => ({ deviceName: "Dev's iPhone" }));
+jest.mock("@/features/account-devices/services/claim", () => ({ forgetClaimedMachines: jest.fn(async () => undefined) }));
 
 const secure = SecureStore as unknown as typeof SecureStore & { __reset: () => void; __dump: () => Record<string, string> };
 const connect = connectTailnet as jest.Mock;
@@ -33,6 +35,7 @@ beforeEach(() => {
   connect.mockReset().mockResolvedValue(undefined);
   disconnect.mockReset().mockResolvedValue(undefined);
   useAccountStore.setState({ session: null, hydrated: false });
+  (forgetClaimedMachines as jest.Mock).mockClear();
 });
 
 describe("account store", () => {
@@ -69,6 +72,7 @@ describe("startSession", () => {
       hostname: expect.stringMatching(/^devs-iphone-[a-z0-9]{4}$/),
     });
     expect(connect).toHaveBeenCalledWith(sampleDeviceKey);
+    expect(forgetClaimedMachines).toHaveBeenCalledWith(sampleSession.account.id, undefined);
   });
 
   it("keeps the session when joining the network fails", async () => {
@@ -89,6 +93,7 @@ describe("signOut", () => {
     expect(disconnect).toHaveBeenCalledWith({ logout: true });
     expect(useAccountStore.getState().session).toBeNull();
     expect(secure.__dump()[SESSION_STORAGE_KEY]).toBeUndefined();
+    expect(forgetClaimedMachines).toHaveBeenCalledWith(undefined, undefined);
   });
 });
 
@@ -107,6 +112,7 @@ describe("deleteAccount", () => {
     const api = fakeApi({ deleteAccount: jest.fn(async () => Promise.reject(new AccountApiError(500, "internal", "boom"))) });
     await expect(deleteAccount(api)).rejects.toMatchObject({ code: "internal" });
     expect(disconnect).not.toHaveBeenCalled();
+    expect(forgetClaimedMachines).not.toHaveBeenCalled();
     expect(useAccountStore.getState().session).toEqual(sampleSession);
   });
 });

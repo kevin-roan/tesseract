@@ -2,11 +2,11 @@ import { useMemo } from "react";
 import { View } from "react-native";
 import { ArrowSquareOutIcon, PlayIcon } from "phosphor-react-native";
 
-import ActionButton from "@/components/action-button";
+import Badge from "@/components/ui/badge";
+import Button from "@/components/ui/button";
+import Card from "@/components/ui/card";
+import Text from "@/components/ui/text";
 import ClaudeMark from "@/components/claude-mark";
-import StatusBadge from "@/components/status-badge";
-import { Surface } from "@/components/surface";
-import { ThemedText } from "@/components/themed-text";
 import { useAppTheme } from "@/hooks/use-app-theme";
 import { agentRunTone, stateLabel } from "@/features/sandbox/utils/states";
 import { IconSize } from "@/theme";
@@ -25,22 +25,22 @@ const IssueClaudePanel = ({ claude }: IssueClaudePanelProps) => {
   const styles = useMemo(() => createStyles(theme), [theme]);
 
   return (
-    <Surface style={styles.panel} testID="issue-claude">
+    <Card style={styles.panel} testID="issue-claude">
       <View style={styles.header}>
         <ClaudeMark size={IconSize.md} />
-        <ThemedText variant="bodyStrong" style={styles.title}>
+        <Text variant="bodyStrong" style={styles.title}>
           {ISSUE_DETAIL_COPY.claude}
-        </ThemedText>
+        </Text>
         {claude.running ? <RunningDot label={ISSUE_DETAIL_COPY.running} testID="issue-claude-running" /> : null}
-        {claude.agentState ? <StatusBadge label={stateLabel(claude.agentState)} tone={agentRunTone(claude.agentState)} /> : null}
+        {claude.agentState ? <Badge label={stateLabel(claude.agentState)} tone={agentRunTone(claude.agentState)} /> : null}
       </View>
       {claude.hint ? (
-        <ThemedText variant="bodySmall" color="textSecondary" testID="issue-claude-hint">
+        <Text variant="bodySmall" color="textSecondary" testID="issue-claude-hint">
           {claude.hint}
-        </ThemedText>
+        </Text>
       ) : null}
       <View style={styles.actions}>
-        <ActionButton
+        <Button
           label={claude.runLabel}
           icon={PlayIcon}
           size="sm"
@@ -50,7 +50,7 @@ const IssueClaudePanel = ({ claude }: IssueClaudePanelProps) => {
           testID="issue-run-claude"
         />
         {claude.viewRun ? (
-          <ActionButton
+          <Button
             label={ISSUE_DETAIL_COPY.viewRun}
             icon={ArrowSquareOutIcon}
             variant="secondary"
@@ -60,7 +60,7 @@ const IssueClaudePanel = ({ claude }: IssueClaudePanelProps) => {
           />
         ) : null}
       </View>
-    </Surface>
+    </Card>
   );
 };
 

@@ -1,12 +1,12 @@
-import { TerminalWindowIcon } from "phosphor-react-native";
+import { TerminalIcon } from "phosphor-react-native";
 import type { TerminalInfo } from "@tesseract/protocol";
 
-import ActionButton from "@/components/action-button";
-import EmptyState from "@/components/empty-state";
-import Notice from "@/components/notice";
-import Section from "@/components/section";
-import TagChip from "@/components/tag-chip";
-import TerminalCard from "@/features/sandbox/components/terminal-card";
+import Badge from "@/components/ui/badge";
+import Button from "@/components/ui/button";
+import EmptyState from "@/components/ui/empty-state";
+import ListSection from "@/components/ui/list-section";
+import Notice from "@/components/ui/notice";
+import TerminalRow from "@/features/terminals/components/terminal-row";
 
 import { HOST_ACTIONS, HOST_SCREEN } from "../../utils/content";
 
@@ -26,28 +26,24 @@ export type HostShellsProps = {
 const HostShells = ({ list, loading, error, creating, closingId, sessionChip, onOpen, onCreate, onClose, onRetry }: HostShellsProps) => (
   <>
     {error ? <Notice tone="danger" message={error} actionLabel={HOST_SCREEN.retry} onAction={onRetry} /> : null}
-    <TagChip label={sessionChip} tone="success" dot />
-    <ActionButton label={HOST_SCREEN.newShell} icon={HOST_ACTIONS.newShell.icon} onPress={onCreate} loading={creating} stretch />
-    <Section title={HOST_SCREEN.sessionsTitle}>
-      {list.length > 0 ? (
-        list.map((terminal) => (
-          <TerminalCard
-            key={terminal.id}
-            terminal={terminal}
-            onOpen={() => onOpen(terminal.id)}
-            onClose={() => onClose(terminal.id)}
-            closing={closingId === terminal.id}
-          />
-        ))
-      ) : (
-        <EmptyState
-          loading={loading}
-          icon={TerminalWindowIcon}
-          title={loading ? HOST_SCREEN.loadingTitle : HOST_SCREEN.emptyTitle}
-          message={loading ? undefined : HOST_SCREEN.emptyMessage}
+    <Badge label={sessionChip} tone="success" />
+    <Button label={HOST_SCREEN.newShell} icon={HOST_ACTIONS.newShell.icon} onPress={onCreate} loading={creating} stretch />
+    <ListSection
+      title={HOST_SCREEN.sessionsTitle}
+      loading={loading}
+      empty={<EmptyState compact icon={TerminalIcon} title={HOST_SCREEN.emptyTitle} message={HOST_SCREEN.emptyMessage} />}
+    >
+      {list.map((terminal) => (
+        <TerminalRow
+          key={terminal.id}
+          terminal={terminal}
+          projectName={null}
+          onOpen={() => onOpen(terminal.id)}
+          onClose={terminal.state === "running" ? () => onClose(terminal.id) : undefined}
+          closing={closingId === terminal.id}
         />
-      )}
-    </Section>
+      ))}
+    </ListSection>
   </>
 );
 

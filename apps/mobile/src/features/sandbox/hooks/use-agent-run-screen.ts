@@ -1,15 +1,20 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { isFinalAgentRunState, type AgentRun } from "@tesseract/protocol";
 
-import type { HeaderAction } from "@/components/screen-header";
+import { ArrowsClockwiseIcon, StopIcon } from "phosphor-react-native";
+
+import type { HeaderAction } from "@/components/ui/header";
 import { useChatComposer } from "@/features/chat/hooks/use-chat-composer";
 import { combineQueued, useQueuedMessages, useQueueStore } from "@/features/chat/store/queue-store";
-import { earlierTurns, lastText, latestTurnOf } from "@/features/chat/utils/messages";
+import { earlierTurns, externalOrigin, lastText, latestTurnOf } from "@/features/chat/utils/messages";
+import { CONVERSATION_COPY } from "@/features/chat/utils/content";
+import { useSessions } from "@/features/chats/hooks/use-sessions";
+import { CHAT_LIST_LIMIT } from "@/features/chats/utils/constants";
+import { sessionTitle } from "@/features/chats/utils/sessions";
 import { mergeDraftText } from "@/features/island/utils/shared";
 import { modelLabel, toTranscript } from "@/features/chat/utils/transcript";
 import { confirm } from "@/lib/confirm";
 
-import { PAGE_ACTIONS } from "../utils/actions";
 import { describeError } from "../utils/errors";
 import { elapsedSeconds, formatDuration, formatUsageBreakdown, formatUsageTokens } from "../utils/format";
 import { agentRunTone, stateLabel } from "../utils/states";
@@ -17,8 +22,10 @@ import { useAgentRunStream } from "./use-agent-run-stream";
 import { useProjectLabel } from "./use-project-names";
 import { useRetryAgentRun } from "./use-retry-agent-run";
 import { useCancelAgentRun } from "./use-sandbox-mutations";
-import { useAgentRuns } from "./use-sandbox-queries";
+import { useRunChanges } from "./use-run-changes";
+import { useAgentRuns, useSandboxStatus } from "./use-sandbox-queries";
 import { useSandboxNavigation } from "./use-sandbox-navigation";
+import type { FeedOrigin } from "../utils/run-feed";
 import { useSyncMenu } from "./use-sync-menu";
 
 /** One line under a finished run, e.g. "Succeeded in 2s · 142k tokens · 2 in · 22 out". */
@@ -39,7 +46,10 @@ export function useAgentRunScreen(runId: string) {
   const running = run ? !isFinalAgentRunState(run.state) : false;
   const { mutate } = cancelRun;
   const { reconnect } = stream;
-  const sync = useSyncMenu(run?.projectId ?? null, running);
+  const runtime = useSandboxStatus().data?.runtime;
+  const projectId = run?.projectId ?? null;
+  const sync = useSyncMenu(runtime === "sandbox" ? projectId : null, running);
+  const git = useRunChanges(projectId, runtime === "host", running);
   const syncAction = sync.action;
   const onStarted = useCallback((next: AgentRun) => nav.replaceWithAgentRun(next.id), [nav]);
   const queued = useQueuedMessages(runId);
@@ -62,6 +72,14 @@ export function useAgentRunScreen(runId: string) {
   const runs = useAgentRuns();
   /** Earlier messages of the same chat, so the run reads as the whole conversation rather than its last turn. */
   const history = useMemo(() => (run ? earlierTurns(runs.data, run) : []), [runs.data, run]);
+  /** A chat first begun outside the app (terminal, desktop) says so, as its earlier messages are not runs. */
+  const originSessionId = useMemo(() => (run ? externalOrigin(runs.data, history[0] ?? run) : null), [runs.data, history, run]);
+  const sessions = useSessions({ limit: CHAT_LIST_LIMIT });
+  const origin = useMemo<FeedOrigin | null>(() => {
+    if (!originSessionId) return null;
+    const session = sessions.data?.find((entry) => entry.sessionId === originSessionId);
+    return { title: session?.title ? sessionTitle(session) : null };
+  }, [originSessionId, sessions.data]);
   const latestId = useMemo(() => (run ? latestTurnOf(runs.data, run).id : null), [runs.data, run]);
   const { replaceWithAgentRun } = nav;
   useEffect(() => {
@@ -94,7 +112,7 @@ export function useAgentRunScreen(runId: string) {
 
   const cancel = useCallback(async () => {
     const confirmed = await confirm({
-      title: "Stop Claude?",
+      title: "Stop the run?",
       message: "The run is cancelled. Work already written to the project stays.",
       confirmLabel: "Stop run",
       cancelLabel: "Keep running",
@@ -105,22 +123,28 @@ export function useAgentRunScreen(runId: string) {
 
   const headerActions = useMemo<HeaderAction[]>(() => {
     const primary: HeaderAction = running
-      ? { ...PAGE_ACTIONS.cancel, label: "Stop run", onPress: () => void cancel(), disabled: cancelRun.isPending }
-      : { ...PAGE_ACTIONS.reconnect, label: "Reload", onPress: reconnect };
-    return syncAction ? [primary, syncAction] : [primary];
+      ? { id: "cancel", icon: StopIcon, label: CONVERSATION_COPY.stop, onPress: () => void cancel(), disabled: cancelRun.isPending }
+      : { id: "reconnect", icon: ArrowsClockwiseIcon, label: CONVERSATION_COPY.reload, onPress: reconnect };
+    if (!syncAction) return [primary];
+    const { id, icon, label, onPress, disabled } = syncAction;
+    const pending = "active" in syncAction ? Boolean(syncAction.active) : "tone" in syncAction && syncAction.tone === "info";
+    return [primary, { id, icon, label, onPress, disabled, active: pending }];
   }, [running, cancel, cancelRun.isPending, reconnect, syncAction]);
 
   return {
     nav,
     run,
-    title: projectName(run?.projectId ?? null) ?? "Claude",
+    title: projectName(run?.projectId ?? null) ?? "Agent run",
     events: stream.events,
     transcript,
     model,
     tab: run?.projectId ? tab : "agent",
     setTab,
-    changes: sync.changes,
+    changes: runtime === "host" ? git.changes : sync.changes,
+    changesError: runtime === "host" ? git.error : null,
+    retryChanges: () => void git.refetch(),
     running,
+    cancel: running ? () => void cancel() : undefined,
     badge: run ? { label: stateLabel(run.state), tone: agentRunTone(run.state) } : undefined,
     result,
     brief: run && !running ? runBrief(run) : null,
@@ -130,6 +154,7 @@ export function useAgentRunScreen(runId: string) {
     composer,
     queued: { messages: queued, onRemove: (id: string) => removeQueued(runId, id) },
     history,
+    origin,
     headerActions,
     isLoading: stream.isLoading,
     loadError: stream.loadError ? describeError(stream.loadError) : null,

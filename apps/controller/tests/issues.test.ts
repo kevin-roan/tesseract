@@ -183,7 +183,7 @@ describe("Claude automation", () => {
     const done = await until(created.id, (issue) => issue.status === "in_review");
     expect(done).toMatchObject({ agentState: "succeeded", sessionId: "sess-issue-1", agentRunId: created.agentRunId });
     expect(done.comments.map((comment) => [comment.author, comment.body])).toEqual([
-      ["system", `Claude started working (${created.agentRunId})`],
+      ["system", `The agent started working (${created.agentRunId})`],
       ["claude", "Fixed it"],
     ]);
     expect(done.comments.every((comment) => comment.agentRunId === created.agentRunId)).toBe(true);
@@ -233,7 +233,7 @@ describe("Claude automation", () => {
     expect(unassigned.assignee).toBeNull();
     const cancelled = await until(created.id, (issue) => issue.agentState === "cancelled");
     expect(cancelled.status).toBe("todo");
-    expect(cancelled.comments.at(-1)).toMatchObject({ author: "system", body: "Claude's run was cancelled" });
+    expect(cancelled.comments.at(-1)).toMatchObject({ author: "system", body: "The run was cancelled" });
     expect((await run(created.agentRunId!)).state).toBe("cancelled");
   });
 
@@ -303,12 +303,12 @@ describe("Claude automation", () => {
       completedAt: null,
     });
     const comment = (author: "me" | "claude" | "system", body: string) => ({ id: "isc_abcdefghij", issueId: issue.id, author, body, agentRunId: null, createdAt: issue.createdAt });
-    const prompt = issuePrompt(issue, [comment("me", "Also the settings screen"), comment("system", "Claude started working")]);
+    const prompt = issuePrompt(issue, [comment("me", "Also the settings screen"), comment("system", "The agent started working")]);
     expect(prompt).toStartWith("Work on issue MOBILE-12 of project mobile: Add dark mode");
     expect(prompt).toContain("Priority: urgent · Labels: ui");
     expect(prompt).toContain("Use the system setting");
     expect(prompt).toContain("Also the settings screen");
-    expect(prompt).not.toContain("Claude started working");
+    expect(prompt).not.toContain("The agent started working");
     expect(prompt).toContain("finish with a short summary");
   });
 });
@@ -393,7 +393,7 @@ describe("without Claude", () => {
     const comments = IssueDetailSchema.parse((await bare.json("GET", `/v1/issues/${issue.id}`)).body).comments;
     expect(comments).toHaveLength(1);
     expect(comments[0]).toMatchObject({ author: "system" });
-    expect(comments[0]?.body).toStartWith("Could not start Claude:");
+    expect(comments[0]?.body).toStartWith("Could not start the agent:");
     expect((await bare.json("POST", `/v1/issues/${issue.id}/dispatch`)).status).toBe(503);
   });
 

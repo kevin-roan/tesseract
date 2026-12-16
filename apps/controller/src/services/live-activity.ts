@@ -286,7 +286,7 @@ export class LiveActivityService {
       aps.attributes = { sandboxId: state.sandboxId, sandboxName: state.sandboxName };
       aps.alert = {
         title: PUSH_TITLE,
-        subtitle: started?.project ? `${started.project} · Claude started` : "Claude started",
+        subtitle: started?.project ? `${started.project} · Started` : "Started",
         body: started?.title ?? "A run is in progress",
       };
     }

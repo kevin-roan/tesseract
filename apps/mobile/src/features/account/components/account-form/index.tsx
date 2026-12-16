@@ -1,11 +1,10 @@
-import { useMemo, useRef } from "react";
+import { useRef } from "react";
 import { View, type TextInput } from "react-native";
-import { SignInIcon } from "phosphor-react-native";
 
-import ActionButton from "@/components/action-button";
-import StatusLine from "@/components/status-line";
-import TextField from "@/components/text-field";
-import { useAppTheme } from "@/hooks/use-app-theme";
+import Button from "@/components/ui/button";
+import Notice from "@/components/ui/notice";
+import TextField from "@/components/ui/text-field";
+import { useThemeStyles } from "@/hooks/use-theme-styles";
 
 import { ACCOUNT_FIELDS } from "../../utils/content";
 import type { AuthDraft, AuthErrors, AuthField, AuthMode } from "../../utils/form";
@@ -36,8 +35,7 @@ const AccountForm = ({
   onSubmit,
   testID,
 }: AccountFormProps) => {
-  const theme = useAppTheme();
-  const styles = useMemo(() => createStyles(theme), [theme]);
+  const { styles } = useThemeStyles(createStyles);
   const password = useRef<TextInput>(null);
   const signUp = mode === "signUp";
   const editable = !disabled && !submitting;
@@ -77,7 +75,7 @@ const AccountForm = ({
         value={draft.password}
         onChangeText={(value) => onChange("password", value)}
         error={errors.password}
-        secureTextEntry
+        secret
         autoComplete={signUp ? "new-password" : "current-password"}
         textContentType={signUp ? "newPassword" : "password"}
         returnKeyType="go"
@@ -85,10 +83,9 @@ const AccountForm = ({
         editable={editable}
         testID={testID ? `${testID}-password` : undefined}
       />
-      {message ? <StatusLine tone="danger" message={message} /> : null}
-      <ActionButton
+      {message ? <Notice tone="danger" message={message} /> : null}
+      <Button
         label={submitLabel}
-        icon={SignInIcon}
         onPress={onSubmit}
         loading={submitting}
         disabled={disabled}

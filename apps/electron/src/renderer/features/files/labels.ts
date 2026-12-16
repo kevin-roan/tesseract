@@ -44,8 +44,8 @@ export const ARTIFACT_LABELS = {
   downloading: "Downloading {name}",
   progress: "Downloading",
   failed: "Download failed: {error}",
-  missing: "{name} is no longer available in the sandbox.",
-  missingUnknown: "That file is no longer available in the sandbox.",
+  missing: "{name} is no longer available.",
+  missingUnknown: "That file is no longer available.",
   checksum: "The downloaded file does not match the artifact checksum, so it was discarded.",
   saveUnavailable: "Saving files isn't available in this window.",
 } as const;
@@ -60,7 +60,7 @@ export const PROJECT_FILE_LABELS = {
 
 export const DELETE_LABELS = {
   title: "Delete {name}?",
-  body: "The file is removed from the sandbox. This can't be undone.",
+  body: "The file is removed from the machine. This can't be undone.",
   confirm: "Delete",
   cancel: "Cancel",
   done: "Deleted {name}",

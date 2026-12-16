@@ -1,5 +1,5 @@
 import { ActionButton } from "../../components/ActionButton";
-import { EntryRow, PreferenceRow } from "../../components/PreferenceRows";
+import { EntryRow, ExpanderRow, PreferenceRow } from "../../components/PreferenceRows";
 import type { SignInForm } from "./hooks/use-sign-in";
 import { ACCOUNT_FORM_LABELS as L } from "./labels";
 import styles from "./SignInRows.module.css";
@@ -11,20 +11,12 @@ export interface SignInRowsProps {
   withName?: boolean;
 }
 
-/** Account server, email and password rows with Sign in / Create account; goes inside a SettingsGroup. */
+/** Email and password rows with Sign in / Create account, the account server under Advanced; goes inside a SettingsGroup. */
 export function SignInRows({ form, disabled = false, withName = false }: SignInRowsProps) {
   const off = disabled || form.busy;
+  const message = form.error ?? (form.configured ? null : L.notConfigured);
   return (
     <>
-      <EntryRow
-        title={L.server.title}
-        type="url"
-        placeholder={L.server.placeholder}
-        value={form.server}
-        disabled={off}
-        onChange={form.setServer}
-        onBlur={() => void form.saveServer()}
-      />
       <EntryRow title={L.email.title} type="email" autoComplete="username" placeholder={L.email.placeholder} value={form.email} disabled={off} onChange={form.setEmail} />
       <EntryRow
         title={L.password.title}
@@ -41,8 +33,8 @@ export function SignInRows({ form, disabled = false, withName = false }: SignInR
         <EntryRow title={L.displayName.title} placeholder={L.displayName.placeholder} value={form.displayName} disabled={off} onChange={form.setDisplayName} />
       ) : null}
       <PreferenceRow
-        title={form.error ?? ""}
-        className={form.error ? styles.error : undefined}
+        title={message ?? ""}
+        className={message ? styles.error : undefined}
         suffix={
           <span className={styles.actions}>
             <ActionButton label={L.signUp} size="sm" disabled={off || !form.canSubmit} onClick={() => void form.signUp()} />
@@ -50,6 +42,17 @@ export function SignInRows({ form, disabled = false, withName = false }: SignInR
           </span>
         }
       />
+      <ExpanderRow title={L.advanced.title} subtitle={L.advanced.subtitle(form.serverUrl)} defaultExpanded={form.customServer}>
+        <EntryRow
+          title={L.server.title}
+          type="url"
+          placeholder={L.server.placeholder}
+          value={form.server}
+          disabled={off}
+          onChange={form.setServer}
+          onBlur={() => void form.saveServer()}
+        />
+      </ExpanderRow>
     </>
   );
 }

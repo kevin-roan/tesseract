@@ -30,7 +30,7 @@ describe("validatePairingDraft", () => {
     expect(result.ok).toBe(false);
     if (result.ok) return;
     expect(result.errors).toEqual({
-      url: "Enter the controller URL.",
+      url: "Enter the computer's address.",
       token: "Enter the pairing token.",
       name: "Keep the name under 64 characters.",
     });
@@ -93,6 +93,6 @@ describe("fallbackSandboxName", () => {
     expect(fallbackSandboxName(" Mine ", "tesseract-sandbox", "sandbox")).toBe("Mine");
     expect(fallbackSandboxName("", "tesseract-sandbox", "sandbox")).toBe("tesseract-sandbox");
     expect(fallbackSandboxName("", "", "sandbox")).toBe("sandbox");
-    expect(fallbackSandboxName("", "", "")).toBe("Sandbox");
+    expect(fallbackSandboxName("", "", "")).toBe("Computer");
   });
 });

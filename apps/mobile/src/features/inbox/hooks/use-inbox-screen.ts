@@ -2,7 +2,7 @@ import { useCallback, useMemo, useState } from "react";
 import { router } from "expo-router";
 import type { InboxItem } from "@tesseract/protocol";
 
-import type { HeaderAction } from "@/components/screen-header";
+import type { HeaderAction } from "@/components/ui/header";
 import { useChatNavigation } from "@/features/chats/hooks/use-chat-navigation";
 import { projectLabel, projectNames } from "@/features/chats/utils/sessions";
 import { useSandboxClient } from "@/features/sandbox/hooks/use-sandbox-client";

@@ -49,9 +49,9 @@ describe("listView", () => {
   });
 
   it("maps connection states", () => {
-    expect(connectionState("offline", "boom")).toMatchObject({ title: "Sandbox unreachable", message: "boom", icon: "offline", action: { id: "retry" } });
-    expect(connectionState("unconfigured", null)).toMatchObject({ title: "Connect to your sandbox", action: { id: "preferences", label: "Preferences" } });
-    expect(connectionState("discovering", null)).toMatchObject({ loading: true, title: "Looking for the sandbox…" });
+    expect(connectionState("offline", "boom")).toMatchObject({ title: "Machine unreachable", message: "boom", icon: "offline", action: { id: "retry" } });
+    expect(connectionState("unconfigured", null)).toMatchObject({ title: "Connect to a machine", action: { id: "preferences", label: "Preferences" } });
+    expect(connectionState("discovering", null)).toMatchObject({ loading: true, title: "Connecting…" });
     expect(connectionState("incompatible", null).message).toBeNull();
   });
 

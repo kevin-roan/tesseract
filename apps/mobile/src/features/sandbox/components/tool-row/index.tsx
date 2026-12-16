@@ -1,11 +1,11 @@
-import { useMemo } from "react";
+import { useState } from "react";
 import { View } from "react-native";
 import type { Icon } from "phosphor-react-native";
 
-import IconTile from "@/components/icon-tile";
-import { ThemedText } from "@/components/themed-text";
-import { useAppTheme } from "@/hooks/use-app-theme";
-import { AvatarSize, IconSize, type ThemeColor } from "@/theme";
+import Pressable from "@/components/ui/pressable";
+import Text from "@/components/ui/text";
+import { useThemeStyles } from "@/hooks/use-theme-styles";
+import { HitSlop, IconSize, type ThemeColor } from "@/theme";
 
 import createStyles from "./styles";
 
@@ -14,28 +14,34 @@ export type ToolRowProps = {
   iconColor: ThemeColor;
   tool: string | null;
   summary: string;
-  lines: number;
-  error?: boolean;
 };
 
-const ToolRow = ({ icon, iconColor, tool, summary, lines, error = false }: ToolRowProps) => {
-  const theme = useAppTheme();
-  const styles = useMemo(() => createStyles(theme), [theme]);
+/** One tool step on a single line; tap to read all of it. */
+const ToolRow = ({ icon: IconComponent, iconColor, tool, summary }: ToolRowProps) => {
+  const { theme, styles } = useThemeStyles(createStyles);
+  const [expanded, setExpanded] = useState(false);
 
   return (
-    <View style={[styles.tool, error && styles.toolError]}>
-      <IconTile icon={icon} color={iconColor} size={AvatarSize.sm} iconSize={IconSize.xs} radius="sm" />
-      <View style={styles.body}>
-        {tool ? (
-          <ThemedText variant="label" numberOfLines={1}>
-            {tool}
-          </ThemedText>
-        ) : null}
-        <ThemedText variant="code" color="textSecondary" numberOfLines={lines} selectable>
-          {summary}
-        </ThemedText>
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={[tool, summary].filter(Boolean).join(", ")}
+      accessibilityState={{ expanded }}
+      hitSlop={HitSlop.sm}
+      onPress={() => setExpanded((open) => !open)}
+      style={styles.tool}
+    >
+      <View style={styles.icon}>
+        <IconComponent size={IconSize.xs} color={theme.colors[iconColor]} />
       </View>
-    </View>
+      {tool ? (
+        <Text variant="label" color="textSecondary" numberOfLines={1}>
+          {tool}
+        </Text>
+      ) : null}
+      <Text variant="code" color="textTertiary" numberOfLines={expanded ? undefined : 1} style={styles.summary}>
+        {summary}
+      </Text>
+    </Pressable>
   );
 };
 

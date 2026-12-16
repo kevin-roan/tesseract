@@ -9,7 +9,7 @@ ARG SANDBOX_IMAGE=tesseract/sandbox:latest
 FROM ${DEBIAN_IMAGE} AS bats
 RUN apt-get update \
  && apt-get install -y --no-install-recommends \
-      bats bats-assert bats-support bats-file kcov shellcheck python3 jq procps ca-certificates \
+      bats bats-assert bats-support bats-file kcov shellcheck python3 jq procps ca-certificates openssl \
  && rm -rf /var/lib/apt/lists/* \
  && groupadd --gid 1000 dev \
  && useradd --uid 1000 --gid dev --create-home --shell /bin/bash dev

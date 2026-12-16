@@ -108,6 +108,11 @@ export default defineService(
     cancel: (_context, id) => {
       inflight.get(String(id))?.abort();
     },
+    pickFolder: async (context) => {
+      const options: Electron.OpenDialogOptions = { title: FILES_LABELS.pickFolder, properties: ["openDirectory", "createDirectory"] };
+      const result = context.window ? await dialog.showOpenDialog(context.window, options) : await dialog.showOpenDialog(options);
+      return result.canceled ? null : (result.filePaths[0] ?? null);
+    },
     readClipboard: () => clipboard.readText(),
     writeClipboard: (_context, text) => {
       clipboard.writeText(String(text));

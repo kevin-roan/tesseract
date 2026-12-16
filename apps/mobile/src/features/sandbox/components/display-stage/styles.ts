@@ -1,7 +1,7 @@
 import { StyleSheet } from "react-native";
 import type { EdgeInsets } from "react-native-safe-area-context";
 
-import { ControlHeight, Palette, ZIndex, type Theme } from "@/theme";
+import { Palette, ZIndex, type Theme } from "@/theme";
 
 export default function createStyles(theme: Theme, safeArea: EdgeInsets) {
   const edge = theme.spacing.sm;
@@ -23,9 +23,13 @@ export default function createStyles(theme: Theme, safeArea: EdgeInsets) {
     },
     bar: {
       position: "absolute",
-      top: safeArea.top + edge,
-      left: safeArea.left + edge,
-      right: safeArea.right + edge,
+      top: 0,
+      left: 0,
+      right: 0,
+      paddingTop: safeArea.top,
+      paddingLeft: safeArea.left,
+      paddingRight: safeArea.right,
+      backgroundColor: theme.colors.background,
       zIndex: ZIndex.header,
     },
     exit: {
@@ -33,10 +37,6 @@ export default function createStyles(theme: Theme, safeArea: EdgeInsets) {
       top: safeArea.top + edge,
       right: safeArea.right + edge,
       zIndex: ZIndex.header,
-    },
-    exitButton: {
-      width: ControlHeight.md,
-      height: ControlHeight.md,
     },
   });
 }

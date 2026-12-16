@@ -1,86 +1,91 @@
 import { useCallback, useMemo, useRef } from "react";
 import { FlatList, View, type ListRenderItem } from "react-native";
-import Animated from "react-native-reanimated";
-import { SparkleIcon } from "phosphor-react-native";
+import { ArrowDownIcon, SparkleIcon } from "phosphor-react-native";
 
-import EmptyState from "@/components/empty-state";
-import MenuSheet from "@/components/menu-sheet";
-import Notice from "@/components/notice";
-import Reveal from "@/components/reveal";
-import ScreenScaffold from "@/components/screen-scaffold";
-import TabPills from "@/components/tab-pills";
-import { ThemedText } from "@/components/themed-text";
-import { useAppTheme } from "@/hooks/use-app-theme";
-import { useFreshEntrance } from "@/hooks/use-fresh-entrance";
-import { useStickToBottom } from "@/hooks/use-stick-to-bottom";
+import EmptyState from "@/components/ui/empty-state";
+import Header from "@/components/ui/header";
+import IconButton from "@/components/ui/icon-button";
+import Menu from "@/components/ui/menu";
+import Notice from "@/components/ui/notice";
+import PillTabs from "@/components/ui/pill-tabs";
+import Screen from "@/components/ui/screen";
 import ChatComposer from "@/features/chat/components/chat-composer";
-import ChatHeader from "@/features/chat/components/chat-header";
 import EarlierTurn from "@/features/chat/components/earlier-turn";
 import RunMessage from "@/features/chat/components/run-message";
-import type { TranscriptBlock } from "@/features/chat/utils/transcript";
+import { COMPOSER_COPY, CONVERSATION_COPY } from "@/features/chat/utils/content";
+import { useStickToBottom } from "@/hooks/use-stick-to-bottom";
+import { useThemeStyles } from "@/hooks/use-theme-styles";
 
-import { useAgentRunScreen, type AgentRunTab } from "../../hooks/use-agent-run-screen";
+import { useAgentRunScreen } from "../../hooks/use-agent-run-screen";
+import { runFeed, runTabs, type FeedItem } from "../../utils/run-feed";
 import ActivityGroup from "../activity-group";
 import AgentEvent from "../agent-event";
 import RunChanges from "../run-changes";
+import Outcome from "./outcome";
 import createStyles from "./styles";
 
 export type AgentRunViewProps = {
   runId: string;
 };
 
-const keyOf = (block: TranscriptBlock) => block.key;
-const orderOf = (block: TranscriptBlock) => block.order;
+const keyOf = (item: FeedItem) => item.key;
+
+const renderItem: ListRenderItem<FeedItem> = ({ item }) => {
+  switch (item.kind) {
+    case "origin":
+      return <Notice tone="neutral" title={CONVERSATION_COPY.originTitle} message={CONVERSATION_COPY.originMessage(item.origin.title)} testID="run-origin" />;
+    case "turn":
+      return <EarlierTurn run={item.run} />;
+    case "prompt":
+      return <RunMessage run={item.run} />;
+    case "text":
+      return <AgentEvent event={item.event} />;
+    case "activity":
+      return <ActivityGroup activity={item} />;
+  }
+};
 
 const AgentRunView = ({ runId }: AgentRunViewProps) => {
-  const theme = useAppTheme();
-  const styles = useMemo(() => createStyles(theme), [theme]);
+  const { styles } = useThemeStyles(createStyles);
   const screen = useAgentRunScreen(runId);
-  const { run, composer } = screen;
-  const listRef = useRef<FlatList<TranscriptBlock>>(null);
+  const { run, composer, history, origin, transcript, changes } = screen;
+  const listRef = useRef<FlatList<FeedItem>>(null);
   const getScrollable = useCallback(() => listRef.current, []);
-  const { scrollProps } = useStickToBottom(getScrollable);
-  const orders = useMemo(() => screen.transcript.map(orderOf), [screen.transcript]);
-  const entranceFor = useFreshEntrance(orders, Boolean(run));
-  const tabs = useMemo(
-    () => [
-      { value: "agent" as AgentRunTab, label: "Agent" },
-      {
-        value: "changes" as AgentRunTab,
-        label: "Changes",
-        badge: screen.changes.length > 0 ? String(screen.changes.length) : undefined,
-      },
-    ],
-    [screen.changes.length],
-  );
-  const renderItem: ListRenderItem<TranscriptBlock> = useCallback(
-    ({ item }) => (
-      <Animated.View entering={entranceFor(item.order)}>
-        {item.kind === "text" ? <AgentEvent event={item.event} /> : <ActivityGroup activity={item} />}
-      </Animated.View>
-    ),
-    [entranceFor],
+  const { following, scrollProps, jumpToEnd } = useStickToBottom(getScrollable);
+  const feed = useMemo(() => (run ? runFeed(history, run, transcript, origin) : []), [history, run, transcript, origin]);
+  const tabs = useMemo(() => runTabs(changes.length), [changes.length]);
+  const syncItems = useMemo(
+    () => screen.syncMenu.options.map(({ id, label, icon, disabled, ...rest }) => ({ id, label, icon, disabled, detail: "description" in rest ? rest.description : undefined })),
+    [screen.syncMenu.options],
   );
 
   return (
-    <ScreenScaffold
+    <Screen
       scroll={false}
-      avoidKeyboard
       header={
-        <ChatHeader
-          title={screen.title}
-          detail={screen.model ?? screen.badge?.label}
-          onBack={screen.nav.back}
-          actions={screen.headerActions}
-          tabs={run?.projectId ? <TabPills options={tabs} value={screen.tab} onChange={screen.setTab} /> : null}
-        />
+        <>
+          <Header
+            title={screen.title}
+            subtitle={[screen.badge?.label, screen.model].filter(Boolean).join(" · ") || undefined}
+            tone={screen.badge?.tone}
+            live={screen.running}
+            onBack={screen.nav.back}
+            actions={screen.headerActions}
+          />
+          {run?.projectId ? (
+            <View style={styles.tabs}>
+              <PillTabs options={tabs} value={screen.tab} onChange={screen.setTab} testID="run-tabs" />
+            </View>
+          ) : null}
+        </>
       }
       footer={
         screen.showComposer && screen.tab === "agent" ? (
           <ChatComposer
             composer={composer}
-            placeholder={screen.running ? "Claude is working… queue your next message" : "Ask Claude…"}
+            placeholder={screen.running ? COMPOSER_COPY.queuePlaceholder : COMPOSER_COPY.replyPlaceholder}
             queued={screen.queued}
+            onStop={screen.cancel}
             testID="run-composer"
           />
         ) : undefined
@@ -90,86 +95,50 @@ const AgentRunView = ({ runId }: AgentRunViewProps) => {
         screen.loadError ? (
           <EmptyState
             icon={SparkleIcon}
-            title="Couldn't load this run"
+            title={CONVERSATION_COPY.loadFailed}
             message={screen.loadError}
-            actionLabel="Try again"
+            actionLabel={CONVERSATION_COPY.tryAgain}
             onAction={screen.retry}
           />
         ) : (
-          <EmptyState loading title="Loading run…" />
+          <EmptyState loading title={CONVERSATION_COPY.loading} />
         )
       ) : screen.tab === "changes" ? (
-        <RunChanges changes={screen.changes} />
+        <RunChanges changes={changes} error={screen.changesError} onRetry={screen.retryChanges} />
       ) : (
-        <FlatList
-          ref={listRef}
-          data={screen.transcript}
-          keyExtractor={keyOf}
-          renderItem={renderItem}
-          {...scrollProps}
-          scrollEventThrottle={32}
-          keyboardShouldPersistTaps="handled"
-          keyboardDismissMode="interactive"
-          contentContainerStyle={styles.list}
-          ListHeaderComponent={
-            <View style={styles.header}>
-              {screen.history.map((turn) => (
-                <EarlierTurn key={turn.id} run={turn} />
-              ))}
-              <RunMessage run={run} />
+        <View style={styles.body}>
+          <FlatList
+            ref={listRef}
+            data={feed}
+            keyExtractor={keyOf}
+            renderItem={renderItem}
+            {...scrollProps}
+            scrollEventThrottle={32}
+            initialNumToRender={20}
+            windowSize={11}
+            keyboardShouldPersistTaps="handled"
+            keyboardDismissMode="interactive"
+            contentContainerStyle={styles.list}
+            ListFooterComponent={<Outcome screen={screen} />}
+            testID="run-feed"
+          />
+          {following ? null : (
+            <View style={styles.jump}>
+              <IconButton variant="filled" icon={ArrowDownIcon} label={CONVERSATION_COPY.jump} onPress={jumpToEnd} />
             </View>
-          }
-          ListFooterComponent={
-            <View style={styles.footer}>
-              {screen.result ? (
-                <Reveal>
-                  <Notice tone="success" title="Result" message={screen.result} />
-                </Reveal>
-              ) : null}
-              {run.error ? (
-                <Reveal>
-                  <Notice
-                    tone="danger"
-                    title="Error"
-                    message={run.error}
-                    actionLabel="Retry"
-                    onAction={screen.canRetryRun && !screen.retryingRun ? screen.retryRun : undefined}
-                  />
-                </Reveal>
-              ) : null}
-              {screen.retryRunError ? (
-                <Reveal>
-                  <Notice tone="danger" message={screen.retryRunError} />
-                </Reveal>
-              ) : null}
-              {screen.brief ? (
-                <Reveal>
-                  <ThemedText variant="caption" color="textTertiary" style={styles.brief} testID="run-brief">
-                    {screen.brief}
-                  </ThemedText>
-                </Reveal>
-              ) : null}
-              {screen.streamError ? (
-                <Reveal>
-                  <Notice tone="warning" message={screen.streamError} actionLabel="Reconnect" onAction={screen.retry} />
-                </Reveal>
-              ) : null}
-              {screen.cancelError ? (
-                <Reveal>
-                  <Notice tone="danger" message={screen.cancelError} />
-                </Reveal>
-              ) : null}
-              {screen.syncNotice ? (
-                <Reveal>
-                  <Notice {...screen.syncNotice} actionLabel="Dismiss" onAction={screen.dismissSyncNotice} />
-                </Reveal>
-              ) : null}
-            </View>
-          }
-        />
+          )}
+        </View>
       )}
-      <MenuSheet title="Sync" testID="sync-menu" {...screen.syncMenu} />
-    </ScreenScaffold>
+      <Menu
+        visible={screen.syncMenu.visible}
+        title={CONVERSATION_COPY.syncTitle}
+        items={syncItems}
+        onSelect={screen.syncMenu.onSelect}
+        onClose={screen.syncMenu.onClose}
+        onDismissed={screen.syncMenu.onDismissed}
+        testID="sync-menu"
+      />
+    </Screen>
   );
 };
 

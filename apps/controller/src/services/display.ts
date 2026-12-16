@@ -1,6 +1,6 @@
 import { existsSync } from "node:fs";
 import { UI_PREFIX, type DisplayStatus, type DisplayWindow, type DisplayWindowList } from "@tesseract/protocol";
-import { badRequest, notFound, unavailable } from "../core/errors";
+import { badRequest, notFound, unavailable, type HttpError } from "../core/errors";
 import { childEnv, run, runBytes } from "../core/exec";
 import { probeRfb } from "../core/net";
 import type { Config } from "../config";
@@ -39,7 +39,7 @@ export class DisplayService {
     if (this.cached && Date.now() - this.cached.at < this.cacheMs) return this.cached.value;
     const [screen, vnc] = await Promise.all([
       this.probeDisplay(),
-      probeRfb(this.config.vncHost, this.config.vncPort, VNC_PROBE_TIMEOUT_MS),
+      this.config.runtime === "sandbox" && probeRfb(this.config.vncHost, this.config.vncPort, VNC_PROBE_TIMEOUT_MS),
     ]);
     const value: DisplayStatus = {
       display: this.config.display,
@@ -55,7 +55,7 @@ export class DisplayService {
 
   async screenshot(): Promise<Uint8Array> {
     const status = await this.status();
-    if (!status.available) throw unavailable(`Display ${this.config.display} is not available`);
+    if (!status.available) throw this.missing();
     const display = this.config.display;
     const primary = await runBytes(["import", "-window", "root", "-display", display, "png:-"], {
       timeoutMs: SCREENSHOT_TIMEOUT_MS,
@@ -113,7 +113,11 @@ export class DisplayService {
 
   private async requireDisplay(): Promise<void> {
     const status = await this.status();
-    if (!status.available) throw unavailable(`Display ${this.config.display} is not available`);
+    if (!status.available) throw this.missing();
+  }
+
+  private missing(): HttpError {
+    return unavailable(this.config.runtime === "host" ? "Direct access has no virtual display" : `Display ${this.config.display} is not available`);
   }
 
   private windowRunOptions() {
@@ -127,7 +131,9 @@ export class DisplayService {
     throw unavailable(`${cmd[0]} failed: ${reason.split("\n")[0]}`);
   }
 
+  /** Direct access has no display of its own: an X server at that address is the user's desktop, which is never shown. */
   private async probeDisplay(): Promise<{ available: boolean; size: { width: number; height: number } | null }> {
+    if (this.config.runtime === "host") return { available: false, size: null };
     const socket = x11Socket(this.config.display);
     if (socket && !existsSync(socket)) return { available: false, size: null };
     const result = await run(["xdpyinfo", "-display", this.config.display], { timeoutMs: XDPYINFO_TIMEOUT_MS });

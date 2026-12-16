@@ -1,7 +1,7 @@
 import { useCallback, useMemo, useRef, useState } from "react";
 import { Linking } from "react-native";
 
-import type { HeaderAction } from "@/components/screen-header";
+import type { HeaderAction } from "@/components/ui/header";
 import type { WebSurfaceHandle } from "@/components/web-surface/types";
 import { useActiveSandbox } from "@/features/sandbox/hooks/use-sandbox-client";
 import { useResolvedUrl } from "@/features/tailnet";

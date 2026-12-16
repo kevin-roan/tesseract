@@ -19,7 +19,7 @@ vi.mock("../context", () => ({
 vi.mock("../windows/manager", () => ({}));
 vi.mock("./idle", () => ({}));
 vi.mock("../ipc/connection", () => ({
-  saveConnection: async (input: unknown) => {
+  rememberDiscovered: async (input: unknown) => {
     state.saved.push(input);
   },
 }));
@@ -31,6 +31,9 @@ vi.mock("./onboarding", async () => {
   };
 });
 vi.mock("../../core/connection", () => ({
+  hasOtherMachines: (data: { machines?: { direct?: boolean }[] }) => (data.machines ?? []).some((item) => !item.direct),
+  isDirectConnection: (data: { machines?: { url: string; direct?: boolean }[] }, config: { apiUrl: string }) =>
+    (data.machines ?? []).some((item) => item.direct === true && item.url === config.apiUrl),
   stackProject: (data: Record<string, { project?: string }>) => data.sandboxStack?.project ?? null,
   discoverHealthySandbox: vi.fn(async () => state.found),
 }));
@@ -88,6 +91,14 @@ describe("first-run discovery", () => {
     writeConfig({ url: "http://127.0.0.1:7700", token: "t" });
     expect(await onboardingStepToResume()).toBeNull();
     expect(connection.discoverHealthySandbox).not.toHaveBeenCalled();
+  });
+
+  it("still opens the wizard on a fresh install whose only connection is direct access", async () => {
+    const direct = { url: "http://127.0.0.1:7702", token: "t" };
+    writeConfig({ ...direct, directAdopted: true, machines: [{ ...direct, local: true, direct: true }] });
+    expect(await onboardingStepToResume()).toBe("welcome");
+    writeConfig({ ...direct, directAdopted: true, machines: [{ ...direct, local: true, direct: true }, { url: "http://127.0.0.1:7700", token: "t", local: true }] });
+    expect(await onboardingStepToResume()).toBeNull();
   });
 
   it("never discovers in test or fixture profiles", async () => {

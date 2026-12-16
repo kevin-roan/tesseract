@@ -1,0 +1,73 @@
+# Checks the Tesseract Network deployment (infra/headscale) and the mobile tailnet build plumbing:
+# shellcheck, the infra bats suites (headscale.bats among them), the compose config, a deploy --dry-run, and the Android
+# tailnet.aar built through the same script EAS runs as eas-build-pre-install. Deploys nothing.
+name: Tesseract Network
+
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - "infra/headscale/**"
+      - "infra/docker/account/**"
+      - "infra/tests/headscale.bats"
+      - "native/tailnet/**"
+      - "apps/mobile/scripts/eas-build-tailnet.sh"
+      - "apps/mobile/modules/tesseract-tailnet/**"
+      - ".github/workflows/tesseract-net.yml"
+  push:
+    branches: ["main"]
+    paths:
+      - "infra/headscale/**"
+      - "native/tailnet/**"
+      - "apps/mobile/scripts/eas-build-tailnet.sh"
+      - ".github/workflows/tesseract-net.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: tesseract-net-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  infra:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: shellcheck
+        run: |
+          shellcheck --severity=warning -x \
+            infra/headscale/bootstrap infra/headscale/deploy infra/headscale/backup infra/headscale/restore \
+            infra/headscale/lib.sh apps/mobile/scripts/eas-build-tailnet.sh native/tailnet/scripts/*.sh
+
+      - name: compose config
+        run: |
+          printf 'TESSERACT_DOMAIN=example.org\nACME_EMAIL=ops@example.org\n' > "$RUNNER_TEMP/headscale.env"
+          docker compose -f infra/headscale/compose.yml --env-file "$RUNNER_TEMP/headscale.env" --profile tls config --quiet
+
+      - name: deploy --dry-run
+        env:
+          TESSERACT_DEMO_PASSWORD: ci-password-123
+        run: |
+          infra/headscale/deploy --host ci@vps.invalid --domain example.org --email ops@example.org \
+            --demo-email review@example.org --dry-run
+
+      - name: infra bats suites
+        run: infra/tests/run --quick
+
+  tailnet-android:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+      - name: build tailnet.aar (eas-build-pre-install path)
+        env:
+          EAS_BUILD_PLATFORM: android
+        run: bash apps/mobile/scripts/eas-build-tailnet.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: tailnet-android
+          path: apps/mobile/modules/tesseract-tailnet/android/libs/tailnet.aar
+          if-no-files-found: error

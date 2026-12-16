@@ -5,7 +5,7 @@ import { DEFAULT_PAGE, ROUTE } from "../../../shared/routes";
 import { runtime } from "../../app/runtime";
 import { showToast } from "../../components/Toast";
 import { ipc } from "../../lib/ipc";
-import { ONBOARDING_STATE_KEY, ONBOARDING_TOAST_SCOPE, useOnboardingStateQuery } from "../shell";
+import { ONBOARDING_STATE_KEY, ONBOARDING_TOAST_SCOPE, sandboxStarted, useOnboardingStateQuery } from "../shell";
 import { DEFAULT_AUTOSTART, FAILURE_TOAST_MS } from "./constants";
 import { DONE_LABELS } from "./labels";
 import { summarize } from "./model";
@@ -17,8 +17,10 @@ export function useDoneStep() {
   const [autostart, setAutostart] = useState(DEFAULT_AUTOSTART);
   const items = useMemo(() => summarize(state.data), [state.data]);
 
+  const sandbox = state.data ? sandboxStarted(state.data.statuses) : false;
+
   const finish = useMutation({
-    mutationFn: async (sandboxAutostart: boolean) => {
+    mutationFn: async (sandboxAutostart: boolean | null) => {
       const next = await ipc.onboarding.finish(sandboxAutostart);
       client.setQueryData(ONBOARDING_STATE_KEY, next);
       await ipc.window.openMain().catch(() => undefined);
@@ -36,9 +38,10 @@ export function useDoneStep() {
 
   return {
     items,
+    sandbox,
     autostart,
     setAutostart,
-    finish: () => finish.mutate(autostart),
+    finish: () => finish.mutate(sandbox ? autostart : null),
     finishing: finish.isPending,
   };
 }

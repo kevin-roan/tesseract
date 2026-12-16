@@ -4,7 +4,8 @@ import { ListeningPortsSchema, ProcessInfoSchema, type ListeningPort, type Proce
 import { loadConfig } from "../src/config";
 import { listListeningPorts } from "../src/core/ports";
 import type { IdentityService } from "../src/services/identity";
-import { PortService, projectForCwd, type PortScanner } from "../src/services/ports";
+import { projectForCwd } from "../src/core/project-links";
+import { PortService, type PortScanner } from "../src/services/ports";
 import type { ProcessService } from "../src/services/processes";
 import { makeTempDir, removeTempDirs, startTestController, TEST_TOKEN, waitFor, writeFiles, type TestController } from "./helpers";
 

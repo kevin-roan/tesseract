@@ -36,7 +36,8 @@ export interface CardGroup {
   cards: CardModel[];
 }
 
-export type FieldKey = "name" | "git_url" | "branch";
+export type FieldKey = "name" | "git_url" | "branch" | "path";
+export type ProjectSource = "folder" | "clone" | "create";
 export type ProcessFieldKey = "command" | "name" | "port";
 
 export type ProjectDraftError =

@@ -103,7 +103,7 @@ export function buildAnalyticsView({
         id: "messages",
         label: "Messages",
         value: formatCount(totals.messages),
-        caption: messageDelta ? `${formatDelta(messageDelta)} vs previous` : "Replies from Claude",
+        caption: messageDelta ? `${formatDelta(messageDelta)} vs previous` : "Replies from the agent",
       },
       { id: "sessions", label: "Sessions", value: formatCount(totals.sessions), caption: "With activity in range" },
       {
@@ -112,7 +112,7 @@ export function buildAnalyticsView({
         value: formatPercent(cacheHitRate(totals)),
         caption: "Prompt tokens read from cache",
       },
-      { id: "output", label: "Output tokens", value: formatCompact(totals.outputTokens), caption: "Written by Claude" },
+      { id: "output", label: "Output tokens", value: formatCompact(totals.outputTokens), caption: "Written by the agent" },
     ],
     tokenBuckets: tokenBuckets(report.daily, bucketSize),
     bucketSize,

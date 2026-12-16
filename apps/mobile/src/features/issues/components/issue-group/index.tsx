@@ -3,8 +3,9 @@ import { View } from "react-native";
 import { CaretDownIcon, CaretRightIcon } from "phosphor-react-native";
 import type { Issue } from "@tesseract/protocol";
 
-import PressableScale from "@/components/pressable-scale";
-import { ThemedText } from "@/components/themed-text";
+import ListSection from "@/components/ui/list-section";
+import Pressable from "@/components/ui/pressable";
+import Text from "@/components/ui/text";
 import { useAppTheme } from "@/hooks/use-app-theme";
 import { HitSlop, IconSize } from "@/theme";
 
@@ -20,10 +21,9 @@ export type IssueGroupProps = {
   onToggle: () => void;
   onOpen: (issue: Issue) => void;
   onLongPress?: (issue: Issue) => void;
-  indexOffset?: number;
 };
 
-const IssueGroup = ({ group, collapsed, onToggle, onOpen, onLongPress, indexOffset = 0 }: IssueGroupProps) => {
+const IssueGroup = ({ group, collapsed, onToggle, onOpen, onLongPress }: IssueGroupProps) => {
   const theme = useAppTheme();
   const styles = useMemo(() => createStyles(theme), [theme]);
   const label = ISSUE_STATUS_LABELS[group.status];
@@ -31,7 +31,7 @@ const IssueGroup = ({ group, collapsed, onToggle, onOpen, onLongPress, indexOffs
 
   return (
     <View style={styles.group} testID={`issue-group-${group.status}`}>
-      <PressableScale
+      <Pressable
         accessibilityRole="button"
         accessibilityLabel={`${label}, ${group.issues.length}`}
         accessibilityHint={collapsed ? ISSUES_COPY.expand(label) : ISSUES_COPY.collapse(label)}
@@ -41,26 +41,27 @@ const IssueGroup = ({ group, collapsed, onToggle, onOpen, onLongPress, indexOffs
         style={styles.header}
         testID={`issue-group-${group.status}-toggle`}
       >
-        <Caret size={IconSize.xs} color={theme.colors.textTertiary} weight="bold" />
+        <Caret size={IconSize.xs} color={theme.colors.textTertiary} />
         <IssueStatusIcon status={group.status} />
-        <ThemedText variant="label" style={styles.label} numberOfLines={1}>
+        <Text variant="label" style={styles.label} numberOfLines={1}>
           {label}
-        </ThemedText>
-        <ThemedText variant="caption" color="textTertiary" style={styles.count}>
+        </Text>
+        <Text variant="caption" color="textTertiary" style={styles.count}>
           {group.issues.length}
-        </ThemedText>
-      </PressableScale>
-      {collapsed
-        ? null
-        : group.issues.map((issue, index) => (
+        </Text>
+      </Pressable>
+      {collapsed ? null : (
+        <ListSection>
+          {group.issues.map((issue) => (
             <IssueRow
               key={issue.id}
               issue={issue}
-              index={indexOffset + index}
               onPress={() => onOpen(issue)}
               onLongPress={onLongPress ? () => onLongPress(issue) : undefined}
             />
           ))}
+        </ListSection>
+      )}
     </View>
   );
 };

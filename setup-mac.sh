@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Sets up a Mac from scratch: system settings (root), Homebrew, Node, OrbStack, Tailscale,
-# then the Tesseract CLI + sandbox server (./setup-server.sh) and the macOS desktop app
+# Sets up a Mac from scratch: system settings (root), Homebrew, Node, Tailscale (OrbStack with
+# --sandbox), then the Tesseract CLI + server (./setup-server.sh) and the macOS desktop app
 # (Tesseract.app in /Applications, plus the .dmg in apps/electron/dist).
 # Asks for the admin password once and keeps sudo alive while it runs; the user-level
 # steps (Homebrew, ~/.tesseract, the launchd agent) run as you, never as root.
@@ -25,23 +25,25 @@ Sets up everything Tesseract needs on this Mac, then builds and installs the app
 
   1. root: never sleep, power back on after a power cut (pmset)
   2. Homebrew (with the Xcode Command Line Tools), node, git, rsync
-  3. OrbStack (Docker) and the Tailscale app, unless Docker/Tailscale are already installed
-  4. ./setup-server.sh: tesseract CLI in ~/.tesseract/bin, sandbox image, host shell service
+  3. the Tailscale app, unless already installed; OrbStack (Docker) only with --sandbox
+  4. ./setup-server.sh: tesseract CLI in ~/.tesseract/bin, direct access and host shell
+     services (Claude works on your files, nothing isolates it); sandbox with --sandbox
      (plus tesseract-simcap, the iOS Simulator screen helper, compiled with swiftc)
   5. the macOS build: apps/electron/dist/Tesseract-<version>-universal.dmg,
      installed as /Applications/Tesseract.app
 
 Options:
-  --skip-server       skip step 4 (no sandbox / host shell on this Mac)
+  --skip-server       skip step 4 (no direct access / host shell services)
   --skip-app          skip step 5 (no desktop app build)
   --keep-sleep        leave the power settings alone (e.g. on a laptop)
+  --sandbox           also set up the Docker sandbox (implied by --hostname, --with, --rebuild)
   --hostname NAME     passed to setup-server.sh (sandbox tailnet name, default: tesseract)
   --with LIST         passed to setup-server.sh (sandbox components)
   --rebuild           passed to setup-server.sh (rebuild the sandbox image)
   --yes               passed to setup-server.sh (don't stop to ask)
   -h, --help          show this help
 
-Secrets (TS_AUTHKEY, CLAUDE_CODE_OAUTH_TOKEN, TS_TAILNET_DOMAIN) are read from the
+Sandbox secrets (TS_AUTHKEY, CLAUDE_CODE_OAUTH_TOKEN, TS_TAILNET_DOMAIN) are read from the
 environment or asked for by setup-server.sh. `sudo` clears the environment, so either
 run ./setup-mac.sh without sudo or paste them when asked.
 
@@ -79,6 +81,7 @@ fi
 skip_server=""
 skip_app=""
 keep_sleep=""
+sandbox=""
 server_args=()
 
 while (($# > 0)); do
@@ -99,12 +102,23 @@ while (($# > 0)); do
       keep_sleep=1
       shift
       ;;
+    --sandbox)
+      sandbox=1
+      server_args+=("$1")
+      shift
+      ;;
     --hostname | --with)
       (($# >= 2)) || die "$1 needs a value"
+      sandbox=1
       server_args+=("$1" "$2")
       shift 2
       ;;
-    --hostname=* | --with=* | --rebuild | --yes | -y)
+    --hostname=* | --with=* | --rebuild)
+      sandbox=1
+      server_args+=("$1")
+      shift
+      ;;
+    --yes | -y)
       server_args+=("$1")
       shift
       ;;
@@ -166,31 +180,33 @@ if ! command -v bun > /dev/null; then
 fi
 info "bun $(bun --version)"
 
-step "Docker"
-if command -v docker > /dev/null || [[ -d /Applications/OrbStack.app || -d /Applications/Docker.app ]]; then
-  info "already installed"
-else
-  info "installing OrbStack"
-  brew install --cask orbstack
-fi
-export PATH="${HOME}/.orbstack/bin:/Applications/Docker.app/Contents/Resources/bin:${PATH}"
-if ! docker info > /dev/null 2>&1; then
-  info "starting the Docker engine"
-  open -ga OrbStack 2> /dev/null || open -ga Docker 2> /dev/null || true
-  for _ in $(seq 1 90); do
-    docker info > /dev/null 2>&1 && break
-    sleep 2
-  done
-fi
-if ! docker info > /dev/null 2>&1; then
-  if [[ -t 0 ]]; then
-    printf '    Finish the OrbStack/Docker first-run window (accept, allow the helper), then press Enter: '
-    read -r _
+if [[ -n "${sandbox}" && -z "${skip_server}" ]]; then
+  step "Docker"
+  if command -v docker > /dev/null || [[ -d /Applications/OrbStack.app || -d /Applications/Docker.app ]]; then
+    info "already installed"
+  else
+    info "installing OrbStack"
+    brew install --cask orbstack
   fi
-  docker info > /dev/null 2>&1 || die "the Docker engine isn't running; open OrbStack (or Docker Desktop) and re-run"
+  export PATH="${HOME}/.orbstack/bin:/Applications/Docker.app/Contents/Resources/bin:${PATH}"
+  if ! docker info > /dev/null 2>&1; then
+    info "starting the Docker engine"
+    open -ga OrbStack 2> /dev/null || open -ga Docker 2> /dev/null || true
+    for _ in $(seq 1 90); do
+      docker info > /dev/null 2>&1 && break
+      sleep 2
+    done
+  fi
+  if ! docker info > /dev/null 2>&1; then
+    if [[ -t 0 ]]; then
+      printf '    Finish the OrbStack/Docker first-run window (accept, allow the helper), then press Enter: '
+      read -r _
+    fi
+    docker info > /dev/null 2>&1 || die "the Docker engine isn't running; open OrbStack (or Docker Desktop) and re-run"
+  fi
+  info "docker $(docker version --format '{{.Server.Version}}' 2> /dev/null || echo '?')"
+  info "turn on \"Start at login\" in OrbStack/Docker Desktop settings so the sandbox comes back after a reboot"
 fi
-info "docker $(docker version --format '{{.Server.Version}}' 2> /dev/null || echo '?')"
-info "turn on \"Start at login\" in OrbStack/Docker Desktop settings so the sandbox comes back after a reboot"
 
 step "Tailscale"
 tailscale_cli=/Applications/Tailscale.app/Contents/MacOS/Tailscale
@@ -216,7 +232,7 @@ info "in the Tailscale admin console, turn on MagicDNS and HTTPS certificates (D
 if [[ -n "${skip_server}" ]]; then
   step "Tesseract server: skipped (--skip-server)"
 else
-  step "Tesseract CLI, sandbox and host shell (setup-server.sh)"
+  step "Tesseract CLI, direct access and host shell (setup-server.sh)"
   "${REPO_ROOT}/setup-server.sh" ${server_args[@]+"${server_args[@]}"}
 fi
 
@@ -268,13 +284,13 @@ step "All set"
 cat << EOF
     Open a new terminal (to pick up PATH), then:
       tesseract --version
-      tesseract server status     sandbox, host shell and tailscale serve
+      tesseract server status     direct access, host shell and tailscale serve
       tesseract server pair       pairing QR codes for the phone
 EOF
 [[ -n "${skip_app}" ]] || printf '      open -a %s            the desktop app\n' "${APP_NAME}"
 cat << EOF
 
     Also do once, by hand: System Settings > Users & Groups > Automatically log in as $(id -un)
-    (needs FileVault off), so Docker and the host shell start after a reboot.
+    (needs FileVault off), so direct access, the host shell (and Docker) start after a reboot.
     Update later with: git pull && ./setup-mac.sh
 EOF

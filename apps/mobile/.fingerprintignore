@@ -1,0 +1,9 @@
+# Build outputs of native/tailnet. They are gitignored, so EAS never receives the local copies; the
+# eas-build-pre-install hook (scripts/eas-build-tailnet.sh) builds them on the build machine. Hashing them made the
+# local and EAS runtime versions differ.
+modules/tesseract-tailnet/ios/Tailnet.xcframework/**/*
+modules/tesseract-tailnet/android/libs/*.aar
+modules/tesseract-tailnet/android/libs/*-sources.jar
+# AppleDouble metadata (._name) that macOS tar adds; EAS's macOS builders turn these back into xattrs, so they never
+# exist there.
+**/._*

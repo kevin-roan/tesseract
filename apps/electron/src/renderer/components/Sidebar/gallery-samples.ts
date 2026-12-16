@@ -39,18 +39,18 @@ export const NAV_SAMPLES: readonly NavSample[] = [
 export const NAV_COUNT_SAMPLES: Readonly<Record<string, number>> = { agents: 3 };
 
 export const PROJECT_SAMPLES: readonly SidebarProjectItem[] = [
-  { id: "northwind", name: "northwind", tint: 5, confidential: true, running: 0, runs: [] },
-  { id: "tesseract", name: "tesseract", tint: 1, running: 0, runs: [] },
-  { id: "retail-app", name: "retail-app", tint: 3, running: 0, runs: [] },
-  { id: "store-production", name: "store-production", tint: 7, running: 0, runs: [] },
-  { id: null, name: "No project", tint: null, running: 0, runs: [] },
+  { id: "northwind", name: "northwind", logo: "react", confidential: true, running: 0, runs: [] },
+  { id: "tesseract", name: "tesseract", logo: "electron", running: 0, runs: [] },
+  { id: "retail-app", name: "retail-app", logo: "javascript", running: 0, runs: [] },
+  { id: "store-production", name: "store-production", logo: "nextdotjs", running: 0, runs: [] },
+  { id: null, name: "No project", logo: null, running: 0, runs: [] },
 ];
 
 export const ACTIVE_PROJECT_SAMPLES: readonly SidebarProjectItem[] = [
   {
     id: "tesseract",
     name: "tesseract",
-    tint: 1,
+    logo: "electron",
     running: 2,
     runs: [
       { id: "run-1", title: "Port the sidebar to Electron", tone: "info", running: true, time: "2m" },
@@ -59,9 +59,9 @@ export const ACTIVE_PROJECT_SAMPLES: readonly SidebarProjectItem[] = [
       { id: "run-4", title: "Investigate the emulator crash", tone: "danger", running: false, time: "3h" },
     ],
   },
-  { id: "northwind", name: "northwind", tint: 5, confidential: true, running: 0, runs: [] },
-  { id: "retail-app", name: "retail-app", tint: 3, running: 0, runs: [{ id: "run-5", title: "Untitled conversation", tone: "neutral", running: false, time: "2d" }] },
-  { id: null, name: "No project", tint: null, running: 0, runs: [{ id: "run-6", title: "Explain the controller API", tone: "success", running: false, time: "5d" }] },
+  { id: "northwind", name: "northwind", logo: "react", confidential: true, running: 0, runs: [] },
+  { id: "retail-app", name: "retail-app", logo: "javascript", running: 0, runs: [{ id: "run-5", title: "Untitled conversation", tone: "neutral", running: false, time: "2d" }] },
+  { id: null, name: "No project", logo: null, running: 0, runs: [{ id: "run-6", title: "Explain the controller API", tone: "success", running: false, time: "5d" }] },
 ];
 
 export const PROJECT_STATE_SAMPLES: readonly SidebarProjectsState[] = ["loading", "offline", "empty"];
@@ -76,7 +76,7 @@ export const PROJECTS_LABEL_SAMPLE = {
 export const EXTRA_PROJECT_SAMPLE: SidebarProjectItem = {
   id: "store-production",
   name: "store-production",
-  tint: 7,
+  logo: "nextdotjs",
   running: 1,
   runs: [{ id: "run-7", title: "Deploy the staging build", tone: "info", running: true, time: "now" }],
 };

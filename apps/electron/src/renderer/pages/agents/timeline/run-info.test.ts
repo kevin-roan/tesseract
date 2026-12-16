@@ -42,7 +42,7 @@ describe("run titles", () => {
 describe("meta lines", () => {
   it("joins the intro meta like the GTK header", () => {
     expect(introMeta(run(), { tesseract: "tesseract" }, NOW)).toBe("tesseract · 7h ago · 22s · claude-work · Session e06b331b");
-    expect(introMeta(run({ projectId: null, sessionId: null, claudeAccountId: null }), {}, NOW)).toBe("Sandbox root · 7h ago · 22s");
+    expect(introMeta(run({ projectId: null, sessionId: null, claudeAccountId: null }), {}, NOW)).toBe("No project · 7h ago · 22s");
   });
 
   it("formats the outcome meta with tokens", () => {

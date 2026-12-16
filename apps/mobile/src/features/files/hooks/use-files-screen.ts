@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { router, useLocalSearchParams } from "expo-router";
 import type { Artifact } from "@tesseract/protocol";
 
-import type { ChoiceOption } from "@/components/choice-group";
+import type { ChoiceOption } from "@/features/sandbox/components/choice-tabs";
 import { projectLabel, projectNames } from "@/features/chats/utils/sessions";
 import { useSandboxClient } from "@/features/sandbox/hooks/use-sandbox-client";
 import { useDeleteArtifact, useSendArtifactToTaildrop } from "@/features/sandbox/hooks/use-sandbox-mutations";
@@ -14,6 +14,7 @@ import { firstParam } from "@/features/sandbox/utils/routes";
 import { confirm } from "@/lib/confirm";
 
 import { ALL_PROJECTS, FILE_DOWNLOAD_PARAM, MISSING_FILE_MESSAGE } from "../utils/constants";
+import { FILES_COPY } from "../utils/content";
 import { filesSubtitle, sortTaildropTargets } from "../utils/describe";
 import { describeFileError } from "../utils/errors";
 import {
@@ -80,7 +81,7 @@ export function useFilesScreen() {
     async (artifact: Artifact) => {
       const confirmed = await confirm({
         title: `Delete ${artifact.fileName}?`,
-        message: "It is removed from the sandbox. Copies already downloaded to your devices are kept.",
+        message: FILES_COPY.deleteMessage,
         confirmLabel: "Delete",
         destructive: true,
       });

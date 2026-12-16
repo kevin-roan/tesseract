@@ -26,6 +26,7 @@ Usage: sandbox [--mode tailscale|tesseract-net|host-tailscale|local] [--dind] [-
 
 Modes (default: $TESSERACT_MODE, then TESSERACT_MODE in the env file, then tailscale):
   tailscale        tailscale sidecar joins the tailnet; https://<TESSERACT_HOSTNAME>.<TS_TAILNET_DOMAIN>
+                   (without TS_AUTHKEY it waits for a browser login: the URL is in `sandbox logs tailscale`)
   tesseract-net    the same sidecar joins the Tesseract Network (Headscale at TESSERACT_LOGIN_SERVER);
                    http://<TESSERACT_HOSTNAME>.<TESSERACT_NET_DOMAIN>:7700, no HTTPS
   host-tailscale   ports 7700/5901 bound on the host's tailscale IPv4 (`tailscale ip -4`
@@ -267,6 +268,10 @@ resolve_mode() {
   case "${mode}" in
     tailscale)
       compose_files+=(-f "${COMPOSE_DIR}/compose.tailscale.yml")
+      # Written by the desktop app (ADR 0017): the controller also on 127.0.0.1 of this computer.
+      case "$(config_value TESSERACT_TAILSCALE_PUBLISH)" in
+        1 | true | yes) compose_files+=(-f "${COMPOSE_DIR}/compose.tailscale-local.yml") ;;
+      esac
       ;;
     tesseract-net)
       compose_files+=(-f "${COMPOSE_DIR}/compose.tesseract-net.yml")
@@ -558,10 +563,6 @@ require_running() {
 
 check_tailscale_config() {
   case "${mode}" in
-    tailscale)
-      [[ -n "$(config_value TS_TAILNET_DOMAIN)" ]] \
-        || die "TS_TAILNET_DOMAIN is required in tailscale mode (e.g. tail1234.ts.net, see infra/compose/.env.example)"
-      ;;
     tesseract-net)
       [[ -n "$(config_value TESSERACT_LOGIN_SERVER)" ]] \
         || die "TESSERACT_LOGIN_SERVER is required in tesseract-net mode (the Headscale URL, see infra/compose/.env.example)"
@@ -570,8 +571,9 @@ check_tailscale_config() {
 }
 
 # After migrate_legacy_stack: a copied tailscale volume already holds the node state.
+# Tailscale mode needs no key (ADR 0017): the sidecar then waits for a browser login.
 check_tailscale_authkey() {
-  has_sidecar || return 0
+  [[ "${mode}" == tesseract-net ]] || return 0
   if [[ -z "$(config_value TS_AUTHKEY)" ]] \
     && ! docker volume inspect "${volume_prefix}-tailscale" > /dev/null 2>&1; then
     die "TS_AUTHKEY is required for the first start in ${mode} mode (see infra/compose/.env.example)"
@@ -614,7 +616,15 @@ cmd_up() {
   case "${mode}" in
     tailscale)
       hostname="$(config_value TESSERACT_HOSTNAME)"
-      info "controller: https://${hostname:-tesseract-sandbox}.$(config_value TS_TAILNET_DOMAIN)  VNC: ${hostname:-tesseract-sandbox}:5901"
+      net_domain="$(config_value TS_TAILNET_DOMAIN)"
+      if [[ -z "$(config_value TS_AUTHKEY)" ]]; then
+        info "no TS_AUTHKEY: on the first start, approve the sandbox at the login URL in: sandbox logs tailscale"
+      fi
+      if [[ -n "${net_domain}" ]]; then
+        info "controller: https://${hostname:-tesseract-sandbox}.${net_domain}  VNC: ${hostname:-tesseract-sandbox}:5901"
+      else
+        info "controller: http://${hostname:-tesseract-sandbox}:7700 on the tailnet (set TS_TAILNET_DOMAIN for the https URL)  VNC: ${hostname:-tesseract-sandbox}:5901"
+      fi
       ;;
     tesseract-net)
       hostname="$(config_value TESSERACT_HOSTNAME)"

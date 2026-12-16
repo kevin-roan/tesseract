@@ -11,6 +11,7 @@ export default function createStyles(theme: Theme) {
     },
     files: {
       flexGrow: 0,
+      flexShrink: 1,
       maxHeight: FILE_LIST_MAX_HEIGHT,
     },
   });

@@ -1,5 +1,7 @@
 # Spec: Display page (VNC viewer)
 
+Only on sandboxes: hidden while the active machine is direct access (ADR 0015).
+
 Status: survey of the GTK app for the Electron rebuild. Everything here comes from
 `apps/desktop/tesseract_desktop/pages/display/**` and `apps/desktop/tesseract_desktop/vnc/**`,
 plus the shared widgets and theme tokens they use. Numbers are taken from the code and checked

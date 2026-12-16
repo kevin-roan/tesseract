@@ -36,6 +36,18 @@ function resolveActiveId(sandboxes: PairedSandbox[], activeId: string | null): s
   return sandboxes[0]?.id ?? null;
 }
 
+type MachineIdentity = Pick<NewSandbox, "baseUrl" | "token" | "machineKey">;
+
+/** The same address, or the same token unless both sides name different controllers (a token can be set by hand on two). */
+function findMachine({ sandboxes, tokens }: Pick<SandboxStore, "sandboxes" | "tokens">, { baseUrl, token, machineKey }: MachineIdentity) {
+  return (
+    sandboxes.find((sandbox) => sandbox.baseUrl === baseUrl) ??
+    sandboxes.find(
+      (sandbox) => tokens[sandbox.id] === token && (!machineKey || !sandbox.machineKey || sandbox.machineKey === machineKey),
+    )
+  );
+}
+
 export const useSandboxStore = create<SandboxStore>()(
   persist(
     (set, get, api) => ({
@@ -57,13 +69,14 @@ export const useSandboxStore = create<SandboxStore>()(
         return hydration;
       },
 
-      addSandbox: async ({ name, baseUrl, token }, { activate = true } = {}) => {
+      addSandbox: async ({ name, baseUrl, token, machineKey }, { activate = true } = {}) => {
         // persist writes on every set, so saving before hydration would overwrite the stored list.
         await get().hydrate();
-        const existing = get().sandboxes.find((sandbox) => sandbox.baseUrl === baseUrl);
+        const existing = findMachine(get(), { baseUrl, token, machineKey });
+        const identity = machineKey ? { machineKey } : {};
         const sandbox: PairedSandbox = existing
-          ? { ...existing, name }
-          : { id: createSandboxId(), name, baseUrl, addedAt: new Date().toISOString() };
+          ? { ...existing, ...identity, name, baseUrl }
+          : { id: createSandboxId(), name, baseUrl, addedAt: new Date().toISOString(), ...identity };
         await tokenStorage.write(sandbox.id, token);
         set((state) => ({
           sandboxes: existing

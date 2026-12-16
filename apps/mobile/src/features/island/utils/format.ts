@@ -75,7 +75,7 @@ export function liveCountLabel(count: number): string {
 }
 
 export function capsuleTitle(runs: number, commands: number, sharedItems: number, hasDraft: boolean): string {
-  if (runs > 0) return runs === 1 ? "Claude is working" : `${runs} Claude runs`;
+  if (runs > 0) return runs === 1 ? "Working" : `${runs} runs`;
   if (commands > 0) return commands === 1 ? "Command running" : `${commands} commands running`;
   if (sharedItems > 0) return pluralize(sharedItems, "shared item");
   if (hasDraft) return "Draft ready";

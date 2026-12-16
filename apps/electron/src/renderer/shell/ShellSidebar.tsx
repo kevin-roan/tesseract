@@ -1,7 +1,7 @@
 import { useRef } from "react";
 import { useLocation } from "react-router";
 import { ROUTE } from "../../shared/routes";
-import { useConnectionView } from "../app/connection";
+import { useConnectionView, useHostRuntime } from "../app/connection";
 import { useNavigateTo, usePreferencesRoute } from "../app/navigation";
 import { pagesBySection } from "../app/registry/pages";
 import { ActionMenu, useActionMenu } from "../components/ActionMenu";
@@ -24,6 +24,7 @@ import { AttachmentChip, AttachmentTray } from "../components/Composer";
 import { useComposerProject } from "./hooks/use-composer-project";
 import { useAccountMenu } from "./hooks/use-account-menu";
 import { useHistoryNav } from "./hooks/use-history-nav";
+import { useMachineTitle } from "./hooks/use-machine-title";
 import { useMainMenu } from "./hooks/use-main-menu";
 import { useSidebarComposer } from "./hooks/use-sidebar-composer";
 import { useSidebarContainers } from "./hooks/use-sidebar-containers";
@@ -159,6 +160,8 @@ function SidebarFooter() {
 
 export function ShellSidebar({ collapsed }: ShellSidebarProps) {
   const navigateTo = useNavigateTo();
+  const host = useHostRuntime();
+  const machineTitle = useMachineTitle();
   const current = pageKeyOf(useLocation().pathname);
   const sidebar = useSidebarProjects();
   const processesCount = useProcessesCount();
@@ -178,8 +181,8 @@ export function ShellSidebar({ collapsed }: ShellSidebarProps) {
   return (
     <Sidebar header={<SidebarHeader collapsed={collapsed} />} footer={<SidebarFooter />}>
       <SidebarNav>
-        {pagesBySection().map((group) => (
-          <SidebarSection key={group.section} title={SHELL_LABELS.sections[group.section]}>
+        {pagesBySection(host).map((group) => (
+          <SidebarSection key={group.section} title={group.section === "sandbox" ? machineTitle : SHELL_LABELS.sections[group.section]}>
             {group.pages.map((page) => (
               <SidebarNavRow
                 key={page.id}

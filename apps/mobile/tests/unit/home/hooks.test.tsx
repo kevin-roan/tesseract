@@ -12,7 +12,6 @@ import {
 
 import { useChatsScreen } from "@/features/chats/hooks/use-chats-screen";
 import { useResumeChat } from "@/features/chats/hooks/use-resume-chat";
-import { useHomeScreen } from "@/features/home/hooks/use-home-screen";
 import { useUsage } from "@/features/home/hooks/use-usage";
 
 import { createTestQueryClient, createWrapper, resetSandboxState, seedActiveSandbox } from "../sandbox/helpers";
@@ -38,15 +37,7 @@ const fake = {
   listBuilds: jest.fn(),
 };
 
-const runningBuild = { ...sampleBuild, state: "running" as const, stage: "compile", progress: 0.42, endedAt: null };
-
 const wrapper = () => ({ wrapper: createWrapper(createTestQueryClient()) });
-
-async function renderHome() {
-  const rendered = await renderHook(() => useHomeScreen(), wrapper());
-  await waitFor(() => expect(rendered.result.current.inbox.unreadCount).toBe(sampleInbox.unreadCount));
-  return rendered;
-}
 
 beforeEach(() => {
   resetSandboxState();
@@ -67,68 +58,6 @@ describe("useUsage", () => {
     const { result } = await renderHook(() => useUsage(30), wrapper());
     await waitFor(() => expect(result.current.isSuccess).toBe(true));
     expect(fake.usage).toHaveBeenCalledWith({ days: 30 }, { signal: expect.any(Object) });
-  });
-});
-
-describe("useHomeScreen", () => {
-  it("shows no status when nothing needs attention or is building", async () => {
-    fake.inbox.mockResolvedValue({ ...sampleInbox, attentionCount: 0 });
-    const { result } = await renderHome();
-    await waitFor(() => expect(fake.listBuilds).toHaveBeenCalled());
-    expect(result.current.status).toBeNull();
-  });
-
-  it("puts a request that needs you ahead of a running build", async () => {
-    fake.listBuilds.mockResolvedValue([runningBuild]);
-    const { result } = await renderHome();
-    await waitFor(() => expect(result.current.status?.id).toBe("inbox"));
-    expect(result.current.status).toMatchObject({ title: "Claude is waiting for your answer", actionLabel: "Open inbox" });
-    result.current.status!.onAction();
-    expect(mockRouter.push).toHaveBeenCalledWith("/inbox");
-  });
-
-  it("surfaces a running build with its progress and a view action", async () => {
-    fake.inbox.mockResolvedValue({ ...sampleInbox, attentionCount: 0 });
-    fake.listBuilds.mockResolvedValue([runningBuild]);
-    const { result } = await renderHome();
-    await waitFor(() => expect(result.current.status?.id).toBe("build"));
-    expect(result.current.status).toMatchObject({ title: "Building Windows installer", progress: 0.42, actionLabel: "View" });
-    result.current.status!.onAction();
-    expect(mockRouter.push).toHaveBeenCalledWith({ pathname: "/sandbox/builds/[id]", params: { id: runningBuild.id } });
-  });
-
-  it("greets the tailnet user and toggles the drawer", async () => {
-    const { result } = await renderHome();
-    await waitFor(() => expect(result.current.name).toBe("You"));
-    expect(result.current.drawer.visible).toBe(false);
-    await act(async () => result.current.drawer.open());
-    expect(result.current.drawer.visible).toBe(true);
-    await act(async () => result.current.drawer.close());
-    expect(result.current.drawer.visible).toBe(false);
-  });
-
-  it("starts a run from the composer and opens it", async () => {
-    const { result } = await renderHome();
-    await waitFor(() => expect(result.current.composer.project?.options).toHaveLength(1));
-    await act(async () => result.current.composer.project!.select(sampleProject.id));
-    await act(async () => result.current.composer.setText("Fix the build"));
-    await act(async () => result.current.composer.send());
-    await waitFor(() => expect(fake.startAgentRun).toHaveBeenCalled());
-    expect(fake.startAgentRun).toHaveBeenCalledWith({ prompt: "Fix the build", mode: "bypassPermissions", projectId: sampleProject.id });
-    await waitFor(() => expect(mockRouter.push).toHaveBeenCalledWith({ pathname: "/sandbox/agent/[id]", params: { id: "run_resumed" } }));
-  });
-
-  it("opens the inbox", async () => {
-    const { result } = await renderHome();
-    result.current.inbox.open();
-    expect(mockRouter.push).toHaveBeenCalledWith("/inbox");
-  });
-
-  it("reports an unpaired device", async () => {
-    resetSandboxState();
-    const { result } = await renderHook(() => useHomeScreen(), wrapper());
-    expect(result.current.paired).toBe(false);
-    expect(fake.inbox).not.toHaveBeenCalled();
   });
 });
 

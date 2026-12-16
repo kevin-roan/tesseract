@@ -1,7 +1,7 @@
 export const AGENTS_LABELS = {
   title: "Agents",
   untitled: "Untitled conversation",
-  noProject: "Sandbox root",
+  noProject: "No project",
   noProjectOption: "No project",
 } as const;
 

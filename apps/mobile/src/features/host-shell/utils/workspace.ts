@@ -12,6 +12,17 @@ export function gitSummary(output: string, fallback: string): string {
   return lines.at(-1) ?? fallback;
 }
 
-/** Whether the paired entry already points at this workspace controller with this token. */
-export const isSameWorkspace = (sandbox: PairedSandbox | undefined, token: string | undefined, access: HostWorkspaceAccess): boolean =>
-  sandbox?.baseUrl === access.url && token === access.token;
+const trimSlash = (url: string): string => url.replace(/\/+$/, "").toLowerCase();
+
+type PairedMachines = { sandboxes: readonly PairedSandbox[]; tokens: Readonly<Record<string, string>>; activeId: string | null };
+
+/**
+ * Paired entries that are this workspace controller, the one to keep first. Its token is generated for it alone, so an
+ * entry with the same token is the same computer under another address (tailnet IP, MagicDNS name, `tailscale serve`).
+ */
+export function workspaceEntries({ sandboxes, tokens, activeId }: PairedMachines, access: HostWorkspaceAccess, linkedId: string | null): PairedSandbox[] {
+  const rank = ({ id }: PairedSandbox) => (id === activeId ? 0 : id === linkedId ? 1 : 2);
+  return sandboxes
+    .filter(({ id, baseUrl }) => tokens[id] === access.token || trimSlash(baseUrl) === trimSlash(access.url))
+    .sort((a, b) => rank(a) - rank(b));
+}

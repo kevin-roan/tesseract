@@ -14,6 +14,8 @@ import { confirm } from "@/lib/confirm";
 import { createTestQueryClient, createWrapper } from "../sandbox/helpers";
 import { runningStatus, sampleDeviceKey, sampleDevices, sampleSession } from "./fixtures";
 
+process.env.EXPO_PUBLIC_ACCOUNT_URL = "https://accounts.example.com";
+
 const mockRouter = { push: jest.fn(), replace: jest.fn(), back: jest.fn(), canGoBack: jest.fn(() => true) };
 const mockApi = {
   signIn: jest.fn(),
@@ -34,9 +36,13 @@ jest.mock("expo-router", () => ({
 }));
 jest.mock("@/features/account/api/client", () => ({ accountApi: () => mockApi }));
 jest.mock("@/features/tailnet", () => ({
+  isTailnetAvailable: jest.fn(() => true),
   connectTailnet: jest.fn(async () => undefined),
   disconnectTailnet: jest.fn(async () => undefined),
   useTailnetStatus: jest.fn(() => null),
+  useTailnetConfig: () => ({ config: null, loaded: true }),
+  isTailscaleConfig: () => false,
+  ownPeers: () => [],
 }));
 jest.mock("@/lib/confirm", () => ({ confirm: jest.fn(async () => true) }));
 jest.mock("expo-device", () => ({ deviceName: "Dev's iPhone" }));

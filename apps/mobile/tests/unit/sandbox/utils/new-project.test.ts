@@ -31,7 +31,7 @@ describe("validateProjectDraft", () => {
     expect(errorFor("   ")).toBe("Enter a project name.");
     expect(errorFor("x".repeat(LIMITS.maxNameLength + 1))).toMatch(/under 128/);
     expect(errorFor("!!!")).toBe("Use at least one letter or digit.");
-    expect(errorFor("Notes", ["notes"])).toBe("/workspace/projects/notes already exists.");
+    expect(errorFor("Notes", ["notes"])).toBe("A project named notes already exists.");
     expect(errorFor("notes", ["other"])).toBeNull();
   });
 

@@ -2,7 +2,7 @@ import { fireEvent, render, screen } from "@testing-library/react-native";
 import { sampleClaudeAccountList, sampleClaudeAuthStatus } from "@tesseract/protocol/fixtures";
 
 import ClaudeAccountScreen from "@/app/sandbox/claude";
-import { claudeAccountRows } from "@/features/claude-account/utils/accounts";
+import { claudeAccountRows, credentialsNotice } from "@/features/claude-account/utils/accounts";
 import { claudeStatusView } from "@/features/claude-account/utils/status";
 
 const mockScreen = jest.fn();
@@ -13,6 +13,7 @@ jest.mock("@/features/claude-account/hooks/use-claude-account-screen", () => ({
 function state(overrides: object = {}) {
   return {
     back: jest.fn(),
+    hostNotice: credentialsNotice(false),
     view: claudeStatusView(sampleClaudeAuthStatus),
     error: null,
     retry: jest.fn(),
@@ -60,7 +61,7 @@ describe("ClaudeAccountScreen", () => {
 
     mockScreen.mockReturnValue(state({ accounts: null, accountsUnsupported: true }));
     await render(<ClaudeAccountScreen />);
-    expect(screen.getByText(/Update the sandbox/)).toBeOnTheScreen();
+    expect(screen.getByText(/Update Tesseract/)).toBeOnTheScreen();
   });
 
   it("retries a failed account list", async () => {

@@ -4,40 +4,39 @@ import type { LogLine } from "@tesseract/protocol";
 import { WarningCircleIcon } from "phosphor-react-native";
 
 import LogView from "@/components/log-view";
-import MotionItem from "@/components/motion-item";
-import Notice from "@/components/notice";
+import Notice from "@/components/ui/notice";
 import { useAppTheme } from "@/hooks/use-app-theme";
 
+import { NEW_PROJECT_COPY } from "../../utils/new-project";
 import createStyles from "./styles";
 
 export type CloneProgressProps = {
   lines: readonly LogLine[];
   emptyLabel: string;
   failure: string | null;
-  onOpenProject: () => void;
+  actionLabel: string;
+  onAction: () => void;
 };
 
-const CloneProgress = ({ lines, emptyLabel, failure, onOpenProject }: CloneProgressProps) => {
+const CloneProgress = ({ lines, emptyLabel, failure, actionLabel, onAction }: CloneProgressProps) => {
   const theme = useAppTheme();
   const styles = useMemo(() => createStyles(theme), [theme]);
 
   return (
     <View style={styles.body}>
       {failure ? (
-        <MotionItem>
-          <Notice
+        <Notice
             tone="danger"
             icon={WarningCircleIcon}
-            title="Clone failed"
+            title={NEW_PROJECT_COPY.cloneFailed}
             message={failure}
-            actionLabel="Open project"
-            onAction={onOpenProject}
+            actionLabel={actionLabel}
+            onAction={onAction}
           />
-        </MotionItem>
       ) : null}
-      <MotionItem style={styles.fill}>
+      <View style={styles.fill}>
         <LogView lines={lines} emptyLabel={emptyLabel} style={styles.log} />
-      </MotionItem>
+      </View>
     </View>
   );
 };

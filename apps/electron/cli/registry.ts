@@ -11,7 +11,7 @@ import status from "./commands/status";
 import sync from "./commands/sync";
 import { geminiKeyFlag } from "./commands/gemini";
 import { SYNC_FLAG_COMMANDS } from "./commands/sync-flags";
-import unsafeRepo from "./commands/unsafe-repo";
+import unsafeRepo, { add } from "./commands/unsafe-repo";
 import version, { versionFlag } from "./commands/version";
 import vm from "./commands/vm";
 import type { CliCommand } from "./types";
@@ -19,6 +19,7 @@ import type { CliCommand } from "./types";
 export const COMMANDS: readonly CliCommand[] = [
   status,
   open,
+  add,
   doctor,
   sandbox,
   server,

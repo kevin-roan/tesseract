@@ -1,6 +1,12 @@
 import { sampleSyncChanges } from "@tesseract/protocol/fixtures";
 
-import { projectRemovalPrompt } from "@/features/sandbox/utils/project-removal";
+import { hostRemovalPrompt, projectRemovalPrompt } from "@/features/sandbox/utils/project-removal";
+
+describe("hostRemovalPrompt", () => {
+  it("says the folder stays and forces nothing", () => {
+    expect(hostRemovalPrompt("App", "/home/me/app")).toMatchObject({ force: false, message: "It leaves the project list. The folder stays at /home/me/app." });
+  });
+});
 
 describe("projectRemovalPrompt", () => {
   it("asks for a force delete and lists the files not synced back to the host", () => {

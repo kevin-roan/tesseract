@@ -1,5 +1,8 @@
-import { accountServiceUrl } from "@/features/account/utils/config";
-import { ACCOUNT_ERRORS } from "@/features/account/utils/content";
+import { DEFAULT_ACCOUNT_URL } from "@tesseract/protocol";
+
+import { accountAvailability } from "@/features/account/utils/availability";
+import { accountServiceUrl, isAccountServiceConfigured } from "@/features/account/utils/config";
+import { ACCOUNT_ERRORS, AVAILABILITY_NOTICES } from "@/features/account/utils/content";
 import { EMPTY_AUTH_DRAFT, appleDisplayName, validateSignIn, validateSignUp } from "@/features/account/utils/form";
 import { deviceHostname, randomSuffix, slugLabel } from "@/features/account/utils/hostname";
 import { parseStoredSession } from "@/features/account/utils/session";
@@ -111,7 +114,22 @@ describe("accountServiceUrl", () => {
   it("reads EXPO_PUBLIC_ACCOUNT_URL without a trailing slash", () => {
     process.env.EXPO_PUBLIC_ACCOUNT_URL = "https://accounts.example.com/";
     expect(accountServiceUrl()).toBe("https://accounts.example.com");
+  });
+
+  it("falls back to the built-in placeholder, which counts as not configured", () => {
     process.env.EXPO_PUBLIC_ACCOUNT_URL = " ";
-    expect(accountServiceUrl()).toBeNull();
+    expect(accountServiceUrl()).toBe(DEFAULT_ACCOUNT_URL);
+    expect(isAccountServiceConfigured()).toBe(false);
+    process.env.EXPO_PUBLIC_ACCOUNT_URL = "https://accounts.example.com";
+    expect(isAccountServiceConfigured()).toBe(true);
+    expect(isAccountServiceConfigured(null)).toBe(false);
+  });
+});
+
+describe("accountAvailability", () => {
+  it("explains a missing account service before a missing network library", () => {
+    expect(accountAvailability(false, false).notice).toBe(AVAILABILITY_NOTICES.notConfigured);
+    expect(accountAvailability(true, false).notice).toBe(AVAILABILITY_NOTICES.tailnetUnavailable);
+    expect(accountAvailability(true, true).notice).toBeNull();
   });
 });

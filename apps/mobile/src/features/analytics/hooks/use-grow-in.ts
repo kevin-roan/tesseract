@@ -3,11 +3,10 @@ import {
   useAnimatedStyle,
   useReducedMotion,
   useSharedValue,
-  withDelay,
   withTiming,
 } from "react-native-reanimated";
 
-import { linearTiming } from "@/lib/motion";
+import { motionTiming } from "@/lib/motion";
 import { Durations } from "@/theme";
 
 /**
@@ -15,14 +14,14 @@ import { Durations } from "@/theme";
  * start. Growth waits for `ready` (e.g. the chart has been measured). Pair the style with a `transformOrigin` on the
  * same view.
  */
-export function useGrowIn(axis: "x" | "y", delay = 0, ready = true) {
+export function useGrowIn(axis: "x" | "y", ready = true) {
   const reduced = useReducedMotion();
   const progress = useSharedValue(reduced ? 1 : 0);
 
   useEffect(() => {
     if (reduced || !ready) return;
-    progress.value = withDelay(delay, withTiming(1, linearTiming(Durations.slow)));
-  }, [progress, reduced, delay, ready]);
+    progress.value = withTiming(1, motionTiming(Durations.slow));
+  }, [progress, reduced, ready]);
 
   return useAnimatedStyle(() => ({
     transform: axis === "x" ? [{ scaleX: progress.value }] : [{ scaleY: progress.value }],

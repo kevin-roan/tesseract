@@ -1,18 +1,7 @@
-import type { UsageReport } from "@tesseract/protocol";
+import { homeStats, type HomeStatInput } from "@/features/home/utils/stats";
 
-import type { UsageHeroData } from "@/features/home/components/usage-hero";
-import { cachedPercent, tokenSplit } from "@/features/home/utils/tokens";
-import { dailyTotals, hasUsage } from "@/features/home/utils/usage";
+import { ANALYTICS_COPY } from "./content";
+import type { Kpi } from "./view-model";
 
-export function usageHeroData(report: UsageReport | undefined): UsageHeroData | null {
-  if (!report) return null;
-  return {
-    totalTokens: report.totals.totalTokens,
-    split: tokenSplit(report.totals),
-    daily: dailyTotals(report),
-    messages: report.totals.messages,
-    sessions: report.totals.sessions,
-    empty: !hasUsage(report),
-    cachedPercent: cachedPercent(report.totals),
-  };
-}
+export const todayKpis = (input: HomeStatInput): Kpi[] =>
+  homeStats(input).map(({ id, label, value, unit }) => ({ id, label, value, caption: unit ?? ANALYTICS_COPY.today }));

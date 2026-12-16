@@ -1,25 +1,38 @@
 # native/tailnet
 
-Embedded Tesseract Network node: a Go wrapper around `tailscale.com/tsnet` with a
-gomobile-compatible API, plus the `tesseract-tailnet` CLI for desktop hosts. See
-[ADR 0014](../../docs/adr/0014-embedded-tailnet-and-tesseract-accounts.md), section 3.
+Embedded tailnet node: a Go wrapper around `tailscale.com/tsnet` with a gomobile-compatible API, plus the
+`tesseract-tailnet` CLI for desktop hosts. By default it uses Tailscale's hosted control plane with an interactive
+login ([ADR 0017](../../docs/adr/0017-sign-in-with-tailscale.md)); a Headscale login server with auth keys still
+works ([ADR 0014](../../docs/adr/0014-embedded-tailnet-and-tesseract-accounts.md), section 3).
 
 ```go
-func Start(stateDir, controlURL, authKey, hostname string) error
+func Start(stateDir, controlURL, authKey, hostname string) error // controlURL "" = Tailscale; authKey "" = saved node or interactive login
 func Stop() error
-func Logout() error
-func StatusJSON() string // TailnetStatus from @tesseract/protocol
-func Forward(host string, port int) (int, error)
+func Login() error  // new interactive login; StatusJSON().authUrl carries the URL
+func Logout() error // logout at the control server, wipe stateDir
+func StatusJSON() string // TailnetStatus from @tesseract/protocol (authUrl, nodeId, selfUser, keyExpiry, peers[].id/userLoginName/tags)
+func Forward(host string, port int) (int, error) // HTTP/WebSocket reverse proxy on 127.0.0.1; refuses /v1/auth/claim
 func CloseForward(host string, port int)
 func Serve(tailnetPort int, localAddr string) error
+func WhoIs(remoteAddr string) string // TailnetWhoIs JSON; resolves loopback callers of Serve proxies
+func Claim(host string, port int) (string, error) // POST /v1/auth/claim {mode:"tailnet"} from the node; {"status","body"} JSON
+func FileTargets() (string, error)   // TailnetFileTarget[] JSON
+func SendFile(peerID, name, path string) error
+func WaitingFiles() (string, error)  // TailnetWaitingFile[] JSON
+func ReceiveFile(name, destDir string) (string, error)
+func DeleteWaitingFile(name string) error
 ```
 
 - `tailnet.go`: the package-level API, one node per process.
 - `internal/node`: the node itself (status, forwarders, serve listeners); tests run several.
-- `cmd/tesseract-tailnet`: `up --state-dir D --login-server URL [--auth-key K] --hostname H [--serve PORT=ADDR ...]`
-  prints one status JSON per line on stdout, logs on stderr, stops on SIGTERM/SIGINT. `version` prints the build.
+- `cmd/tesseract-tailnet`: `up --state-dir D [--login-server URL] [--auth-key K] [--hostname H] [--serve PORT=ADDR ...]
+  [--whois-socket PATH] [--taildrop-dir DIR]` prints one status JSON per line on stdout, logs on stderr, stops on
+  SIGTERM/SIGINT. `--whois-socket` serves tailscaled-compatible `GET /localapi/v0/status` and
+  `GET /localapi/v0/whois?addr=` (socket mode 0600); `--taildrop-dir` moves received files there. Stdin lines:
+  `login` (new login URL), `logout` (log out, wipe state, exit). `version` prints the build.
 
-Log uploads to Tailscale are disabled. Set `TESSERACT_TAILNET_VERBOSE=1` (library) or
+Log uploads to Tailscale are disabled. On Android, Taildrop gets a plain-filesystem store
+(`internal/node/taildrop_android.go`), since Tailscale's is excluded from GOOS=android builds. Set `TESSERACT_TAILNET_VERBOSE=1` (library) or
 `--verbose` (CLI) for backend logs on stderr.
 
 ## Build

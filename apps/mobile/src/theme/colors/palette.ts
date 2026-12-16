@@ -21,20 +21,20 @@ export const Palette = {
    * ink. Light mirrors it: 50 is the canvas, 100–200 fills, 500–950 ink.
    */
   graphite: {
-    50: '#F5F5F5',
-    100: '#EDEDED',
-    150: '#E3E3E3',
-    200: '#D4D4D4',
-    300: '#B3B3B3',
-    400: '#8F8F8F',
-    500: '#7A7A7A',
-    600: '#4D4D4D',
-    700: '#333333',
-    750: '#2A2A2A',
-    800: '#222222',
-    850: '#1D1D1D',
-    900: '#161616',
-    950: '#0D0D0D',
+    50: '#F7F8F8',
+    100: '#E3E3E4',
+    150: '#DADADC',
+    200: '#D0D0D2',
+    300: '#B4B4B7',
+    400: '#929294',
+    500: '#6B6B6F',
+    600: '#4A4A4E',
+    700: '#2B2B2F',
+    750: '#232325',
+    800: '#1E1E20',
+    850: '#1A1A1B',
+    900: '#121213',
+    950: '#09090A',
   },
 
   /** Warm neutrals: 50–300 light fills and hairlines, 400–600 secondary ink, 700–950 dark surfaces. */
@@ -136,9 +136,42 @@ export const Palette = {
     900: '#1F1640',
   },
 
-  /** Linear's indigo — the profile hero fill in the graphite looks; matches the desktop app. */
+  /** The desktop app's accent and status hues. */
   linear: {
     500: '#5E6AD2',
+    600: '#4F5BC4',
+    muted: '#1E2036',
+    ink: '#9EA6F0',
+    green: '#4CB782',
+    greenMuted: '#14261C',
+    yellow: '#F2C94C',
+    yellowMuted: '#2B2410',
+    red: '#EB5757',
+    redMuted: '#2C1517',
+    blue: '#4EA7FC',
+    blueMuted: '#122233',
+    purple: '#BB87FC',
+  },
+
+  /** Their steps on the light canvas. */
+  linearLight: {
+    window: '#F5F5F6',
+    hover: '#EEEEF0',
+    selected: '#E7E7EA',
+    text: '#1B1B1F',
+    textSecondary: '#5C5D66',
+    textTertiary: '#7E7F88',
+    muted: '#EDEEFA',
+    green: '#2E8A5B',
+    greenMuted: '#E5F4EC',
+    yellow: '#8F6400',
+    yellowSolid: '#E2B22E',
+    yellowMuted: '#FBF2D9',
+    red: '#C93A3A',
+    redMuted: '#FCE9E9',
+    blue: '#1F6FCB',
+    blueMuted: '#E5F1FE',
+    purple: '#8A4FD8',
   },
 
   indigo: {

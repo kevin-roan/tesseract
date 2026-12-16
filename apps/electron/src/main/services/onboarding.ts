@@ -52,6 +52,9 @@ import {
   saveSandboxStack,
   startSandboxBuild,
 } from "../ipc/sandbox";
+import { accountService, onAccountChanged } from "./account";
+import { hostTailnetState, onHostTailnetState } from "./host-tailnet";
+import { directPairing } from "./direct-access";
 import { updateSettings } from "./settings";
 
 const log = createLogger("onboarding");
@@ -103,6 +106,12 @@ function accelWarnings(result: AccelResult | null): string[] {
   return result.checks.filter((check) => check.status !== "ok").map((check) => check.title);
 }
 
+
+/** ADR 0017: signed in with Tailscale (the host node runs), or to an explicitly configured Tesseract account. */
+function signedIn(): boolean {
+  return accountService().signedIn() || hostTailnetState().status === "running";
+}
+
 export class OnboardingController {
   private state: OnboardingState | null = null;
   private loading: Promise<OnboardingState> | null = null;
@@ -133,11 +142,18 @@ export class OnboardingController {
         }
       }),
       onServiceEvent("android", "log", () => this.patchLog("android")),
+      onAccountChanged(() => this.syncSignedIn()),
+      onHostTailnetState(() => this.syncSignedIn()),
     ];
     return () => {
       this.stops.splice(0).forEach((stop) => stop());
       this.cancelLogFlush();
     };
+  }
+
+  private syncSignedIn(): void {
+    const next = signedIn();
+    if (this.state && this.state.accountSignedIn !== next) this.patch({ accountSignedIn: next });
   }
 
   async get(): Promise<OnboardingState> {
@@ -260,13 +276,13 @@ export class OnboardingController {
 
   async pairLoad(): Promise<OnboardingState> {
     await this.get();
-    const pair = await sandboxPairing();
+    const pair = this.current().build.kind === "done" ? await sandboxPairing() : await directPairing();
     return this.patch({ pair });
   }
 
-  async finish(sandboxAutostart: boolean): Promise<OnboardingState> {
+  async finish(sandboxAutostart: boolean | null): Promise<OnboardingState> {
     await this.get();
-    await updateSettings({ sandboxAutostart }).catch((error: unknown) => log.warn(message(error)));
+    if (sandboxAutostart !== null) await updateSettings({ sandboxAutostart }).catch((error: unknown) => log.warn(message(error)));
     const next = this.patch({ step: "finish", completedAt: new Date().toISOString() });
     await this.persist();
     return next;
@@ -314,6 +330,7 @@ export class OnboardingController {
       dockerPhase: dockerPhase(),
       build: sandboxBuildPhase(),
       androidSupport: androidSupport(),
+      accountSignedIn: signedIn(),
       completedAt: saved?.completedAt ?? null,
       log: { docker: dockerLog(), build: sandboxBuildLog(), android: androidLog() },
     };

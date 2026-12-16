@@ -47,7 +47,7 @@ export function useClaudeStep() {
     failed,
     recheck,
     openGuide,
-    back: () => nav.goTo("docker"),
-    next: () => nav.goTo("sandbox"),
+    back: () => nav.back(),
+    next: () => nav.next(),
   };
 }

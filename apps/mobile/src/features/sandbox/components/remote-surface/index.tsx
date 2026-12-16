@@ -1,7 +1,7 @@
 import type { RefObject } from "react";
 import { PlugsIcon } from "phosphor-react-native";
 
-import EmptyState from "@/components/empty-state";
+import EmptyState from "@/components/ui/empty-state";
 import WebSurface, { type WebSurfaceHandle } from "@/components/web-surface";
 
 import { describeError } from "../../utils/errors";

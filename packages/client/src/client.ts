@@ -12,6 +12,7 @@ import {
   type RuntimeList,
   EmulatorInfoSchema,
   HostAndroidStatusSchema,
+  HostFoldersSchema,
   HostWorkspaceAccessSchema,
   RunTargetListSchema,
   SandboxAndroidStatusSchema,
@@ -24,6 +25,7 @@ import {
   type AppRunFilter,
   type EmulatorInfo,
   type HostAndroidStatus,
+  type HostFolders,
   type HostWorkspaceAccess,
   type LinkSandbox,
   type UpdateAndroidStream,
@@ -881,6 +883,11 @@ export class TesseractClient {
   /** The sandbox side of the Android link (controller `GET /v1/android`). */
   getAndroidStatus(options?: RequestOptions): Promise<SandboxAndroidStatus> {
     return this.request("GET", restPaths.android(), { read: json(SandboxAndroidStatusSchema), options });
+  }
+
+  /** Direct access controller (`runtime: "host"`): the folders in `path` (default: the home); 400 on a sandbox. */
+  hostFolders(path?: string, options?: RequestOptions): Promise<HostFolders> {
+    return this.request("GET", restPaths.hostFolders({ path }), { read: json(HostFoldersSchema), options });
   }
 
   /** Host daemon (session client): the host workspace controller (URL + token) and its linked repositories; 404 before it was set up. */

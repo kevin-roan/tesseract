@@ -35,5 +35,8 @@ export function useHostTailnet() {
 
   const setMode = useCallback((mode: HostTailnetMode) => void run(() => ipc.tailnet.setMode(mode), L.modeFailed), [run]);
   const restart = useCallback(() => void run(() => ipc.tailnet.restart(), L.restartFailed), [run]);
-  return { state, busy, setMode, restart };
+  const openTaildrop = useCallback(() => {
+    ipc.tailnet.openTaildrop().catch((error: unknown) => toast(L.taildrop.failed(errorMessage(error)), true));
+  }, [toast]);
+  return { state, busy, setMode, restart, openTaildrop };
 }

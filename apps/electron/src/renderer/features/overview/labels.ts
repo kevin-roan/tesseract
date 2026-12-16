@@ -3,7 +3,7 @@ import type { HistoryRange, SeriesId } from "./constants";
 
 export const OVERVIEW_LABELS = {
   title: "Overview",
-  fallbackTitle: "Sandbox",
+  fallbackTitle: "Tesseract",
   refresh: "Refresh",
   rename: "Rename this Tesseract",
   separator: " · ",
@@ -64,14 +64,14 @@ export interface EmptyTemplate {
 
 export const EMPTY_LABELS: Record<Exclude<ConnectionStatus, "online">, EmptyTemplate> = {
   unconfigured: {
-    title: "Connect to your sandbox",
-    message: "Start the stack with `bun run sandbox up`, then discover it or enter its URL and token.",
+    title: "Connect to a machine",
+    message: "Pair a machine with its link, or enter its URL and token.",
     primary: "Discover",
     secondary: "Preferences",
   },
-  discovering: { title: "Looking for the sandbox…", message: "Asking Docker for the running controller.", primary: null, secondary: null },
+  discovering: { title: "Connecting…", message: "Looking for a running controller.", primary: null, secondary: null },
   connecting: { title: "Connecting…", message: "Waiting for the controller to answer.", primary: null, secondary: null },
-  offline: { title: "Sandbox unreachable", message: (error) => error, primary: "Retry", secondary: "Preferences" },
+  offline: { title: "Machine unreachable", message: (error) => error, primary: "Retry", secondary: "Preferences" },
   unauthorized: {
     title: "Token rejected",
     message: "The controller refused the saved token. Rediscover it or paste a fresh one.",

@@ -182,7 +182,9 @@ files. Keep key names, formats and merge behaviour exactly.
 | `appearance` | `"system" \| "light" \| "dark"` | app | default `"dark"` |
 | `sidebarWidth` | number (px, unzoomed) | app | default `244`, clamped to `[200, 420]`; non-numbers/NaN/bools → default |
 | `host_shell_autostart` | boolean | host shell service | `true` = start host daemon on launch |
-| `machines` | `[{ url, name?, pairingUrl?, local?, token \| tokenSealed }]` | connection | saved Tesseracts (§3.4) |
+| `directAdopted` | boolean | connection | direct access was saved once; it never takes over again |
+| `directNotice` | string | connection | local sandbox URL direct access took over from, until answered |
+| `machines` | `[{ url, name?, pairingUrl?, local?, direct?, token \| tokenSealed }]` | connection | saved Tesseracts (§3.4) |
 | `masterHosts` | `{ "<sandbox url>": { url, name?, token \| tokenSealed } }` | connection, masterHost | host shell linked to each remote Tesseract (§3.4) |
 
 - Save connection = read file, delete `url,token,name,pairingUrl`, merge new values,
@@ -217,6 +219,11 @@ files. Keep key names, formats and merge behaviour exactly.
   main process must use the same files and the same lock names so CLI and app don't race.
 
 ### 3.4 Saved Tesseracts (machines)
+
+Direct access: `adoptDirect` (`core/connection/direct.ts`) upserts the host workspace controller as the `local` + `direct`
+machine on every launch and change of its address or token. It becomes the connection when there is none, when it already
+is, or once (`directAdopted`) instead of this computer's sandbox, which stays saved (`directNotice`). Remote and
+environment connections are never changed. `connection.discover()` returns direct access first when nothing is connected.
 
 The app keeps several Tesseracts and talks to **one active Tesseract at a time**; the user switches from the
 "Tesseract ⌄" menu at the top of the sidebar. Each machine is its sandbox (controller API) plus its host

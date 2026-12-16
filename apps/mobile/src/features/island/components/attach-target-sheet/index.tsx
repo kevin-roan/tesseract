@@ -1,67 +1,63 @@
-import { useMemo } from "react";
-import { ScrollView } from "react-native";
-import { ChatCircleIcon, ClockCounterClockwiseIcon, FolderSimpleIcon } from "phosphor-react-native";
+import { ChatsCircleIcon, ClockCounterClockwiseIcon, FolderSimpleIcon } from "phosphor-react-native";
 
-import BottomSheet from "@/components/bottom-sheet";
-import { ListGroup } from "@/components/list-group";
-import { useAppTheme } from "@/hooks/use-app-theme";
+import ListSection from "@/components/ui/list-section";
+import Row from "@/components/ui/row";
+import Sheet from "@/components/ui/sheet";
 
 import { useAttachTarget } from "../../hooks/use-attach-target";
-import DestinationRow from "../destination-row";
+import { ATTACH_COPY } from "../../utils/constants";
 import DraftPreview from "../draft-preview";
-import createStyles from "./styles";
 
-/** Where a captured or shared draft should land: the Home composer, a project's new run, or a recent chat. */
 const AttachTargetSheet = () => {
-  const theme = useAppTheme();
-  const styles = useMemo(() => createStyles(theme), [theme]);
   const target = useAttachTarget();
 
   return (
-    <BottomSheet visible={target.visible} title="Attach to" onClose={target.close} testID="attach-target-sheet">
-      <ScrollView style={styles.scroll} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
-        {target.draft ? <DraftPreview draft={target.draft} /> : null}
-        <ListGroup dividerInset="text">
-          <DestinationRow
-            label={target.newChat.label}
-            detail={target.newChat.detail}
-            icon={ChatCircleIcon}
-            onPress={() => target.select(target.newChat)}
-            testID="attach-new-chat"
-          />
-        </ListGroup>
-        {target.projects.length > 0 ? (
-          <ListGroup title="Projects" dividerInset="text">
-            {target.projects.map((destination, index) => (
-              <DestinationRow
-                key={destination.id}
-                index={index + 1}
-                label={destination.label}
-                detail={destination.detail}
-                icon={FolderSimpleIcon}
-                onPress={() => target.select(destination)}
-                testID={`attach-project-${destination.id}`}
-              />
-            ))}
-          </ListGroup>
-        ) : null}
-        {target.chats.length > 0 ? (
-          <ListGroup title="Recent chats" dividerInset="text">
-            {target.chats.map((destination, index) => (
-              <DestinationRow
-                key={destination.id}
-                index={index + 1 + target.projects.length}
-                label={destination.label}
-                detail={destination.detail}
-                icon={ClockCounterClockwiseIcon}
-                onPress={() => target.select(destination)}
-                testID={`attach-chat-${destination.id}`}
-              />
-            ))}
-          </ListGroup>
-        ) : null}
-      </ScrollView>
-    </BottomSheet>
+    <Sheet visible={target.visible} title={ATTACH_COPY.title} onClose={target.close} testID="attach-target-sheet">
+      {target.draft ? <DraftPreview draft={target.draft} /> : null}
+      <ListSection>
+        <Row
+          icon={ChatsCircleIcon}
+          title={target.newChat.label}
+          subtitle={target.newChat.detail}
+          chevron
+          onPress={() => target.select(target.newChat)}
+          accessibilityLabel={target.newChat.label}
+          testID="attach-new-chat"
+        />
+      </ListSection>
+      {target.projects.length > 0 ? (
+        <ListSection title={ATTACH_COPY.projects}>
+          {target.projects.map((destination) => (
+            <Row
+              key={destination.id}
+              icon={FolderSimpleIcon}
+              title={destination.label}
+              subtitle={destination.detail}
+              chevron
+              onPress={() => target.select(destination)}
+              accessibilityLabel={destination.label}
+              testID={`attach-project-${destination.id}`}
+            />
+          ))}
+        </ListSection>
+      ) : null}
+      {target.chats.length > 0 ? (
+        <ListSection title={ATTACH_COPY.chats}>
+          {target.chats.map((destination) => (
+            <Row
+              key={destination.id}
+              icon={ClockCounterClockwiseIcon}
+              title={destination.label}
+              subtitle={destination.detail}
+              chevron
+              onPress={() => target.select(destination)}
+              accessibilityLabel={destination.label}
+              testID={`attach-chat-${destination.id}`}
+            />
+          ))}
+        </ListSection>
+      ) : null}
+    </Sheet>
   );
 };
 

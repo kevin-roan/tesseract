@@ -1,8 +1,9 @@
 import type { ReactNode } from "react";
 import { renderHook } from "@testing-library/react-native";
 
+import { syncWorkspace } from "@/features/host-shell/hooks/use-host-workspace-sync";
 import { useHostStore, selectWorkspaceId } from "@/features/host-shell/store/host-store";
-import { folderName, gitSummary, isSameWorkspace } from "@/features/host-shell/utils/workspace";
+import { folderName, gitSummary, workspaceEntries } from "@/features/host-shell/utils/workspace";
 import { SandboxScope } from "@/features/sandbox/hooks/sandbox-scope";
 import { useSandboxClient } from "@/features/sandbox/hooks/use-sandbox-client";
 import { useSandboxStore } from "@/features/sandbox/store/sandbox-store";
@@ -27,10 +28,11 @@ describe("host workspace utils", () => {
     expect(gitSummary("  \n", "Already up to date")).toBe("Already up to date");
   });
 
-  test("isSameWorkspace compares the URL and the token", () => {
-    expect(isSameWorkspace(sandbox("ws", ACCESS.url), "ws", ACCESS)).toBe(true);
-    expect(isSameWorkspace(sandbox("ws", ACCESS.url), "old", ACCESS)).toBe(false);
-    expect(isSameWorkspace(undefined, undefined, ACCESS)).toBe(false);
+  test("workspaceEntries finds the same computer by URL or token, the active one first", () => {
+    const sandboxes = [sandbox("other"), sandbox("serve", "https://pc.ts.net"), sandbox("ip", `${ACCESS.url}/`)];
+    const tokens = { other: "x", serve: ACCESS.token, ip: "old" };
+    expect(workspaceEntries({ sandboxes, tokens, activeId: "ip" }, ACCESS, "serve").map(({ id }) => id)).toEqual(["ip", "serve"]);
+    expect(workspaceEntries({ sandboxes: [sandbox("other")], tokens, activeId: null }, ACCESS, null)).toEqual([]);
   });
 });
 
@@ -55,5 +57,48 @@ describe("pairing the host workspace", () => {
     const scoped = await renderHook(() => useSandboxClient(), { wrapper });
     expect(scoped.result.current.sandbox?.id).toBe("sbx_ws");
     expect(scoped.result.current.client?.baseUrl).toBe(ACCESS.url);
+  });
+});
+
+describe("syncWorkspace", () => {
+  const ids = () => useSandboxStore.getState().sandboxes.map(({ id }) => id);
+
+  test("adds the computer once when two screens sync together", async () => {
+    await Promise.all([syncWorkspace("sbx_a", ACCESS), syncWorkspace("sbx_a", ACCESS)]);
+    expect(ids()).toHaveLength(2);
+    expect(selectWorkspaceId(useHostStore.getState(), "sbx_a")).toBe(ids()[1]);
+  });
+
+  test("reuses a direct-access machine paired under another address and keeps its name", async () => {
+    useSandboxStore.setState({ sandboxes: [sandbox("sbx_a"), sandbox("direct", "https://pc.ts.net:8444")], tokens: { sbx_a: "a", direct: ACCESS.token } });
+    await syncWorkspace("sbx_a", ACCESS);
+    expect(ids()).toEqual(["sbx_a", "direct"]);
+    expect(useSandboxStore.getState().sandboxes[1]).toMatchObject({ name: "direct", baseUrl: "https://pc.ts.net:8444" });
+    expect(selectWorkspaceId(useHostStore.getState(), "sbx_a")).toBe("direct");
+  });
+
+  test("does not add or link a machine to itself when it is the active one", async () => {
+    useSandboxStore.setState({ sandboxes: [sandbox("direct", "https://pc.ts.net")], activeId: "direct", tokens: { direct: ACCESS.token } });
+    await syncWorkspace("direct", ACCESS);
+    expect(ids()).toEqual(["direct"]);
+    expect(selectWorkspaceId(useHostStore.getState(), "direct")).toBeNull();
+  });
+
+  test("merges duplicates an earlier version added, keeping the active one", async () => {
+    useSandboxStore.setState({
+      sandboxes: [sandbox("sbx_a"), sandbox("dup", ACCESS.url), sandbox("direct", "https://pc.ts.net")],
+      activeId: "direct",
+      tokens: { sbx_a: "a", dup: ACCESS.token, direct: ACCESS.token },
+    });
+    await syncWorkspace("sbx_a", ACCESS);
+    expect(ids()).toEqual(["sbx_a", "direct"]);
+    expect(useSandboxStore.getState().activeId).toBe("direct");
+  });
+
+  test("a rotated token updates the paired entry", async () => {
+    useSandboxStore.setState({ sandboxes: [sandbox("sbx_a"), sandbox("ws", ACCESS.url)], tokens: { sbx_a: "a", ws: "old" } });
+    await syncWorkspace("sbx_a", ACCESS);
+    expect(ids()).toEqual(["sbx_a", "ws"]);
+    expect(useSandboxStore.getState().tokens.ws).toBe(ACCESS.token);
   });
 });

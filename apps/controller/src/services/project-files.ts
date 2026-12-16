@@ -1,6 +1,6 @@
 import type { Dirent, Stats } from "node:fs";
 import { lstat, readdir, rm, stat } from "node:fs/promises";
-import { join, relative, sep } from "node:path";
+import { dirname, join, relative, sep } from "node:path";
 import {
   STORAGE_CATEGORIES,
   type ProjectDirectory,
@@ -13,8 +13,9 @@ import { mapLimit } from "../core/concurrency";
 import { badRequest, notFound, unavailable } from "../core/errors";
 import { run } from "../core/exec";
 import type { Logger } from "../core/logger";
-import { isInside, realpathOrNull } from "../core/paths";
+import { isInside, realpathOrNull, type ProjectLocation } from "../core/paths";
 import { nowIso } from "../core/time";
+import { repositoryEnv } from "./git";
 import type { ProjectService } from "./projects";
 
 const MAX_DIRECTORY_ENTRIES = 2_000;
@@ -51,7 +52,8 @@ const CATEGORY_DIRS: Record<StorageCategory, ReadonlySet<string>> = {
 /** Outside git nothing says these are generated, so only the unambiguous categories are offered. */
 const UNTRACKED_SAFE: ReadonlySet<StorageCategory> = new Set(["dependencies", "caches"]);
 
-type Candidate = { category: StorageCategory; path: string };
+/** `repo`: the innermost folder with a `.git` from the project down to the candidate; null without one. */
+type Candidate = { category: StorageCategory; path: string; repo: string | null };
 
 const toPosix = (path: string) => path.split(sep).join("/");
 
@@ -120,19 +122,28 @@ export class ProjectFileService {
 
   /** Deletes the folders of `categories` found by a fresh scan; 409 while anything runs in the project. */
   async clear(projectId: string, categories: readonly StorageCategory[] = STORAGE_CATEGORIES): Promise<ProjectStorage> {
-    const { id, path: root } = this.projects.require(projectId);
-    this.projects.assertNoActiveWork(id);
+    const location = this.projects.require(projectId);
+    const { id, path: root } = location;
+    this.assertIdle(location);
     this.storage.delete(id);
     const wanted = new Set(categories);
-    const targets = (await this.candidates(root)).filter((candidate) => wanted.has(candidate.category));
+    const targets = (await this.candidates(location)).filter((candidate) => wanted.has(candidate.category));
+    let cleared = 0;
     for (const target of targets) {
       const full = join(root, target.path);
+      if ((await this.keepGenerated(location, [target])).length === 0) continue;
+      this.assertIdle(location);
       const info = await lstat(full).catch(() => null);
-      if (!info?.isDirectory() || !isInside(root, realpathOrNull(full) ?? "")) continue;
+      if (!info?.isDirectory() || realpathOrNull(full) !== full) continue;
       await rm(full, { recursive: true, force: true });
+      cleared += 1;
     }
-    this.logger.info("project storage cleared", { project: id, categories: [...wanted], folders: targets.length });
+    this.logger.info("project storage cleared", { project: id, categories: [...wanted], folders: cleared });
     return this.measure(id);
+  }
+
+  private assertIdle(location: ProjectLocation): void {
+    for (const project of this.projects.overlapping(location)) this.projects.assertNoActiveWork(project.id);
   }
 
   private locate(projectId: string, path: string): { id: string; root: string; real: string; rel: string } {
@@ -145,8 +156,9 @@ export class ProjectFileService {
   }
 
   private async scan(id: string): Promise<ProjectStorage> {
-    const root = this.projects.require(id).path;
-    const candidates = await this.candidates(root);
+    const location = this.projects.require(id);
+    const root = location.path;
+    const candidates = await this.candidates(location);
     const [totalBytes, sizes] = await Promise.all([this.diskUsage(root), this.diskUsages(root, candidates.map((candidate) => candidate.path))]);
     const entries = STORAGE_CATEGORIES.map((category) => {
       const own = candidates.filter((candidate) => candidate.category === category);
@@ -160,40 +172,72 @@ export class ProjectFileService {
     return { projectId: id, totalBytes, sourceBytes: Math.max(0, totalBytes - regenerable), entries, measuredAt: nowIso() };
   }
 
-  private async candidates(root: string): Promise<Candidate[]> {
+  private async candidates(location: ProjectLocation): Promise<Candidate[]> {
+    const root = location.path;
     const found: Candidate[] = [];
-    const queue: { dir: string; depth: number }[] = [{ dir: root, depth: 0 }];
+    const queue: { dir: string; depth: number; repo: string | null }[] = [{ dir: root, depth: 0, repo: null }];
     let visited = 0;
     while (queue.length > 0 && visited < SCAN_MAX_DIRS) {
-      const { dir, depth } = queue.shift()!;
+      const { dir, depth, repo: outer } = queue.shift()!;
       visited += 1;
       const entries = await readdir(dir, { withFileTypes: true }).catch(() => [] as Dirent[]);
+      const repo = entries.some((entry) => entry.name === ".git") ? dir : outer;
       for (const entry of entries) {
         if (!entry.isDirectory() || entry.name === ".git") continue;
         const full = join(dir, entry.name);
         const category = categoryOf(entry.name);
-        if (category) found.push({ category, path: toPosix(relative(root, full)) });
-        else if (depth < SCAN_MAX_DEPTH) queue.push({ dir: full, depth: depth + 1 });
+        if (category) found.push({ category, path: toPosix(relative(root, full)), repo });
+        else if (depth < SCAN_MAX_DEPTH) queue.push({ dir: full, depth: depth + 1, repo });
       }
     }
-    return this.keepGenerated(root, found);
+    return this.keepGenerated(location, found);
   }
 
-  /** In a git repo only ignored folders are generated; elsewhere only dependency and cache folders are trusted. */
-  private async keepGenerated(root: string, candidates: Candidate[]): Promise<Candidate[]> {
-    if (candidates.length === 0) return candidates;
-    const inRepo = await run(["git", "-C", root, "rev-parse", "--is-inside-work-tree"], { timeoutMs: GIT_TIMEOUT_MS });
-    if (!inRepo.ok) return candidates.filter((candidate) => UNTRACKED_SAFE.has(candidate.category));
-    const result = await run(["git", "-C", root, "check-ignore", "--stdin", "-z"], {
-      timeoutMs: GIT_TIMEOUT_MS,
-      stdin: candidates.map((candidate) => `${candidate.path}/`).join("\0"),
-    });
-    if (!result.ok && result.code !== 1) {
-      this.logger.debug("git check-ignore failed", { root, stderr: result.stderr.slice(0, 200) });
+  /**
+   * Drops folders holding a repository, tracked files or another linked project. In a git repo only ignored folders are
+   * generated; elsewhere only dependency and cache folders are trusted. Repositories around the project don't count.
+   */
+  private async keepGenerated(location: ProjectLocation, candidates: Candidate[]): Promise<Candidate[]> {
+    const root = location.path;
+    const linked = this.projects.overlapping(location).map((project) => project.path).filter((path) => path !== root);
+    const unlinked = candidates.filter((candidate) => !linked.some((path) => isInside(join(root, candidate.path), path)));
+    const withoutRepos = await this.withoutRepositories(root, unlinked);
+    const repos = new Set(withoutRepos.map((candidate) => candidate.repo));
+    const kept = new Set<Candidate>();
+    for (const repo of repos) {
+      const own = withoutRepos.filter((candidate) => candidate.repo === repo);
+      const generated = repo === null ? own.filter((candidate) => UNTRACKED_SAFE.has(candidate.category)) : await this.ignoredOnly(root, repo, own);
+      for (const candidate of generated) kept.add(candidate);
+    }
+    return candidates.filter((candidate) => kept.has(candidate));
+  }
+
+  private async withoutRepositories(root: string, candidates: Candidate[]): Promise<Candidate[]> {
+    const kept: Candidate[] = [];
+    for (let index = 0; index < candidates.length; index += DU_BATCH) {
+      const batch = candidates.slice(index, index + DU_BATCH);
+      const result = await run(["find", "-P", ...batch.map((candidate) => `./${candidate.path}`), "-name", ".git", "-print0"], { cwd: root, timeoutMs: DU_TIMEOUT_MS });
+      if (!result.ok) continue;
+      const hits = result.stdout.split("\0").filter(Boolean);
+      kept.push(...batch.filter((candidate) => !hits.some((hit) => hit.startsWith(`./${candidate.path}/`))));
+    }
+    return kept;
+  }
+
+  private async ignoredOnly(root: string, repo: string, candidates: Candidate[]): Promise<Candidate[]> {
+    const paths = new Map(candidates.map((candidate) => [toPosix(relative(repo, join(root, candidate.path))), candidate]));
+    const options = { timeoutMs: GIT_TIMEOUT_MS, env: repositoryEnv(dirname(repo)) };
+    const ignored = await run(["git", "-C", repo, "check-ignore", "--stdin", "-z"], { ...options, stdin: [...paths.keys()].map((path) => `${path}/`).join("\0") });
+    if (!ignored.ok && ignored.code !== 1) {
+      this.logger.debug("git check-ignore failed", { repo, stderr: ignored.stderr.slice(0, 200) });
       return [];
     }
-    const ignored = new Set(result.stdout.split("\0").filter(Boolean).map((path) => path.replace(/\/$/, "")));
-    return candidates.filter((candidate) => ignored.has(candidate.path));
+    const names = ignored.stdout.split("\0").filter(Boolean).map((path) => path.replace(/\/$/, ""));
+    if (names.length === 0) return [];
+    const tracked = await run(["git", "--literal-pathspecs", "-C", repo, "ls-files", "-z", "--", ...names], options);
+    if (!tracked.ok) return [];
+    const files = tracked.stdout.split("\0").filter(Boolean);
+    return names.filter((name) => !files.some((file) => file.startsWith(`${name}/`))).flatMap((name) => paths.get(name) ?? []);
   }
 
   private async diskUsages(root: string, paths: string[]): Promise<Map<string, number>> {

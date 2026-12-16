@@ -6,7 +6,7 @@ import { fade } from "../../theme/motion";
 import type { MasterHostState } from "../../../shared/contracts/masterHost";
 import { PAIR_TARGETS, PAIR_TEXT, PAIR_WIDTH, type PairTarget } from "./constants";
 import { PAIR_LABELS } from "./labels";
-import type { HostPairingState, SandboxPairing } from "./model";
+import type { DirectTarget, HostPairingState, SandboxPairing } from "./model";
 import { SegmentedControl } from "../SegmentedControl";
 import { PairPanel } from "./PairPanel";
 import { usePairDialog } from "./use-pair-dialog";
@@ -14,7 +14,9 @@ import styles from "./PairDialog.module.css";
 
 export interface PairDialogProps {
   onClose(): void;
+  direct?: DirectTarget | null;
   sandbox: SandboxPairing;
+  account?: string | null;
   host: HostPairingState | null;
   master?: MasterHostState | null;
   onOpenPreferences(): void;

@@ -2,11 +2,13 @@ import { useCallback, useMemo } from "react";
 import type { Icon } from "phosphor-react-native";
 import type { SyncFileChange } from "@tesseract/protocol";
 
-import ActionButton from "@/components/action-button";
-import BottomSheet from "@/components/bottom-sheet";
-import { ListGroup, ListSwitchRow, VirtualListGroup } from "@/components/list-group";
-import Notice from "@/components/notice";
-import { ThemedText } from "@/components/themed-text";
+import Button from "@/components/ui/button";
+import Notice from "@/components/ui/notice";
+import Sheet from "@/components/ui/sheet";
+import Text from "@/components/ui/text";
+import { FlatList } from "react-native";
+import ListSection from "@/components/ui/list-section";
+import { SwitchRow } from "@/components/ui/row";
 import { useAppTheme } from "@/hooks/use-app-theme";
 
 import type { SyncSheetView } from "../../utils/sync";
@@ -45,7 +47,7 @@ const SyncConfirmSheet = ({
   const theme = useAppTheme();
   const styles = useMemo(() => createStyles(theme), [theme]);
   const renderFile = useCallback(
-    (change: SyncFileChange) => (
+    ({ item: change }: { item: SyncFileChange }) => (
       <SyncFileRow
         change={change}
         selected={view.selectable ? (selected?.has(change.path) ?? false) : undefined}
@@ -56,20 +58,20 @@ const SyncConfirmSheet = ({
   );
 
   return (
-    <BottomSheet visible={visible} onClose={onClose} title={view.title} testID="sync-confirm-sheet">
-      <ThemedText variant="bodySmall" color="textSecondary" style={styles.message}>
+    <Sheet visible={visible} onClose={onClose} title={view.title} scroll={false} testID="sync-confirm-sheet">
+      <Text variant="bodySmall" color="textSecondary" style={styles.message}>
         {view.message}
-      </ThemedText>
+      </Text>
       {view.files.length > 0 ? (
-        <VirtualListGroup data={view.files} keyExtractor={keyOf} renderItem={renderFile} dividerInset="text" style={styles.files} />
+        <FlatList data={view.files} keyExtractor={keyOf} renderItem={renderFile} nestedScrollEnabled style={styles.files} />
       ) : null}
       {view.force ? (
-        <ListGroup footnote={view.force.footnote}>
-          <ListSwitchRow label={view.force.label} value={force} onValueChange={onForceChange} />
-        </ListGroup>
+        <ListSection footnote={view.force.footnote}>
+          <SwitchRow title={view.force.label} value={force} onValueChange={onForceChange} />
+        </ListSection>
       ) : null}
       {error ? <Notice tone="danger" message={error} /> : null}
-      <ActionButton
+      <Button
         label={view.confirmLabel}
         icon={view.icon}
         variant={view.destructive ? "danger" : "primary"}
@@ -78,7 +80,7 @@ const SyncConfirmSheet = ({
         disabled={disabled}
         stretch
       />
-    </BottomSheet>
+    </Sheet>
   );
 };
 

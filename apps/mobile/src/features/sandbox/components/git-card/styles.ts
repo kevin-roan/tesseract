@@ -1,12 +1,11 @@
 import { StyleSheet } from "react-native";
 
-import { iconTileSize } from "@/components/resource-card/styles";
-import type { Theme } from "@/theme";
+import { IconSize, type Theme } from "@/theme";
 
 export default function createStyles(theme: Theme) {
   return StyleSheet.create({
     tree: {
-      marginLeft: iconTileSize(theme) / 2,
+      marginLeft: IconSize.md / 2,
       paddingVertical: theme.spacing.xxs,
       borderLeftWidth: StyleSheet.hairlineWidth,
       borderLeftColor: theme.colors.borderStrong,
