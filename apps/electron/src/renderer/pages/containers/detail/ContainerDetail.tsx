@@ -32,7 +32,7 @@ export function ContainerDetail({ name, onBack, onSettings }: ContainerDetailPro
   const detail = useContainerDetail(name, { onBack, onSettings });
   const { container, reload, shell } = detail;
   const headerActions = useMemo(() => <HeaderActions items={[{ id: "refresh", icon: "refresh", label: L.refresh, onClick: reload }]} />, [reload]);
-  usePageHeader({ parent: L.title, title: name, actions: headerActions, onBack });
+  usePageHeader({ parent: L.title, title: name, redactTitle: true, actions: headerActions, onBack });
   return (
     <Crossfade id={detail.state ? `state:${detail.state.title}` : "content"} className={styles.state}>
       {detail.state ? (

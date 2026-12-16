@@ -13,20 +13,21 @@ export function OverlayScrollbar({ target, className }: OverlayScrollbarProps) {
   const { box } = scrollbar;
   if (!box) return null;
   return (
-    <div
-      className={cx(styles.rail, className)}
-      style={{ top: box.top, left: box.left, width: box.width, height: box.height }}
-      aria-hidden="true"
-      data-overlay-scrollbar=""
-    >
+    <div className={styles.clip} aria-hidden="true">
       <div
-        ref={scrollbar.thumbRef}
-        className={styles.thumb}
-        style={{ height: box.thumb }}
-        data-visible={scrollbar.visible || undefined}
-        data-dragging={scrollbar.dragging || undefined}
-        {...scrollbar.thumbProps}
-      />
+        className={cx(styles.rail, className)}
+        style={{ top: box.top, left: box.left, width: box.width, height: box.height }}
+        data-overlay-scrollbar=""
+      >
+        <div
+          ref={scrollbar.thumbRef}
+          className={styles.thumb}
+          style={{ height: box.thumb }}
+          data-visible={scrollbar.visible || undefined}
+          data-dragging={scrollbar.dragging || undefined}
+          {...scrollbar.thumbProps}
+        />
+      </div>
     </div>
   );
 }

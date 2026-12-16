@@ -64,7 +64,8 @@ const CaptureSheet = () => {
     <Modal
       visible={flow.visible && !flow.hidden}
       transparent
-      animationType="fade"
+      // Hiding for an app capture must be instant: a fade would still be on screen when the snapshot is taken.
+      animationType={flow.hidden ? "none" : "fade"}
       onRequestClose={flow.back}
       statusBarTranslucent
       navigationBarTranslucent

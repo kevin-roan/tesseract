@@ -1,3 +1,4 @@
+// @vitest-environment-options {"url":"http://localhost/?features=sandbox"}
 import { describe, expect, it } from "vitest";
 import type { ConnectionConfig, SavedMachine } from "../../../shared/contracts/connection";
 import { pagesBySection } from "../registry/pages";

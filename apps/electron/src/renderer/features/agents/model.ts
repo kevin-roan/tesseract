@@ -1,4 +1,4 @@
-import { AGENT_RUN_MODELS, LIMITS, type AgentRun, type AgentRunModel, type ClaudeAccountList, type ClaudeSession, type DeleteAgentRuns, type InboxItem, type Project } from "@tesseract/protocol";
+import { AGENT_RUN_MODELS, AGENT_RUN_MODES, LIMITS, type AgentRun, type AgentRunMode, type AgentRunModel, type ClaudeAccountList, type ClaudeSession, type DeleteAgentRuns, type InboxItem, type Project } from "@tesseract/protocol";
 import type { Tone } from "../../theme/colors";
 import type { IconName } from "../../theme/icons";
 import {
@@ -15,7 +15,7 @@ import {
   type AgentFilter,
 } from "./constants";
 import { elapsedSeconds, formatDuration, formatRelativeTime, formatTokens, joinMeta, nowSeconds, pluralize } from "./format";
-import { ACCOUNT_PICKER_LABELS, AGENTS_LABELS, LIST_LABELS, MODEL_LABELS, MANAGE_LABELS, STATE_LABELS } from "./labels";
+import { ACCOUNT_PICKER_LABELS, AGENTS_LABELS, LIST_LABELS, MODE_LABELS, MODEL_LABELS, MANAGE_LABELS, STATE_LABELS } from "./labels";
 
 export type RunState = AgentRun["state"];
 export type ProjectNames = Readonly<Record<string, string>>;
@@ -104,6 +104,12 @@ export function modelKey(model: AgentRunModel | null | undefined): ModelKey {
 export function runModel(key: ModelKey | null | undefined): AgentRunModel | undefined {
   return key || undefined;
 }
+
+export const DEFAULT_MODE: AgentRunMode = "bypassPermissions";
+
+export const MODE_OPTIONS: readonly { id: AgentRunMode; label: string }[] = AGENT_RUN_MODES.map((mode) => ({ id: mode, label: MODE_LABELS[mode] }));
+
+export const MODE_ICONS: Record<AgentRunMode, IconName> = { plan: "view-only", acceptEdits: "rename", bypassPermissions: "sandbox" };
 
 export function runTotalTokens(run: Pick<AgentRun, "usage">): number | null {
   return run.usage ? run.usage.totalTokens : null;
@@ -240,8 +246,19 @@ export function terminalForRun(run: Pick<AgentRun, "sessionId"> | null | undefin
   return (sessions ?? []).find((session) => session.sessionId === run.sessionId && session.terminalId)?.terminalId ?? null;
 }
 
+/** A meta line split so the project name can be redacted on its own (incognito). */
+export interface MetaParts {
+  lead: string | null;
+  rest: string;
+}
+
+export function terminalSessionMetaParts(session: ClaudeSession, names: ProjectNames, now: number = nowSeconds()): MetaParts {
+  return { lead: projectName(session.projectId, names), rest: joinMeta(formatRelativeTime(session.lastActiveAt, now), LIST_LABELS.terminalActive) };
+}
+
 export function terminalSessionMeta(session: ClaudeSession, names: ProjectNames, now: number = nowSeconds()): string {
-  return joinMeta(projectName(session.projectId, names), formatRelativeTime(session.lastActiveAt, now), LIST_LABELS.terminalActive);
+  const parts = terminalSessionMetaParts(session, names, now);
+  return joinMeta(parts.lead, parts.rest);
 }
 
 export type FollowUpState = "running" | "no_session" | "ready";
@@ -350,8 +367,13 @@ export function attentionOpenTarget(item: InboxItem): AttentionOpen {
   return null;
 }
 
+export function attentionMetaParts(item: InboxItem, names: ProjectNames): MetaParts {
+  return { lead: item.projectId ? projectName(item.projectId, names) : null, rest: item.body ?? "" };
+}
+
 export function attentionMeta(item: InboxItem, names: ProjectNames): string {
-  return joinMeta(item.projectId ? projectName(item.projectId, names) : null, item.body);
+  const parts = attentionMetaParts(item, names);
+  return joinMeta(parts.lead, parts.rest);
 }
 
 export function listWidth(pageWidth: number, bounds: { min: number; fraction: number; max: number }): number {

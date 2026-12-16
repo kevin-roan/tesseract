@@ -8,6 +8,8 @@ export interface TerminalsUiState {
   live: Record<string, LiveSession>;
   creating: boolean;
   drawerOpen: boolean;
+  sidebarHidden: boolean;
+  diffOpen: boolean;
   confirmId: string | null;
   setSelected(id: string | null): void;
   setAttached(ids: string[]): void;
@@ -17,6 +19,8 @@ export interface TerminalsUiState {
   dropLive(id: string): void;
   setCreating(creating: boolean): void;
   setDrawerOpen(open: boolean): void;
+  setSidebarHidden(hidden: boolean): void;
+  setDiffOpen(open: boolean): void;
   setConfirmId(id: string | null): void;
   reset(): void;
 }
@@ -38,6 +42,8 @@ const initial = {
   live: {},
   creating: false,
   drawerOpen: false,
+  sidebarHidden: false,
+  diffOpen: false,
   confirmId: null,
 };
 
@@ -57,6 +63,8 @@ export const createTerminalsUiStore = () => create<TerminalsUiState>((set) => ({
     }),
   setCreating: (creating) => set({ creating }),
   setDrawerOpen: (drawerOpen) => set({ drawerOpen }),
+  setSidebarHidden: (sidebarHidden) => set({ sidebarHidden }),
+  setDiffOpen: (diffOpen) => set({ diffOpen }),
   setConfirmId: (confirmId) => set({ confirmId }),
   reset: () => set(initial),
 }));

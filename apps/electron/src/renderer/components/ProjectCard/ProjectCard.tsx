@@ -25,8 +25,8 @@ export function ProjectCard({ model, onOpen, onAsk, className }: ProjectCardProp
           <div className={styles.top}>
             <IconBadge icon={PROJECT_CARD_ICONS.badge} size="card" />
             <span className={styles.titles}>
-              <span className={styles.title}>{model.title}</span>
-              {model.subtitle ? <span className={styles.subtitle}>{model.subtitle}</span> : null}
+              <span className={styles.title} data-private="">{model.title}</span>
+              {model.subtitle ? <span className={styles.subtitle} data-private="">{model.subtitle}</span> : null}
             </span>
           </div>
           <div className={styles.badges}>

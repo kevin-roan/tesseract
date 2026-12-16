@@ -10,9 +10,11 @@ export interface HeaderTitleProps {
   onParentClick?: () => void;
   animate?: boolean;
   className?: string;
+  /** Blank in incognito (a project or container name). */
+  redact?: boolean;
 }
 
-function Breadcrumb({ title, parent, onParentClick }: Omit<HeaderTitleProps, "animate" | "className">) {
+function Breadcrumb({ title, parent, onParentClick, redact }: Omit<HeaderTitleProps, "animate" | "className">) {
   return (
     <span className={styles.breadcrumb}>
       {parent ? (
@@ -31,15 +33,15 @@ function Breadcrumb({ title, parent, onParentClick }: Omit<HeaderTitleProps, "an
           <Icon name="caret-right" size={10} color="text-tertiary" className={styles.separator} />
         </>
       ) : null}
-      <Text variant="label" color="text" className={styles.title} title={title}>
+      <Text variant="label" color="text" className={styles.title} title={title} redact={redact}>
         {title}
       </Text>
     </span>
   );
 }
 
-export function HeaderTitle({ title, parent = null, onParentClick, animate = true, className }: HeaderTitleProps) {
-  const crumb = <Breadcrumb title={title} parent={parent} onParentClick={onParentClick} />;
+export function HeaderTitle({ title, parent = null, onParentClick, animate = true, className, redact = false }: HeaderTitleProps) {
+  const crumb = <Breadcrumb title={title} parent={parent} onParentClick={onParentClick} redact={redact} />;
   return (
     <div className={cx(styles.headerTitle, className)} data-testid="header-title">
       {animate ? (

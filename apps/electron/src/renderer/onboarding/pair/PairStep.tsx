@@ -1,3 +1,4 @@
+import { featureEnabled } from "../../app/runtime";
 import { motion } from "motion/react";
 import { ActionButton } from "../../components/ActionButton";
 import { Notice } from "../../components/Notice";
@@ -19,7 +20,7 @@ export default function PairStep() {
   return (
     <>
       <StepHero icon="pair" title={ONBOARDING_LABELS.titles.pair} description={step.description} />
-      <SandboxTailnetGroup />
+      {featureEnabled("sandbox") ? <SandboxTailnetGroup /> : null}
       <motion.div key={view.kind} className={styles.body} variants={fade} initial="initial" animate="animate">
         {view.kind === "ready" ? (
           <PairPanel

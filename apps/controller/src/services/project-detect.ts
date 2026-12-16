@@ -1,6 +1,6 @@
 import { existsSync, lstatSync, readdirSync } from "node:fs";
 import { join } from "node:path";
-import { RUN_TARGETS, type BuildTarget, type Framework, type PackageManager, type RunTarget } from "@tesseract/protocol";
+import { RUN_TARGETS, type BuildTarget, type Framework, type PackageManager, type ProjectKind, type RunTarget } from "@tesseract/protocol";
 import { readRegularFile } from "../core/files";
 
 export type PackageJson = {
@@ -18,6 +18,7 @@ export type ProjectFacts = {
   pkg: PackageJson | null;
   deps: Set<string>;
   framework: Framework;
+  kind: ProjectKind;
   packageManager: PackageManager | null;
   scripts: string[];
   /** Whether `node_modules` exists; null when package.json declares no dependencies. */
@@ -98,6 +99,14 @@ function detectFramework(dir: string, pkg: PackageJson | null, deps: Set<string>
   return "unknown";
 }
 
+function detectKind(dir: string, framework: Framework, packageManager: PackageManager | null): ProjectKind {
+  if (framework === "node") return packageManager === "bun" || existsSync(join(dir, "bunfig.toml")) ? "bun" : "node";
+  if (framework !== "unknown") return framework;
+  if (existsSync(join(dir, "Cargo.toml"))) return "rust";
+  if (existsSync(join(dir, "go.mod"))) return "go";
+  return "unknown";
+}
+
 /** Build-target detection per blueprint §5.5, refined so recipes only appear where they can run. */
 function detectTargets(
   dir: string,
@@ -159,11 +168,13 @@ export function detectProject(dir: string): ProjectFacts {
       : null;
   const framework = detectFramework(dir, pkg, deps, hasAndroidDir);
   const scriptNames = Object.keys(scripts);
+  const packageManager = detectPackageManager(dir, pkg);
   return {
     pkg,
     deps,
     framework,
-    packageManager: detectPackageManager(dir, pkg),
+    kind: detectKind(dir, framework, packageManager),
+    packageManager,
     scripts: scriptNames,
     dependenciesInstalled: pkg && deps.size > 0 ? existsSync(join(dir, "node_modules")) : null,
     buildTargets: detectTargets(dir, framework, deps, scripts, hasAndroidDir, electronTool),

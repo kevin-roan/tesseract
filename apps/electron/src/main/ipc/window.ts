@@ -7,6 +7,7 @@ import { eventChannel } from "../../shared/ipc";
 import { defineService, type HandlerContext } from "./_framework/define";
 import { updateSettings } from "../services/settings";
 import { IPC_LABELS } from "../labels";
+import { createChatWindow, isRunId } from "../windows/chat-window";
 import { createDeviceWindow, fitDevice, saveDeviceScreenshot } from "../windows/device-window";
 import { createMainWindow, createOnboardingWindow, focusWindow, getWindow } from "../windows/manager";
 
@@ -63,6 +64,10 @@ export default defineService(
     openDevice: async (_context, kind) => {
       if (!isDeviceWindowKind(kind)) throw new IpcError("invalid_argument", IPC_LABELS.invalidDeviceKind);
       await createDeviceWindow(kind);
+    },
+    openChat: async (_context, runId) => {
+      if (!isRunId(runId)) throw new IpcError("invalid_argument", IPC_LABELS.invalidRunId);
+      await createChatWindow(runId);
     },
     fitDevice: (context, size) => fitDevice(windowOf(context), size),
     saveDeviceScreenshot: (_context, png) => saveDeviceScreenshot(png),

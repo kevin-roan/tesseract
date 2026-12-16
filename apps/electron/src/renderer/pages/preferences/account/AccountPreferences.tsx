@@ -18,7 +18,7 @@ export default function AccountPreferences() {
   const signIn = view.signIn;
   return (
     <PreferencesPage>
-      <SettingsGroup title={L.tailscale.title} description={L.tailscale.description}>
+      <SettingsGroup title={L.tailscale.title} description={L.tailscale.description} redactDetails>
         <TailscaleSignInRow />
       </SettingsGroup>
       {state && !accountConfigured(state) ? (
@@ -38,6 +38,7 @@ export default function AccountPreferences() {
       ) : state?.account ? (
         <>
           <SettingsGroup
+            redactDetails
             title={L.account.title}
             description={L.account.description}
             headerSuffix={<IconButton icon="refresh" label={L.refresh} disabled={view.busy} onClick={view.refresh} />}

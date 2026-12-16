@@ -1,7 +1,6 @@
 import { memo } from "react";
 import { View } from "react-native";
 import { TerminalIcon } from "phosphor-react-native";
-import type { Framework } from "@tesseract/protocol";
 
 import Card from "@/components/ui/card";
 import IconTile from "@/components/ui/icon-tile";
@@ -20,7 +19,7 @@ import createStyles from "./styles";
 export type ChatCardProps = {
   item: Conversation;
   now: number;
-  framework?: Framework;
+  framework?: string;
   onOpen: (item: Conversation) => void;
 };
 
@@ -43,7 +42,7 @@ const ChatCard = ({ item, now, framework, onOpen }: ChatCardProps) => {
     >
       <View style={styles.head}>
         <IconTile
-          icon={item.terminal ? TerminalIcon : frameworkIcon(framework ?? "unknown")}
+          icon={item.terminal ? TerminalIcon : frameworkIcon(framework)}
           tone={item.state === "failed" ? "danger" : item.terminal ? "neutral" : "info"}
           weight={running ? "fill" : "duotone"}
           size="md"

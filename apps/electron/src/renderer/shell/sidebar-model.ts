@@ -1,9 +1,11 @@
-import type { AgentRun, Project } from "@tesseract/protocol";
+import type { AgentRun, ClaudeSession, Project } from "@tesseract/protocol";
 import { runTitle, runTone, workspaceState, type SidebarProjectItem, type SidebarProjectsState } from "../components/Sidebar";
 import { formatRelativeTime } from "../features/agents/format";
 import { frameworkLogo } from "../features/agents/tints";
 import { SIDEBAR_MODEL } from "./constants";
 import { SHELL_LABELS } from "./labels";
+
+const DAY_MS = 24 * 60 * 60 * 1000;
 
 function timestamp(iso: string | null | undefined): number {
   const value = iso ? Date.parse(iso) : Number.NaN;
@@ -25,14 +27,20 @@ interface Bucket {
   logo: string | null;
   confidential: boolean;
   runs: AgentRun[];
-  activity: number;
+  /** Last Claude use: an app run or any Claude Code chat (terminal, CLI). */
+  claude: number;
+  /** Last commit, only to order projects Claude has not touched. */
+  commit: number;
 }
+
+export type SessionActivity = Pick<ClaudeSession, "projectId" | "lastActiveAt">;
 
 export function sidebarProjectItems(
   projects: readonly Project[],
   runs: readonly AgentRun[],
   nowSeconds: number,
   unassignedName: string = SHELL_LABELS.noProject,
+  sessions: readonly SessionActivity[] = [],
 ): SidebarProjectItem[] {
   const buckets = new Map<string | null, Bucket>();
   for (const project of projects) {
@@ -42,46 +50,57 @@ export function sidebarProjectItems(
       logo: frameworkLogo(project.framework),
       confidential: project.confidential,
       runs: [],
-      activity: timestamp(project.git?.lastCommit?.date),
+      claude: 0,
+      commit: timestamp(project.git?.lastCommit?.date),
     });
+  }
+  for (const session of sessions) {
+    const bucket = session.projectId ? buckets.get(session.projectId) : undefined;
+    if (bucket) bucket.claude = Math.max(bucket.claude, timestamp(session.lastActiveAt));
   }
   for (const run of runs) {
     if (run.archivedAt) continue;
     const key = run.projectId && buckets.has(run.projectId) ? run.projectId : null;
     let bucket = buckets.get(key);
     if (!bucket) {
-      bucket = { id: null, name: unassignedName, logo: null, confidential: false, runs: [], activity: 0 };
+      bucket = { id: null, name: unassignedName, logo: null, confidential: false, runs: [], claude: 0, commit: 0 };
       buckets.set(null, bucket);
     }
     bucket.runs.push(run);
-    bucket.activity = Math.max(bucket.activity, runActivity(run));
+    bucket.claude = Math.max(bucket.claude, runActivity(run));
   }
-  return [...buckets.values()]
+  const cutoff = nowSeconds * 1000 - SIDEBAR_MODEL.recentDays * DAY_MS;
+  const recent = (bucket: Bucket, running: number) => bucket.id === null || running > 0 || bucket.claude >= cutoff;
+  const ranked = [...buckets.values()]
     .map((bucket) => ({ bucket, running: bucket.runs.filter((run) => run.state === "running").length }))
     .sort(
       (a, b) =>
         Number(a.bucket.id === null) - Number(b.bucket.id === null) ||
         b.running - a.running ||
-        b.bucket.activity - a.bucket.activity ||
+        b.bucket.claude - a.bucket.claude ||
+        b.bucket.commit - a.bucket.commit ||
         a.bucket.name.localeCompare(b.bucket.name, undefined, { sensitivity: "base" }),
-    )
-    .map(({ bucket, running }) => ({
-      id: bucket.id,
-      name: bucket.name,
-      logo: bucket.logo,
-      confidential: bucket.confidential,
-      running,
-      runs: [...bucket.runs]
-        .sort(compareRuns)
-        .slice(0, SIDEBAR_MODEL.runsPerProject)
-        .map((run) => ({
-          id: run.id,
-          title: runTitle(run.prompt, SHELL_LABELS.untitledRun),
-          tone: runTone(run.state),
-          running: run.state === "running",
-          time: formatRelativeTime(run.startedAt, nowSeconds),
-        })),
-    }));
+    );
+  /** With nothing used lately (a fresh install), every project shows rather than none. */
+  const anyRecent = ranked.some(({ bucket, running }) => bucket.id !== null && recent(bucket, running));
+  return ranked.map(({ bucket, running }) => ({
+    id: bucket.id,
+    name: bucket.name,
+    logo: bucket.logo,
+    confidential: bucket.confidential,
+    running,
+    older: anyRecent && !recent(bucket, running),
+    runs: [...bucket.runs]
+      .sort(compareRuns)
+      .slice(0, SIDEBAR_MODEL.runsPerProject)
+      .map((run) => ({
+        id: run.id,
+        title: runTitle(run.prompt, SHELL_LABELS.untitledRun),
+        tone: runTone(run.state),
+        running: run.state === "running",
+        time: formatRelativeTime(run.startedAt, nowSeconds),
+      })),
+  }));
 }
 
 export function sidebarProjectsState(online: boolean, projects: readonly Project[] | null, itemCount: number): SidebarProjectsState {

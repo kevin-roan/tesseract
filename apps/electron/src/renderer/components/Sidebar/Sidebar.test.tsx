@@ -92,6 +92,27 @@ describe("SidebarProjects", () => {
     fireEvent.click(screen.getAllByRole("button", { name: "Hide conversations" })[0]!);
     await waitFor(() => expect(screen.queryByText("Port the sidebar")).toBeNull());
   });
+
+  it("folds older projects behind a toggle", async () => {
+    render(
+      <SidebarProjects
+        state="ready"
+        labels={LABELS}
+        items={[
+          { id: "recent", name: "recent", logo: null, running: 0, runs: [] },
+          { id: "kitty", name: "kitty", logo: null, running: 0, older: true, runs: [] },
+          { id: "hypr", name: "hypr", logo: null, running: 0, older: true, runs: [] },
+        ]}
+      />,
+    );
+    expect(screen.getByText("recent")).toBeTruthy();
+    expect(screen.queryByText("kitty")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "2 older projects" }));
+    expect(screen.getByText("kitty")).toBeTruthy();
+    expect(screen.getByText("hypr")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Hide older projects" }));
+    await waitFor(() => expect(screen.queryByText("kitty")).toBeNull());
+  });
 });
 
 const CONTAINER_LABELS = {

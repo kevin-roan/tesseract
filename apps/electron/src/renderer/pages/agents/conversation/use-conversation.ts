@@ -1,5 +1,5 @@
-import type { AgentRun, InboxItem } from "@tesseract/protocol";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import type { AgentRun, AgentRunMode, InboxItem } from "@tesseract/protocol";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { describeError } from "../../../app/connection";
 import { useApiClient, useApiQuery } from "../../../app/data";
 import { useNavigateTo } from "../../../app/navigation";
@@ -7,11 +7,16 @@ import { copyText } from "../../../components/CopyButton";
 import { showToast } from "../../../components/Toast";
 import { AGENTS_QUERY_KEYS } from "../../../features/agents/constants";
 import { useAgentAttachments } from "../../../features/agents/hooks/use-attachments";
+import { useRunActions } from "../../../features/agents/hooks/use-run-actions";
+import { isClearCommand, newWindowPrompt } from "../../../features/agents/slash-commands";
+import { useStartInChatWindow } from "../../../features/agents/hooks/use-chat-window";
 import { useNow } from "../../../features/agents/hooks/use-now";
-import { modelKey, runModel, type ModelKey } from "../../../features/agents/model";
+import { DEFAULT_MODE, modelKey, runModel, type ModelKey } from "../../../features/agents/model";
+import { combineQueued, mergeDraft, useQueuedMessages, useQueueStore } from "../../../features/agents/queue-store";
 import { ATTENTION_LABELS, CONVERSATION_LABELS, formatLabel, NEW_LABELS } from "../../../features/agents/labels";
+import { useTerminalsCache } from "../../../features/terminals/hooks/use-terminals-list";
 import { estimateGrid } from "../../../features/terminals/model";
-import { isRunning, projectName, runTitle, type NameLookup } from "../timeline/run-info";
+import { earlierRuns, isRunning, projectName, runTitle, type NameLookup } from "../timeline/run-info";
 import { HEADER_TICK_MS, IDLE_TICK_MS } from "./constants";
 import {
   buildNotices,
@@ -36,6 +41,7 @@ export function useConversation(props: ConversationViewProps) {
   const {
     runId,
     run: knownRun = null,
+    runs: allRuns = NO_ITEMS,
     names: givenNames,
     sessions = NO_ITEMS,
     inboxItems = NO_ITEMS,
@@ -52,6 +58,7 @@ export function useConversation(props: ConversationViewProps) {
     onSyncReport,
   } = props;
   const client = useApiClient();
+  const startInWindow = useStartInChatWindow();
   const navigate = useNavigateTo();
   const feed = useRunFeed(runId, knownRun, active, onRunChanged);
   const run = feed.run;
@@ -75,18 +82,37 @@ export function useConversation(props: ConversationViewProps) {
   const [confirmStop, setConfirmStop] = useState(false);
   const [stopping, setStopping] = useState(false);
   const [openingCli, setOpeningCli] = useState(false);
+  const [clearOpen, setClearOpen] = useState(false);
+  const runActions = useRunActions();
   const [chosenModel, setChosenModel] = useState<ModelKey | null>(null);
   const model = chosenModel ?? modelKey(run?.model);
+  const [chosenMode, setChosenMode] = useState<AgentRunMode | null>(null);
+  const mode = chosenMode ?? run?.mode ?? DEFAULT_MODE;
+  const terminals = useTerminalsCache();
   const followUp = followUpState(run);
-  const attachments = useAgentAttachments(followUp === "ready");
+  /** While Claude works, replies are queued instead of blocked; they go out once the run ends. */
+  const queueing = run !== null && running;
+  const attachments = useAgentAttachments(followUp === "ready" || queueing);
+  const queued = useQueuedMessages(run?.id ?? null);
+  const enqueue = useQueueStore((state) => state.enqueue);
+  const removeQueued = useQueueStore((state) => state.remove);
+  const takeQueued = useQueueStore((state) => state.take);
   const { clear: clearAttachments } = attachments;
 
+  /** The run a queued reply just started: moving to it keeps what the user is typing. */
+  const continuedRunId = useRef<string | null>(null);
   useEffect(() => {
     setErrorNotice(null);
-    setDraft("");
     setSending(false);
     setConfirmStop(false);
+    if (continuedRunId.current === runId) {
+      continuedRunId.current = null;
+      return;
+    }
+    continuedRunId.current = null;
+    setDraft("");
     setChosenModel(null);
+    setChosenMode(null);
     clearAttachments();
   }, [runId, clearAttachments]);
 
@@ -103,7 +129,7 @@ export function useConversation(props: ConversationViewProps) {
       }
       client?.markInboxRead({ ids: [item.id] }).then(
         () => showToast(ATTENTION_LABELS.marked),
-        (error: unknown) => showToast(formatLabel(ATTENTION_LABELS.failed, { error: describeError(error) })),
+        (error: unknown) => showToast(formatLabel(ATTENTION_LABELS.failed, { error: describeError(error) }), { tone: "danger" }),
       );
     },
     [client, onMarkRead],
@@ -140,11 +166,15 @@ export function useConversation(props: ConversationViewProps) {
         forkSession: run.state === "running" || undefined,
       })
       .then(
-        (terminal) => openTerminal(terminal.id),
+        (terminal) => {
+          setErrorNotice(null);
+          terminals.upsertTerminal(terminal);
+          openTerminal(terminal.id);
+        },
         (error: unknown) => setErrorNotice(formatLabel(CONVERSATION_LABELS.switchToCliFailed, { error: describeError(error) })),
       )
       .finally(() => setOpeningCli(false));
-  }, [client, openTerminal, run?.projectId, run?.sessionId, run?.state]);
+  }, [client, openTerminal, run?.projectId, run?.sessionId, run?.state, terminals]);
 
   const manage = useCallback(
     (action: ManageAction) => {
@@ -190,23 +220,27 @@ export function useConversation(props: ConversationViewProps) {
     );
   }, [client, feed, onRunChanged, run]);
 
-  const submit = useCallback(
-    (text: string) => {
-      if (!run || !client || sending || followUpState(run) !== "ready" || !run.sessionId) return;
+  const startFollowUp = useCallback(
+    (prompt: string, attachmentIds: string[], fromQueue: boolean) => {
+      if (!run || !client || !run.sessionId) return Promise.reject(new Error("No Claude session to continue"));
       setSending(true);
-      client
+      return client
         .startAgentRun({
-          prompt: attachments.prompt(text),
+          prompt,
           projectId: run.projectId ?? undefined,
           resumeSessionId: run.sessionId,
           model: runModel(model),
-          attachmentIds: attachments.uploadIds.length > 0 ? attachments.uploadIds : undefined,
+          mode,
+          attachmentIds: attachmentIds.length > 0 ? attachmentIds : undefined,
         })
         .then(
           (started) => {
             setSending(false);
-            setDraft("");
-            attachments.clear();
+            if (fromQueue) continuedRunId.current = started.id;
+            else {
+              setDraft("");
+              attachments.clear();
+            }
             setErrorNotice(null);
             if (onFollowUpStarted) onFollowUpStarted(started);
             else {
@@ -215,15 +249,89 @@ export function useConversation(props: ConversationViewProps) {
             }
           },
           (error: unknown) => {
-            const message = formatLabel(NEW_LABELS.failed, { error: describeError(error) });
             setSending(false);
-            setErrorNotice(message);
-            showToast(message);
+            throw error;
           },
         );
     },
-    [attachments, client, model, onFollowUpStarted, onRunChanged, onSelectRun, run, sending],
+    [attachments, client, model, mode, onFollowUpStarted, onRunChanged, onSelectRun, run],
   );
+
+  const submit = useCallback(
+    (text: string) => {
+      if (!run) return;
+      if (isClearCommand(text) && !attachments.hasItems) {
+        setDraft("");
+        setClearOpen(true);
+        return;
+      }
+      const windowPrompt = newWindowPrompt(text);
+      if (windowPrompt !== null) {
+        const input = { prompt: attachments.prompt(windowPrompt), projectId: run.projectId, attachmentIds: attachments.uploadIds, model: runModel(model) };
+        void startInWindow(input).then((started) => {
+          if (!started) return;
+          setDraft("");
+          attachments.clear();
+        });
+        return;
+      }
+      if (sending) return;
+      if (queueing) {
+        enqueue(run.id, { prompt: attachments.prompt(text), attachmentIds: attachments.uploadIds });
+        setDraft("");
+        attachments.clear();
+        return;
+      }
+      if (followUpState(run) !== "ready") return;
+      startFollowUp(attachments.prompt(text), attachments.uploadIds, false).catch((error: unknown) => {
+        const message = formatLabel(NEW_LABELS.failed, { error: describeError(error) });
+        setErrorNotice(message);
+        showToast(message, { tone: "danger" });
+      });
+    },
+    [attachments, enqueue, model, queueing, run, sending, startFollowUp, startInWindow],
+  );
+
+  /** `/clear`: a new chat in the same project; "delete" also removes every turn of this one. */
+  const clearChat = useCallback(
+    (choice: string | null) => {
+      if (!run) return;
+      const projectId = run.projectId ?? null;
+      const ids = [...earlierRuns(run, allRuns).map((turn) => turn.id), run.id];
+      const openNewChat = () => navigate("agents", projectId ? { new: true, projectId } : { new: true });
+      if (choice !== "delete") {
+        openNewChat();
+        return;
+      }
+      /** A running turn is skipped by delete, so it is stopped first. */
+      const stopped = running && client ? client.cancelAgentRun(run.id).catch(() => undefined) : Promise.resolve();
+      void stopped.then(() => runActions.confirmDelete({ body: { ids }, ids, count: ids.length })).finally(openNewChat);
+    },
+    [allRuns, client, navigate, run, runActions, running],
+  );
+
+  /** Once the run ends, what was queued goes out as the next reply; a stopped run hands it back as a draft. */
+  const finalState = run && !running ? run.state : null;
+  const queuedRunId = run?.id ?? null;
+  const resumable = Boolean(run?.sessionId);
+  useEffect(() => {
+    if (!finalState || !queuedRunId) return;
+    const taken = takeQueued(queuedRunId);
+    if (taken.length === 0) return;
+    const { prompt, attachmentIds } = combineQueued(taken);
+    const restore = () => setDraft((current) => mergeDraft(current, prompt));
+    if (finalState === "cancelled" || !resumable) {
+      restore();
+      return;
+    }
+    startFollowUp(prompt, attachmentIds, true).catch((error: unknown) => {
+      restore();
+      const message = formatLabel(CONVERSATION_LABELS.queuedFailed, { error: describeError(error) });
+      setErrorNotice(message);
+      showToast(message, { tone: "danger" });
+    });
+    // startFollowUp changes with every run update; only the run ending should send the queue.
+  }, [finalState, queuedRunId, resumable, takeQueued]);
 
   const body: ConversationBodyState = run ? "timeline" : feed.error ? "error" : "loading";
 
@@ -250,6 +358,7 @@ export function useConversation(props: ConversationViewProps) {
       requestStop: () => setConfirmStop(true),
     },
     stopDialog: { open: confirmStop, close: () => setConfirmStop(false), confirm: stop },
+    clearDialog: { open: clearOpen, close: () => setClearOpen(false), confirm: clearChat },
     notices,
     syncReport: setSyncReport,
     composer: {
@@ -257,10 +366,18 @@ export function useConversation(props: ConversationViewProps) {
       onChange: setDraft,
       onSubmit: submit,
       busy: sending,
-      locked: lockedReason(followUp),
+      locked: queueing ? null : lockedReason(followUp),
+      queueing,
+      queued,
+      onRemoveQueued: (id: string) => {
+        if (run) removeQueued(run.id, id);
+      },
       attachments,
       model,
       onModelChange: setChosenModel,
+      mode,
+      onModeChange: setChosenMode,
+      onStop: running ? () => setConfirmStop(true) : undefined,
     },
   };
 }

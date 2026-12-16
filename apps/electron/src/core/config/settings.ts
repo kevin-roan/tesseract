@@ -1,5 +1,6 @@
 import type { AppSettings } from "../../shared/contracts/app";
 import { HOST_TAILNET_MODES, type HostTailnetMode } from "../../shared/contracts/tailnet";
+import { formatFeatureList, FEATURES_SETTINGS_KEY, resolveFeatures } from "../../shared/features";
 import type { Appearance } from "../../shared/runtime";
 import {
   APPEARANCES,
@@ -33,6 +34,8 @@ export const SETTINGS_KEYS = {
   hostShellIos: "host_shell_ios",
   hostTailnet: "host_tailnet",
   sandboxAutostart: "sandboxAutostart",
+  features: FEATURES_SETTINGS_KEY,
+  incognito: "incognito",
 } as const satisfies Record<keyof AppSettings, string>;
 
 function isNumber(value: unknown): value is number {
@@ -59,6 +62,7 @@ export function settingsFromConfig(data: ConfigData): AppSettings {
   const zoom = data[SETTINGS_KEYS.zoom];
   const sandboxAutostart = data[SETTINGS_KEYS.sandboxAutostart];
   const hostTailnet = data[SETTINGS_KEYS.hostTailnet];
+  const features = data[SETTINGS_KEYS.features];
   return {
     appearance: APPEARANCES.includes(appearance as Appearance) ? (appearance as Appearance) : DEFAULT_SETTINGS.appearance,
     zoom: isNumber(zoom) ? clampZoom(zoom) : DEFAULT_SETTINGS.zoom,
@@ -68,6 +72,8 @@ export function settingsFromConfig(data: ConfigData): AppSettings {
     hostShellIos: data[SETTINGS_KEYS.hostShellIos] === true,
     hostTailnet: HOST_TAILNET_MODES.includes(hostTailnet as HostTailnetMode) ? (hostTailnet as HostTailnetMode) : DEFAULT_SETTINGS.hostTailnet,
     sandboxAutostart: typeof sandboxAutostart === "boolean" ? sandboxAutostart : DEFAULT_SETTINGS.sandboxAutostart,
+    features: formatFeatureList(resolveFeatures({ settings: typeof features === "string" ? features : null })),
+    incognito: data[SETTINGS_KEYS.incognito] === true,
   };
 }
 

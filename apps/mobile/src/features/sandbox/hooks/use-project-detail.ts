@@ -2,24 +2,27 @@ import { useCallback, useMemo, useState } from "react";
 import type { BuildProfile, BuildTarget, ProcessInfo } from "@tesseract/protocol";
 
 import type { HeaderAction } from "@/components/ui/header";
+import type { PropertyItem } from "@/components/ui/property-list";
 import { useAppRuns } from "@/features/app-runs/hooks/use-app-runs";
 import { useProjectChats } from "@/features/chats/hooks/use-project-chats";
 import { useProjectClaudeAccount } from "@/features/claude-account/hooks/use-project-claude-account";
 import { useProjectStorage } from "@/features/storage/hooks/use-project-storage";
+import { sandboxFeature } from "@/lib/features";
 
-import { PROJECT_CHIPS } from "../utils/actions";
+import { PROJECT_ACTIONS, PROJECT_PROPERTIES } from "../utils/actions";
 import { newestFirst } from "../utils/collections";
 import { LIST_PREVIEW_LIMIT } from "../utils/constants";
 import { describeError } from "../utils/errors";
 import { buildTargetOptions, frameworkLabel } from "../utils/labels";
+import { PROJECT_COPY } from "../utils/project-content";
 import { gitSummaryLabel, prefersDisplay, runScriptCommand, scriptCommand } from "../utils/projects";
 import { HOST_RUNTIME_COPY, isHostRuntime, runtimeBadge } from "../utils/runtime";
 import { isHostViewer } from "@/features/app-runs/utils/runs";
+import { VIEWER_ICONS } from "@/features/app-runs/utils/content";
 import { processSite, projectSites } from "../utils/sites";
 import { useArtifactDownload } from "./use-artifact-download";
 import { useLogStream } from "./use-log-stream";
 import { useOpenSite } from "./use-open-site";
-import { useProjectActionsMenu } from "./use-project-actions-menu";
 import { useProjectGitActions } from "./use-project-git-actions";
 import { useProjectRename } from "./use-project-rename";
 import { useConfirmedStop } from "./use-confirmed-stop";
@@ -90,7 +93,8 @@ export function useProjectDetail(projectId: string, initialProcessId: string | n
   );
 
   const onHost = isHostRuntime(data?.runtime);
-  const emulator = onHost ? null : appRuns.emulator;
+  const sandboxUi = Boolean(data) && sandboxFeature(data?.runtime);
+  const emulator = sandboxUi ? appRuns.emulator : null;
   const menuHandlers = useMemo(
     () => ({
       shell: () => nav.newTerminal({ kind: "shell", projectId }),
@@ -100,17 +104,34 @@ export function useProjectDetail(projectId: string, initialProcessId: string | n
     }),
     [nav, projectId, openRename, data?.name],
   );
-  const actionsMenu = useProjectActionsMenu(emulator, menuHandlers);
-  const headerActions = useMemo<HeaderAction[]>(() => [actionsMenu.action], [actionsMenu.action]);
+  const headerActions = useMemo<HeaderAction[]>(
+    () => [
+      ...(emulator
+        ? [{ id: "emulator", icon: VIEWER_ICONS.android, label: emulator.label, onPress: emulator.open, loading: emulator.busy }]
+        : []),
+      { ...PROJECT_ACTIONS.askClaude, onPress: menuHandlers.askClaude },
+      { ...PROJECT_ACTIONS.claudeSession, onPress: menuHandlers.claudeSession },
+      { ...PROJECT_ACTIONS.shell, onPress: menuHandlers.shell },
+      { ...PROJECT_ACTIONS.rename, onPress: menuHandlers.rename },
+    ],
+    [emulator, menuHandlers],
+  );
 
   const showStorage = storage.show;
-  const chips = useMemo(
-    () => [
-      { ...PROJECT_CHIPS.storage, label: storage.chipLabel, onPress: showStorage },
-      { ...PROJECT_CHIPS.files, onPress: () => nav.projectFiles(projectId) },
-    ],
-    [storage.chipLabel, showStorage, nav, projectId],
+  const properties = useMemo<PropertyItem[]>(
+    () =>
+      data
+        ? [
+            { ...PROJECT_PROPERTIES.stack, value: [frameworkLabel(data.framework), data.packageManager].filter(Boolean).join(" · ") },
+            { ...PROJECT_PROPERTIES.branch, value: gitSummaryLabel(data.git) },
+            { ...PROJECT_PROPERTIES.storage, value: storage.chipLabel, onPress: showStorage },
+            { ...PROJECT_PROPERTIES.files, value: PROJECT_COPY.browseFiles, onPress: () => nav.projectFiles(projectId) },
+            { ...PROJECT_PROPERTIES.location, value: data.path, mono: true },
+          ]
+        : [],
+    [data, storage.chipLabel, showStorage, nav, projectId],
   );
+
 
   const sortedProcesses = useMemo(() => newestFirst(processes.data ?? [], (process) => process.startedAt), [processes.data]);
 
@@ -136,13 +157,11 @@ export function useProjectDetail(projectId: string, initialProcessId: string | n
   return {
     nav,
     project: data,
-    subtitle: data ? `${frameworkLabel(data.framework)} · ${gitSummaryLabel(data.git)}` : undefined,
     isLoading: project.isLoading,
     error: project.error ? describeError(project.error) : null,
     retry: () => void project.refetch(),
     headerActions,
-    actionsMenu: actionsMenu.menu,
-    chips,
+    properties,
     storage,
     git: git.data,
     scripts,
@@ -150,8 +169,8 @@ export function useProjectDetail(projectId: string, initialProcessId: string | n
     runtimeBadge: runtimeBadge(data?.runtime),
     hostNotice: onHost && data ? HOST_RUNTIME_COPY.notice(data.path) : null,
     onHost,
-    preferDisplay: data && !onHost ? prefersDisplay(data.framework) : false,
-    offerDisplay: !onHost && emulator === null,
+    preferDisplay: data && sandboxUi ? prefersDisplay(data.framework) : false,
+    offerDisplay: sandboxUi && emulator === null,
     runScript,
     runningScript: startProcess.isPending ? (startProcess.variables?.name ?? null) : null,
     targets: buildTargetOptions(data?.buildTargets ?? []),

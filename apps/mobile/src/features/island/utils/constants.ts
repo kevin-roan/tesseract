@@ -41,6 +41,8 @@ export const CAPTURE_TITLES: Record<"source" | "crop" | "text", string> = { sour
 
 export const CAPTURE_COPY = {
   sourceSubtitle: "Where should the image come from?",
+  sources: "Capture source",
+  capture: "Capture",
   close: "Close",
   dismiss: "Dismiss",
   cropHint: "Drag the box or its corners to choose the part to keep.",

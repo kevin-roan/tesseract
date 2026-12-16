@@ -24,6 +24,8 @@ export type WindowContract = DefineContract<{
     openOnboarding(step?: OnboardingStepId): void;
     openMain(): void;
     openDevice(kind: DeviceWindowKind): void;
+    /** A window with just this conversation; focuses it when already open. */
+    openChat(runId: string): void;
     fitDevice(size: DeviceWindowSize): void;
     saveDeviceScreenshot(png: string): string;
     setAccelGuard(active: boolean): void;

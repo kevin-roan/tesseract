@@ -44,7 +44,7 @@ export function ConversationHeader({
     <header className={styles.header}>
       <div className={styles.headerStart}>
         {run ? <RunStateGlyph state={run.state} /> : null}
-        <Text variant="label" color="text-secondary" className={styles.headerProject} title={project}>
+        <Text variant="label" color="text-secondary" className={styles.headerProject} title={project} redact>
           {project}
         </Text>
         {run ? <Icon name="caret-right" color="text-tertiary" className={styles.headerCaret} /> : null}

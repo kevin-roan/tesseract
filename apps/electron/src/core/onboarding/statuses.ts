@@ -1,5 +1,6 @@
 import type { OnboardingState, StepStatus } from "../../shared/contracts/onboarding";
 import { ONBOARDING_STEP_ALIASES as STEP_ALIASES, ONBOARDING_STEP_IDS, SANDBOX_ONBOARDING_STEPS, type OnboardingStepId } from "../../shared/routes";
+import { DEFAULT_FEATURES, onboardingStepEnabled, type FeatureFlags } from "../../shared/features";
 import { isDockerReady } from "../docker";
 
 const RUNNING_BUILD: readonly OnboardingState["build"]["kind"][] = ["preflight", "building", "pulling", "starting", "waiting", "pairing"];
@@ -62,9 +63,20 @@ export function resolveStatuses(
   ) as Record<OnboardingStepId, StepStatus>;
 }
 
-export function nextStep(step: OnboardingStepId): OnboardingStepId {
+/** The wizard of this build: the sandbox-only steps are gone unless the `sandbox` feature is on. */
+export function onboardingSteps(features: FeatureFlags = DEFAULT_FEATURES): OnboardingStepId[] {
+  return ONBOARDING_STEP_IDS.filter((id) => onboardingStepEnabled(id, features));
+}
+
+/** A saved step the current features hide (an earlier sandbox setup) resumes at the start. */
+export function resumableStep(step: OnboardingStepId, features: FeatureFlags = DEFAULT_FEATURES): OnboardingStepId {
   const current = canonicalStep(step);
-  const ids = ONBOARDING_STEP_IDS.filter((id) => id === current || (!STEP_ALIASES[id] && !SANDBOX_ONBOARDING_STEPS.includes(id)));
+  return onboardingStepEnabled(current, features) ? current : "welcome";
+}
+
+export function nextStep(step: OnboardingStepId, features: FeatureFlags = DEFAULT_FEATURES): OnboardingStepId {
+  const current = canonicalStep(step);
+  const ids = onboardingSteps(features).filter((id) => id === current || (!STEP_ALIASES[id] && !SANDBOX_ONBOARDING_STEPS.includes(id)));
   const index = ids.indexOf(current);
   return ids[Math.min(index + 1, ids.length - 1)] ?? step;
 }

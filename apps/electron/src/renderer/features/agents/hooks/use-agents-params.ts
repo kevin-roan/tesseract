@@ -1,6 +1,7 @@
 import { useEffect, useRef } from "react";
 import { useLocation, useNavigate, useParams, useSearchParams } from "react-router";
 import { usePageParams } from "../../../app/navigation";
+import { openConversationSearch } from "../../../app/palette/store";
 import { AGENT_FILTERS, NEW_SUBROUTE, SEARCH_KEYS, type AgentFilter } from "../constants";
 import { useAgentsUi } from "../store";
 import type { StartRunInput } from "./use-start-run";
@@ -37,8 +38,7 @@ export function applyAgentsParams(params: AgentsParams, start: (input: StartRunI
     return;
   }
   if (params.search) {
-    ui.revealList();
-    ui.setSearchOpen(true);
+    openConversationSearch();
     return;
   }
   if (isFilter(params.filter)) {

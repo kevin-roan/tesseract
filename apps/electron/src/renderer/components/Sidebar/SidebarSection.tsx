@@ -15,13 +15,15 @@ export interface SidebarSectionProps {
   defaultOpen?: boolean;
   onOpenChange?: (open: boolean) => void;
   className?: string;
+  /** Hidden entirely in incognito (it lists project names). */
+  redact?: boolean;
 }
 
-export function SidebarSection({ title, children, actions, open, defaultOpen = true, onOpenChange, className }: SidebarSectionProps) {
+export function SidebarSection({ title, children, actions, open, defaultOpen = true, onOpenChange, className, redact = false }: SidebarSectionProps) {
   const disclosure = useDisclosure({ open, defaultOpen, onOpenChange });
   const contentId = useId();
   return (
-    <section className={cx(styles.group, className)} data-open={disclosure.open || undefined}>
+    <section className={cx(styles.group, className)} data-open={disclosure.open || undefined} data-private-section={redact ? "" : undefined}>
       <div className={styles.sectionHeader}>
         <button
           type="button"

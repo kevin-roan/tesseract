@@ -1,4 +1,5 @@
 import { usePreferencesRoute } from "../../../app/navigation";
+import { featureEnabled } from "../../../app/runtime";
 import { PairDialog, type PairTarget } from "../../../components/PairDialog";
 import { useAccountState } from "../../../features/account/hooks/use-account-state";
 import { useHostTailnetState } from "../../../features/account/hooks/use-host-tailnet";
@@ -29,7 +30,7 @@ export function PairPhoneDialog({ open, target, onClose }: PairPhoneDialogProps)
       sandbox={sandbox}
       account={account}
       host={host.state}
-      master={master.state}
+      master={featureEnabled("sandbox") ? master.state : undefined}
       onClose={onClose}
       onOpenPreferences={() => {
         onClose();
@@ -39,7 +40,7 @@ export function PairPhoneDialog({ open, target, onClose }: PairPhoneDialogProps)
       onRefreshHost={host.refresh}
       onLinkMaster={master.link}
       onUnlinkMaster={master.unlink}
-      onRefreshMaster={master.refresh}
+      onRefreshMaster={featureEnabled("sandbox") ? master.refresh : undefined}
       onSavePin={host.savePin}
     />
   );

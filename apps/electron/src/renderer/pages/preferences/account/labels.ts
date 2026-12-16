@@ -5,7 +5,7 @@ export const ACCOUNT_LABELS = {
   tailscale: {
     title: "Sign in with Tailscale",
     description:
-      "Your phone finds this computer and its sandbox by itself when it is signed in to Tesseract with the same Tailscale account (Google, Apple, Microsoft or GitHub). No VPN app needed.",
+      "Your phone finds this computer by itself when it is signed in to Tesseract with the same Tailscale account (Google, Apple, Microsoft or GitHub). No VPN app needed.",
   },
   selfHosted: {
     title: "Self-hosted account server",

@@ -2,7 +2,7 @@ import { PAIR_LABELS } from "../../components/PairDialog";
 
 export const PAIR_STEP_LABELS = {
   description: {
-    account: "Open Tesseract on your phone and sign in with the same Tailscale account: it finds this computer and its sandbox by itself. To pair manually, scan this code instead.",
+    account: "Open Tesseract on your phone and sign in with the same Tailscale account: it finds this computer by itself. To pair manually, scan this code instead.",
     "signed-out": "Install Tesseract on your phone and scan this code in the app. Or go back and sign in with Tailscale, and the phone finds this computer by itself.",
     tailscale: "Install the Tesseract app and Tailscale on your phone, then scan this code in the app.",
   },

@@ -80,3 +80,8 @@
   display: inline-flex;
   flex: none;
 }
+
+.inputArea[hidden],
+.footer[hidden] {
+  display: none;
+}

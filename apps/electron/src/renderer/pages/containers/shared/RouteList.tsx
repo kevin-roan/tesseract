@@ -22,7 +22,7 @@ export function RouteList({ routes, label, showContainer = false }: RouteListPro
       label={label}
       items={routes}
       getKey={(route) => route.id}
-      renderItem={(route) => <RecordRow {...routeRow(route, { showContainer, removing: actions.removingId === route.id }, handlers)} />}
+      renderItem={(route) => <RecordRow {...routeRow(route, { showContainer, removing: actions.removingId === route.id }, handlers)} redact />}
     />
   );
 }

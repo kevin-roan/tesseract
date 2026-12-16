@@ -16,7 +16,7 @@ export function PropertyChips({ chips, children }: PropertyChipsProps) {
       <AnimatePresence initial={false} mode="popLayout">
         {chips.map((chip) => (
           <motion.span key={chip.id} layout="position" variants={fade} initial="initial" animate="animate" exit="exit">
-            <PropertyChip label={chip.label} icon={chip.icon} color={chip.iconColor} maxChars={chip.maxChars} tooltip={chip.tooltip} />
+            <PropertyChip variant="plain" label={chip.label} icon={chip.icon} color={chip.iconColor} maxChars={chip.maxChars} tooltip={chip.tooltip} />
           </motion.span>
         ))}
       </AnimatePresence>

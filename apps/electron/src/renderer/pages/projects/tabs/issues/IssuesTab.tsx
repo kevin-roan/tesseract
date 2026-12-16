@@ -53,12 +53,14 @@ export function IssuesTab({ project, host }: IssuesTabProps) {
       <CreateIssueDialog
         open={tab.createOpen}
         projectName={project.name || project.id}
+        initialProjectId={project.id}
         initialStatus={tab.createStatus}
         labelSuggestions={tab.labels}
+        people={tab.people}
         onCreate={tab.create}
         onClose={tab.closeCreate}
       />
-      <IssueSheet issue={tab.selected} labelSuggestions={tab.labels} actions={tab.actions} onClose={tab.closeSheet} onViewRun={tab.viewRun} />
+      <IssueSheet issue={tab.selected} labelSuggestions={tab.labels} people={tab.people} actions={tab.actions} onClose={tab.closeSheet} onViewRun={tab.viewRun} />
     </div>
   );
 }

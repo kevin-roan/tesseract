@@ -79,8 +79,8 @@ export const ServerEventSchema = z.discriminatedUnion("type", [
   z.object({ type: z.literal("deploy.updated"), deploy: DeploySchema }),
   /** Created or changed, including its agent state. */
   z.object({ type: z.literal("issue.updated"), issue: IssueSchema }),
-  z.object({ type: z.literal("issue.deleted"), id: IssueIdSchema, projectId: ProjectIdSchema }),
-  z.object({ type: z.literal("issue.commented"), comment: IssueCommentSchema, projectId: ProjectIdSchema }),
+  z.object({ type: z.literal("issue.deleted"), id: IssueIdSchema, projectId: ProjectIdSchema.nullable() }),
+  z.object({ type: z.literal("issue.commented"), comment: IssueCommentSchema, projectId: ProjectIdSchema.nullable() }),
 ]);
 export type ServerEvent = z.infer<typeof ServerEventSchema>;
 export type ServerEventType = ServerEvent["type"];

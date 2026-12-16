@@ -1,6 +1,7 @@
 import {
   createId,
   ISSUE_CLOSED_STATUSES,
+  issueIdentifier,
   LIMITS,
   type AgentRun,
   type CreateIssue,
@@ -14,7 +15,7 @@ import {
   type IssueStatus,
   type UpdateIssue,
 } from "@tesseract/protocol";
-import { conflict, errorMessage, notFound } from "../core/errors";
+import { badRequest, conflict, errorMessage, notFound } from "../core/errors";
 import { nowIso } from "../core/time";
 import type { EventHub } from "../core/events";
 import type { Logger } from "../core/logger";
@@ -31,9 +32,17 @@ type IssueProjects = Pick<ProjectService, "require">;
 type RunOptions = { prompt: string; mode?: DispatchIssue["mode"]; model?: DispatchIssue["model"]; resumeSessionId?: string };
 
 export const isClosed = (status: IssueStatus) => (ISSUE_CLOSED_STATUSES as readonly IssueStatus[]).includes(status);
-export const issueIdentifier = (issue: Pick<Issue, "projectId" | "number">) => `${issue.projectId.toUpperCase()}-${issue.number}`;
+export { issueIdentifier };
 
 const wantsClaude = (issue: Issue) => issue.assignee === "claude" && issue.status !== "backlog" && !isClosed(issue.status);
+/** The name kept for `person`; every other assignee has none. */
+function personName(assignee: Issue["assignee"], name: string | null): string | null {
+  if (assignee !== "person") return null;
+  const trimmed = name?.trim() ?? "";
+  if (!trimmed) throw badRequest("assigneeName is required when the assignee is person");
+  return trimmed;
+}
+
 const isRunning = (issue: Issue) => issue.agentState === "running" && issue.agentRunId !== null;
 
 export function issuePrompt(issue: Issue, comments: readonly IssueComment[], note?: string): string {
@@ -43,13 +52,13 @@ export function issuePrompt(issue: Issue, comments: readonly IssueComment[], not
     .slice(-PROMPT_COMMENTS)
     .map((comment) => `${comment.author === "me" ? "User" : "Claude"} (${comment.createdAt}):\n${comment.body}`);
   return [
-    `Work on issue ${issueIdentifier(issue)} of project ${issue.projectId}: ${issue.title}`,
+    issue.projectId === null ? `Work on issue ${issueIdentifier(issue)}: ${issue.title}` : `Work on issue ${issueIdentifier(issue)} of project ${issue.projectId}: ${issue.title}`,
     facts.join(" · "),
     issue.description.trim() ? `Description:\n${issue.description.trim()}` : "",
     activity.length > 0 ? `Earlier activity:\n\n${activity.join("\n\n")}` : "",
     note ? `Additional instructions:\n${note}` : "",
     [
-      "Work in this project and keep the changes focused on this issue.",
+      issue.projectId === null ? "Keep the changes focused on this issue." : "Work in this project and keep the changes focused on this issue.",
       `You can post progress with \`tesseract-controller issue comment "<text>"\` and split off follow-up work with \`tesseract-controller issue create --title "<title>"\`.`,
       "When you are done, finish with a short summary of what was done.",
     ].join(" "),
@@ -58,7 +67,7 @@ export function issuePrompt(issue: Issue, comments: readonly IssueComment[], not
     .join("\n\n");
 }
 
-/** Project issues, Linear style; an issue assigned to Claude is worked on as an agent run in its project (docs/architecture/issues.md). */
+/** Issues, Linear style, in a project or on their own; an issue assigned to Claude is worked on as an agent run in its project (docs/architecture/issues.md). */
 export class IssueService {
   constructor(
     private readonly repos: Repositories,
@@ -77,9 +86,11 @@ export class IssueService {
     return { ...issue, comments: this.repos.issueCommentList(id, LIMITS.maxIssueComments) };
   }
 
-  create(projectId: string, input: CreateIssue): Issue {
-    const project = this.projects.require(projectId).id;
+  /** `projectId` null: an issue without a project, numbered in their own sequence. */
+  create(projectId: string | null, input: CreateIssue): Issue {
+    const project = projectId === null ? null : this.projects.require(projectId).id;
     const assignee = input.assignee ?? null;
+    const assigneeName = personName(assignee, input.assigneeName ?? null);
     const status = input.status ?? (assignee === "claude" ? "todo" : "backlog");
     const now = nowIso();
     const issue: Issue = {
@@ -91,6 +102,7 @@ export class IssueService {
       status,
       priority: input.priority ?? "none",
       assignee,
+      assigneeName,
       labels: input.labels ?? [],
       sortOrder: this.topOf(project, status),
       agentRunId: null,
@@ -115,6 +127,14 @@ export class IssueService {
       ...(input.labels !== undefined ? { labels: input.labels } : {}),
       ...(input.sortOrder !== undefined ? { sortOrder: input.sortOrder } : {}),
     };
+    next.assigneeName = personName(next.assignee, input.assigneeName !== undefined ? input.assigneeName : before.assigneeName);
+    if (input.projectId !== undefined && input.projectId !== before.projectId) {
+      const project = input.projectId === null ? null : this.projects.require(input.projectId).id;
+      if (project !== before.projectId) {
+        const sameStatus = input.status === undefined || input.status === before.status;
+        next = { ...next, projectId: project, number: this.repos.nextIssueNumber(project), ...(sameStatus && input.sortOrder === undefined ? { sortOrder: this.topOf(project, next.status) } : {}) };
+      }
+    }
     if (input.status !== undefined && input.status !== before.status) {
       next = this.moved(next, input.status, input.sortOrder);
     }
@@ -223,7 +243,7 @@ export class IssueService {
   private startRun(issue: Issue, options: RunOptions): Issue {
     const run = this.agentRuns.start(
       {
-        projectId: issue.projectId,
+        ...(issue.projectId !== null ? { projectId: issue.projectId } : {}),
         prompt: options.prompt,
         ...(options.mode ? { mode: options.mode } : {}),
         ...(options.model ? { model: options.model } : {}),
@@ -253,7 +273,7 @@ export class IssueService {
     };
   }
 
-  private topOf(projectId: string, status: IssueStatus): number {
+  private topOf(projectId: string | null, status: IssueStatus): number {
     const low = this.repos.minIssueSortOrder(projectId, status);
     return low === null ? 0 : low - 1;
   }

@@ -53,6 +53,15 @@ describe("tesseract --sync", () => {
     expect(fetch.mock.calls.some(([url]) => String(url).includes("/sync"))).toBe(false);
   });
 
+  it("says projects are automatic without the sandbox feature, and still opens the folder", async () => {
+    respond({ id: "app", path: sandbox.root, created: true }, PAIRING);
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue({ ok: true }));
+    const result = await runCli({ ...sandbox, env: { ...sandbox.env, TESSERACT_FEATURES: "" } }, ["--sync"]);
+    expect(result.code).toBe(0);
+    expect(result.out[0]).toContain("as project app on this computer");
+    expect(result.out.at(-1)).toContain("show up in Tesseract by themselves");
+  });
+
   it("does the same for tesseract sync push", async () => {
     respond({ id: "app", path: sandbox.root, created: false }, PAIRING);
     vi.stubGlobal("fetch", vi.fn().mockResolvedValue({ ok: true }));

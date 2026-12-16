@@ -2,7 +2,6 @@ import { ActionButton } from "../../../components/ActionButton";
 import { IconButton } from "../../../components/IconButton";
 import { PreferenceRow } from "../../../components/PreferenceRows";
 import { StatusBadge } from "../../../components/StatusBadge";
-import { ToneDot } from "../../../components/ToneDot";
 import type { MachineRow } from "../../../features/machines";
 import styles from "./ConnectionPreferences.module.css";
 
@@ -21,7 +20,6 @@ export interface MachineListRowProps {
 export function MachineListRow({ machine, subtitle, activeLabel, switchLabel, moreLabel, menuOpen, disabled, onSwitch, onMore }: MachineListRowProps) {
   return (
     <PreferenceRow
-      prefix={<ToneDot tone={machine.tone} label={machine.statusLabel} />}
       title={machine.label}
       subtitle={subtitle}
       suffix={

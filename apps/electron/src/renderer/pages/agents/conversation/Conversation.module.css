@@ -84,6 +84,9 @@
   display: flex;
   flex-direction: column;
   gap: 8px;
+  width: 100%;
+  max-width: var(--chat-width);
+  margin: 0 auto;
   padding: 12px 24px 0 24px;
 }
 
@@ -114,6 +117,34 @@
 .composer {
   flex: 1;
   min-width: 0;
+}
+
+.queued {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 2px 2px 10px;
+}
+
+.queuedHeading {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.queuedRow {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 6px 4px 6px 10px;
+  border-radius: 8px;
+  background: var(--to-background-element);
+}
+
+.queuedText {
+  flex: 1;
+  min-width: 0;
+  padding-top: 2px;
 }
 
 .syncButton {

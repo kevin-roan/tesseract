@@ -1,4 +1,5 @@
 import type { AppCommand } from "../../shared/contracts/app";
+import { onboardingStepEnabled, pageEnabled, preferencesSectionEnabled, type FeatureFlags } from "../../shared/features";
 import { DEEP_LINK_SCHEME } from "../../shared/runtime";
 import { isOnboardingStepId, isPageId, isPreferencesSectionId, type OnboardingStepId } from "../../shared/routes";
 import { DEEP_LINK_ONBOARDING, DEEP_LINK_PREFERENCES } from "../constants";
@@ -49,6 +50,21 @@ export function actionFromDeepLink(raw: string): LaunchAction | null {
   }
   const simple = SIMPLE_COMMANDS[target];
   return simple ? { kind: "command", command: simple } : { kind: "show" };
+}
+
+const SANDBOX_COMMANDS: readonly AppCommand["type"][] = ["rediscover"];
+
+/** Deep links, the tray and menus never lead into a feature that is off: such a link only shows the app. */
+export function featureAllowed(command: AppCommand, features: FeatureFlags): boolean {
+  if (command.type === "navigate") return pageEnabled(command.page, features);
+  if (command.type === "preferences") return !command.section || preferencesSectionEnabled(command.section, features);
+  return features.sandbox || !SANDBOX_COMMANDS.includes(command.type);
+}
+
+export function gatedAction(action: LaunchAction, features: FeatureFlags): LaunchAction {
+  if (action.kind === "onboarding") return action.step && !onboardingStepEnabled(action.step, features) ? { kind: "onboarding" } : action;
+  if (action.kind === "command" && !featureAllowed(action.command, features)) return { kind: "show" };
+  return action;
 }
 
 export function commandFromDeepLink(url: string): AppCommand | null {

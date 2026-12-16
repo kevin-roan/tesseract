@@ -149,6 +149,13 @@ describe("response schemas round-trip", () => {
     roundTrip(GitDetailsSchema, withOffset);
   });
 
+  test("project kind and source are optional, and a kind this client does not know reads as unknown", () => {
+    roundTrip(ProjectSchema, { ...sampleProject, kind: "rust", source: "claude" });
+    expect(ProjectSchema.parse(sampleProject).kind).toBeUndefined();
+    expect(ProjectSchema.parse({ ...sampleProject, kind: "zig" }).kind).toBe("unknown");
+    rejects(ProjectSchema, { ...sampleProject, source: "robot" });
+  });
+
   test("unknown fields are stripped for forward compatibility", () => {
     const parsed = HealthSchema.parse({ ...sampleHealth, extra: 1 });
     expect(parsed).toEqual(sampleHealth);

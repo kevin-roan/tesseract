@@ -45,6 +45,8 @@ function PaletteLayer({ palette }: PaletteLayerProps) {
     if (event.target === event.currentTarget) palette.close();
   };
 
+  const searching = palette.mode === "conversations";
+  const placeholder = searching ? PALETTE_LABELS.searchPlaceholder : PALETTE_LABELS.placeholder;
   let offset = 0;
   return (
     <motion.div
@@ -61,11 +63,11 @@ function PaletteLayer({ palette }: PaletteLayerProps) {
         className={styles.sheet}
         role="dialog"
         aria-modal
-        aria-label={PALETTE_LABELS.dialog}
+        aria-label={searching ? PALETTE_LABELS.searchDialog : PALETTE_LABELS.dialog}
         tabIndex={-1}
         variants={PALETTE_SHEET_VARIANTS}
       >
-        {context ? (
+        {context && !searching ? (
           <div className={styles.header}>
             <Breadcrumb title={PALETTE_LABELS.dialog} context={{ label: context.title, icon: context.icon }} />
           </div>
@@ -75,11 +77,11 @@ function PaletteLayer({ palette }: PaletteLayerProps) {
             ref={inputRef}
             className={styles.input}
             value={palette.query}
-            placeholder={PALETTE_LABELS.placeholder}
+            placeholder={placeholder}
             onChange={(event) => palette.setQuery(event.target.value)}
             onKeyDown={palette.onKeyDown}
             role="combobox"
-            aria-label={PALETTE_LABELS.placeholder}
+            aria-label={placeholder}
             aria-expanded
             aria-controls={listId}
             aria-autocomplete="list"
@@ -89,7 +91,7 @@ function PaletteLayer({ palette }: PaletteLayerProps) {
           />
         </div>
         <div ref={listRef} id={listId} className={styles.list} role="listbox" aria-label={PALETTE_LABELS.results}>
-          {palette.sections.length === 0 ? <PaletteEmpty query={palette.query} /> : null}
+          {palette.sections.length === 0 ? <PaletteEmpty query={palette.query} conversations={searching} /> : null}
           {palette.sections.map((section) => {
             const start = offset;
             offset += section.results.length;

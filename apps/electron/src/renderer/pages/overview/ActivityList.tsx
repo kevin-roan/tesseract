@@ -24,7 +24,9 @@ export function ActivityList({ items, onOpen, label }: ActivityListProps) {
       renderItem={(item) => (
         <Row className={styles.activityRow} label={item.label} onActivate={() => onOpen(item.target)}>
           <Icon name={item.icon} color="text-secondary" />
-          <Text className={styles.grow}>{item.label}</Text>
+          <Text className={styles.grow} redact>
+            {item.label}
+          </Text>
           <Text color="text-secondary" tabular>
             {item.value}
           </Text>

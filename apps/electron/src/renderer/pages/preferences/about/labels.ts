@@ -3,7 +3,7 @@ import type { Platform } from "../../../../shared/runtime";
 export const ABOUT_LABELS = {
   title: "About",
   appName: "Tesseract",
-  tagline: "Claude Code and your builds in a sandbox on this computer, followed from your phone.",
+  tagline: "Claude Code on this computer, followed from your phone.",
   version: (version: string, platform: string, arch: string) => `Version ${version} · ${platform} ${arch}`,
   platforms: { linux: "Linux", darwin: "macOS", win32: "Windows" } satisfies Record<Platform, string>,
   separator: " · ",
@@ -28,7 +28,7 @@ export const ABOUT_LABELS = {
   },
   cli: {
     title: "Command line",
-    description: "The tesseract command controls the sandbox from a terminal, like the setup in this app.",
+    description: "The tesseract command controls Tesseract from a terminal, like the setup in this app.",
     row: "tesseract command",
     installed: (path: string) => `On your PATH at ${path}`,
     installedBadge: "Installed",
@@ -39,6 +39,16 @@ export const ABOUT_LABELS = {
     installedToast: "The tesseract command is installed",
     failed: (error: string) => `Couldn't install the tesseract command: ${error}`,
     usage: "tesseract --help",
+  },
+  advanced: {
+    title: "Advanced",
+    description: "Optional features for people who run Claude in containers. Most people don't need them.",
+    sandbox: "Sandbox and containers",
+    sandboxSubtitle: "Docker or Colima, the sandbox image, containers, domains, the display and the Android emulator",
+    sandboxForced: "Turned on by TESSERACT_FEATURES in the environment",
+    relaunchTitle: "Restart to apply",
+    relaunchSubtitle: "Tesseract picks up the change the next time it starts.",
+    relaunch: "Restart",
   },
   files: {
     title: "Files",

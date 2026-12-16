@@ -10,6 +10,8 @@ export function useSplitLayout() {
   const { ui } = useTerminalsScope();
   const drawerOpen = ui((state) => state.drawerOpen);
   const setDrawerOpen = ui((state) => state.setDrawerOpen);
+  const sidebarHidden = ui((state) => state.sidebarHidden);
+  const setSidebarHidden = ui((state) => state.setSidebarHidden);
 
   const previous = useRef(collapsed);
   useEffect(() => {
@@ -22,9 +24,12 @@ export function useSplitLayout() {
     ref,
     measured: size !== null,
     collapsed,
+    /** The sidebar sits beside the terminal: wide enough and not hidden by the user. */
+    docked: !collapsed && !sidebarHidden,
     sidebarWidth: sidebarWidth(width),
     drawerOpen: collapsed && drawerOpen,
-    openDrawer: () => setDrawerOpen(true),
     closeDrawer: () => setDrawerOpen(false),
+    showSidebar: () => (collapsed ? setDrawerOpen(true) : setSidebarHidden(false)),
+    hideSidebar: () => setSidebarHidden(true),
   };
 }

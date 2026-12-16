@@ -1,9 +1,11 @@
-import { useRef } from "react";
+import { useMemo, useRef } from "react";
 import { useLocation } from "react-router";
 import { ROUTE } from "../../shared/routes";
 import { useConnectionView, useHostRuntime } from "../app/connection";
+import { featureEnabled } from "../app/runtime";
 import { useNavigateTo, usePreferencesRoute } from "../app/navigation";
 import { pagesBySection } from "../app/registry/pages";
+import { openConversationSearch } from "../app/palette";
 import { ActionMenu, useActionMenu } from "../components/ActionMenu";
 import { IconButton } from "../components/IconButton";
 import {
@@ -18,7 +20,6 @@ import {
 } from "../components/Sidebar";
 import { SidebarComposer } from "../components/SidebarComposer";
 import { Titlebar } from "../components/Titlebar";
-import { ToneDot } from "../components/ToneDot";
 import { pageKeyOf } from "../app/feedback";
 import { AttachmentChip, AttachmentTray } from "../components/Composer";
 import { useComposerProject } from "./hooks/use-composer-project";
@@ -33,7 +34,9 @@ import { useSidebarVisibility } from "./hooks/use-sidebar-visibility";
 import { openShellDialog } from "./hooks/use-shell-dialogs";
 import { SHELL_LABELS } from "./labels";
 import { MACHINE_LABELS } from "../features/machines";
+import { useComposerVoice } from "../features/voice";
 import { useSlashCommands } from "../features/agents/hooks/use-slash-commands";
+import { withAppCommands } from "../features/agents/slash-commands";
 import { useProcessesCount } from "../features/processes/hooks/use-processes-count";
 import { MachineMenu } from "./machines/MachineMenu";
 import styles from "./Shell.module.css";
@@ -83,7 +86,7 @@ function SidebarHeader({ collapsed }: ShellSidebarProps) {
         />
         <div className={styles.workspaceActions}>
           <IconButton icon="smartphone" label={SHELL_LABELS.pairPhone} onClick={() => openShellDialog("pair")} />
-          <IconButton icon="search" label={SHELL_LABELS.search} onClick={() => navigateTo("agents", { search: true })} />
+          <IconButton icon="search" label={SHELL_LABELS.search} onClick={() => openConversationSearch()} />
           <IconButton icon="compose" label={SHELL_LABELS.compose} variant="filled" onClick={() => navigateTo("agents", { new: true })} />
         </div>
       </div>
@@ -107,9 +110,12 @@ function SidebarHeader({ collapsed }: ShellSidebarProps) {
   );
 }
 
-function SidebarFooter() {
+function SidebarFooter({ collapsed }: ShellSidebarProps) {
   const composer = useSidebarComposer();
-  const slashCommands = useSlashCommands(composer.projectId);
+  const visibility = useSidebarVisibility();
+  const voice = useComposerVoice(composer.value, composer.setValue, { visible: !collapsed && !visibility.hidden });
+  const claudeCommands = useSlashCommands(composer.projectId);
+  const slashCommands = useMemo(() => withAppCommands(claudeCommands), [claudeCommands]);
   const view = useConnectionView();
   const { projects } = useSidebarProjects();
   const account = useAccountMenu();
@@ -119,6 +125,7 @@ function SidebarFooter() {
       <SidebarComposer
         value={composer.value}
         onChange={composer.setValue}
+        voice={voice}
         onSend={composer.send}
         online={view.online}
         projects={projects}
@@ -146,7 +153,6 @@ function SidebarFooter() {
       />
       <SidebarStatusRow
         ref={statusRow}
-        indicator={<ToneDot tone={view.dotTone} />}
         title={view.title}
         detail={view.detail}
         tooltip={view.tooltip}
@@ -155,6 +161,30 @@ function SidebarFooter() {
       />
       <ActionMenu anchor={account.anchor} sections={account.sections} onClose={account.close} ariaLabel={MACHINE_LABELS.menuLabel} ignoreRef={statusRow} />
     </>
+  );
+}
+
+function ContainersSection() {
+  const navigateTo = useNavigateTo();
+  const containers = useSidebarContainers();
+  const { openPreferences } = usePreferencesRoute();
+  const createContainer = () => navigateTo("containers", { create: true });
+  return (
+    <SidebarSection title={SHELL_LABELS.containers} actions={<IconButton icon="add" label={SHELL_LABELS.newContainer} size={22} onClick={createContainer} />}>
+      <SidebarContainers
+        state={containers.state}
+        items={containers.items}
+        selected={containers.selected}
+        labels={SHELL_LABELS.containerStates}
+        onOpen={(name) => navigateTo("containers", undefined, encodeURIComponent(name))}
+        onOpenRequest={() => navigateTo("containers")}
+        onStart={containers.start}
+        onStop={containers.stop}
+        onCreate={createContainer}
+        onSetUp={() => openPreferences("containers")}
+        onUnlock={() => navigateTo("containers")}
+      />
+    </SidebarSection>
   );
 }
 
@@ -175,11 +205,8 @@ export function ShellSidebar({ collapsed }: ShellSidebarProps) {
     navigateTo("agents", id ? { new: true, projectId: id } : { new: true });
   };
   const createProject = () => navigateTo("projects", { create: true });
-  const containers = useSidebarContainers();
-  const { openPreferences } = usePreferencesRoute();
-  const createContainer = () => navigateTo("containers", { create: true });
   return (
-    <Sidebar header={<SidebarHeader collapsed={collapsed} />} footer={<SidebarFooter />}>
+    <Sidebar header={<SidebarHeader collapsed={collapsed} />} footer={<SidebarFooter collapsed={collapsed} />}>
       <SidebarNav>
         {pagesBySection(host).map((group) => (
           <SidebarSection key={group.section} title={group.section === "sandbox" ? machineTitle : SHELL_LABELS.sections[group.section]}>
@@ -202,6 +229,7 @@ export function ShellSidebar({ collapsed }: ShellSidebarProps) {
       </SidebarNav>
       <SidebarSection
         title={SHELL_LABELS.projects}
+        redact
         actions={<IconButton icon="add" label={SHELL_LABELS.newProject} size={22} disabled={!sidebar.online} onClick={createProject} />}
       >
         <SidebarProjects
@@ -214,24 +242,7 @@ export function ShellSidebar({ collapsed }: ShellSidebarProps) {
           onCreateProject={createProject}
         />
       </SidebarSection>
-      <SidebarSection
-        title={SHELL_LABELS.containers}
-        actions={<IconButton icon="add" label={SHELL_LABELS.newContainer} size={22} onClick={createContainer} />}
-      >
-        <SidebarContainers
-          state={containers.state}
-          items={containers.items}
-          selected={containers.selected}
-          labels={SHELL_LABELS.containerStates}
-          onOpen={(name) => navigateTo("containers", undefined, encodeURIComponent(name))}
-          onOpenRequest={() => navigateTo("containers")}
-          onStart={containers.start}
-          onStop={containers.stop}
-          onCreate={createContainer}
-          onSetUp={() => openPreferences("containers")}
-          onUnlock={() => navigateTo("containers")}
-        />
-      </SidebarSection>
+      {featureEnabled("sandbox") ? <ContainersSection /> : null}
     </Sidebar>
   );
 }

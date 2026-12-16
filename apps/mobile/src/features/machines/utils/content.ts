@@ -25,7 +25,6 @@ export const MACHINE_TAB_COPY = {
   failed: "Failed",
   uptime: "Uptime",
   builds: "Recent builds",
-  runs: "Recent chats",
   identity: "Signed in as",
   identityMissingTitle: "Tailscale identity not exposed",
   identityMissing:

@@ -13,6 +13,7 @@ export const KIND_LABELS: Record<string, string> = {
 export const SIDEBAR_LABELS = {
   title: "Sessions",
   empty: "No sessions",
+  hide: "Hide sessions",
 } as const;
 
 export const LAUNCH_LABELS = {

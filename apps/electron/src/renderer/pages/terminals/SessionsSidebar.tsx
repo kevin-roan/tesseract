@@ -1,5 +1,6 @@
 import type { Project } from "@tesseract/protocol";
 import { AnimatedList, AnimatedListItem } from "../../components/AnimatedList";
+import { IconButton } from "../../components/IconButton";
 import { Text } from "../../components/Text";
 import type { LauncherConfig } from "../../features/terminals/constants";
 import { SIDEBAR_LABELS } from "../../features/terminals/labels";
@@ -18,9 +19,10 @@ export interface SessionsSidebarProps {
   onSelect(id: string): void;
   onDelete(id: string): void;
   onLaunch(request: LaunchRequest): void;
+  onHide?(): void;
 }
 
-export function SessionsSidebar({ rows, count, selectedId, creating, launchers, projects, onSelect, onDelete, onLaunch }: SessionsSidebarProps) {
+export function SessionsSidebar({ rows, count, selectedId, creating, launchers, projects, onSelect, onDelete, onLaunch, onHide }: SessionsSidebarProps) {
   return (
     <div className={styles.sidebar}>
       <div className={styles.heading}>
@@ -30,6 +32,7 @@ export function SessionsSidebar({ rows, count, selectedId, creating, launchers, 
             {String(count)}
           </Text>
         ) : null}
+        {onHide ? <IconButton className={styles.hide} icon="sidebar" label={SIDEBAR_LABELS.hide} size={24} onClick={onHide} /> : null}
       </div>
       <div className={styles.launchers}>
         {launchers.map((launcher) => (

@@ -3,10 +3,10 @@ import { useApiQuery } from "../../../../../app/data";
 import { ISSUES_QUERY_KEYS, ISSUES_REFRESH_MS } from "../constants";
 import { sortIssues } from "../model";
 
-export function useIssueList(projectId: string, visible: boolean) {
+export function useIssueList(projectId: string | null, visible: boolean) {
   const query = useApiQuery(
     ISSUES_QUERY_KEYS.list(projectId),
-    async (client, signal) => sortIssues(await client.listIssues({ projectId }, { signal })),
+    async (client, signal) => sortIssues(await client.listIssues(projectId === null ? undefined : { projectId }, { signal })),
     { refetchInterval: visible ? ISSUES_REFRESH_MS : false },
   );
   const { refetch } = query;

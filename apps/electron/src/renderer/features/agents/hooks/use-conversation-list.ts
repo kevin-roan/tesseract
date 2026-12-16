@@ -7,7 +7,6 @@ import { useAgentProjects, useAgentRuns, useArchivedRuns } from "./use-agent-run
 export function useConversationList() {
   const filter = useAgentsUi((state) => state.filter);
   const projectFilter = useAgentsUi((state) => state.projectFilter);
-  const query = useAgentsUi((state) => state.query);
   const archivedView = filter === "archived";
   const { runs } = useAgentRuns();
   const archived = useArchivedRuns(archivedView, true);
@@ -17,7 +16,7 @@ export function useConversationList() {
   return useMemo(() => {
     const source = archivedView ? archived.runs : runs;
     const inProject = (item: { projectId?: string | null }) => matchesProjectFilter(item.projectId, projectFilter);
-    const visible = filterRuns(source?.filter(inProject), archivedView ? "all" : filter, query, names, details.attention);
+    const visible = filterRuns(source?.filter(inProject), archivedView ? "all" : filter, "", names, details.attention);
     const cards = filter === "running" || archivedView ? [] : details.cards.filter(inProject);
     const terminals = filter === "all" ? details.terminals.filter(inProject) : [];
     return {
@@ -44,7 +43,7 @@ export function useConversationList() {
         terminalCount: terminals.length,
       }),
     };
-  }, [archivedView, archived.runs, runs, filter, projectFilter, query, names, badges, projects, details]);
+  }, [archivedView, archived.runs, runs, filter, projectFilter, names, badges, projects, details]);
 }
 
 export type ConversationListModel = ReturnType<typeof useConversationList>;

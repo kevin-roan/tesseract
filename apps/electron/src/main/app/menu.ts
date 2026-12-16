@@ -16,6 +16,7 @@ export interface MenuOptions {
   devTools: boolean;
   updates: boolean;
   installCli: boolean;
+  sandbox: boolean;
 }
 
 export function macMenuTemplate(actions: MenuActions, options: MenuOptions): MenuItemConstructorOptions[] {
@@ -48,7 +49,7 @@ export function macMenuTemplate(actions: MenuActions, options: MenuOptions): Men
         { type: "separator" },
         { label: MENU_LABELS.pair, click: () => actions.command({ type: "pair" }) },
         { label: MENU_LABELS.pairHost, click: () => actions.command({ type: "pair-host" }) },
-        { label: MENU_LABELS.rediscover, click: () => actions.command({ type: "rediscover" }) },
+        ...(options.sandbox ? [{ label: MENU_LABELS.rediscover, click: () => actions.command({ type: "rediscover" }) }] : []),
         { type: "separator" },
         { label: MENU_LABELS.closeWindow, accelerator: "CmdOrCtrl+W", click: () => actions.closeWindow() },
       ],

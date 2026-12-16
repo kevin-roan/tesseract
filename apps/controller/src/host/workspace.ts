@@ -1,4 +1,4 @@
-import { existsSync, mkdirSync, readFileSync, realpathSync, renameSync, rmSync, statSync, symlinkSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readdirSync, readFileSync, readlinkSync, realpathSync, renameSync, rmSync, statSync, symlinkSync, writeFileSync } from "node:fs";
 import { homedir, hostname } from "node:os";
 import { basename, join, resolve } from "node:path";
 import { parseArgs } from "node:util";
@@ -54,6 +54,23 @@ const dataBase = (env: Env) => env.XDG_DATA_HOME || join(env.HOME || homedir(), 
 
 export function hostWorkspaceDir(env: Env): string {
   return env.TESSERACT_HOST_WORKSPACE || join(dataBase(env), "tesseract", "host-workspace");
+}
+
+/** whisper.cpp for voice notes on the host: the sandbox image's `/opt/whisper` layout under the user's data dir. */
+export function hostWhisperDir(env: Env): string {
+  return join(dataBase(env), "tesseract", "whisper");
+}
+
+/** Speech-to-text defaults of the host workspace: `/opt/whisper` only exists in the sandbox image. */
+function hostWhisperEnv(env: Env): Env {
+  const dir = hostWhisperDir(env);
+  const bin = join(dir, "bin", "whisper-cli");
+  const models = env.TESSERACT_WHISPER_MODELS_DIR || join(dir, "models");
+  return {
+    TESSERACT_WHISPER_MODELS_DIR: models,
+    TESSERACT_WHISPER_MODEL: env.TESSERACT_WHISPER_MODEL || join(models, "ggml-model.bin"),
+    ...(env.TESSERACT_WHISPER_BIN || !existsSync(bin) ? {} : { TESSERACT_WHISPER_BIN: bin }),
+  };
 }
 
 function bindAddress(env: Env, requested: string | undefined, resolveBind: boolean): string {
@@ -142,6 +159,7 @@ export function loadHostWorkspaceConfig(env: Env, overrides: Overrides = {}, res
     const base: Env = Object.fromEntries(Object.entries(env).filter(([name]) => !SANDBOX_ONLY_ENV.includes(name)));
     return loadConfig({
       ...base,
+      ...hostWhisperEnv(env),
       TESSERACT_RUNTIME: "host",
       TESSERACT_WORKSPACE: hostWorkspaceDir(env),
       TESSERACT_HOST: bind,
@@ -294,9 +312,36 @@ function serve(args: string[], io: HostCliIo): null {
   return null;
 }
 
-/** SIGTERMs the `serve` recorded in the pid file; `false` when none is running. */
+/**
+ * A Linux `serve` of this workspace with no usable pid file (a build from before the pid file, or one whose file a
+ * later `serve` replaced), found by the database it holds open. Without it an outdated controller could never be
+ * replaced: it keeps answering on the port, so a new `serve` is never started.
+ */
+export function unrecordedServePid(config: Pick<Config, "dbPath">, procRoot = "/proc"): number | null {
+  if (process.platform !== "linux" && procRoot === "/proc") return null;
+  let entries: string[];
+  try {
+    entries = readdirSync(procRoot);
+  } catch {
+    return null;
+  }
+  for (const entry of entries) {
+    if (!/^\d+$/.test(entry) || Number(entry) === process.pid) continue;
+    try {
+      const command = readFileSync(join(procRoot, entry, "cmdline"), "utf8").replaceAll("\0", " ");
+      if (!SERVE_COMMAND.test(command)) continue;
+      const fdDir = join(procRoot, entry, "fd");
+      if (readdirSync(fdDir).some((fd) => readlinkSync(join(fdDir, fd)) === config.dbPath)) return Number(entry);
+    } catch {
+      continue;
+    }
+  }
+  return null;
+}
+
+/** SIGTERMs the running `serve` (the pid file's, else an unrecorded one); `false` when none is running. */
 export function stopWorkspace(config: Config): boolean {
-  const pid = runningPid(config);
+  const pid = runningPid(config) ?? unrecordedServePid(config);
   if (pid === null) return false;
   rmSync(pidFile(config), { force: true });
   try {

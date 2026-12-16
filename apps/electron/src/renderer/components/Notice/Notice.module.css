@@ -8,6 +8,37 @@
   background: transparent;
 }
 
+.filled {
+  align-items: flex-start;
+  gap: 12px;
+  padding: 12px;
+  border: none;
+  border-radius: var(--to-radius-xl);
+}
+
+.filled .icon {
+  padding-top: 1px;
+}
+
+.filled .title {
+  color: var(--to-text);
+}
+
+.filled .body {
+  gap: 4px;
+}
+
+.filled .action {
+  align-self: flex-start;
+  margin-left: -8px;
+}
+
+.dismiss {
+  flex: none;
+  margin: -4px -4px -4px 0;
+  color: var(--to-text-tertiary);
+}
+
 .floating {
   margin: 12px;
   background: var(--to-surface-elevated);

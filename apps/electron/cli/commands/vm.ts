@@ -62,6 +62,7 @@ export const VM_ACTIONS: Record<string, Action> = {
 export default defineCommand({
   name: "vm",
   trigger: { subcommand: "vm" },
+  feature: "sandbox",
   summary: CLI_LABELS.summary.vm,
   usage: CLI_LABELS.usageLines.vm,
   run: (context) =>

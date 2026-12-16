@@ -1,3 +1,4 @@
+// @vitest-environment-options {"url":"http://localhost/?features=sandbox"}
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { MotionGlobalConfig } from "motion/react";
 import { describe, expect, it } from "vitest";
@@ -77,7 +78,7 @@ describe("ProjectsPage", () => {
   it("splits the detail actions into sandbox and host groups", async () => {
     renderRoutes(routes, "/projects/tesseract");
     const sandbox = await screen.findByRole("group", { name: "Sandbox" });
-    expect(within(sandbox).getByRole("button", { name: "Ask Claude" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Ask Claude" })).toBeTruthy();
     expect(within(sandbox).getByRole("button", { name: "Claude terminal" })).toBeTruthy();
     expect(within(sandbox).getByRole("button", { name: "Shell" })).toBeTruthy();
     const host = await screen.findByRole("group", { name: "This computer" });

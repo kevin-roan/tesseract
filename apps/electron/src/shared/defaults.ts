@@ -18,4 +18,6 @@ export const DEFAULT_SETTINGS: AppSettings = {
   hostShellIos: false,
   hostTailnet: "auto",
   sandboxAutostart: true,
+  features: "",
+  incognito: false,
 };

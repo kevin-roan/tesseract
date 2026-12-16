@@ -1,3 +1,4 @@
+import { DEFAULT_FEATURES, resolveFeatures, type FeatureId } from "../../shared/features";
 import { BRIDGE_KEY, type TesseractBridge } from "../../shared/ipc";
 import { SEARCH_PARAM } from "../../shared/routes";
 import { decodeRuntimeArg, type Appearance, type Platform, type RuntimeInfo } from "../../shared/runtime";
@@ -11,6 +12,8 @@ const BROWSER_FALLBACK: RuntimeInfo = {
   snapshot: false,
   appearanceOverride: null,
   reducedMotion: false,
+  features: DEFAULT_FEATURES,
+  featuresEnv: "",
 };
 
 export function bridge(): TesseractBridge | null {
@@ -32,10 +35,13 @@ function readRuntime(): RuntimeInfo {
   const scheme = params.get(SEARCH_PARAM.scheme);
   const appearanceOverride: Appearance | null =
     scheme === "light" || scheme === "dark" ? scheme : base.appearanceOverride;
-  return { ...base, fixtures: base.fixtures || params.has(SEARCH_PARAM.fixtures), appearanceOverride };
+  const featureList = params.get(SEARCH_PARAM.features);
+  const features = featureList === null ? base.features : resolveFeatures({ env: featureList });
+  return { ...base, fixtures: base.fixtures || params.has(SEARCH_PARAM.fixtures), appearanceOverride, features };
 }
 
 export const runtime: RuntimeInfo = readRuntime();
 
 export const isFixtureMode = (): boolean => runtime.fixtures;
 export const currentPlatform = (): Platform => runtime.platform;
+export const featureEnabled = (id: FeatureId): boolean => runtime.features[id];

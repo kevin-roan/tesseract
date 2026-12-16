@@ -7,7 +7,7 @@ import { useMachineSides } from "@/features/machines/hooks/use-machine-sides";
 import { PROJECTS_HEADER_ACTIONS } from "../utils/actions";
 import { describeError } from "../utils/errors";
 import { activeWork, activeWorkCount, projectCardModels } from "../utils/overview";
-import { projectsEmptyLabel } from "../utils/runtime";
+import { HOST_RUNTIME_COPY, projectsEmptyLabel } from "../utils/runtime";
 import { filterProjects, projectFilters, PROJECTS_TAB_COPY, withActivity, type ProjectsFilter } from "../utils/projects-tab";
 import { sortSites } from "../utils/sites";
 import { useConfirmedStop } from "./use-confirmed-stop";
@@ -96,6 +96,7 @@ export function useProjectsScreen() {
     addProject: nav.newProject,
     emptyTitle: PROJECTS_TAB_COPY.empty[filter],
     emptyLabel: filter === "all" ? projectsEmptyLabel(onHost) : undefined,
+    emptyActionLabel: onHost ? HOST_RUNTIME_COPY.openFolder : PROJECTS_TAB_COPY.add,
     openProject: (id: string) => {
       sides.prepare(id);
       nav.project(id);

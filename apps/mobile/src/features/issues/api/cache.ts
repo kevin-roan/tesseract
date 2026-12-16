@@ -10,8 +10,9 @@ export type IssueEvent = ServerEventOf<"issue.updated" | "issue.deleted" | "issu
 
 export function storeIssue(queryClient: QueryClient, sandboxId: string, issue: Issue): void {
   for (const [queryKey, data] of queryClient.getQueriesData<Issue[]>({ queryKey: issueKeys.lists(sandboxId) })) {
-    if (!data || !matchesFilter(filterFromKey(queryKey), issue.projectId)) continue;
-    queryClient.setQueryData<Issue[]>(queryKey, upsertById(data, issue));
+    if (!data) continue;
+    if (matchesFilter(filterFromKey(queryKey), issue.projectId)) queryClient.setQueryData<Issue[]>(queryKey, upsertById(data, issue));
+    else if (data.some((entry) => entry.id === issue.id)) queryClient.setQueryData<Issue[]>(queryKey, removeByIds(data, [issue.id]));
   }
   queryClient.setQueryData<IssueDetail>(issueKeys.detail(sandboxId, issue.id), (detail) =>
     detail ? { ...detail, ...issue } : detail,

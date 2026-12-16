@@ -18,6 +18,7 @@ import { AndroidLinkService, type AndroidLinkOptions } from "./android-link";
 import { IosLinkService, type IosLinkOptions } from "./ios-link";
 import { AppRunService, type AppRunOptions } from "./app-runs";
 import { ArtifactService } from "./artifacts";
+import { AutoProjectService, type AutoProjectOptions } from "./auto-projects";
 import { BuildOutputService } from "./build-outputs";
 import { BrowserService } from "./browser";
 import { BuildService } from "./builds";
@@ -74,6 +75,7 @@ export type ServiceOptions = {
   sandboxRuntime?: SandboxRuntimeOptions;
   claudeCommands?: ClaudeCommandOptions;
   claims?: DeviceClaimsOptions;
+  autoProjects?: AutoProjectOptions;
 };
 
 export type Services = {
@@ -91,6 +93,7 @@ export type Services = {
   tools: ToolService;
   processes: ProcessService;
   projects: ProjectService;
+  autoProjects: AutoProjectService;
   syncBack: SyncBackService;
   deploys: DeployService;
   terminals: TerminalService;
@@ -177,7 +180,9 @@ export function createServices(config: Config, options: ServiceOptions = {}): Se
     ...builds.activeBuilds().filter((build) => build.projectId === id).map((build) => `build ${build.id}`),
     ...terminals.running().filter((terminal) => terminal.projectId === id).map((terminal) => `terminal ${terminal.title}`),
     ...agentRuns.running().filter((run) => run.projectId === id).map((run) => `agent run ${run.id}`),
-  ]);
+  ], (id) => claudeAccounts.projectAccountId(id));
+  const autoProjects = new AutoProjectService(config, projects, logger.child("auto-projects"), options.autoProjects);
+  autoProjects.start();
   const claudeCommands = new ClaudeCommandService(projects, claudeAccounts, options.claudeCommands);
   const deploys = new DeployService(config, repos, hub, projects, logger.child("deploys"), options.deploys);
   deploys.start();
@@ -251,6 +256,7 @@ export function createServices(config: Config, options: ServiceOptions = {}): Se
     closing ??= (async () => {
       syncBack.stop();
       syncWatch.stop();
+      autoProjects.stop();
       deploys.stop();
       await appRuns.shutdown();
       await Promise.allSettled([android.shutdown(), ios.shutdown(), builds.shutdown(), processes.shutdown(), terminals.shutdown(), agentRuns.shutdown()]);
@@ -277,6 +283,7 @@ export function createServices(config: Config, options: ServiceOptions = {}): Se
     tools,
     processes,
     projects,
+    autoProjects,
     syncBack,
     deploys,
     terminals,

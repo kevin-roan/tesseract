@@ -1,10 +1,11 @@
+import { featureEnabled } from "../../app/runtime";
 import type { AgentRun, BuildJob, ClaudeAccountList, GitDetails, ProcessInfo, Project } from "@tesseract/protocol";
 import type { SemanticColor } from "../../theme/colors";
-import { BRANCH_CHARS, PROJECTS_ICONS, PROJECT_TABS } from "./constants";
-import { CONFIDENTIAL_LABEL, GIT_LABELS, TAB_LABELS } from "./labels";
+import { BRANCH_CHARS, PROJECTS_ICONS, PROJECT_TABS, PROPERTY_ROWS } from "./constants";
+import { CONFIDENTIAL_LABEL, GIT_LABELS, PROPERTY_ROW_LABELS, TAB_LABELS } from "./labels";
 import { joinMeta } from "./format";
 import { activeBuildCount, claudeAccountLabel, frameworkLabel, projectActivity, runningCount, syncLabel } from "./model";
-import type { ActivityKind, ProjectTabId, PropertyChipModel } from "./types";
+import type { ActivityKind, ProjectTabId, PropertyChipModel, PropertyRowModel } from "./types";
 
 const ACTIVITY_ICON_COLORS: Record<ActivityKind, SemanticColor> = {
   idle: "text-tertiary",
@@ -61,6 +62,15 @@ export function detailChips({ project, processes, builds, runs, git, accounts }:
   return chips.filter((chip) => chip.label);
 }
 
+export function detailProperties(chips: readonly PropertyChipModel[]): PropertyRowModel[] {
+  return PROPERTY_ROWS.map((row) => ({
+    id: row.id,
+    label: PROPERTY_ROW_LABELS[row.id],
+    icon: row.icon,
+    chips: row.chips.flatMap((id) => chips.filter((chip) => chip.id === id)),
+  })).filter((row) => row.chips.length > 0);
+}
+
 export interface TabCountInput {
   processes: readonly ProcessInfo[] | null;
   builds: readonly BuildJob[] | null;
@@ -81,5 +91,5 @@ export function detailTabs(input: TabCountInput): { id: ProjectTabId; label: str
     conversations: input.sessions?.length ?? null,
     issues: null,
   };
-  return PROJECT_TABS.filter((id) => id !== "sync" || !input.hostRuntime).map((id) => ({ id, label: TAB_LABELS[id], count: counts[id] }));
+  return PROJECT_TABS.filter((id) => id !== "sync" || (!input.hostRuntime && featureEnabled("sandbox"))).map((id) => ({ id, label: TAB_LABELS[id], count: counts[id] }));
 }

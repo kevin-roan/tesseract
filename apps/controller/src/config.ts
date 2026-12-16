@@ -36,6 +36,11 @@ export type Config = {
   localSandboxEnvFile: string | null;
   /** `TESSERACT_PROJECTS_ROOT`: where the host runtime creates and clones projects (else `~/Projects` when it exists, else `~/tesseract`). */
   projectsRoot: string;
+  /**
+   * `TESSERACT_AUTO_PROJECTS` (default on): the host runtime links the folders Claude Code chats ran in as projects
+   * (ADR 0018). Always off on the sandbox runtime.
+   */
+  autoProjects: boolean;
   artifactsDir: string;
   uploadsDir: string;
   agentDir: string;
@@ -425,6 +430,7 @@ export function loadConfig(env: Env = process.env): Config {
     home,
     localSandboxEnvFile: projectRuntime === "host" ? localSandboxEnvFile(env, home) : null,
     projectsRoot: absolutePath(env, "TESSERACT_PROJECTS_ROOT", existsSync(join(home, "Projects")) ? join(home, "Projects") : join(home, "tesseract")),
+    autoProjects: projectRuntime === "host" && !OFF_VALUES.includes((read(env, "TESSERACT_AUTO_PROJECTS") ?? "").trim().toLowerCase()),
     artifactsDir: join(workspace, "artifacts"),
     uploadsDir: join(workspace, ".tesseract", "uploads"),
     agentDir,

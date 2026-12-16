@@ -1,6 +1,6 @@
 import type { BuildProfile, BuildTarget, Framework } from "@tesseract/protocol";
 import type { ConnectionStatus } from "../../app/connection";
-import type { ActivityKind, ListTab, ProjectTabId } from "./types";
+import type { ActivityKind, ListTab, ProjectTabId, PropertyRowId } from "./types";
 
 export const PROJECTS_LABELS = {
   title: "Projects",
@@ -16,7 +16,7 @@ export const PROJECTS_LABELS = {
   filter: "Project filter",
   groupByStatus: "Group by status",
   emptyTitle: "No projects yet",
-  emptyMessage: "Clone a repository or start an empty project in /workspace/projects, or ask Claude to set one up.",
+  emptyMessage: "Projects show up here by themselves once you chat with Claude Code in a folder. You can also open a folder or ask Claude to set one up.",
   askClaude: "Ask Claude",
 } as const;
 
@@ -107,6 +107,9 @@ export const DETAIL_LABELS = {
   tryAgain: "Try again",
   refresh: "Refresh",
   propertiesGroup: "Properties",
+  location: "Location",
+  storage: "Storage",
+  claude: "Claude",
   sandboxGroup: "Sandbox",
   directGroup: "Direct access",
   unlink: "Remove from Tesseract",
@@ -122,6 +125,14 @@ export const DETAIL_LABELS = {
   sections: "Project sections",
   tabUnavailable: "This section is not available yet.",
 } as const;
+
+export const PROPERTY_ROW_LABELS: Record<PropertyRowId, string> = {
+  status: "Status",
+  stack: "Stack",
+  branch: "Branch",
+  changes: "Changes",
+  claude: "Claude",
+};
 
 export const TAB_LABELS: Record<ProjectTabId, string> = {
   processes: "Processes",

@@ -1,6 +1,15 @@
+/* Clips the rail to its container: its rounded pixel box can overshoot a fractional one at non-100% zoom,
+   and that overflow toggles an ancestor's native scrollbars every frame. */
+.clip {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  overflow: hidden;
+  pointer-events: none;
+}
+
 .rail {
   position: absolute;
-  z-index: 2;
   overflow: hidden;
   pointer-events: none;
 }

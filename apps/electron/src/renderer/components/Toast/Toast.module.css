@@ -19,32 +19,37 @@
 .toast {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: 10px;
   max-width: 560px;
-  min-height: 40px;
-  padding: 6px;
+  min-height: 44px;
+  padding: 6px 6px 6px 14px;
   border: 1px solid var(--to-border);
-  border-radius: var(--to-radius-md);
+  border-radius: var(--to-radius-xl);
   background: var(--to-surface-elevated);
   color: var(--to-text);
   box-shadow: var(--to-shadow-level3);
 }
 
+.icon {
+  flex: none;
+}
+
 .message {
   min-width: 0;
-  padding: 0 6px;
-  font-size: 13px;
-  line-height: 20px;
+  padding: 4px 0;
+  font-size: 12px;
+  line-height: 18px;
   overflow-wrap: anywhere;
 }
 
 .action {
   flex: none;
   min-height: 28px;
-  padding: 0 10px;
+  padding: 0 8px;
   border: none;
   border-radius: var(--to-radius-sm);
-  background: color-mix(in srgb, currentColor 10%, transparent);
+  background: transparent;
+  color: var(--to-accent-strong);
   font-size: 13px;
   line-height: 18px;
   font-weight: 500;
@@ -53,10 +58,10 @@
 }
 
 .action:hover {
-  background: color-mix(in srgb, currentColor 15%, transparent);
+  background: var(--to-background-element);
 }
 
 .action:active {
-  background: color-mix(in srgb, currentColor 30%, transparent);
+  background: var(--to-background-selected);
   transform: scale(var(--to-press-scale));
 }

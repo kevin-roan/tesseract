@@ -1,7 +1,7 @@
 import type { AgentRun, AgentRunEvent, Upload } from "@tesseract/protocol";
-import { TEXT_JOINER, TIMELINE_EVENT_KINDS } from "./constants";
+import { RUN_SUMMARY, TEXT_JOINER, TIMELINE_EVENT_KINDS } from "./constants";
 
-export type TimelineItemKind = "prompt" | "text" | "tool" | "system" | "outcome";
+export type TimelineItemKind = "prompt" | "text" | "activity" | "tool" | "system" | "outcome";
 export type TimelineToolStatus = "pending" | "ok" | "error" | "unknown";
 
 export interface TimelineItem {
@@ -14,6 +14,11 @@ export interface TimelineItem {
   state: string;
   error: string | null;
   attachments: readonly Upload[];
+  /** An activity's tool calls and notes, in order. */
+  steps: readonly TimelineItem[];
+  startedAt: string | null;
+  /** `null` while Claude is still working on an activity. */
+  endedAt: string | null;
 }
 
 export type EventLog = ReadonlyMap<number, AgentRunEvent>;
@@ -21,6 +26,7 @@ export type EventLog = ReadonlyMap<number, AgentRunEvent>;
 export const EMPTY_EVENT_LOG: EventLog = new Map();
 
 const NO_ATTACHMENTS: readonly Upload[] = [];
+const NO_STEPS: readonly TimelineItem[] = [];
 
 function item(key: string, kind: TimelineItemKind, fields: Partial<Omit<TimelineItem, "key" | "kind">> = {}): TimelineItem {
   return {
@@ -33,6 +39,9 @@ function item(key: string, kind: TimelineItemKind, fields: Partial<Omit<Timeline
     state: "",
     error: null,
     attachments: NO_ATTACHMENTS,
+    steps: NO_STEPS,
+    startedAt: null,
+    endedAt: null,
     ...fields,
   };
 }
@@ -61,44 +70,83 @@ export function orderedEvents(log: EventLog): AgentRunEvent[] {
   return [...log.keys()].sort((a, b) => a - b).map((seq) => log.get(seq)!);
 }
 
+export function isRunSummary(event: AgentRunEvent): boolean {
+  return event.kind === "system" && RUN_SUMMARY.test(event.text ?? "");
+}
+
+/**
+ * The prompt, then Claude's replies with the tool calls and notes between two replies folded into one
+ * activity; a running run always ends on a live activity, a final one on its outcome.
+ */
 export function buildTimeline(run: AgentRun | null, events: readonly AgentRunEvent[]): TimelineItem[] {
   const items: TimelineItem[] = [];
-  if (run) items.push(item("prompt", "prompt", { text: run.prompt ?? "", attachments: run.attachments ?? NO_ATTACHMENTS }));
+  if (run) items.push(item("prompt", "prompt", { text: run.prompt ?? "", attachments: run.attachments ?? NO_ATTACHMENTS, startedAt: run.startedAt }));
   const running = run?.state === "running";
-  const openTools: number[] = [];
+  let since = run?.startedAt ?? null;
+  let after = 0;
+  let steps: TimelineItem[] | null = null;
+  let openTools: number[] = [];
+  let lastTs: string | null = null;
+
+  const close = (endedAt: string | null) => {
+    if (!steps) return;
+    const activity = items[items.length - 1]!;
+    for (const index of openTools) if (!running) steps[index] = { ...steps[index]!, result: null, status: "unknown" };
+    items[items.length - 1] = { ...activity, steps, endedAt };
+    steps = null;
+    openTools = [];
+  };
+  const open = (): TimelineItem[] => {
+    if (steps) return steps;
+    items.push(item(`activity-${after}`, "activity", { startedAt: since }));
+    steps = [];
+    return steps;
+  };
+
   for (const event of events) {
+    if (isRunSummary(event)) continue;
     if (event.kind === "text") {
       const text = event.text ?? "";
+      if (!text.trim()) continue;
+      close(event.ts);
       const previous = items[items.length - 1];
       if (previous?.kind === "text") items[items.length - 1] = { ...previous, text: `${previous.text}${TEXT_JOINER}${text}` };
-      else if (text.trim()) items.push(item(`text-${event.seq}`, "text", { text }));
-    } else if (event.kind === "tool_use") {
-      openTools.push(items.length);
-      items.push(item(`tool-${event.seq}`, "tool", { text: event.summary ?? "", tool: event.tool ?? "", status: "pending" }));
+      else items.push(item(`text-${event.seq}`, "text", { text }));
+      since = event.ts;
+      after = event.seq;
+      continue;
+    }
+    if (event.kind === "system" && !(event.text ?? "").trim()) continue;
+    const list = open();
+    lastTs = event.ts;
+    if (event.kind === "tool_use") {
+      openTools.push(list.length);
+      list.push(item(`tool-${event.seq}`, "tool", { text: event.summary ?? "", tool: event.tool ?? "", status: "pending" }));
     } else if (event.kind === "tool_result") {
       const status: TimelineToolStatus = event.isError ? "error" : "ok";
       const name = event.tool ?? "";
-      const position = openTools.findIndex((index) => !name || items[index]?.tool === name);
+      const position = openTools.findIndex((index) => !name || list[index]?.tool === name);
       if (position === -1) {
-        items.push(item(`result-${event.seq}`, "tool", { tool: name, result: event.summary ?? "", status }));
+        list.push(item(`result-${event.seq}`, "tool", { tool: name, result: event.summary ?? "", status }));
         continue;
       }
       const [index] = openTools.splice(position, 1);
-      const use = items[index!]!;
-      items[index!] = { ...use, result: event.summary ?? "", status };
+      list[index!] = { ...list[index!]!, result: event.summary ?? "", status };
     } else if (event.kind === "system") {
-      const text = (event.text ?? "").trim();
-      if (text) items.push(item(`system-${event.seq}`, "system", { text }));
+      list.push(item(`system-${event.seq}`, "system", { text: (event.text ?? "").trim() }));
     }
   }
-  if (!running) {
-    for (const index of openTools) items[index] = { ...items[index]!, result: null, status: "unknown" };
-  }
+
+  if (running) {
+    open();
+    close(null);
+  } else close(run?.endedAt ?? lastTs ?? since);
+
   if (run && !running) {
     const lastText = [...items].reverse().find((entry) => entry.kind === "text")?.text ?? "";
     const result = (run.result ?? "").trim();
     const extra = result && !lastText.includes(result) && result !== (run.error ?? "").trim() ? result : "";
-    items.push(item(`outcome-${run.state}`, "outcome", { text: extra, state: run.state, error: run.error }));
+    items.push(item(`outcome-${run.state}`, "outcome", { text: extra, state: run.state, error: run.error, startedAt: run.startedAt, endedAt: run.endedAt }));
   }
   return items;
 }

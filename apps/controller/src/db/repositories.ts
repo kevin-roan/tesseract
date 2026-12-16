@@ -1,5 +1,5 @@
 import type { Database, SQLQueryBindings } from "bun:sqlite";
-import { ISSUE_STATUSES } from "@tesseract/protocol";
+import { ISSUE_NO_PROJECT, ISSUE_STATUSES } from "@tesseract/protocol";
 import type {
   AgentRun,
   AgentRunEvent,
@@ -171,13 +171,14 @@ const liveActivityTokenFromRow = (row: Row): LiveActivityToken => ({
 
 const issueFromRow = (row: Row): Issue => ({
   id: text(row, "id"),
-  projectId: text(row, "project_id"),
+  projectId: textOrNull(row, "project_id"),
   number: num(row, "number"),
   title: text(row, "title"),
   description: text(row, "description"),
   status: text(row, "status") as IssueStatus,
   priority: text(row, "priority") as IssuePriority,
   assignee: textOrNull(row, "assignee") as IssueAssignee | null,
+  assigneeName: textOrNull(row, "assignee_name"),
   labels: jsonList<string>(row, "labels"),
   sortOrder: num(row, "sort_order"),
   agentRunId: textOrNull(row, "agent_run_id"),
@@ -196,6 +197,9 @@ const issueCommentFromRow = (row: Row): IssueComment => ({
   agentRunId: textOrNull(row, "agent_run_id"),
   createdAt: text(row, "created_at"),
 });
+
+/** `issue_counters` key of the project-less issues' sequence (no project id is empty). */
+const NO_PROJECT_COUNTER = "";
 
 const ISSUE_BOARD_ORDER = `CASE status ${ISSUE_STATUSES.map((status, index) => `WHEN '${status}' THEN ${index}`).join(" ")} ELSE ${ISSUE_STATUSES.length} END`;
 
@@ -544,6 +548,7 @@ export class Repositories {
         status: (i) => i.status,
         priority: (i) => i.priority,
         assignee: (i) => i.assignee,
+        assignee_name: (i) => i.assigneeName,
         labels: (i) => JSON.stringify(i.labels),
         sort_order: (i) => i.sortOrder,
         agent_run_id: (i) => i.agentRunId,
@@ -573,13 +578,13 @@ export class Repositories {
     );
   }
 
-  /** Next per-project issue number; numbers of deleted issues are never handed out again. */
-  nextIssueNumber(projectId: string): number {
+  /** Next issue number of a project, or of the project-less issues (null); numbers of deleted issues are never handed out again. */
+  nextIssueNumber(projectId: string | null): number {
     const row = this.db
       .query<{ last_number: number }, [string]>(
         "INSERT INTO issue_counters (project_id, last_number) VALUES (?, 1) ON CONFLICT(project_id) DO UPDATE SET last_number = last_number + 1 RETURNING last_number",
       )
-      .get(projectId);
+      .get(projectId ?? NO_PROJECT_COUNTER);
     return row?.last_number ?? 1;
   }
 
@@ -587,7 +592,9 @@ export class Repositories {
   issueList(query: IssueQuery, limit: number): Issue[] {
     const clauses: string[] = [];
     const params: Binding[] = [];
-    if (query.projectId !== undefined) {
+    if (query.projectId === ISSUE_NO_PROJECT) {
+      clauses.push("project_id IS NULL");
+    } else if (query.projectId !== undefined) {
       clauses.push("project_id = ?");
       params.push(query.projectId);
     }
@@ -606,8 +613,8 @@ export class Repositories {
       .map(issueFromRow);
   }
 
-  minIssueSortOrder(projectId: string, status: IssueStatus): number | null {
-    const row = this.db.query<{ low: number | null }, [string, string]>("SELECT MIN(sort_order) AS low FROM issues WHERE project_id = ? AND status = ?").get(projectId, status);
+  minIssueSortOrder(projectId: string | null, status: IssueStatus): number | null {
+    const row = this.db.query<{ low: number | null }, [string | null, string]>("SELECT MIN(sort_order) AS low FROM issues WHERE project_id IS ? AND status = ?").get(projectId, status);
     return row?.low ?? null;
   }
 
@@ -780,6 +787,24 @@ export class Repositories {
         "INSERT INTO project_names (project_id, name, updated_at) VALUES (?, ?, ?) ON CONFLICT(project_id) DO UPDATE SET name = excluded.name, updated_at = excluded.updated_at",
       )
       .run(projectId, name, at);
+  }
+
+  /** The folder the project was linked to when it was discovered from a Claude chat; null for projects added by hand. */
+  discoveredProjectPath(projectId: string): string | null {
+    const row = this.db.query<Row, [string]>("SELECT path FROM discovered_projects WHERE project_id = ?").get(projectId);
+    return row ? text(row, "path") : null;
+  }
+
+  markDiscovered(projectId: string, path: string, at: string): void {
+    this.db
+      .query(
+        "INSERT INTO discovered_projects (project_id, path, discovered_at) VALUES (?, ?, ?) ON CONFLICT(project_id) DO UPDATE SET path = excluded.path, discovered_at = excluded.discovered_at",
+      )
+      .run(projectId, path, at);
+  }
+
+  forgetDiscovered(projectId: string): void {
+    this.db.query("DELETE FROM discovered_projects WHERE project_id = ?").run(projectId);
   }
 
   pushDevices(): PushDevice[] {

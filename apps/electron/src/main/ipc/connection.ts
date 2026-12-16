@@ -51,6 +51,7 @@ import type {
 } from "../../shared/contracts/connection";
 import { IpcError } from "../../shared/ipc-types";
 import { mainContext } from "../context";
+import { hasFeature } from "../services/features";
 import { localHost, onLocalHostChanged } from "../services/local-host";
 import { storedConnection, tokenCipher } from "../services/token-cipher";
 import { defineService } from "./_framework/define";
@@ -246,7 +247,7 @@ async function discover(): Promise<DiscoveryResult> {
 
 async function discoverLocalInBackground(): Promise<void> {
   const { fixtures, isTest } = mainContext();
-  if (fixtures || isTest || discoveryDisabled(process.env)) return;
+  if (fixtures || isTest || discoveryDisabled(process.env) || !hasFeature("sandbox")) return;
   const controller = new AbortController();
   localDiscovery = controller;
   const result = await runDiscovery(controller.signal);

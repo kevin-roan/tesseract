@@ -11,6 +11,7 @@ export const sampleIssue: Issue = {
   status: "todo",
   priority: "high",
   assignee: "claude",
+  assigneeName: null,
   labels: ["bug"],
   sortOrder: 1,
   agentRunId: null,

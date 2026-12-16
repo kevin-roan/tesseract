@@ -1,7 +1,14 @@
 import { sampleAgentRun, sampleClaudeSession, sampleInbox } from "@tesseract/protocol/fixtures";
 import type { AgentRun, ClaudeSession } from "@tesseract/protocol";
 
-import { buildConversations, filterConversations, groupConversations, promptTitle } from "@/features/chats/utils/conversations";
+import {
+  buildConversations,
+  conversationGroupKey,
+  filterConversations,
+  folderName,
+  groupConversations,
+  promptTitle,
+} from "@/features/chats/utils/conversations";
 
 const run = (patch: Partial<AgentRun>): AgentRun => ({ ...sampleAgentRun, sessionId: null, resumedSessionId: null, ...patch });
 const session = (patch: Partial<ClaudeSession>): ClaudeSession => ({ ...sampleClaudeSession, agentRunId: null, terminalId: null, active: false, ...patch });
@@ -74,6 +81,36 @@ describe("filtering and grouping", () => {
   it("groups by day or project", () => {
     expect(groupConversations(items, "date", name, "No project", now).map((section) => section.title)).toEqual(["Today", "Yesterday"]);
     expect(groupConversations(items, "project", name, "No project", now).map((section) => section.title)).toEqual(["Project a", "No project"]);
+  });
+
+  it("groups Claude Code chats outside every project by folder, the rest under Other, with the project's framework", () => {
+    const chats = buildConversations({
+      sessions: [
+        session({ sessionId: "loose", projectId: null, cwd: null, lastActiveAt: "2026-11-25T12:00:00.000Z" }),
+        session({ sessionId: "scratch-1", projectId: null, cwd: "/home/me/scratch/", lastActiveAt: "2026-11-25T11:00:00.000Z" }),
+        session({ sessionId: "app", projectId: "a", cwd: "/home/me/app", lastActiveAt: "2026-11-25T10:00:00.000Z" }),
+        session({ sessionId: "scratch-2", projectId: null, cwd: "/home/me/scratch/", lastActiveAt: "2026-11-25T09:00:00.000Z" }),
+      ],
+    });
+    const sections = groupConversations(chats, "project", name, "Other", now, (id) => (id === "a" ? "vite" : undefined));
+    expect(sections.map(({ title, framework, data }) => ({ title, framework, ids: data.map((item) => item.id) }))).toEqual([
+      { title: "scratch", framework: undefined, ids: ["scratch-1", "scratch-2"] },
+      { title: "Project a", framework: "vite", ids: ["app"] },
+      { title: "Other", framework: undefined, ids: ["loose"] },
+    ]);
+    const scratch = conversationGroupKey(chats[1]!);
+    expect(filterConversations(chats, { filter: "all", projectId: scratch, query: "", projectName: name }).map((item) => item.id)).toEqual([
+      "scratch-1",
+      "scratch-2",
+    ]);
+    expect(filterConversations(chats, { filter: "all", projectId: null, query: "scratch", projectName: name })).toHaveLength(2);
+  });
+
+  it("names a folder by its last segment", () => {
+    expect(folderName("/home/me/app/")).toBe("app");
+    expect(folderName("C:\\code\\site")).toBe("site");
+    expect(folderName("/")).toBeNull();
+    expect(folderName(null)).toBeNull();
   });
 
   it("titles a prompt by its first line of text", () => {

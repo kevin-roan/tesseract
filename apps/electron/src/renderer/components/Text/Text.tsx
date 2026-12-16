@@ -17,6 +17,8 @@ export interface TextProps {
   as?: ElementType;
   className?: string;
   title?: string;
+  /** Names a project, path or account: drawn as a blank bar in incognito (app/incognito.ts). */
+  redact?: boolean;
 }
 
 export function Text({
@@ -31,6 +33,7 @@ export function Text({
   as: Element = "span",
   className,
   title,
+  redact = false,
 }: TextProps) {
   if (children === null || children === undefined || children === "") return null;
   const clamp = wrap && lines !== null && lines > 0;
@@ -49,7 +52,8 @@ export function Text({
         className,
       )}
       style={style}
-      title={title}
+      title={redact ? undefined : title}
+      data-private={redact ? "" : undefined}
     >
       {children}
     </Element>

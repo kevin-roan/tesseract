@@ -3,6 +3,7 @@ import { TesseractClient } from "@tesseract/client";
 import { sampleAgentRun, sampleClaudeSession, sampleInbox, sampleProject, sampleStatus } from "@tesseract/protocol/fixtures";
 
 import ChatsView from "@/features/chats/components/chats-view";
+import { CHATS_TAB_COPY } from "@/features/chats/utils/content";
 
 import { createTestQueryClient, createWrapper, resetSandboxState, seedActiveSandbox } from "../sandbox/helpers";
 
@@ -64,6 +65,23 @@ describe("<ChatsView />", () => {
     expect(screen.getByText("No chats match")).toBeOnTheScreen();
     await fireEvent.press(screen.getByLabelText("Clear filters"));
     expect(screen.getByTestId("chat-run_live")).toBeOnTheScreen();
+  });
+
+  it("groups Claude Code chats by project with its framework, and by folder outside every project", async () => {
+    fake.sessions.mockResolvedValue([session, { ...session, sessionId: "s2", projectId: null, cwd: "/home/me/scratch" }]);
+    fake.listAgentRuns.mockResolvedValue([]);
+    await show();
+    await waitFor(() => expect(screen.getByTestId("chat-s2")).toBeOnTheScreen());
+    expect(screen.getByTestId("chats-section-framework-electron-hello")).toBeOnTheScreen();
+    expect(screen.getByRole("header", { name: "scratch" })).toBeOnTheScreen();
+  });
+
+  it("says chats from the computer appear on their own when there are none", async () => {
+    fake.sessions.mockResolvedValue([]);
+    fake.listAgentRuns.mockResolvedValue([]);
+    await show();
+    await waitFor(() => expect(screen.getByText(CHATS_TAB_COPY.emptyMessage)).toBeOnTheScreen());
+    expect(screen.queryByText(/sync|add a project/i)).toBeNull();
   });
 
   it("says when Claude is waiting", async () => {

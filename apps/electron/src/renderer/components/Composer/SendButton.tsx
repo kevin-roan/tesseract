@@ -14,12 +14,13 @@ export interface SendButtonProps extends Omit<ButtonHTMLAttributes<HTMLButtonEle
   label: string;
   shape?: SendButtonShape;
   busy?: boolean;
+  /** Shows Stop instead of Send. */
+  stopping?: boolean;
   stopLabel?: string;
   tooltip?: string;
 }
 
-export function SendButton({ label, shape = "round", busy = false, stopLabel, tooltip, className, type = "button", ...rest }: SendButtonProps) {
-  const stopping = busy && stopLabel !== undefined;
+export function SendButton({ label, shape = "round", busy = false, stopping = false, stopLabel = label, tooltip, className, type = "button", ...rest }: SendButtonProps) {
   const content = stopping ? "stop" : busy ? "busy" : "idle";
   const accessible = stopping ? stopLabel : label;
   return (
@@ -28,7 +29,7 @@ export function SendButton({ label, shape = "round", busy = false, stopLabel, to
         {...rest}
         type={type}
         aria-label={accessible}
-        aria-busy={busy || undefined}
+        aria-busy={(busy && !stopping) || undefined}
         data-state={content}
         className={cx(styles.send, styles[shape], stopping && styles.stop, className)}
       >

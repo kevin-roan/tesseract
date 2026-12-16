@@ -9,6 +9,8 @@ import { useConversationList } from "../../features/agents/hooks/use-conversatio
 import { useSplitLayout } from "../../features/agents/hooks/use-split-layout";
 import { useStartRun } from "../../features/agents/hooks/use-start-run";
 import { useSlashCommands } from "../../features/agents/hooks/use-slash-commands";
+import { useStartInChatWindow } from "../../features/agents/hooks/use-chat-window";
+import { newWindowPrompt, withAppCommands } from "../../features/agents/slash-commands";
 import { useAgentDetails } from "../../features/agents/hooks/use-agent-details";
 import { projectOptions, runModel } from "../../features/agents/model";
 import { useAgentsUi } from "../../features/agents/store";
@@ -33,9 +35,25 @@ export default function AgentsPage() {
   useAgentsParams(runner.start, runner.ready);
   usePageHeader({ actions: useMemo(() => <HeaderActions />, []) });
 
-  const slashCommands = useSlashCommands(ui.draft.projectId);
+  const claudeCommands = useSlashCommands(ui.draft.projectId);
+  const slashCommands = useMemo(() => withAppCommands(claudeCommands), [claudeCommands]);
+  const startInWindow = useStartInChatWindow();
 
   const submit = async (text: string) => {
+    const windowPrompt = newWindowPrompt(text);
+    if (windowPrompt !== null) {
+      const started = await startInWindow({
+        prompt: attachments.prompt(windowPrompt),
+        projectId: ui.draft.projectId,
+        attachmentIds: attachments.uploadIds,
+        model: runModel(ui.draft.model),
+      });
+      if (started) {
+        ui.setDraft({ prompt: "" });
+        attachments.clear();
+      }
+      return;
+    }
     const run = await runner.start({
       prompt: attachments.prompt(text),
       projectId: ui.draft.projectId,

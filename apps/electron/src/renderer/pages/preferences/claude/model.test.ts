@@ -46,11 +46,11 @@ describe("claude preferences model", () => {
   it("labels the sandbox auth method", () => {
     expect(methodLabel(sampleClaudeAuthStatus)).toBe("Signed in with a long-lived token");
     expect(methodLabel({ ...sampleClaudeAuthStatus, oauthTokenFromEnv: true })).toBe("Signed in with a long-lived token from the environment");
-    expect(methodLabel({ ...sampleClaudeAuthStatus, available: false })).toBe("Claude Code is not installed in the sandbox");
+    expect(methodLabel({ ...sampleClaudeAuthStatus, available: false })).toBe("Claude Code is not installed on the active Tesseract");
     const rows = sandboxAuthRows({ ...sampleClaudeAuthStatus, method: "credentials", credentialsExpiresAt: new Date(NOW + HOUR).toISOString() }, NOW);
     expect(rows[3]).toEqual({ key: "Access token", value: "Expires in 1h" });
     expect(rows[4]).toEqual({ key: "Settings", value: "settings.json present" });
-    expect(sandboxDescription("/home/dev/.claude")).toBe("Claude Code inside the sandbox uses this computer's ~/.claude folders (linked) · /home/dev/.claude");
+    expect(sandboxDescription("/home/dev/.claude")).toBe("Claude Code on the active Tesseract uses this computer's ~/.claude folders · /home/dev/.claude");
   });
 
   it("builds account radio choices", () => {
@@ -68,7 +68,7 @@ describe("claude preferences model", () => {
       subtitle: "dev@example.com · Example\nMax · Signed in · Expires in 2h\n/home/dev/.claude",
       available: true,
     });
-    expect(choices[1]!.subtitle).toBe("dev@work.example · Work\n— · Not linked into the sandbox\n/home/dev/.claude-work");
+    expect(choices[1]!.subtitle).toBe("dev@work.example · Work\n— · Not available on the active Tesseract\n/home/dev/.claude-work");
     expect(choices[1]!.available).toBe(false);
   });
 

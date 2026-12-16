@@ -1,8 +1,9 @@
 import type { ClaudeSession } from "@tesseract/protocol";
 import { Icon } from "../../../components/Icon";
+import { PrivateLead } from "../../../components/Private";
 import { Text } from "../../../components/Text";
 import { Tooltip } from "../../../components/Tooltip";
-import { runTitle, terminalSessionMeta, type ProjectNames } from "../../../features/agents/model";
+import { runTitle, terminalSessionMetaParts, type ProjectNames } from "../../../features/agents/model";
 import { GLYPH_SIZE } from "../shared/constants";
 import styles from "./ConversationList.module.css";
 
@@ -24,7 +25,7 @@ export function TerminalSessionRow({ session, names, now, onOpen }: TerminalSess
         <span className={styles.rowText}>
           <Text variant="label">{title}</Text>
           <Text variant="caption" color="text-secondary">
-            {terminalSessionMeta(session, names, now)}
+            <PrivateLead {...terminalSessionMetaParts(session, names, now)} />
           </Text>
         </span>
       </button>

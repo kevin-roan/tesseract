@@ -52,11 +52,6 @@
   height: 24px;
 }
 
-.dot {
-  display: inline-flex;
-  grid-area: 1 / 1;
-  transition: opacity var(--to-duration-fast) var(--to-ease-standard);
-}
 
 .delete {
   display: inline-flex;
@@ -93,8 +88,3 @@
   opacity: 1;
 }
 
-.row:hover .dot,
-.row[data-selected] .dot,
-.row:has(.delete:focus-visible) .dot {
-  opacity: 0;
-}

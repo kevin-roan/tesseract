@@ -15,6 +15,8 @@ export interface MenuEntry {
   danger?: boolean;
   disabled?: boolean;
   checked?: boolean;
+  /** The label names a project or account: blank in incognito. */
+  redact?: boolean;
 }
 
 export type MenuSection = readonly MenuEntry[];

@@ -2,6 +2,7 @@ import { runtime } from "../../../app/runtime";
 import { useNow } from "../../../onboarding/shared/use-now";
 import { PreferencesPage } from "../shared/PreferencesPage";
 import { AboutHero } from "./AboutHero";
+import { AdvancedGroup } from "./AdvancedGroup";
 import { CliGroup } from "./CliGroup";
 import { FilesGroup } from "./FilesGroup";
 import { useAppPaths } from "./hooks/use-app-paths";
@@ -23,6 +24,7 @@ export default function AboutPreferences() {
       <UpdatesGroup view={updateView(updates.state, now)} onAction={updates.run} />
       <CliGroup view={cliView(cli.status)} installing={cli.installing} onInstall={cli.install} />
       {files.paths ? <FilesGroup paths={files.paths} onReveal={files.reveal} /> : null}
+      <AdvancedGroup />
     </PreferencesPage>
   );
 }

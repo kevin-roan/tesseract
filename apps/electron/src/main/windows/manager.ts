@@ -9,6 +9,7 @@ import { WINDOW_LABELS } from "../labels";
 import { mainContext, platform } from "../context";
 import { trackRendererLoad } from "../services/idle";
 import { bundledResource } from "../services/resources";
+import { features, featuresEnv } from "../services/features";
 import { currentSettings } from "../services/settings";
 import { HOST_TERMINAL_WINDOW, MAIN_WINDOW, ONBOARDING_WINDOW, PRELOAD_FILE, TRAFFIC_LIGHT_POSITION, WINDOW_BACKGROUND } from "./config";
 import { rendererEntryFile } from "./entry";
@@ -34,6 +35,8 @@ function runtimeArgument(kind: WindowKind): string {
     snapshot: context.args.snapshot !== null,
     appearanceOverride: context.appearanceOverride,
     reducedMotion: context.args.snapshot !== null,
+    features: features(),
+    featuresEnv: featuresEnv(),
   });
 }
 

@@ -1,6 +1,7 @@
 import { useMemo } from "react";
 import { useConnectionActions } from "../../app/connection";
 import { useNavigateTo, usePreferencesRoute } from "../../app/navigation";
+import { featureEnabled } from "../../app/runtime";
 import type { MenuSections } from "../../components/ActionMenu";
 import { useMachineSwitcher } from "../../features/machines";
 import { ipc } from "../../lib/ipc";
@@ -22,7 +23,7 @@ export function useMainMenu() {
         { id: "preferences", label: L.preferences, onSelect: () => openPreferences() },
         { id: "pair", label: L.pair, onSelect: () => openShellDialog("pair") },
         { id: "pair-host", label: L.pairHost, onSelect: () => openShellDialog("pair-host") },
-        { id: "rediscover", label: L.rediscover, onSelect: () => void connection.rediscover().catch(() => undefined) },
+        ...(featureEnabled("sandbox") ? [{ id: "rediscover", label: L.rediscover, onSelect: () => void connection.rediscover().catch(() => undefined) }] : []),
       ],
       [
         { id: "about", label: L.about, onSelect: () => openShellDialog("about") },

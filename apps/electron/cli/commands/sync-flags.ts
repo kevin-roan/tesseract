@@ -14,6 +14,7 @@ export function runSyncPush(context: CliContext): Promise<number> {
 export const getFlag = defineCommand({
   name: "--get",
   trigger: { flag: "get" },
+  feature: "sandbox",
   summary: CLI_LABELS.help.get,
   run: async (context) => {
     context.io.stderr(CLI_LABELS.getOnHost);
@@ -25,6 +26,7 @@ export const syncFlag = defineCommand({
   name: "--sync",
   trigger: { flag: "sync" },
   summary: CLI_LABELS.help.sync,
+  hostSummary: CLI_LABELS.hostHelp.sync,
   flags: ["confidential"],
   valueFlags: ["device"],
   run: (context) => guarded(context, () => runSyncPush(context)),
@@ -33,6 +35,7 @@ export const syncFlag = defineCommand({
 export const pullFlag = defineCommand({
   name: "--pull",
   trigger: { flag: "pull" },
+  feature: "sandbox",
   summary: CLI_LABELS.help.pull,
   flags: ["dry-run", "force"],
   valueFlags: ["device"],
@@ -45,6 +48,7 @@ export const pullFlag = defineCommand({
 export const revertFlag = defineCommand({
   name: "--revert",
   trigger: { flag: "revert" },
+  feature: "sandbox",
   summary: CLI_LABELS.help.revert,
   flags: ["force"],
   run: (context) => guarded(context, () => runRevert(syncEnvironment(context), context.io, { force: context.flags.has("force") })),
@@ -53,6 +57,7 @@ export const revertFlag = defineCommand({
 export const syncStatusFlag = defineCommand({
   name: "--sync-status",
   trigger: { flag: "sync-status" },
+  feature: "sandbox",
   summary: CLI_LABELS.help.syncStatus,
   valueFlags: ["device"],
   run: (context) => guarded(context, () => runStatus(syncEnvironment(context), context.io)),

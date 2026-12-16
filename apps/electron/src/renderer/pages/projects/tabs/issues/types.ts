@@ -1,10 +1,10 @@
-import type { IssueAssignee, IssuePriority, IssueStatus } from "@tesseract/protocol";
+import type { IssuePriority, IssueStatus } from "@tesseract/protocol";
+import type { AssigneeValue } from "../../../../features/issues/types";
 import type { SemanticColor } from "../../../../theme/colors";
 import type { IconName } from "../../../../theme/icons";
 
 export type IssueScope = "all" | "claude" | "mine";
 export type IssueLayout = "board" | "list";
-export type AssigneeChoice = IssueAssignee | "none";
 export type AgentIndicator = "running" | "failed" | null;
 export type ClaudeHint = "starts" | "waits" | null;
 
@@ -18,8 +18,9 @@ export interface IssueDraft {
   description: string;
   status: IssueStatus | null;
   priority: IssuePriority;
-  assignee: AssigneeChoice;
+  assignee: AssigneeValue;
   labels: string[];
+  projectId: string | null;
 }
 
 export interface IssueColumn<T> {

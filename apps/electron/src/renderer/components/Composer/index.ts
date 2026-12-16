@@ -9,3 +9,4 @@ export { useComposerInput, type ComposerInput, type ComposerInputOptions } from 
 export { COMPOSER_LABELS, formatLabel } from "./labels";
 export { COMPOSER_SIZE } from "./constants";
 export { type AttachKind, type SlashCommand, type SlashHintsPlacement, canSubmitComposer, isSubmitKey, middleEllipsis } from "./model";
+export { useRefocusAfter } from "./use-refocus-after";

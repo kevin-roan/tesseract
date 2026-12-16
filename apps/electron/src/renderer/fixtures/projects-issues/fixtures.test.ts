@@ -38,6 +38,18 @@ describe("projects-issues fixtures", () => {
     expect((await call("GET", `/v1/issues/${issue.id}`)).status).toBe(404);
   });
 
+  it("creates and lists issues without a project and moves them between projects", async () => {
+    const created = await call("POST", "/v1/issues", { projectId: null, title: "Loose", assignee: "person", assigneeName: "Dana" });
+    expect(created.status).toBe(201);
+    const issue = IssueSchema.parse(created.body);
+    expect(issue).toMatchObject({ projectId: null, number: 3, assignee: "person", assigneeName: "Dana" });
+    const none = IssueListSchema.parse((await call("GET", "/v1/issues?projectId=none")).body);
+    expect(none.every((item) => item.projectId === null)).toBe(true);
+    expect(none.map((item) => item.id)).toContain(issue.id);
+    const moved = await call("PATCH", `/v1/issues/${issue.id}`, { projectId: "tesseract", assignee: "me" });
+    expect(moved.body).toMatchObject({ projectId: "tesseract", number: 9, assignee: "me", assigneeName: null });
+  });
+
   it("refuses to dispatch while Claude is running", async () => {
     expect((await call("POST", "/v1/issues/iss_tesseract3/dispatch", {})).status).toBe(409);
     expect((await call("POST", "/v1/issues/iss_tesseract4/dispatch", {})).body).toMatchObject({ assignee: "claude", agentState: "running" });

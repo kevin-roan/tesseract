@@ -15,6 +15,7 @@ export function useProjectCommands(enabled: boolean): PaletteCommand[] {
         id: `project:${project.id}`,
         title: L.openProject(project.name),
         group: L.groups.projects,
+        redact: true,
         icon: project.confidential ? ("confidential" as const) : ("project" as const),
         subtitle: project.confidential ? L.confidential : project.framework,
         keywords: [project.name, project.id, project.framework],

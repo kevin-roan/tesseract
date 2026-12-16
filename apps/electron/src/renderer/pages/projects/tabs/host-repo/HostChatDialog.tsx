@@ -5,6 +5,7 @@ import { Composer } from "../../../../components/Composer";
 import { DialogShell } from "../../../../components/DialogShell";
 import { Notice } from "../../../../components/Notice";
 import { Text } from "../../../../components/Text";
+import { useComposerVoice } from "../../../../features/voice";
 import { ConversationView } from "../../../agents/conversation";
 import { AttachmentDrafts } from "../../../agents/shared/AttachmentDrafts";
 import { ModelPicker } from "../../../agents/shared/ModelPicker";
@@ -44,6 +45,7 @@ export function HostChatDialog({ open, client, projectId, folder, onClose }: Hos
 
 function HostChat({ projectId }: { projectId: string }) {
   const chat = useHostChat(projectId);
+  const voice = useComposerVoice(chat.prompt, chat.setPrompt);
   return (
     <>
       <div className={styles.bar}>
@@ -71,6 +73,7 @@ function HostChat({ projectId }: { projectId: string }) {
             autoFocus
             value={chat.prompt}
             onChange={chat.setPrompt}
+            voice={voice}
             onSubmit={chat.submit}
             placeholder={L.chatPlaceholder}
             sendLabel={L.chatSend}

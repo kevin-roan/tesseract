@@ -139,6 +139,11 @@ describe("issues", () => {
       ["PATCH", `/v1/issues/${issue.id}`, {}, 400],
       ["PATCH", `/v1/issues/${issue.id}`, { assignee: "bob" }, 400],
       ["PATCH", "/v1/issues/iss_missing00", { title: "x" }, 404],
+      ["PATCH", `/v1/issues/${issue.id}`, { assignee: "person" }, 400],
+      ["PATCH", `/v1/issues/${issue.id}`, { projectId: "nope" }, 404],
+      ["POST", "/v1/projects/app/issues", { title: "x", assignee: "person" }, 400],
+      ["POST", "/v1/issues", { title: "x", projectId: "nope" }, 404],
+      ["POST", "/v1/issues", { title: "x", assignee: "person", assigneeName: "x".repeat(65) }, 400],
       ["GET", "/v1/issues/not-an-id", undefined, 404],
       ["GET", "/v1/issues?status=doing", undefined, 400],
       ["POST", `/v1/issues/${issue.id}/comments`, { body: "" }, 400],
@@ -172,6 +177,79 @@ describe("issues", () => {
     expect(IssueListSchema.parse((await t.json("GET", "/v1/issues?projectId=doomed")).body)).toEqual([]);
     expect((await t.json("GET", `/v1/issues/${first.id}`)).status).toBe(404);
     expect(t.controller.services.repos.issueComments.where("issue_id = ?", first.id)).toEqual([]);
+  });
+});
+
+describe("issues without a project and people", () => {
+  async function createLoose(body: Record<string, unknown>): Promise<Issue> {
+    const { status, body: issue } = await t.json("POST", "/v1/issues", body);
+    if (status !== 201) throw new Error(`create failed: ${status} ${JSON.stringify(issue)}`);
+    return IssueSchema.parse(issue);
+  }
+
+  test("project-less issues have their own sequence, filter and identifier", async () => {
+    const first = await createLoose({ title: "Loose one" });
+    expect(first).toMatchObject({ projectId: null, number: 1, assigneeName: null });
+    expect(issueIdentifier(first)).toBe("ISSUE-1");
+    const second = await createLoose({ title: "Loose two", projectId: null });
+    expect(second.number).toBe(2);
+    const inProject = await createLoose({ title: "Via the new endpoint", projectId: "web" });
+    expect(inProject.projectId).toBe("web");
+
+    const none = IssueListSchema.parse((await t.json("GET", "/v1/issues?projectId=none")).body);
+    expect(none.map((issue) => issue.id).sort()).toEqual([first.id, second.id].sort());
+    const all = IssueListSchema.parse((await t.json("GET", "/v1/issues")).body).map((issue) => issue.id);
+    expect(all).toEqual(expect.arrayContaining([first.id, second.id, inProject.id]));
+
+    await t.json("POST", `/v1/issues/${first.id}/comments`, { body: "note" });
+    await events.waitFor<ServerEvent>((event) => event.type === "issue.commented" && event.comment.issueId === first.id && event.projectId === null);
+  });
+
+  test("moving between projects takes the next number of the target", async () => {
+    const loose = await createLoose({ title: "Move me" });
+    const moved = await patch(loose.id, { projectId: "web" });
+    expect(moved.projectId).toBe("web");
+    const webNumbers = IssueListSchema.parse((await t.json("GET", "/v1/issues?projectId=web")).body).map((issue) => issue.number);
+    expect(moved.number).toBe(Math.max(...webNumbers));
+    const back = await patch(loose.id, { projectId: null, status: "todo" });
+    expect(back).toMatchObject({ projectId: null, status: "todo" });
+    expect(back.number).toBeGreaterThan(loose.number);
+  });
+
+  test("assigning to a person keeps their name; other assignees drop it", async () => {
+    const issue = await create("web", { title: "For Ada", assignee: "person", assigneeName: "  Ada Lovelace " });
+    expect(issue).toMatchObject({ assignee: "person", assigneeName: "Ada Lovelace" });
+    expect((await patch(issue.id, { title: "Still Ada" })).assigneeName).toBe("Ada Lovelace");
+    expect((await patch(issue.id, { assigneeName: "Grace" })).assigneeName).toBe("Grace");
+    const people = IssueListSchema.parse((await t.json("GET", "/v1/issues?assignee=person")).body);
+    expect(people.map((entry) => entry.id)).toContain(issue.id);
+    expect((await patch(issue.id, { assignee: "me" })).assigneeName).toBeNull();
+    expect((await create("web", { title: "Mine", assignee: "me", assigneeName: "Ignored" })).assigneeName).toBeNull();
+  });
+
+  test("Claude works on a project-less issue in the workspace", async () => {
+    const created = await createLoose({ title: "Tidy up", assignee: "claude" });
+    expect(created).toMatchObject({ status: "in_progress", agentState: "running" });
+    await until(created.id, (issue) => issue.status === "in_review");
+    const agentRun = await run(created.agentRunId!);
+    expect(agentRun.projectId).toBeNull();
+    expect(agentRun.claudeAccountId).toBe("claude");
+    expect(agentRun.prompt).toStartWith(`Work on issue ISSUE-${created.number}: Tidy up`);
+    expect(texts(agentRun)).toContain(`cwd: ${t.workspace}`);
+  });
+
+  test("the CLI creates, lists and moves project-less issues", async () => {
+    const env = { TESSERACT_WORKSPACE: t.workspace, TESSERACT_HOST: "127.0.0.1", TESSERACT_PORT: String(t.controller.url.port), TESSERACT_TOKEN: TEST_TOKEN, TESSERACT_SANDBOX_ID: "test-sandbox" };
+    const created = capture();
+    expect(await runCli(["issue", "create", "--title", "Nowhere", "--assignee", "person", "--assignee-name", "Ada", "--json"], { env, output: created, cwd: t.workspace })).toBe(0);
+    const issue = IssueSchema.parse(JSON.parse(created.stdout.join("\n")));
+    expect(issue).toMatchObject({ projectId: null, assignee: "person", assigneeName: "Ada" });
+    const listed = capture();
+    expect(await runCli(["issue", "list", "--project", "none", "--assignee", "person"], { env, output: listed })).toBe(0);
+    expect(listed.stdout.join("\n")).toMatch(new RegExp(`ISSUE-${issue.number}\\s+backlog\\s+none\\s+Ada\\s+${issue.id}`));
+    const moved = capture();
+    expect(await runCli(["issue", "update", issue.id, "--project", "web"], { env, output: moved })).toBe(0);
+    expect(moved.stdout[0]).toMatch(/^updated WEB-\d+ \(backlog, Ada\): Nowhere$/);
   });
 });
 
@@ -364,9 +442,9 @@ describe("issue CLI", () => {
     expect(missing.stderr.join("\n")).toContain("TESSERACT_ISSUE_ID");
     const bad = capture();
     expect(await runCli(["issue", "list", "--status", "doing"], { env: env(), output: bad })).toBe(2);
-    const noProject = capture();
-    expect(await runCli(["issue", "create", "--title", "x"], { env: env(), output: noProject, cwd: t.workspace })).toBe(2);
-    expect(noProject.stderr.join("\n")).toContain("--project");
+    const person = capture();
+    expect(await runCli(["issue", "create", "--title", "x", "--assignee", "person", "--project", "cli"], { env: env(), output: person })).toBe(2);
+    expect(person.stderr.join("\n")).toContain("assigneeName");
     const unknown = capture();
     expect(await runCli(["issue", "show", "iss_missing00"], { env: env(), output: unknown })).toBe(1);
   });

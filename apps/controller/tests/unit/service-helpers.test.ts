@@ -273,6 +273,16 @@ describe("project detection", () => {
     const web = detect({ "package.json": JSON.stringify({ scripts: { build: "vite build" } }) });
     expect(web.buildTargets).toEqual(["web", "script"]);
   });
+
+  test("project kind", () => {
+    expect(detect({ "package.json": JSON.stringify({ dependencies: { next: "1" } }) }).kind).toBe("next");
+    expect(detect({ "package.json": "{}", "bun.lock": "" }).kind).toBe("bun");
+    expect(detect({ "package.json": "{}", "package-lock.json": "{}" }).kind).toBe("node");
+    expect(detect({ "pyproject.toml": "" }).kind).toBe("python");
+    expect(detect({ "Cargo.toml": "" }).kind).toBe("rust");
+    expect(detect({ "go.mod": "module x" }).kind).toBe("go");
+    expect(detect({ "README.md": "" }).kind).toBe("unknown");
+  });
 });
 
 describe("build recipes", () => {
@@ -281,6 +291,7 @@ describe("build recipes", () => {
       pkg: {},
       deps: new Set(),
       framework: "node",
+      kind: "node",
       packageManager: null,
       scripts: [],
       dependenciesInstalled: null,

@@ -128,4 +128,4 @@ export async function readHostInfo(options: HostInfoOptions = {}): Promise<HostI
     freeDiskBytes: await freeBytes(home),
   };
 }
-export { canonicalStep, derivedStatus, nextStep, resolveStatuses } from "./statuses";
+export { canonicalStep, derivedStatus, nextStep, onboardingSteps, resolveStatuses, resumableStep } from "./statuses";

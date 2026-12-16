@@ -30,12 +30,12 @@ export function IssueCard({ issue, dragging = false, dropBefore = false, onOpen,
         onDragEnd={onDragEnd}
       >
         <span className={styles.cardTop}>
-          <Text variant="caption" color="text-tertiary" tabular>
+          <Text variant="caption" color="text-tertiary" tabular redact>
             {identifier}
           </Text>
           <span className={styles.cardTrailing}>
             <AgentIndicator issue={issue} />
-            <AssigneeAvatar assignee={issue.assignee} />
+            <AssigneeAvatar assignee={issue.assignee} name={issue.assigneeName} />
           </span>
         </span>
         <Text variant="body" wrap lines={3} className={styles.cardTitle}>

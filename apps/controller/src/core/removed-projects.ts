@@ -24,6 +24,11 @@ export function wasRemoved(dataDir: string, project: RemovedProject): boolean {
   return read(dataDir).some((item) => matches(item, project));
 }
 
+/** The folders of every removed project. */
+export function removedPaths(dataDir: string): Set<string> {
+  return new Set(read(dataDir).map((item) => item.path));
+}
+
 export function rememberRemoved(dataDir: string, project: RemovedProject): void {
   const items = read(dataDir);
   if (!items.some((item) => item.id === project.id && item.path === project.path)) write(dataDir, [...items, project]);

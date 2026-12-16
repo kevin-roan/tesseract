@@ -14,6 +14,7 @@ export type SessionsFilter = { limit?: number; projectId?: string };
 export type InboxFilter = { limit?: number; unread?: boolean };
 export type SyncRequestFilter = { status?: (typeof SYNC_REQUEST_STATUSES)[number] };
 export type DeployFilter = { status?: (typeof DEPLOY_STATUSES)[number]; container?: string };
+/** `projectId`: a project id, or `"none"` for the issues without a project. */
 export type IssueFilter = { projectId?: string; status?: (typeof ISSUE_STATUSES)[number]; assignee?: (typeof ISSUE_ASSIGNEES)[number] };
 export type ForceParam = { force?: boolean };
 export type AgentRunFilter = { projectId?: string; archived?: boolean };

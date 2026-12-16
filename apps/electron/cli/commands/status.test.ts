@@ -72,7 +72,7 @@ describe("tesseract status", () => {
     expect(report.connection).toEqual({ url: "http://127.0.0.1:7700", name: "studio", source: "file", reachable: true });
     expect(report.docker).toEqual({ ready: true, kind: "engine", version: "28.1.1", problem: null });
     expect(report.onboarding).toEqual({ completed: false, step: "android" });
-    expect(report.android.avd).toBe("Pixel");
+    expect(report.android?.avd).toBe("Pixel");
     expect(result.out.join("\n")).not.toContain("t".repeat(43));
   });
 
@@ -117,5 +117,15 @@ describe("tesseract status", () => {
       "Setup:     complete",
       "Config:    /c.json",
     ]);
+  });
+
+  it("never probes Docker without the sandbox feature", async () => {
+    const result = await runCli({ ...sandbox, env: { ...sandbox.env, TESSERACT_FEATURES: "" } }, ["status", "--json"]);
+    const report = JSON.parse(result.out.join("\n")) as StatusReport;
+    expect(result.code).toBe(0);
+    expect(report).toMatchObject({ docker: null, stack: null, services: null, android: null });
+    expect(mocks.probeDocker).not.toHaveBeenCalled();
+    const text = await runCli({ ...sandbox, env: { ...sandbox.env, TESSERACT_FEATURES: "" } }, ["status"]);
+    expect(text.out.join("\n")).not.toMatch(/Docker|Android/);
   });
 });

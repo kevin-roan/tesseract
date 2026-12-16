@@ -670,7 +670,9 @@ export class TesseractClient {
     return this.request("GET", restPaths.issues(filter), { read: json(IssueListSchema), options });
   }
 
-  createIssue(projectId: string, body: CreateIssue, options?: RequestOptions): Promise<Issue> {
+  /** `projectId` null creates an issue without a project (`POST /v1/issues`). */
+  createIssue(projectId: string | null, body: CreateIssue, options?: RequestOptions): Promise<Issue> {
+    if (projectId === null) return this.request("POST", restPaths.issues(), { read: json(IssueSchema), body: { ...body, projectId: null }, options });
     return this.request("POST", restPaths.projectIssues(projectId), { read: json(IssueSchema), body, options });
   }
 

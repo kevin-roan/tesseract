@@ -18,6 +18,7 @@ import { refreshCliSidecar } from "./services/cli-install";
 import { startSandboxAutostart } from "./services/autostart";
 import { onboardingStepToResume, runLaunchAction, showApp } from "./services/commands";
 import { closeNotifications } from "./services/notifications";
+import { hasFeature, initFeatures } from "./services/features";
 import { loadSettings, onSettingsChanged, watchSettingsFile } from "./services/settings";
 import { attachTray, detachTray, trayState } from "./services/tray";
 import { startBackgroundUpdates } from "./services/updater";
@@ -102,6 +103,7 @@ async function start(launch: LaunchArgs): Promise<void> {
   const context = initContext(launch);
   installSecurity();
   await loadSettings();
+  initFeatures();
   const stopAppearance = wireAppearance();
   const stopIpc = await registerIpc();
   installApplicationMenu();
@@ -139,7 +141,7 @@ async function start(launch: LaunchArgs): Promise<void> {
   });
 
   await openInitialWindow(launch);
-  void startSandboxAutostart()?.catch(report);
+  if (hasFeature("sandbox")) void startSandboxAutostart()?.catch(report);
   if (!context.isTest) await attachTray();
   if (launch.hidden && !trayState().attached) await showApp();
 

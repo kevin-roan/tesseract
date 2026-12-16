@@ -24,8 +24,6 @@
 }
 
 .send:disabled {
-  background: var(--to-background-selected);
-  color: var(--to-text-tertiary);
   opacity: 0.5;
 }
 
@@ -36,8 +34,8 @@
 }
 
 .round {
-  width: 28px;
-  height: 28px;
+  width: 32px;
+  height: 32px;
 }
 
 .compact {
@@ -57,6 +55,20 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
+}
+
+.stop {
+  background: var(--to-background-element);
+  color: var(--to-text);
+}
+
+.stop:hover:not(:disabled) {
+  background: var(--to-background-selected);
+  filter: none;
+}
+
+.stop:active:not(:disabled) {
+  background: var(--to-background-selected);
 }
 
 .stopIcon {

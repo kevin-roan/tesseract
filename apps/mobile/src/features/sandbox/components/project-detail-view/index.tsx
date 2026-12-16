@@ -1,7 +1,6 @@
 import { FolderSimpleIcon } from "phosphor-react-native";
 
 import EmptyState from "@/components/ui/empty-state";
-import Badge from "@/components/ui/badge";
 import Header from "@/components/ui/header";
 import Notice from "@/components/ui/notice";
 import PillTabs from "@/components/ui/pill-tabs";
@@ -15,10 +14,10 @@ import { useProjectRuntime } from "@/features/machines/hooks/use-project-runtime
 import { useProjectDetail } from "../../hooks/use-project-detail";
 import { useProjectTab } from "../../hooks/use-project-tab";
 import { PROJECT_COPY } from "../../utils/project-content";
-import OptionMenu from "../option-menu";
 import ProjectBuilds from "../project-builds";
 import ProjectChats from "../project-chats";
 import ProjectGit from "../project-git";
+import ProjectHero from "../project-hero";
 import ProjectOverview from "../project-overview";
 import ProjectRun from "../project-run";
 import RenameProjectSheet from "../rename-project-sheet";
@@ -58,17 +57,12 @@ const ProjectDetailView = ({ projectId, processId }: ProjectDetailViewProps) => 
       refreshing={detail.refreshing}
       onRefresh={detail.refresh}
       header={
-        <Header
-          title={project.name}
-          subtitle={detail.subtitle}
-          accessory={detail.runtimeBadge ? <Badge {...detail.runtimeBadge} inline /> : undefined}
-          onBack={detail.nav.back}
-          actions={detail.headerActions}
-        />
+        <Header title={PROJECT_COPY.title} onBack={detail.nav.back} actions={detail.headerActions} />
       }
     >
+      <ProjectHero detail={detail} project={project} />
       <RuntimeSwitch runtime={runtime} testID="project-runtime-switch" />
-      <PillTabs options={options} value={tab} onChange={select} testID="project-tabs" />
+      <PillTabs variant="segmented" options={options} value={tab} onChange={select} testID="project-tabs" />
       {detail.actionError ? <Notice tone="danger" message={detail.actionError} /> : null}
 
       {tab === "overview" ? <ProjectOverview detail={detail} project={project} /> : null}
@@ -80,7 +74,6 @@ const ProjectDetailView = ({ projectId, processId }: ProjectDetailViewProps) => 
       {tab === "files" ? <ProjectFilesBrowser projectId={project.id} /> : null}
       {tab === "sync" ? <SyncSection sync={detail.sync} /> : null}
 
-      <OptionMenu testID="project-actions-menu" {...detail.actionsMenu} />
       <RenameProjectSheet state={detail.renameSheet} />
       <StorageSheet state={detail.storage} />
     </Screen>

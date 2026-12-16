@@ -17,25 +17,29 @@ import { StatusIcon } from "./IssueGlyphs";
 import { IssueTitle } from "./IssueTitle";
 import { SHEET_LABELS as L } from "./labels";
 import { LabelsEditor } from "./LabelsEditor";
-import { AssigneePicker, PriorityPicker, StatusPicker } from "./IssuePickers";
-import { issueIdentifier, toChoice } from "./model";
+import { assigneeValue } from "../../../../features/issues/model";
+import type { ProjectRef } from "../../../../features/issues/types";
+import { AssigneePicker, PriorityPicker, ProjectPicker, StatusPicker } from "./IssuePickers";
+import { issueIdentifier } from "./model";
 import styles from "./IssueSheet.module.css";
 
 export interface IssueSheetProps {
   issue: Issue | null;
   labelSuggestions: readonly string[];
+  people: readonly string[];
+  projects?: readonly ProjectRef[];
   actions: IssueActions;
   onClose(): void;
   onViewRun(runId: string): void;
 }
 
-export function IssueSheet({ issue, labelSuggestions, actions, onClose, onViewRun }: IssueSheetProps) {
+export function IssueSheet({ issue, ...rest }: IssueSheetProps) {
   return createPortal(
     <AnimatePresence>
       {issue ? (
         <motion.div key="issue-sheet" className={styles.layer} variants={fade} initial="initial" animate="animate" exit="exit">
-          <div className={styles.scrim} onClick={onClose} aria-hidden />
-          <SheetBody issue={issue} labelSuggestions={labelSuggestions} actions={actions} onClose={onClose} onViewRun={onViewRun} />
+          <div className={styles.scrim} onClick={rest.onClose} aria-hidden />
+          <SheetBody issue={issue} {...rest} />
         </motion.div>
       ) : null}
     </AnimatePresence>,
@@ -43,7 +47,7 @@ export function IssueSheet({ issue, labelSuggestions, actions, onClose, onViewRu
   );
 }
 
-function SheetBody({ issue, labelSuggestions, actions, onClose, onViewRun }: IssueSheetProps & { issue: Issue }) {
+function SheetBody({ issue, labelSuggestions, people, projects, actions, onClose, onViewRun }: IssueSheetProps & { issue: Issue }) {
   const sheetRef = useRef<HTMLElement>(null);
   const titleId = useId();
   useDialogBehavior({ active: true, sheetRef, onClose, initialFocus: "none" });
@@ -65,7 +69,9 @@ function SheetBody({ issue, labelSuggestions, actions, onClose, onViewRun }: Iss
       <header className={styles.header}>
         <StatusIcon status={issue.status} />
         <Text variant="label" color="text-secondary" tabular>
-          <span id={titleId}>{identifier}</span>
+          <span id={titleId} data-private="">
+            {identifier}
+          </span>
         </Text>
         <span className={styles.spacer} />
         <IconButton icon="delete" size={24} destructive label={L.delete} onClick={sheet.askDelete} />
@@ -74,6 +80,14 @@ function SheetBody({ issue, labelSuggestions, actions, onClose, onViewRun }: Iss
       <div className={styles.body}>
         <IssueTitle value={issue.title} onSave={sheet.set.title} />
         <dl className={styles.properties} aria-label={L.properties}>
+          {projects ? (
+            <>
+              <dt>{L.project}</dt>
+              <dd>
+                <ProjectPicker projects={projects} value={issue.projectId} onChange={sheet.set.project} />
+              </dd>
+            </>
+          ) : null}
           <dt>{L.status}</dt>
           <dd>
             <StatusPicker value={issue.status} onChange={sheet.set.status} />
@@ -84,7 +98,7 @@ function SheetBody({ issue, labelSuggestions, actions, onClose, onViewRun }: Iss
           </dd>
           <dt>{L.assignee}</dt>
           <dd>
-            <AssigneePicker value={toChoice(issue.assignee)} onChange={sheet.set.assignee} />
+            <AssigneePicker value={assigneeValue(issue)} people={people} onChange={sheet.set.assignee} />
           </dd>
           <dt>{L.labels}</dt>
           <dd>

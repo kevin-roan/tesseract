@@ -1,5 +1,5 @@
 import type { IssueCommentAuthor, IssuePriority, IssueStatus } from "@tesseract/protocol";
-import type { AssigneeChoice, IssueLayout, IssueScope } from "./types";
+import type { IssueLayout, IssueScope } from "./types";
 
 export const ISSUES_LABELS = {
   title: "Issues",
@@ -36,11 +36,7 @@ export const PRIORITY_LABELS: Record<IssuePriority, string> = {
   low: "Low",
 };
 
-export const ASSIGNEE_LABELS: Record<AssigneeChoice, string> = {
-  me: "Me",
-  claude: "Claude",
-  none: "Unassigned",
-};
+export { ASSIGNEE_FIELD_LABELS as ASSIGNEE_LABELS } from "../../../../features/issues/labels";
 
 export const AUTHOR_LABELS: Record<IssueCommentAuthor, string> = {
   me: "You",
@@ -94,6 +90,7 @@ export const SHEET_LABELS = {
   save: "Save",
   cancel: "Cancel",
   properties: "Properties",
+  project: "Project",
   status: "Status",
   priority: "Priority",
   assignee: "Assignee",

@@ -1,3 +1,4 @@
+// @vitest-environment-options {"url":"http://localhost/?features=sandbox"}
 import { describe, expect, it } from "vitest";
 import { claudeAccount, fixtureOnboardingState } from "../../fixtures/onboarding-final/data";
 import { summarize, summaryStatus } from "./model";
@@ -56,6 +57,11 @@ describe("summarize", () => {
     const pending = summarize({ ...base, statuses: { ...base.statuses, docker: "pending" } });
     expect(done[0]).toMatchObject({ detail: "Ready", status: "done" });
     expect(pending[0]).toMatchObject({ detail: "Not checked", status: "pending" });
+  });
+
+  it("lists only this computer, Claude Code and the phone without the sandbox feature", () => {
+    expect(summarize(null, false).map((item) => item.id)).toEqual(["direct", "claude", "pair"]);
+    expect(summarize(fixtureOnboardingState(), false).map((item) => item.id)).toEqual(["direct", "claude", "pair"]);
   });
 
   it("maps step statuses", () => {

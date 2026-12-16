@@ -20,6 +20,7 @@ import {
   isIssueStatus,
   issueIdentifier,
 } from "../utils/issues";
+import { assigneeOptions } from "../utils/options";
 import { useDraftText } from "./use-draft-text";
 import { useIssueComposer } from "./use-issue-composer";
 import { useIssueLabels } from "./use-issue-labels";
@@ -102,6 +103,7 @@ export function useIssueDetailScreen(issueId: string) {
       status: issue?.status ?? null,
       priority: issue?.priority ?? null,
       assignee: issue ? assigneeChoice(issue.assignee) : null,
+      assigneeOptions: assigneeOptions(issue ?? null),
       labels: issue?.labels ?? NO_LABELS,
       selectStatus,
       selectPriority,

@@ -18,6 +18,7 @@ export function SandboxAuthGroup({ auth, message, now, onRefresh }: SandboxAuthG
   const items = auth ? sandboxAuthRows(auth, now) : [{ key: SHARED_LABELS.status, value: message || SHARED_LABELS.loading }];
   return (
     <SettingsGroup
+      redactDetails
       title={SECTION_LABELS.sandboxGroup}
       description={<BreakableText text={sandboxDescription(auth?.configDir)} />}
       headerSuffix={<RefreshButton onClick={onRefresh} />}

@@ -14,6 +14,8 @@ export const SHELL_LABELS = {
   back: "Back",
   hideSidebar: "Hide sidebar",
   showSidebar: "Show sidebar",
+  incognitoOn: "Incognito: project names hidden (click to show)",
+  incognitoOff: "Incognito: hide project names and accounts",
   history: {
     back: "Go back",
     forward: "Go forward",
@@ -23,8 +25,8 @@ export const SHELL_LABELS = {
   projectStates: {
     loading: "Loading projects…",
     offline: "Connect to a machine to see your projects.",
-    empty: "No projects yet.",
-    createProject: "Create a project",
+    empty: "No projects yet. Your Claude Code chats show up here by themselves.",
+    createProject: "Open a folder",
   },
   containerStates: {
     loading: "Loading containers…",

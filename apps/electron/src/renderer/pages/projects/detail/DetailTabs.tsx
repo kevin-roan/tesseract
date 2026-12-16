@@ -17,7 +17,7 @@ export function DetailTabs({ tabs, selected, onChange }: DetailTabsProps) {
   }, [selected]);
   return (
     <div ref={strip} className={styles.tabsStrip}>
-      <PillTabs tabs={tabs} selected={selected} onChange={(id) => onChange(id as ProjectTabId)} label={DETAIL_LABELS.sections} />
+      <PillTabs variant="segmented" tabs={tabs} selected={selected} onChange={(id) => onChange(id as ProjectTabId)} label={DETAIL_LABELS.sections} />
     </div>
   );
 }

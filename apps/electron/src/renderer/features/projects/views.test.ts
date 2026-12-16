@@ -1,7 +1,8 @@
+// @vitest-environment-options {"url":"http://localhost/?features=sandbox"}
 import { ApiError } from "@tesseract/client";
 import type { GitDetails, ProcessInfo, Project, RunTargetInfo } from "@tesseract/protocol";
 import { describe, expect, it } from "vitest";
-import { detailChips, detailTabs } from "./detail-view";
+import { detailChips, detailProperties, detailTabs } from "./detail-view";
 import { displayButton } from "./emulator";
 import { connectionState, listView, noMatchState } from "./list-view";
 import { pseudonym } from "./pseudonym";
@@ -107,6 +108,16 @@ describe("detail view", () => {
     const branch = chips.find((chip) => chip.id === "branch");
     expect(branch).toMatchObject({ label: long, maxChars: 40 });
     expect(chips.find((chip) => chip.id === "dirty")).toMatchObject({ label: "Clean", icon: "status-done", iconColor: "success" });
+  });
+
+  it("groups chips into labelled property rows", () => {
+    const chips = detailChips({ project: { ...base, confidential: true, git: { ...base.git!, ahead: 2 } }, processes: [], builds: [], runs: [], git: null, accounts: null });
+    expect(detailProperties(chips).map((row) => [row.label, row.chips.map((chip) => chip.id)])).toEqual([
+      ["Status", ["activity", "confidential"]],
+      ["Stack", ["framework"]],
+      ["Branch", ["branch", "sync"]],
+      ["Changes", ["dirty"]],
+    ]);
   });
 
   it("counts tabs", () => {

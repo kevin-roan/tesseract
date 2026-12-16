@@ -4,7 +4,8 @@ export const PROJECT_COPY = {
   retry: "Try again",
   loading: "Loading project…",
   waitingForOutput: "Waiting for output…",
-  chips: "Project storage and files",
+  chips: "Project properties",
+  browseFiles: "Browse",
   sections: {
     git: "Git",
     chats: "Chats",

@@ -4,6 +4,7 @@ import ListSection from "@/components/ui/list-section";
 import Notice from "@/components/ui/notice";
 
 import { CHATS_SCREEN_COPY } from "../../utils/content";
+import { conversationPlace } from "../../utils/conversations";
 import SessionRow from "../session-row";
 
 export type ChatListProps = {
@@ -24,7 +25,7 @@ const ChatList = ({ items, loading, error, onRetry, onOpen, projectName }: ChatL
   return (
     <ListSection loading={loading}>
       {items.map((session) => (
-        <SessionRow key={session.sessionId} session={session} project={projectName(session.projectId)} onOpen={onOpen} />
+        <SessionRow key={session.sessionId} session={session} project={conversationPlace(session, projectName)} onOpen={onOpen} />
       ))}
     </ListSection>
   );

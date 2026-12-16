@@ -30,6 +30,8 @@ export interface RecordRowProps {
   onActivate?: () => void;
   selected?: boolean;
   className?: string;
+  /** Title and subtitle name something private (a domain, a project): blank in incognito. */
+  redact?: boolean;
 }
 
 export function RecordRow({
@@ -50,6 +52,7 @@ export function RecordRow({
   onActivate,
   selected,
   className,
+  redact = false,
 }: RecordRowProps) {
   const glyph = status?.glyph ? STATUS_GLYPHS[status.tone ?? "neutral"] : null;
   const inline = actions.some((action) => action.labeled);
@@ -72,7 +75,7 @@ export function RecordRow({
           {code}
         </span>
       ) : null}
-      <div className={cx(styles.body, subtitle ? styles.withSubtitle : undefined)}>
+      <div className={cx(styles.body, subtitle ? styles.withSubtitle : undefined)} data-private={redact ? "" : undefined}>
         <OverflowText text={title} className={cx(styles.title, monospaceTitle && styles.mono)} />
         {subtitle ? <OverflowText text={subtitle} className={cx(styles.subtitle, monospaceSubtitle && styles.mono)} /> : null}
       </div>

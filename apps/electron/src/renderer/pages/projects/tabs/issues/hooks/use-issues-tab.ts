@@ -2,6 +2,7 @@ import type { IssueStatus } from "@tesseract/protocol";
 import { useCallback, useMemo, useRef, useState } from "react";
 import { useNavigateTo } from "../../../../../app/navigation";
 import type { TabHost } from "../../../../../features/projects/hooks/use-tab-host";
+import { knownPeople } from "../../../../../features/issues/model";
 import { filterIssues, issueColumns, issuesView, knownLabels } from "../model";
 import type { IssueLayout, IssueScope } from "../types";
 import { useBoardDrag } from "./use-board-drag";
@@ -22,7 +23,7 @@ export function useIssuesTab({ projectId, host }: IssuesTabInput) {
   const cache = useIssuesCache(projectId);
   const list = useIssueList(projectId, host.visible);
   useIssueEvents(projectId, cache);
-  const actions = useIssueActions(projectId, cache, host.report);
+  const actions = useIssueActions(cache, host.report);
 
   const [scope, setScope] = useState<IssueScope>("all");
   const [layout, setLayout] = useState<IssueLayout>("board");
@@ -42,6 +43,7 @@ export function useIssuesTab({ projectId, host }: IssuesTabInput) {
   const visible = useMemo(() => (issues ? filterIssues(issues, scope) : []), [issues, scope]);
   const columns = useMemo(() => issueColumns(visible), [visible]);
   const labels = useMemo(() => knownLabels(issues ?? []), [issues]);
+  const people = useMemo(() => knownPeople(issues ?? []), [issues]);
   const selected = useMemo(() => issues?.find((issue) => issue.id === selectedId) ?? null, [issues, selectedId]);
 
   const drag = useBoardDrag(actions.move);
@@ -66,6 +68,7 @@ export function useIssuesTab({ projectId, host }: IssuesTabInput) {
     visible,
     columns,
     labels,
+    people,
     scope,
     setScope,
     layout,

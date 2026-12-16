@@ -1,4 +1,5 @@
 import { create } from "zustand";
+import type { Tone } from "../../theme/colors";
 import { TOAST_TIMEOUT_MS } from "./constants";
 
 export interface ToastAction {
@@ -11,6 +12,7 @@ export interface ToastItem {
   message: string;
   timeoutMs: number;
   action?: ToastAction;
+  tone?: Tone;
   scope: string;
 }
 
@@ -38,6 +40,8 @@ export const useToastStore = create<ToastState>((set) => ({
 export interface ToastOptions {
   timeoutMs?: number;
   action?: ToastAction;
+  /** Leads the message with the tone's icon, e.g. `danger` for a failure. */
+  tone?: Tone;
   scope?: string;
 }
 
@@ -46,6 +50,7 @@ export function showToast(message: string, options: ToastOptions = {}): number {
     message,
     timeoutMs: options.timeoutMs ?? TOAST_TIMEOUT_MS.default,
     action: options.action,
+    tone: options.tone,
     scope: options.scope ?? "window",
   });
 }

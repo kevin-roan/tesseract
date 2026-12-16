@@ -31,6 +31,7 @@ export default defineIpcFixtures({
   window: {
     state: () => windowState,
     openDevice: () => undefined,
+    openChat: () => undefined,
     fitDevice: () => undefined,
     saveDeviceScreenshot: () => "/home/dev/Pictures/Tesseract.png",
   },

@@ -9,6 +9,7 @@ import { IPC_LABELS } from "../labels";
 import { cliStatus, installCli } from "../services/cli-install";
 import { markRendererIdle } from "../services/idle";
 import { showNotification } from "../services/notifications";
+import { features, featuresEnv } from "../services/features";
 import { currentSettings, updateSettings } from "../services/settings";
 import { isDeviceWindow } from "../windows/device-window";
 import { getWindow } from "../windows/manager";
@@ -45,6 +46,8 @@ export default defineService("app", {
       snapshot: main.args.snapshot !== null,
       appearanceOverride: main.appearanceOverride,
       reducedMotion: main.args.snapshot !== null,
+      features: features(),
+      featuresEnv: featuresEnv(),
     };
   },
   paths: () => appPaths(),

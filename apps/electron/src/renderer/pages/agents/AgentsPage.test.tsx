@@ -4,6 +4,7 @@ import { routePatterns, type AgentRun, type DeleteAgentRuns, type StartAgentRun 
 import { sampleAgentRun, sampleUpload } from "@tesseract/protocol/fixtures";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { ROUTES } from "../../app/routes";
+import { usePaletteStore } from "../../app/palette/store";
 import { COMPOSER_LABELS } from "../../components/Composer/labels";
 import { ATTACHMENT_LABELS, MANAGE_LABELS } from "../../features/agents/labels";
 import { resetAgentsUi, useAgentsUi } from "../../features/agents/store";
@@ -155,14 +156,16 @@ describe("AgentsPage", () => {
     expect(await screen.findByText("yes write this down to artiftecutre")).toBeTruthy();
   });
 
-  it("filters by search query", async () => {
+  it("opens the floating conversation search", async () => {
     renderRoutes(ROUTES, "/agents?search");
-    await screen.findByText("yes write this down to artiftecutre", {}, SLOW);
-    fireEvent.change(await screen.findByRole("searchbox"), { target: { value: "hybrid" } });
-    await waitFor(() => expect(screen.queryByText("yes write this down to artiftecutre")).toBeNull());
-    expect(screen.getByText("Tell me how the checkout screen saves an order draft")).toBeTruthy();
-    fireEvent.change(screen.getByRole("searchbox"), { target: { value: "zzz-nothing" } });
-    expect(await screen.findByText("Nothing matches")).toBeTruthy();
+    const dialog = await screen.findByRole("dialog", { name: "Search conversations" }, SLOW);
+    await within(dialog).findByText("yes write this down to artiftecutre", {}, SLOW);
+    const input = within(dialog).getByRole("combobox");
+    fireEvent.change(input, { target: { value: "hybrid" } });
+    await waitFor(() => expect(within(dialog).queryByText("yes write this down to artiftecutre")).toBeNull());
+    fireEvent.change(input, { target: { value: "zzz-nothing" } });
+    expect(await within(dialog).findByText("No results for “zzz-nothing”")).toBeTruthy();
+    usePaletteStore.getState().close();
   });
 
   it("renders attention cards, terminal sessions and marks items read", async () => {

@@ -8,6 +8,7 @@ const PAGE_PARAMS: Record<PageId, Record<string, ParamKind>> = {
   overview: {},
   agents: { new: "flag", search: "flag", runId: "text", prompt: "text", filter: "text" },
   projects: { projectId: "text", tab: "text", create: "flag" },
+  issues: { issueId: "text", projectId: "text", create: "flag" },
   files: { view: "text" },
   terminals: { terminalId: "text" },
   display: {},

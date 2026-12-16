@@ -30,7 +30,7 @@ import {
   upsertRun,
 } from "./model";
 import { LIST_WIDTH } from "./constants";
-import { crc32, projectBadge, projectBadges, projectTint } from "./tints";
+import { crc32, projectBadge, projectBadges, projectTint, runMark, tintStyle } from "./tints";
 
 const run = (patch: Partial<AgentRun>): AgentRun => ({ ...sampleAgentRun, state: "succeeded", archivedAt: null, ...patch });
 const item = (patch: Partial<InboxItem>): InboxItem => ({ ...sampleInboxItem, ...patch });
@@ -210,6 +210,18 @@ describe("project tints", () => {
     expect(badges.a?.logo).toBe("javascript");
     expect(badges.b?.logo).toBeNull();
     expect(projectBadge(null, badges)).toEqual({ logo: null, tint: null });
+  });
+
+  it("marks runs by state like the mobile chat list", () => {
+    expect(runMark("running")).toEqual({ tone: "info", badge: "info", live: true });
+    expect(runMark("failed")).toEqual({ tone: "danger", badge: "danger", live: false });
+    expect(runMark("cancelled")).toEqual({ tone: "neutral", badge: null, live: false });
+    expect(runMark("succeeded")).toEqual({ tone: "info", badge: null, live: false });
+  });
+
+  it("exposes a tint as a css variable", () => {
+    expect(tintStyle(null)).toBeUndefined();
+    expect(tintStyle(3)).toEqual({ "--project-tint": "var(--to-tint-3)" });
   });
 });
 

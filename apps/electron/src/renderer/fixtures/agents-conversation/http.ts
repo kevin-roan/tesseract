@@ -1,4 +1,5 @@
-import { routePatterns, type AgentRun, type StartAgentRun } from "@tesseract/protocol";
+import { routePatterns, type AgentRun, type CreateUpload, type StartAgentRun } from "@tesseract/protocol";
+import { sampleTranscription, sampleUpload } from "@tesseract/protocol/fixtures";
 import { parityConversationDetail } from "../agents/gtk-parity";
 import { isScenario } from "../scenario";
 import { isGtkParity } from "../shell/parity";
@@ -67,4 +68,14 @@ export default defineHttpFixtures([
     path: rest.uploadContent,
     respond: () => new FixtureReply(200, CONVERSATION_THUMBNAIL_SVG, "image/svg+xml"),
   },
+  {
+    method: "POST",
+    path: rest.uploads,
+    respond: ({ body }) => {
+      const upload = body as Partial<CreateUpload>;
+      const audio = upload.mimeType?.startsWith("audio/") ?? false;
+      return reply(201, { ...sampleUpload, name: upload.name ?? sampleUpload.name, mimeType: upload.mimeType ?? sampleUpload.mimeType, kind: audio ? "audio" : sampleUpload.kind });
+    },
+  },
+  { method: "POST", path: rest.transcriptions, respond: () => reply(200, sampleTranscription) },
 ]);

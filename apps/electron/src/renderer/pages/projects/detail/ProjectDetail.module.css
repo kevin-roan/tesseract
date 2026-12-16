@@ -21,52 +21,98 @@
 .body {
   display: flex;
   flex-direction: column;
-  padding: 20px 24px 40px;
+  gap: 12px;
+  padding: 16px 20px 32px;
 }
 
-.crumb {
+.card {
+  --action-group-label-width: 128px;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  padding: 18px 20px;
+  border: 1px solid var(--to-border);
+  border-radius: var(--to-radius-card);
+  background: var(--to-surface);
+}
+
+.titleRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.titleBlock {
   display: flex;
   align-items: center;
-  gap: 8px;
-  margin-bottom: 4px;
-}
-
-.crumbPath {
-  flex: 1;
+  gap: 10px;
   min-width: 0;
 }
 
-.title {
-  position: relative;
-  top: 1px;
-  margin: 0;
+.mark {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border-radius: var(--to-radius-sm);
+  background: var(--to-accent-muted);
+  color: var(--to-accent);
 }
 
-.props {
+.title {
+  min-width: 0;
+  margin: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.titleId {
+  flex: none;
+}
+
+.toolbar {
   display: flex;
-  flex-wrap: wrap;
+  flex: none;
   align-items: center;
   gap: 6px;
 }
 
-.propsRow {
+.properties {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 380px), 1fr));
+  row-gap: 4px;
+  column-gap: 24px;
   margin-top: 16px;
 }
 
-.actions {
+.path {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.access {
   display: flex;
   flex-direction: column;
   gap: 8px;
-  margin-top: 8px;
+  margin-top: 14px;
+  padding-top: 14px;
+  border-top: 1px solid var(--to-divider);
 }
 
 .notice {
-  margin-top: 12px;
+  margin: 0;
 }
 
 .tabsStrip {
-  margin-top: 20px;
-  padding-bottom: 8px;
+  margin: -4px -6px 0;
+  padding: 4px 6px 14px;
   border-bottom: 1px solid var(--to-divider);
   overflow-x: auto;
   overflow-y: hidden;
@@ -78,5 +124,13 @@
 }
 
 .tabContent {
-  margin-top: 12px;
+  margin-top: 14px;
+}
+
+.props {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px;
+  min-width: 0;
 }

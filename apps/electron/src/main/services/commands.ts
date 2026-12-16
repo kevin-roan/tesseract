@@ -3,14 +3,15 @@ import { readConfig, type ConfigData } from "../../core/config";
 import { discoverHealthySandbox, stackProject } from "../../core/connection";
 import { effectiveEnv } from "../../core/docker";
 import { createLogger } from "../../core/log";
-import { decideFirstRun } from "../../core/onboarding";
+import { decideFirstRun, resumableStep } from "../../core/onboarding";
 import type { AppCommand } from "../../shared/contracts/app";
 import { eventChannel } from "../../shared/ipc";
 import { DEFAULT_PAGE, ROUTE, type OnboardingStepId, type PageId } from "../../shared/routes";
-import type { LaunchAction } from "../app/deep-link";
+import { featureAllowed, gatedAction, type LaunchAction } from "../app/deep-link";
 import { mainContext } from "../context";
 import { rememberDiscovered } from "../ipc/connection";
 import { createMainWindow, createOnboardingWindow, focusWindow, getWindow } from "../windows/manager";
+import { features, hasFeature } from "./features";
 import { deliverWhenReady } from "./idle";
 import { completeOnboardingFromDiscovery } from "./onboarding";
 
@@ -18,7 +19,7 @@ const log = createLogger("first-run");
 
 export async function adoptDiscoveredSandbox(data: ConfigData): Promise<boolean> {
   const { fixtures, isTest } = mainContext();
-  if (fixtures || isTest) return false;
+  if (fixtures || isTest || !hasFeature("sandbox")) return false;
   const config = await discoverHealthySandbox({ env: effectiveEnv(), project: stackProject(data) ?? undefined });
   if (!config) return false;
   try {
@@ -37,7 +38,7 @@ export async function onboardingStepToResume(): Promise<OnboardingStepId | null>
   const first = decideFirstRun(data, process.env);
   if (!first.open) return null;
   const decision = decideFirstRun(data, process.env, await adoptDiscoveredSandbox(data));
-  return decision.open ? decision.step : null;
+  return decision.open ? resumableStep(decision.step, features()) : null;
 }
 
 export async function openStartWindow(page: PageId = DEFAULT_PAGE, show = true): Promise<BrowserWindow> {
@@ -56,6 +57,10 @@ export async function showApp(): Promise<BrowserWindow> {
 }
 
 export async function dispatchCommand(command: AppCommand): Promise<void> {
+  if (!featureAllowed(command, features())) {
+    await showApp();
+    return;
+  }
   const wizard = getWindow("onboarding");
   if (wizard && !getWindow("main")) {
     focusWindow(wizard);
@@ -70,7 +75,8 @@ export async function dispatchCommand(command: AppCommand): Promise<void> {
   });
 }
 
-export async function runLaunchAction(action: LaunchAction): Promise<void> {
+export async function runLaunchAction(launch: LaunchAction): Promise<void> {
+  const action = gatedAction(launch, features());
   if (action.kind === "show") await showApp();
   else if (action.kind === "onboarding") focusWindow(await createOnboardingWindow(action.step));
   else await dispatchCommand(action.command);

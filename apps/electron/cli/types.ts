@@ -1,3 +1,4 @@
+import type { FeatureFlags, FeatureId } from "../src/shared/features";
 import type { CliRuntime } from "./runtime";
 
 export interface CliIo {
@@ -19,6 +20,8 @@ export interface CliContext {
   io: CliIo;
   runtime: CliRuntime;
   signal: AbortSignal;
+  /** Optional features (src/shared/features.ts); sandbox commands only show in help with `sandbox` on. */
+  features: FeatureFlags;
 }
 
 export interface CliCommand {
@@ -29,6 +32,10 @@ export interface CliCommand {
   flags?: readonly string[];
   valueFlags?: readonly string[];
   hidden?: boolean;
+  /** Only listed in help while this feature is on; still runs when called by name. */
+  feature?: FeatureId;
+  /** Summary shown without the sandbox feature, when the default one talks about the sandbox. */
+  hostSummary?: string;
   run(context: CliContext): Promise<number>;
 }
 

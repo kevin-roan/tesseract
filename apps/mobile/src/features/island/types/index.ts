@@ -34,6 +34,8 @@ export type CaptureImage = {
 export type CaptureOption = {
   id: CaptureSource;
   label: string;
+  /** Fits a segment of the source picker. */
+  short: string;
   description: string;
 };
 

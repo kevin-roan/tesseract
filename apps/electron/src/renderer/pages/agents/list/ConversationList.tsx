@@ -1,5 +1,4 @@
 import { AnimatePresence } from "motion/react";
-import { Reveal } from "../../../components/Reveal";
 import { Text } from "../../../components/Text";
 import { useAttentionActions } from "../../../features/agents/hooks/use-attention-actions";
 import type { ConversationListModel } from "../../../features/agents/hooks/use-conversation-list";
@@ -13,7 +12,6 @@ import { AttentionCard } from "./AttentionCard";
 import { ConversationRow } from "./ConversationRow";
 import { FilterChip } from "./FilterChip";
 import { ProjectFilterBar } from "./ProjectFilterBar";
-import { SearchRow } from "./SearchRow";
 import { TerminalSessionRow } from "./TerminalSessionRow";
 import styles from "./ConversationList.module.css";
 
@@ -31,10 +29,7 @@ export function ConversationList({ model, attention, onSelect }: ConversationLis
 
   return (
     <div className={styles.list}>
-      <Reveal open={ui.searchOpen} className={styles.searchReveal}>
-        <SearchRow value={ui.query} focusToken={ui.searchFocusToken} onChange={ui.setQuery} onStop={() => ui.setSearchOpen(false)} />
-      </Reveal>
-      <ProjectFilterBar options={model.projectOptions} badges={badges} value={model.projectFilter} onChange={ui.setProjectFilter} />
+      <ProjectFilterBar options={model.projectOptions} value={model.projectFilter} onChange={ui.setProjectFilter} />
       <div className={styles.content}>
         <AnimatePresence initial={false}>
           {filter !== "all" ? <FilterChip key="chip" label={FILTER_LABELS[filter]} tooltip={LIST_LABELS.clearFilter} onClear={() => ui.setFilter("all")} /> : null}

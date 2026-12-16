@@ -42,7 +42,9 @@ export function ProjectPicker({ projects, value, onChange, variant = "flat", dis
         onKeyDown={dropdown.onTriggerKeyDown}
       >
         {variant === "pill" ? <Icon name="project" className={styles.icon} /> : null}
-        <span className={styles.label}>{label}</span>
+        <span className={styles.label} data-private="">
+          {label}
+        </span>
         {variant === "flat" ? (
           <svg className={styles.caret} width={PICKER_CARET_SIZE} height={PICKER_CARET_SIZE} viewBox={`0 0 ${PICKER_CARET_SIZE} ${PICKER_CARET_SIZE}`} aria-hidden>
             <path d={PICKER_CARET_PATH} fill="currentColor" />
@@ -67,6 +69,7 @@ export function ProjectPicker({ projects, value, onChange, variant = "flat", dis
             label={choice.label}
             selected={choice.id === dropdown.selected}
             showCheck
+            redact
             onClick={() => dropdown.pick(choice.id)}
           />
         ))}

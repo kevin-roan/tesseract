@@ -19,6 +19,8 @@ export interface GroupBandProps {
   actionIcon?: IconName;
   trailing?: ReactNode;
   className?: string;
+  /** The title names a project: blank in incognito. */
+  redactTitle?: boolean;
 }
 
 export function GroupBand({
@@ -32,11 +34,12 @@ export function GroupBand({
   actionIcon = DEFAULT_ACTION_ICON,
   trailing,
   className,
+  redactTitle = false,
 }: GroupBandProps) {
   return (
     <div className={cx(styles.band, className)}>
       {icon ? <Icon name={icon} color={iconColor} className={styles.icon} /> : null}
-      <Text as="h3" variant="label" className={styles.title}>
+      <Text as="h3" variant="label" className={styles.title} redact={redactTitle}>
         {title}
       </Text>
       {count === null || count === undefined ? null : (

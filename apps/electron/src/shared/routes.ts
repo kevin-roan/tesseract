@@ -1,6 +1,6 @@
 import type { DeviceWindowKind } from "./device-window";
 
-export const PAGE_IDS = ["overview", "agents", "projects", "files", "terminals", "display", "processes", "containers", "domains", "shell", "emulator"] as const;
+export const PAGE_IDS = ["overview", "agents", "projects", "issues", "files", "terminals", "display", "processes", "containers", "domains", "shell", "emulator"] as const;
 export type PageId = (typeof PAGE_IDS)[number];
 export const DEFAULT_PAGE: PageId = "overview";
 
@@ -21,6 +21,7 @@ export const ROUTE = {
   page: (id: PageId, sub = "") => `/${id}${sub ? `/${sub.replace(/^\/+/, "")}` : ""}`,
   onboarding: (step: OnboardingStepId) => `/onboarding/${step}`,
   device: (kind: DeviceWindowKind) => `/device/${kind}`,
+  chat: (runId: string) => `/chat/${encodeURIComponent(runId)}`,
   gallery: (entry?: string) => (entry ? `/gallery/${entry}` : "/gallery"),
 } as const;
 
@@ -29,6 +30,7 @@ export const SEARCH_PARAM = {
   dialog: "dialog",
   fixtures: "fixtures",
   scheme: "scheme",
+  features: "features",
 } as const;
 
 export function isPageId(value: string): value is PageId {

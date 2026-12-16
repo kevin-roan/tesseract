@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { usePaletteStore } from "../../../app/palette/store";
 import { resetAgentsUi, useAgentsUi } from "../store";
 import { applyAgentsParams, isOneShot, paramsFromSearch, paramsFromSubroute } from "./use-agents-params";
 
@@ -31,10 +32,10 @@ describe("agents navigation params", () => {
     expect(start).not.toHaveBeenCalled();
   });
 
-  it("reveals search and sets filters", () => {
-    useAgentsUi.getState().setSidebarOpen(false);
+  it("opens the conversation search and sets filters", () => {
     applyAgentsParams({ search: true }, vi.fn());
-    expect(useAgentsUi.getState()).toMatchObject({ searchOpen: true, sidebarOpen: true });
+    expect(usePaletteStore.getState()).toMatchObject({ open: true, mode: "conversations" });
+    usePaletteStore.getState().close();
     applyAgentsParams({ filter: "archived" }, vi.fn());
     expect(useAgentsUi.getState().filter).toBe("archived");
     applyAgentsParams({ filter: "bogus" }, vi.fn());

@@ -18,6 +18,8 @@ export interface SidebarProjectItem {
   logo: string | null;
   confidential?: boolean;
   running: number;
+  /** Not used lately: listed only once the user shows older projects. */
+  older?: boolean;
   runs: readonly SidebarRunItem[];
 }
 

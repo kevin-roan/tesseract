@@ -1,0 +1,67 @@
+.table {
+  font-family: var(--to-font-mono);
+  font-size: 12px;
+  line-height: 20px;
+}
+
+.row {
+  display: grid;
+  grid-template-columns: 52px minmax(0, 1fr) 52px minmax(0, 1fr);
+  content-visibility: auto;
+  contain-intrinsic-size: auto 20px;
+}
+
+.hunk {
+  padding: 4px 12px;
+  color: var(--to-text-secondary);
+  background: var(--to-info-muted);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.number {
+  padding: 0 8px;
+  color: var(--to-text-tertiary);
+  text-align: right;
+  user-select: none;
+  font-variant-numeric: tabular-nums;
+}
+
+.text {
+  padding: 0 12px 0 8px;
+  color: var(--to-text);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.text + .number {
+  border-left: 1px solid var(--to-divider);
+}
+
+.number[data-kind="del"],
+.text[data-kind="del"] {
+  background: var(--to-danger-muted);
+}
+
+.number[data-kind="add"],
+.text[data-kind="add"] {
+  background: var(--to-success-muted);
+}
+
+.number[data-kind="empty"],
+.text[data-kind="empty"] {
+  background: var(--to-surface-sunken);
+}
+
+.changed {
+  border-radius: 2px;
+  color: inherit;
+}
+
+.text[data-kind="del"] .changed {
+  background: color-mix(in srgb, var(--to-danger) 30%, transparent);
+}
+
+.text[data-kind="add"] .changed {
+  background: color-mix(in srgb, var(--to-success) 30%, transparent);
+}

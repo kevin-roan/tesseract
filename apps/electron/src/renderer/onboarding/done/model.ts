@@ -1,3 +1,4 @@
+import { featureEnabled } from "../../app/runtime";
 import type { OnboardingState, StepStatus } from "../../../shared/contracts/onboarding";
 import type { OnboardingStepId } from "../../../shared/routes";
 import { sandboxStarted } from "../shell";
@@ -92,15 +93,16 @@ function pairItem(state: OnboardingState): SummaryItem {
   };
 }
 
-export function summarize(state: OnboardingState | null | undefined): SummaryItem[] {
+export function summarize(state: OnboardingState | null | undefined, sandboxFeature = featureEnabled("sandbox")): SummaryItem[] {
   if (!state) {
-    return PENDING_ROWS.map((id) => ({
+    return PENDING_ROWS.filter((id) => sandboxFeature || id !== "android").map((id) => ({
       id,
       title: DONE_LABELS.rows[id],
       detail: DONE_LABELS.notChecked,
       status: "pending",
     }));
   }
+  if (!sandboxFeature) return [directItem(), claudeItem(state), pairItem(state)];
   if (!sandboxStarted(state.statuses)) return [directItem(), claudeItem(state), androidItem(state), pairItem(state)];
   return [dockerItem(state), claudeItem(state), sandboxItem(state), androidItem(state), pairItem(state)];
 }

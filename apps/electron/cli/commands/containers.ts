@@ -124,6 +124,7 @@ export const CONTAINERS_ACTIONS: Record<string, Action> = {
 export default defineCommand({
   name: "containers",
   trigger: { subcommand: "containers" },
+  feature: "sandbox",
   summary: CLI_LABELS.summary.containers,
   usage: CLI_LABELS.usageLines.containers,
   flags: ["yes", "clear"],

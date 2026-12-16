@@ -48,6 +48,26 @@ busy one is left alone. Nothing is launched before 3 failed health checks, while
 login service owns it. The renderer hides the Display page, sync, the linked emulator and confidential projects when the
 machine's `runtime` is `host` (`useHostRuntime`).
 
+## Feature flags
+
+The default app is a client and manager for this computer: direct access, Claude Code chats and accounts (projects
+appear from the chats, ADR 0018), host shell and terminals, speech-to-text, phone pairing over Tailscale. Everything
+container- or VM-based sits behind the **`sandbox`** feature, default off. Nothing was deleted; it is only unreachable.
+
+| Piece | Where |
+|---|---|
+| Ids, defaults, parsing, what each feature hides (pages, Settings sections, wizard steps, IPC services) | `src/shared/features.ts` (`resolveFeatures`, `pageEnabled`, `preferencesSectionEnabled`, `onboardingStepEnabled`, `serviceEnabled`) |
+| Sources | `TESSERACT_FEATURES` (comma list, `all`) or the `features` key of `config.json` (`AppSettings.features`; Settings › About › Advanced › Sandbox and containers; `tesseract config set features sandbox`). Either turns a feature on, neither turns it off |
+| Main | `src/main/services/features.ts`: `initFeatures()` right after `loadSettings()`, fixed for the process (a change needs a relaunch, which Settings offers). `registerIpc` skips `lifecycle.start` of `docker`, `sandbox`, `containers`, `android`, `syncback`, `masterHost`; `index.ts` skips the sandbox autostart; first-run and background Docker discovery are off; the onboarding controller reads no Docker/Android state and skips hidden steps; `runLaunchAction`/`dispatchCommand` turn a deep link, tray or menu command into a hidden feature into "show the app" (`gatedAction`, `featureAllowed` in `app/deep-link.ts`); the macOS menu has no **Rediscover Sandbox** |
+| Renderer | `RuntimeInfo.features` (runtime argument, `app:runtime`; `?features=sandbox` in fixtures and the gallery). The page, Settings and wizard registries filter with it (`featurePages`, `featurePreferencesSections`, `featureOnboardingSteps`); `featureEnabled(id)` in `app/runtime.ts` gates the sidebar containers, the overview (`HostOverview` vs `SandboxOverview`), the Pair dialog's master host tab, the project sync tab and display/emulator/host-repo buttons, the welcome step's sandbox and remote options |
+| CLI | `cli/features.ts`: help hides commands with `feature: "sandbox"` (`sandbox`, `containers`, `vm`, `domains`, `android`, `sync`, `--pull`, `--revert`, `--sync-status`, `--get`), `status` skips Docker/stack/Android, `doctor` defaults to `tailnet`; `add`/`--sync` still link and say projects are automatic |
+| Tests | Vitest runs with the feature off; a test file that needs it starts with `// @vitest-environment-options {"url":"http://localhost/?features=sandbox"}` (renderer) or mocks `src/main/services/features.ts` (main); the CLI test sandbox sets `TESSERACT_FEATURES=sandbox` unless a test overrides it. Playwright and `scripts/snapshot.ts` launch with `TESSERACT_FEATURES=sandbox` unless the variable is already set, so the baselines are the sandbox UI |
+
+Without the flag: wizard `welcome` → `account` → `claude` → `pair` → `finish`; pages `overview`, `agents`, `projects`,
+`files`, `terminals`, `processes`, `shell`; Settings without `containers`, `sandbox`, `android`. Overview is
+**This computer** (host controller status and address, Tailscale, paired phones from `GET /v1/auth/devices`, Claude
+accounts, recent chats with `Project.framework`).
+
 ## 1. Layout and process split
 
 | Path | Runs in | What it holds |
@@ -98,12 +118,12 @@ sequenceDiagram
   else normal start
     M->>M: single-instance lock · tesseract:// protocol (packaged)
     M->>M: whenReady · initContext · installSecurity
-    M->>C: migrateLegacyConfigDir · loadSettings
-    M->>M: registerIpc (glob src/main/ipc/*.ts, start lifecycles)
+    M->>C: migrateLegacyConfigDir · loadSettings · initFeatures
+    M->>M: registerIpc (glob src/main/ipc/*.ts, start the lifecycles the features allow)
     M->>M: refreshCliSidecar (packaged AppImage only)
     M->>C: decideFirstRun(config.json, env)
     alt onboarding not complete and no connection
-      M->>C: discoverHealthySandbox (Docker, 2.5 s)
+      M->>C: discoverHealthySandbox (Docker, 2.5 s; sandbox feature only)
       alt healthy sandbox found
         M->>C: save connection · completeOnboardingFromDiscovery
         M->>W: main window at --page or overview
@@ -113,7 +133,7 @@ sequenceDiagram
     else
       M->>W: main window at --page or overview
     end
-    M->>C: sandbox autostart (sandboxAutostart)
+    M->>C: sandbox autostart (sandboxAutostart; sandbox feature only)
     M->>M: tray (not in tests) · background update checks
   end
 ```
@@ -276,9 +296,13 @@ CLI are picked up by the app through a file watcher (`watchSettingsFile`).
 
 ### 3.3 Setup wizard
 
-Steps (`ONBOARDING_STEP_IDS`): `welcome`, `docker`, `claude`, `sandbox` (with the
+Steps (`ONBOARDING_STEP_IDS`): `welcome`, `account` (optional), `docker`, `claude`, `sandbox` (with the
 `build` id aliased to it), `android` (optional), `pair` (optional), `finish`. Each
 step registers itself with `defineOnboardingStep` under `src/renderer/onboarding/<step>/`.
+Without the sandbox feature `docker`, `sandbox`/`build` and `android` are not registered
+(`onboardingSteps(features)` in `src/core/onboarding/statuses.ts`, `featureOnboardingSteps` in
+the renderer), so the wizard is `welcome` → `account` → `claude` → `pair` → `finish`, and the
+controller neither probes Docker (`sandboxDefaults`) nor reads Android support.
 
 The main-process `OnboardingController` (`src/main/services/onboarding.ts`) owns one
 `OnboardingState` (step, per-step statuses, host info, Docker report and phase, Claude
@@ -430,6 +454,9 @@ variables from the app's environment are scrubbed before Docker runs.
 | `config path\|get\|set\|unset` | `config.json` (the token is redacted unless `--reveal`) |
 | `version` | the app version |
 
+Without the sandbox feature help lists only `status`, `open`, `add`, `doctor`, `server`, `pair`, `config`,
+`version`, `--sync`, `--unsafe-repo` and `--gemini-key`; the others run when called by name (see Feature flags).
+
 Global flags: `--json` (machine-readable stdout, errors as `{ ok: false, error: { code, message } }`),
 `--verbose`, `--help`. The desktop executable itself accepts the sync flags and
 forwards them to the bundled CLI (`src/main/app/local-command.ts`), so `.desktop`
@@ -440,8 +467,9 @@ actions and old scripts that call the app with `--sync` keep working.
 - **Routes** (hash router): `#/<pageId>[/<sub>]` for the shell pages (`PAGE_IDS`: sandbox
   `overview`, `agents`, `projects`, `files`, `terminals`, `display`, `processes`; host
   `containers`, `domains`, `shell`, `emulator`); `?preferences=<section>` opens Settings
-  over the shell (`connection`, `appearance`, `claude`, `host-shell`, `stt`, `sandbox`,
-  `android`, `about`); `#/onboarding/<step>`; `#/gallery[/<entry>]` for the component
+  over the shell (`connection`, `account`, `appearance`, `claude`, `host-shell`, `stt`, `containers`, `sandbox`,
+  `android`, `about`; without the sandbox feature the registries drop `display`, `containers`, `domains`,
+  `emulator` and the `containers`, `sandbox`, `android` sections); `#/onboarding/<step>`; `#/gallery[/<entry>]` for the component
   gallery. Any route accepts `?fixtures`, `?scheme=light|dark` and `?scenario=<name>`.
 - **Registration** without index files: `definePage`, `definePreferencesSection`,
   `defineOnboardingStep`, `defineGalleryEntry`, discovered with `import.meta.glob`.
@@ -450,7 +478,35 @@ actions and old scripts that call the app with `--sync` keep working.
   `constants.ts`, `index.ts`, gallery entry). Page logic is in `features/<page>/`
   (labels, constants, model, hooks); `pages/<page>/` holds only the page and its views.
 - **Command palette** (`app/palette/`) and global shortcuts (`app/shortcuts/`) replace
-  the GTK accelerators.
+  the GTK accelerators. The palette has a second mode, the floating conversation search
+  (`openConversationSearch()`, mode `conversations`): the sidebar and Agents search buttons and
+  `agents?search` open it, one row per chat (its newest turn), matched on prompt and project. The
+  palette, dialogs, Preferences and the issue sheet blur what is behind them (`--to-overlay-blur`).
+- **Voice input** (`features/voice/`, `components/Voice/`): a mic button in the Agents, host chat and
+  sidebar composers records the default microphone (MediaRecorder, mp4/ogg/webm, whichever Chromium
+  supports first), uploads it (`POST /v1/uploads`) and transcribes it (`POST /v1/transcriptions`,
+  provider `gemini`, which falls back to the native engine like on mobile). The text is appended to the
+  draft to edit before sending. Alt+Space anywhere in the window: hold to talk and release to transcribe,
+  or a quick press to keep recording until the next Alt+Space; Escape cancels. The recording bar
+  (live dash waveform, elapsed time, finish/retry) replaces the composer of the last focused or opened
+  one; with none on screen a new chat opens. One session per window, shared by all its composers.
+  The desktop environment may claim Alt+Space for itself (e.g. KRunner or a window menu); then use
+  the mic button.
+- **`/new <prompt>`** in any Agents composer (also the sidebar one) starts a chat with that prompt in
+  the same project and opens it in a chat window (`window.openChat(runId)`, route `/chat/<runId>`,
+  window kind `chat`, one per run, closing it does not touch the chat). `/clear` and `/new` are
+  listed among Claude's slash commands with the `app` tag.
+- **Incognito** (`app/incognito.ts`, setting `incognito`, the hat-and-glasses button at the end of every page
+  header): hides what you work on from people looking at the screen. Not privacy: data, requests, ids and
+  chats are unchanged and the text stays in the DOM. The setting sets `data-incognito` on `<html>`, so it
+  toggles without re-rendering, and `theme/base.css` then draws `[data-private]` as a blank bar and hides
+  `[data-private-section]`. Components opt in with `redact` (`Text`, `ChoiceDropdown`, `MenuItem`/menu entries,
+  `RecordRow`, `GroupBand`/`GroupedList`, `KeyValueList`, page header titles, palette commands),
+  `redactDetails` (`SettingsGroup`: row subtitles) or `Private`/`PrivateLead` (a meta line that starts with a
+  project). Covered: project names, ids, paths and git properties, the sidebar Projects section and the
+  Agents project chips, issue keys, terminal titles, domains and Cloudflare zones, Claude account emails and
+  the Tesseract/Tailscale sign-in. Chat titles and transcripts stay visible. Anything new that shows a project
+  name, path or email should pass `redact`.
 
 ### 5.1 Fixtures
 

@@ -29,6 +29,9 @@ export const INBOX_LIMIT = 100;
 export const SESSIONS_LIMIT = 50;
 export const SLASH_COMMANDS_STALE_MS = 30_000;
 export const SLASH_PREFIX = "/";
+/** Handled by the app, not sent to Claude: starts a new chat in the same project. */
+export const CLEAR_COMMAND = "/clear";
+export const NEW_WINDOW_COMMAND = "/new";
 
 export const LIST_WIDTH = { min: 350, fraction: 0.36, max: 400 } as const;
 export const BREAKPOINTS = { compact: 1180, collapsed: 640 } as const;

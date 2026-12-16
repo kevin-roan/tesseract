@@ -3,10 +3,10 @@ import type { CapturedImage } from "@/modules/tesseract-island";
 import type { CaptureImage, CaptureOption, CaptureSource } from "../types";
 
 const OPTIONS: Record<CaptureSource, Omit<CaptureOption, "id">> = {
-  app: { label: "This screen", description: "Snapshot of the app as it is now" },
-  screen: { label: "Whole screen", description: "Everything on the display, including other apps" },
-  library: { label: "Latest screenshot", description: "Pick a screenshot from your photos" },
-  clipboard: { label: "Clipboard", description: "The image or text you copied last" },
+  app: { label: "This screen", short: "App", description: "Snapshot of the app as it is now" },
+  screen: { label: "Whole screen", short: "Screen", description: "Everything on the display, including other apps" },
+  library: { label: "Latest screenshot", short: "Photos", description: "Pick a screenshot from your photos" },
+  clipboard: { label: "Clipboard", short: "Paste", description: "The image or text you copied last" },
 };
 
 export function captureOptions(canCaptureWholeScreen: boolean): CaptureOption[] {

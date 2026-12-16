@@ -1,6 +1,6 @@
 export const CLAUDE_LABELS = {
   description:
-    "The sandbox uses this computer's Claude Code login: the folder ~/.claude is shared with it, never copied.",
+    "Tesseract uses this computer's Claude Code login and chats in ~/.claude, never copied. Your chats show up in Tesseract by themselves.",
   group: "This computer",
   checkAgain: "Check again",
   openInstallGuide: "Open install guide",
@@ -9,13 +9,14 @@ export const CLAUDE_LABELS = {
   signedIn: "Signed in",
   folderMissingTitle: "Claude Code isn't set up on this computer",
   folderMissingMessage:
-    "Install Claude Code and sign in once with your Claude subscription, then check again. Tesseract creates an empty ~/.claude now so the sandbox can start.",
+    "Install Claude Code and sign in once with your Claude subscription, then check again. Tesseract creates an empty ~/.claude now.",
   notSignedInTitle: "Not signed in",
   notSignedInMessage:
-    "Run claude in a terminal and sign in, then check again. You can also sign in later from the sandbox.",
+    "Run claude in a terminal and sign in, then check again. You can also do this later.",
   keychainTitle: "Signed in through the macOS keychain",
   keychainMessage:
     "The sandbox can't read the keychain. After the build, open a sandbox terminal and run claude once to sign in there; the login is saved in ~/.claude for both.",
+  keychainHostMessage: "Claude Code on this computer reads its login from the keychain, so Tesseract can use it as is.",
   checkFailed: (error: string) => `Couldn't read the Claude Code login: ${error}`,
   loading: "Reading the Claude Code login…",
   rows: {

@@ -9,6 +9,7 @@ import { runtime } from "./runtime";
 import { findPage } from "./registry/pages";
 
 const DeviceWindow = lazy(() => import("../pages/device-window/DeviceWindow"));
+const ChatWindow = lazy(() => import("../pages/chat-window/ChatWindow"));
 
 function PageRoute() {
   const { pageId = DEFAULT_PAGE } = useParams();
@@ -40,6 +41,14 @@ export const ROUTES: RouteObject[] = [
     element: (
       <Suspense fallback={null}>
         <DeviceWindow />
+      </Suspense>
+    ),
+  },
+  {
+    path: "/chat/:runId",
+    element: (
+      <Suspense fallback={null}>
+        <ChatWindow />
       </Suspense>
     ),
   },

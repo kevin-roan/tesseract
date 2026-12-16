@@ -1,24 +1,29 @@
 .pill {
   display: inline-flex;
   align-items: center;
-  min-height: 30px;
-  padding: 0 2px 0 10px;
+  flex: none;
+  gap: 2px;
+  min-height: 28px;
+  padding: 0 0 0 10px;
   border: 1px solid var(--to-border);
   border-radius: var(--to-radius-pill);
   transition: var(--to-state-transition);
 }
 
-.pill:hover {
-  background: var(--to-background-element);
+.pill:hover,
+.pill:has([data-open]) {
+  border-color: var(--to-border-strong);
+  background: var(--to-background-selected);
 }
 
 .dropdown.dropdown {
-  height: 28px;
-  padding: 0 14px 0 3px;
+  height: 26px;
+  padding: 0 10px 0 2px;
   border: none;
   background: transparent;
   color: var(--to-text-secondary);
-  font-weight: 500;
+  font-size: 12px;
+  font-weight: 400;
 }
 
 .dropdown.dropdown:hover,

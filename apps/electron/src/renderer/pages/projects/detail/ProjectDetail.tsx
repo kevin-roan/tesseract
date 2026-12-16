@@ -1,8 +1,10 @@
+import { featureEnabled } from "../../../app/runtime";
 import { AnimatePresence, motion } from "motion/react";
 import { useMemo, useRef } from "react";
 import { useProjectTerminalPanel } from "../../../features/terminals/hooks/use-project-terminal-panel";
 import { PROJECT_TERMINALS } from "../../../features/terminals/project-scope";
 import { TerminalsScopeContext } from "../../../features/terminals/scope";
+import { ChoiceDropdown } from "../../../components/ChoiceDropdown";
 import { EmptyState } from "../../../components/EmptyState";
 import { Notice } from "../../../components/Notice";
 import { OverlayScrollbar } from "../../../components/OverlayScrollbar";
@@ -11,7 +13,7 @@ import { describeError, useHostRuntime, useWindowVisible } from "../../../app/co
 import { PROJECTS_ICONS } from "../../../features/projects/constants";
 import { useDetailPage } from "../../../features/projects/hooks/use-detail-page";
 import { useTabHost } from "../../../features/projects/hooks/use-tab-host";
-import { DETAIL_LABELS, PROJECTS_LABELS } from "../../../features/projects/labels";
+import { CLAUDE_ACCOUNT_LABELS, DETAIL_LABELS, PROJECTS_LABELS } from "../../../features/projects/labels";
 import type { ProjectTabId } from "../../../features/projects/types";
 import { usePageHeader } from "../../../shell/header-store";
 import { reveal } from "../../../theme/motion";
@@ -45,9 +47,10 @@ export function ProjectDetail(props: ProjectDetailProps) {
 
 function ProjectDetailView({ projectId, initialTab, tabAt, onBack, onRemoved }: ProjectDetailProps) {
   const terminalPanel = useProjectTerminalPanel(projectId);
-  const syncCount = useSyncCount(useHostRuntime() ? null : projectId);
+  const syncCount = useSyncCount(useHostRuntime() || !featureEnabled("sandbox") ? null : projectId);
   const refreshSync = useSyncRefresh();
   const page = useDetailPage({ projectId, initialTab, tabAt, syncCount, refreshSync, onRemoved });
+  const sandboxUi = !page.hostRuntime && featureEnabled("sandbox");
   const { detail, project } = page;
   const visible = useWindowVisible();
   const host = useTabHost(projectId, detail, visible);
@@ -57,7 +60,7 @@ function ProjectDetailView({ projectId, initialTab, tabAt, onBack, onRemoved }: 
     () => <HeaderActions items={[{ id: "refresh", icon: PROJECTS_ICONS.refresh, label: DETAIL_LABELS.refresh, onClick: page.refresh }]} />,
     [page.refresh],
   );
-  usePageHeader({ parent: PROJECTS_LABELS.title, title: page.title, actions, onBack });
+  usePageHeader({ parent: PROJECTS_LABELS.title, title: page.title, redactTitle: true, actions, onBack });
 
   const loadError = detail.state.loadError;
   const stateKey = project ? "content" : loadError ? "error" : "loading";
@@ -86,40 +89,49 @@ function ProjectDetailView({ projectId, initialTab, tabAt, onBack, onRemoved }: 
                 <DetailHeader
                   project={project}
                   title={page.title}
-                  chips={page.chips}
+                  properties={page.properties}
+                  accountSlot={
+                    page.accountOptions ? (
+                      <ChoiceDropdown
+                        options={page.accountOptions}
+                        value={page.accountValue}
+                        onChange={page.account.change}
+                        tooltip={CLAUDE_ACCOUNT_LABELS.tooltip}
+                        disabled={page.account.busy}
+                      />
+                    ) : null
+                  }
                   removing={page.removal.checking}
+                  onAsk={page.actions.ask}
                   onCopyPath={page.copyPath}
                   onRename={page.openRename}
                   onDelete={page.removal.start}
                   onError={detail.report}
-                />
-                <DetailActions
-                  hostRuntime={page.hostRuntime}
-                  display={page.display}
-                  displaySlot={
-                    EmulatorButtonSlot && !page.hostRuntime ? (
-                      <EmulatorButtonSlot
-                        projectId={project.id}
-                        projectName={page.title}
-                        framework={project.framework}
-                        runTargets={detail.state.runTargets}
-                        appRuns={detail.state.appRuns}
-                        runTargetsError={detail.state.runTargetsError}
-                        report={detail.report}
-                        onRun={detail.upsertAppRun}
-                      />
-                    ) : null
-                  }
-                  hostSlot={page.hostRuntime ? null : <HostRepoActions projectId={project.id} projectName={page.title} report={detail.report} />}
-                  accountOptions={page.accountOptions}
-                  accountValue={page.accountValue}
-                  accountBusy={page.account.busy}
-                  onAsk={page.actions.ask}
-                  onClaudeTerminal={() => terminalPanel.openKind("claude")}
-                  onShell={() => terminalPanel.openKind("shell")}
-                  onDisplay={page.runDisplay}
-                  onAccount={page.account.change}
-                />
+                >
+                  <DetailActions
+                    hostRuntime={page.hostRuntime}
+                    showDisplay={sandboxUi}
+                    display={page.display}
+                    displaySlot={
+                      EmulatorButtonSlot && sandboxUi ? (
+                        <EmulatorButtonSlot
+                          projectId={project.id}
+                          projectName={page.title}
+                          framework={project.framework}
+                          runTargets={detail.state.runTargets}
+                          appRuns={detail.state.appRuns}
+                          runTargetsError={detail.state.runTargetsError}
+                          report={detail.report}
+                          onRun={detail.upsertAppRun}
+                        />
+                      ) : null
+                    }
+                    hostSlot={sandboxUi ? <HostRepoActions projectId={project.id} projectName={page.title} report={detail.report} /> : null}
+                    onClaudeTerminal={() => terminalPanel.openKind("claude")}
+                    onShell={() => terminalPanel.openKind("shell")}
+                    onDisplay={page.runDisplay}
+                  />
+                </DetailHeader>
                 <AnimatePresence initial={false}>
                   {detail.notice ? (
                     <motion.div key="notice" variants={reveal} initial="initial" animate="animate" exit="exit">
@@ -137,8 +149,10 @@ function ProjectDetailView({ projectId, initialTab, tabAt, onBack, onRemoved }: 
                     </motion.div>
                   ) : null}
                 </AnimatePresence>
-                <DetailTabs tabs={page.tabs} selected={page.tab} onChange={page.setTab} />
-                <TabHost tab={page.tab} project={project} state={detail.state} runs={detail.runs} host={host} />
+                <section className={styles.card} aria-label={DETAIL_LABELS.sections}>
+                  <DetailTabs tabs={page.tabs} selected={page.tab} onChange={page.setTab} />
+                  <TabHost tab={page.tab} project={project} state={detail.state} runs={detail.runs} host={host} />
+                </section>
               </div>
               <RenameProjectDialog open={page.renameOpen} project={project} onRenamed={detail.setProject} onClose={page.closeRename} />
               <RemoveProjectDialog

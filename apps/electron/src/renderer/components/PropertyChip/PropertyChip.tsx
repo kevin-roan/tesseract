@@ -13,13 +13,14 @@ export interface PropertyChipProps {
   color?: SemanticColor;
   maxChars?: number;
   tooltip?: string;
+  variant?: "outline" | "plain";
   className?: string;
   expanded?: boolean;
   ref?: Ref<HTMLButtonElement>;
   onClick?(): void;
 }
 
-export function PropertyChip({ label, icon, color, maxChars, tooltip, className, expanded, ref, onClick }: PropertyChipProps) {
+export function PropertyChip({ label, icon, color, maxChars, tooltip, variant = "outline", className, expanded, ref, onClick }: PropertyChipProps) {
   if (!label) return null;
   const shown = truncateChars(label, maxChars);
   const hint = tooltip ?? (shown === label ? undefined : label);
@@ -37,7 +38,7 @@ export function PropertyChip({ label, icon, color, maxChars, tooltip, className,
     <button
       ref={ref}
       type="button"
-      className={cx(styles.chip, styles.interactive, className)}
+      className={cx(styles.chip, styles[variant], styles.interactive, className)}
       aria-haspopup={expanded === undefined ? undefined : "dialog"}
       aria-expanded={expanded}
       data-open={expanded || undefined}
@@ -46,7 +47,7 @@ export function PropertyChip({ label, icon, color, maxChars, tooltip, className,
       {content}
     </button>
   ) : (
-    <span className={cx(styles.chip, className)}>{content}</span>
+    <span className={cx(styles.chip, styles[variant], className)}>{content}</span>
   );
   return hint ? <Tooltip label={hint}>{chip}</Tooltip> : chip;
 }

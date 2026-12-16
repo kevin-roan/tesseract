@@ -2,7 +2,7 @@ export const SECTION_LABELS = {
   title: "Connection",
   machinesGroup: "Tesseracts",
   machinesDescription:
-    "Every Tesseract this app knows: the sandbox and the host (shell, emulator, simulator) of each machine. One is active at a time.",
+    "Every Tesseract this app knows: this computer and any other machine you added. One is active at a time.",
   machinesEmpty: "No Tesseract saved yet",
   machineAdd: "Add Tesseract…",
   machineActive: "Active",
@@ -15,6 +15,8 @@ export const SECTION_LABELS = {
   machineRemove: "Remove…",
   machineSubtitle: (parts: readonly string[]) => parts.join(" · "),
   sandboxGroup: "Sandbox controller",
+  controllerGroup: "Controller",
+  controllerDescription: "The desktop app talks to the controller REST API of the active Tesseract.",
   sandboxDescription:
     "The desktop app talks to the controller REST API from this machine. Discovery asks Docker for the running sandbox and picks the first address that answers.",
   apiUrl: "API URL",
