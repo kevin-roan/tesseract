@@ -1,9 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 
-import { Clipboard } from "@/lib/clipboard";
+import { COPY_FEEDBACK_MS, Clipboard } from "@/lib/clipboard";
 import { playHaptic } from "@/lib/haptics";
-
-import { COPY_FEEDBACK_MS } from "../utils/content";
 
 export function useCopyText(text: string) {
   const [copied, setCopied] = useState(false);
