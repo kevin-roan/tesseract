@@ -1,11 +1,12 @@
 import { useCallback, useRef } from "react";
-import { FlatList, View, type ListRenderItem } from "react-native";
+import { FlatList, StyleSheet, View, type ListRenderItem } from "react-native";
 import { ArrowDownIcon } from "phosphor-react-native";
 import type { SessionMessage } from "@tesseract/protocol";
 
 import Markdown from "@/components/markdown";
 import EmptyState from "@/components/ui/empty-state";
 import IconButton from "@/components/ui/icon-button";
+import Text from "@/components/ui/text";
 import Notice from "@/components/ui/notice";
 import RunMessage from "@/features/chat/components/run-message";
 import { describeError } from "@/features/sandbox/utils/errors";
@@ -23,13 +24,23 @@ export type SessionTranscriptProps = {
   error: string | null;
 };
 
+const toolStyles = StyleSheet.create({ turn: { gap: 4 } });
+
 const keyOf = (message: SessionMessage) => message.id;
 
 const renderItem: ListRenderItem<SessionMessage> = ({ item }) =>
   item.role === "user" ? (
     <RunMessage run={{ prompt: item.text, attachments: [], startedAt: item.at }} />
   ) : (
-    <Markdown color="bubbleAssistantText">{item.text}</Markdown>
+    <View style={toolStyles.turn}>
+      {item.text ? <Markdown color="bubbleAssistantText">{item.text}</Markdown> : null}
+      {/* Controllers older than tool summaries send none. */}
+      {(item.tools ?? []).map((tool, index) => (
+        <Text key={`${item.id}:${index}`} variant="caption" color="textTertiary" numberOfLines={2}>
+          {tool}
+        </Text>
+      ))}
+    </View>
   );
 
 /** The whole conversation of a chat that was not started from the app. */

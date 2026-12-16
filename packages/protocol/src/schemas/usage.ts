@@ -89,12 +89,14 @@ export const ClaudeSessionSchema = z.object({
 });
 export type ClaudeSession = z.infer<typeof ClaudeSessionSchema>;
 
-/** One thing said in a conversation; tool calls, thinking and injected context are left out. */
+/** One thing said in a conversation, with a one-line summary of each tool call; thinking and injected context are left out. */
 export const SessionMessageSchema = z.object({
   id: z.string(),
   role: z.enum(["user", "assistant"]),
   /** Markdown as written, line breaks kept. */
   text: z.string(),
+  /** What the assistant ran in this turn, e.g. `Bash: bun run test`. */
+  tools: z.array(z.string()).default([]),
   at: TimestampSchema,
 });
 export type SessionMessage = z.infer<typeof SessionMessageSchema>;
