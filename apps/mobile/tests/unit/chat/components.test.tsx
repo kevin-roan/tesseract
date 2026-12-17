@@ -235,11 +235,25 @@ describe("<ChatComposer /> while Claude works", () => {
       <ChatComposer
         composer={chatComposerState()}
         placeholder="Message"
-        queued={{ messages: [{ id: "q1", prompt: "then deploy", attachmentIds: [] }], onRemove }}
+        queued={{
+          messages: [
+            { id: "q1", prompt: "then deploy", attachmentIds: [], attachments: [] },
+            {
+              id: "q2",
+              prompt: "look at this",
+              attachmentIds: ["upl_1"],
+              attachments: [{ key: "k1", uri: "file:///shot.png", name: "shot.png", mimeType: "image/png", sizeBytes: 2048, kind: "image", status: "ready", upload: null, error: null }],
+            },
+          ],
+          onRemove,
+        }}
       />,
     );
     expect(screen.getByText("then deploy")).toBeOnTheScreen();
-    await fireEvent.press(screen.getByLabelText("Remove queued message"));
+    expect(screen.getByText("2 messages queued, sent one at a time as each run finishes")).toBeOnTheScreen();
+    expect(screen.getByLabelText("shot.png")).toBeOnTheScreen();
+    expect(screen.queryByLabelText("Remove shot.png")).toBeNull();
+    await fireEvent.press(screen.getAllByLabelText("Remove queued message")[0]!);
     expect(onRemove).toHaveBeenCalledWith("q1");
   });
 });

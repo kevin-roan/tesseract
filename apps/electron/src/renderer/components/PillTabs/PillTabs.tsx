@@ -11,15 +11,14 @@ export interface PillTabsProps {
   selected: string;
   onChange: (id: string) => void;
   label: string;
-  variant?: "pill" | "segmented";
   className?: string;
 }
 
-export function PillTabs({ tabs, selected, onChange, label, variant = "pill", className }: PillTabsProps) {
+export function PillTabs({ tabs, selected, onChange, label, className }: PillTabsProps) {
   const indicatorId = useId();
   const { select, register, onKeyDown } = usePillTabs(tabs, selected, onChange);
   return (
-    <div role="tablist" aria-label={label} className={cx(styles.tabs, styles[variant], className)} onKeyDown={onKeyDown}>
+    <div role="tablist" aria-label={label} className={cx(styles.tabs, className)} onKeyDown={onKeyDown}>
       {tabs.map((tab) => {
         const checked = tab.id === selected;
         return (

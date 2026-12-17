@@ -1,10 +1,22 @@
+import type { UploadKind } from "@tesseract/protocol";
 import { create } from "zustand";
+import type { DraftAttachment } from "./attachments";
+
+/** What a queued reply shows of each file it carries. */
+export interface QueuedAttachment {
+  key: string;
+  name: string;
+  kind: UploadKind;
+  size: number;
+  previewUrl: string | null;
+}
 
 /** A follow-up written while Claude was still working, held until the run ends. */
 export interface QueuedMessage {
   id: string;
   prompt: string;
   attachmentIds: string[];
+  attachments: QueuedAttachment[];
 }
 
 interface QueueState {
@@ -14,6 +26,10 @@ interface QueueState {
   remove(runId: string, id: string): void;
   /** Empties a run's queue and hands back what was in it. */
   take(runId: string): QueuedMessage[];
+  /** Removes and returns a run's oldest queued message. */
+  shift(runId: string): QueuedMessage | null;
+  /** Hands what still waits on one run to the run that follows it. */
+  move(fromRunId: string, toRunId: string): void;
 }
 
 let nextId = 0;
@@ -33,7 +49,23 @@ export const useQueueStore = create<QueueState>()((set, get) => ({
     });
     return taken;
   },
+  shift: (runId) => {
+    const [first, ...rest] = get().queues[runId] ?? [];
+    if (!first) return null;
+    set((state) => ({ queues: { ...state.queues, [runId]: rest } }));
+    return first;
+  },
+  move: (fromRunId, toRunId) =>
+    set((state) => {
+      const { [fromRunId]: moving = [], ...rest } = state.queues;
+      if (moving.length === 0) return state;
+      return { queues: { ...rest, [toRunId]: [...(rest[toRunId] ?? []), ...moving] } };
+    }),
 }));
+
+export function queuedAttachments(drafts: readonly DraftAttachment[]): QueuedAttachment[] {
+  return drafts.map(({ key, name, kind, size, previewUrl }) => ({ key, name, kind, size, previewUrl }));
+}
 
 const EMPTY: readonly QueuedMessage[] = [];
 
@@ -41,7 +73,7 @@ export function useQueuedMessages(runId: string | null): readonly QueuedMessage[
   return useQueueStore((state) => (runId ? (state.queues[runId] ?? EMPTY) : EMPTY));
 }
 
-/** Queued messages go out as one follow-up, in the order they were written. */
+/** Queued messages handed back to the composer at once, in the order they were written. */
 export function combineQueued(messages: readonly QueuedMessage[]): { prompt: string; attachmentIds: string[] } {
   return {
     prompt: messages.map((message) => message.prompt).join("\n\n"),

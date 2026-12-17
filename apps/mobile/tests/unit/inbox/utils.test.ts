@@ -119,7 +119,7 @@ describe("shouldPresent", () => {
 });
 
 describe("notification data", () => {
-  const data = { url: "/inbox", sandboxId: "sbx_1", itemId: "inb_1", kind: "file", artifactId: "art_1" };
+  const data = { url: "/inbox", sandboxId: "sbx_1", itemId: "inb_1", kind: "file", artifactId: "art_1", verdictId: null };
 
   it("parses push data and rejects anything else", () => {
     expect(parseNotificationData(data)).toEqual(data);

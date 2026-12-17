@@ -9,7 +9,7 @@ import { useStartRun } from "../../features/agents/hooks/use-start-run";
 import { useSlashCommands } from "../../features/agents/hooks/use-slash-commands";
 import { useStartInChatWindow } from "../../features/agents/hooks/use-chat-window";
 import { newWindowPrompt, withAppCommands } from "../../features/agents/slash-commands";
-import { projectOptions, runModel } from "../../features/agents/model";
+import { projectOptions, runAgentModel } from "../../features/agents/model";
 import { useAgentsUi } from "../../features/agents/store";
 import { DeleteConfirmHost } from "./DeleteConfirmHost";
 import { DetailStack } from "./detail/DetailStack";
@@ -39,7 +39,8 @@ export default function AgentsPage() {
         prompt: attachments.prompt(windowPrompt),
         projectId: ui.draft.projectId,
         attachmentIds: attachments.uploadIds,
-        model: runModel(ui.draft.model),
+        agent: ui.draft.agent,
+        model: runAgentModel(ui.draft.agent, ui.draft.model),
       });
       if (started) {
         ui.setDraft({ prompt: "" });
@@ -51,7 +52,8 @@ export default function AgentsPage() {
       prompt: attachments.prompt(text),
       projectId: ui.draft.projectId,
       attachmentIds: attachments.uploadIds,
-      model: runModel(ui.draft.model),
+      agent: ui.draft.agent,
+      model: runAgentModel(ui.draft.agent, ui.draft.model),
     });
     if (run) attachments.clear();
   };

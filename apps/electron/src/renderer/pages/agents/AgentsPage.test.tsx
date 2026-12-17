@@ -6,7 +6,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { ROUTES } from "../../app/routes";
 import { usePaletteStore } from "../../app/palette/store";
 import { COMPOSER_LABELS } from "../../components/Composer/labels";
-import { ATTACHMENT_LABELS, MANAGE_LABELS } from "../../features/agents/labels";
+import { AGENT_LABELS, ATTACHMENT_LABELS, MANAGE_LABELS, MODEL_LABELS } from "../../features/agents/labels";
 import { resetAgentsUi, useAgentsUi } from "../../features/agents/store";
 import { resetAgentsFixtures, SCENARIOS } from "../../fixtures/agents/http";
 import { httpFixtures, overrideIpcFixtures } from "../../fixtures/registry";
@@ -86,6 +86,23 @@ describe("AgentsPage", () => {
     expect(useAgentsUi.getState().draft.prompt).toBe("");
   });
 
+  it("starts a new chat with opencode and one of its models; the Claude account picker goes away", async () => {
+    const starts = captureStarts();
+    withRoutes({ method: "GET", path: routePatterns.rest.opencodeModels, respond: () => ({ available: true, models: ["opencode/big-pickle", "anthropic/claude-sonnet-4-5"] }) });
+    renderRoutes(ROUTES, "/agents/new");
+    const input = await screen.findByRole("textbox", { name: "What should Claude do?" }, SLOW);
+    const composer = composerOf(input);
+    fireEvent.click(within(composer).getByRole("button", { name: AGENT_LABELS.agent }));
+    fireEvent.click(await screen.findByRole("option", { name: AGENT_LABELS.opencode }));
+    expect(useAgentsUi.getState().draft).toMatchObject({ agent: "opencode", model: "" });
+    fireEvent.click(within(composer).getByRole("button", { name: MODEL_LABELS.model }));
+    fireEvent.click(await screen.findByRole("option", { name: "opencode/big-pickle" }, SLOW));
+    fireEvent.change(input, { target: { value: "Fix the build" } });
+    fireEvent.click(within(composer).getByRole("button", { name: "Start conversation" }));
+    await waitFor(() => expect(starts).toHaveLength(1));
+    expect(starts[0]).toMatchObject({ prompt: "Fix the build", agent: "opencode", model: "opencode/big-pickle" });
+  });
+
   it("starts a conversation with only an image attachment", async () => {
     const starts = captureStarts();
     withRoutes({ method: "POST", path: routePatterns.rest.uploads, respond: () => sampleUpload });
@@ -119,7 +136,7 @@ describe("AgentsPage", () => {
     await waitFor(() => expect(starts).toHaveLength(1), SLOW);
     expect(starts[0]).toMatchObject({ prompt: "Ship it", projectId: "tesseract" });
     await waitFor(() => expect(useAgentsUi.getState().view).toBe("conversation"));
-    expect(useAgentsUi.getState().draft).toEqual({ prompt: "", projectId: "", model: "" });
+    expect(useAgentsUi.getState().draft).toEqual({ prompt: "", projectId: "", agent: "claude", model: "" });
     await waitFor(() => expect(router.state.location.state).toBeNull());
     await router.navigate("/agents/new");
     await screen.findByRole("textbox", { name: "What should Claude do?" });

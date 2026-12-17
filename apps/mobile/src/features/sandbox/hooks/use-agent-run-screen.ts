@@ -6,7 +6,8 @@ import { ArrowsClockwiseIcon, GitDiffIcon, StopIcon } from "phosphor-react-nativ
 
 import type { HeaderAction } from "@/components/ui/header";
 import { useChatComposer } from "@/features/chat/hooks/use-chat-composer";
-import { combineQueued, useQueuedMessages, useQueueStore } from "@/features/chat/store/queue-store";
+import { combineQueued, useQueuedMessages, useQueueStore, type QueuedMessage } from "@/features/chat/store/queue-store";
+import type { DraftAttachment } from "@/features/attachments/types";
 import { earlierTurns, externalOrigin, lastText, latestTurnOf } from "@/features/chat/utils/messages";
 import { CONVERSATION_COPY } from "@/features/chat/utils/content";
 import { useSessions } from "@/features/chats/hooks/use-sessions";
@@ -77,8 +78,10 @@ export function useAgentRunScreen(runId: string, switchRun?: (id: string) => voi
   const enqueue = useQueueStore((store) => store.enqueue);
   const removeQueued = useQueueStore((store) => store.remove);
   const takeQueued = useQueueStore((store) => store.take);
+  const shiftQueued = useQueueStore((store) => store.shift);
+  const moveQueued = useQueueStore((store) => store.move);
   const queue = useCallback(
-    (prompt: string, attachmentIds: string[]) => enqueue(runId, { prompt, attachmentIds }),
+    (prompt: string, attachmentIds: string[], attachments: DraftAttachment[]) => enqueue(runId, { prompt, attachmentIds, attachments }),
     [enqueue, runId],
   );
   const composer = useChatComposer({
@@ -107,19 +110,33 @@ export function useAgentRunScreen(runId: string, switchRun?: (id: string) => voi
     if (latestId && latestId !== runId) onSwitch(latestId);
   }, [latestId, runId, onSwitch]);
 
-  /** Once the run ends, whatever was queued goes out as the next message; a stopped run hands it back as a draft. */
+  /**
+   * Once the run ends, the oldest queued message goes out as the next turn and the rest wait on that turn,
+   * so each is its own message. A stopped run hands everything back as a draft.
+   */
   const { sendQueued, setText } = composer;
   const finalState = run && !running ? run.state : null;
   const sessionId = run?.sessionId ?? null;
   useEffect(() => {
     if (!finalState) return;
-    const taken = takeQueued(runId);
-    if (taken.length === 0) return;
-    const { prompt, attachmentIds } = combineQueued(taken);
-    const restore = () => setText((current) => mergeDraftText(current, prompt));
-    if (finalState === "cancelled" || !sessionId) restore();
-    else sendQueued(prompt, attachmentIds).catch(restore);
-  }, [finalState, sessionId, runId, takeQueued, sendQueued, setText]);
+    const restore = (messages: readonly QueuedMessage[]) => {
+      if (messages.length === 0) return;
+      const { prompt } = combineQueued(messages);
+      setText((current) => mergeDraftText(current, prompt));
+    };
+    if (finalState === "cancelled" || !sessionId) {
+      restore(takeQueued(runId));
+      return;
+    }
+    const next = shiftQueued(runId);
+    if (!next) return;
+    sendQueued(next.prompt, next.attachmentIds)
+      .then((started) => {
+        if (started) moveQueued(runId, started.id);
+        else restore([next, ...takeQueued(runId)]);
+      })
+      .catch(() => restore([next, ...takeQueued(runId)]));
+  }, [finalState, sessionId, runId, takeQueued, shiftQueued, moveQueued, sendQueued, setText]);
   const retryRun = useRetryAgentRun(run, onStarted);
   const [tab, setTab] = useState<AgentRunTab>("agent");
   const transcript = useMemo(

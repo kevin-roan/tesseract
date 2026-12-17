@@ -1,6 +1,8 @@
+import { AttachmentChip, AttachmentTray } from "../../../components/Composer";
 import { Icon } from "../../../components/Icon";
 import { IconButton } from "../../../components/IconButton";
 import { Text } from "../../../components/Text";
+import { formatBytes } from "../../../features/agents/format";
 import { CONVERSATION_LABELS as L } from "../../../features/agents/labels";
 import type { QueuedMessage } from "../../../features/agents/queue-store";
 import styles from "./Conversation.module.css";
@@ -10,7 +12,7 @@ export interface QueuedMessagesProps {
   onRemove(id: string): void;
 }
 
-/** Replies written while Claude works; they go out together as soon as the run ends. */
+/** Replies written while Claude works; they go out one at a time, each once the run before it ends. */
 export function QueuedMessages({ messages, onRemove }: QueuedMessagesProps) {
   if (messages.length === 0) return null;
   return (
@@ -23,9 +25,18 @@ export function QueuedMessages({ messages, onRemove }: QueuedMessagesProps) {
       </div>
       {messages.map((message) => (
         <div key={message.id} className={styles.queuedRow}>
-          <Text variant="body" wrap lines={2} className={styles.queuedText} title={message.prompt}>
-            {message.prompt}
-          </Text>
+          <div className={styles.queuedBody}>
+            {message.attachments.length > 0 ? (
+              <AttachmentTray>
+                {message.attachments.map((file) => (
+                  <AttachmentChip key={file.key} name={file.name} kind={file.kind} meta={formatBytes(file.size)} thumbnailUrl={file.previewUrl} />
+                ))}
+              </AttachmentTray>
+            ) : null}
+            <Text variant="body" wrap lines={2} className={styles.queuedText} title={message.prompt}>
+              {message.prompt}
+            </Text>
+          </div>
           <IconButton icon="close" label={L.queuedRemove} size={22} onClick={() => onRemove(message.id)} />
         </div>
       ))}

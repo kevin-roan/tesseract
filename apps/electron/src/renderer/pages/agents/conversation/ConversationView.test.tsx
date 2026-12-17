@@ -71,7 +71,7 @@ describe("ConversationView", () => {
     expect(await screen.findByText("Working")).toBeTruthy();
     expect(await screen.findByText(/^Read · /)).toBeTruthy();
     expect(screen.getByRole("button", { name: "Stop this run" })).toBeTruthy();
-    expect(screen.getByText("Replies send when Claude finishes.")).toBeTruthy();
+    expect(screen.queryByText("Replies send when Claude finishes.")).toBeNull();
     expect(screen.getByRole("button", { name: "Stop" })).toBeTruthy();
     const input = screen.getByRole("textbox", { name: "Reply to Claude…" }) as HTMLTextAreaElement;
     expect(input.readOnly).toBe(false);

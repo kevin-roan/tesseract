@@ -1,6 +1,6 @@
 import { spawn } from "node:child_process";
-import { mkdirSync, openSync } from "node:fs";
-import { dirname } from "node:path";
+import { mkdirSync, openSync, statSync } from "node:fs";
+import { dirname, isAbsolute } from "node:path";
 import { parsePairingLink } from "@tesseract/protocol";
 import { IpcError } from "../../shared/ipc-types";
 import { abortableSleep } from "../docker/system";
@@ -144,9 +144,29 @@ async function authorizedGet(url: string, token: string): Promise<Response | nul
   }
 }
 
-/** A controller left running by an older app answers 404 for the folder browser. */
-export async function workspaceOutdated(localUrl: string, token: string): Promise<boolean> {
-  return (await authorizedGet(`${localUrl}${HOST_WORKSPACE.foldersPath}`, token))?.status === 404;
+/** When the controller executable `command` runs was last replaced; null when it is not a file path (e.g. `bun`). */
+export function controllerBuiltAt(command: readonly string[]): number | null {
+  const executable = command[0];
+  if (!executable || !isAbsolute(executable)) return null;
+  try {
+    return statSync(executable).mtimeMs;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * A controller left running by an older app: it answers 404 for the folder browser, or it started before
+ * the app's controller executable was replaced by an update (same version, new routes).
+ */
+export async function workspaceOutdated(localUrl: string, token: string, builtAt: number | null = null): Promise<boolean> {
+  if ((await authorizedGet(`${localUrl}${HOST_WORKSPACE.foldersPath}`, token))?.status === 404) return true;
+  if (builtAt === null) return false;
+  const response = await authorizedGet(`${localUrl}${HOST_WORKSPACE.statusPath}`, token);
+  if (!response?.ok) return false;
+  const { startedAt } = (await response.json().catch(() => ({}))) as { startedAt?: unknown };
+  const started = typeof startedAt === "string" ? Date.parse(startedAt) : Number.NaN;
+  return Number.isFinite(started) && started < builtAt;
 }
 
 /** Whether anything would be lost by restarting the controller; unknown counts as busy. */

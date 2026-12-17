@@ -123,6 +123,14 @@ export const MODEL_LABELS = {
   haiku: "Haiku",
 } as const;
 
+export const AGENT_LABELS = {
+  agent: "Agent",
+  fixed: "A chat keeps the agent it started with",
+  claude: "Claude",
+  opencode: "opencode",
+  opencodeDefault: "Default model",
+} as const;
+
 export const MODE_LABELS = {
   mode: "Mode: how much Claude can do before it stops to ask you",
   plan: "Plan",
@@ -168,11 +176,10 @@ export const CONVERSATION_LABELS = {
   followUpRunning: "Claude is still working. You can reply when this run ends.",
   followUpNoSession: "This run has no Claude session to continue. Start a new conversation instead.",
   followUpSend: "Reply",
-  followUpQueueHint: "Replies send when Claude finishes.",
   followUpQueue: "Queue reply",
   queuedTitle: "Queued replies",
   queuedSummary: (count: number) =>
-    count === 1 ? "Queued, sends when the run finishes" : `${count} replies queued, sent together when the run finishes`,
+    count === 1 ? "Queued, sends when the run finishes" : `${count} replies queued, sent one at a time as each run finishes`,
   queuedRemove: "Remove queued reply",
   queuedFailed: "Couldn't send the queued reply, it's back in the composer: {error}",
   reconnecting: "Live output dropped. Reconnecting…",

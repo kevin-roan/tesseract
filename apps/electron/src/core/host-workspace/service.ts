@@ -14,6 +14,7 @@ import {
   workspaceBusy,
   workspaceHealthy,
   workspaceOutdated,
+  controllerBuiltAt,
   type LinkedRepo,
   type RunningWorkspace,
   type WorkspacePairing,
@@ -186,7 +187,7 @@ export class HostWorkspaceService {
     const expected = workspaceAccountIds(runner.env[HOST_WORKSPACE.accountsEnv] ?? "");
     const running = await runningAccountIds(pairing.localUrl, token);
     const sameAccounts = running === null || expected === null || [...running].sort().join() === [...expected].sort().join();
-    if (sameAccounts && !(await workspaceOutdated(pairing.localUrl, token))) return pairing;
+    if (sameAccounts && !(await workspaceOutdated(pairing.localUrl, token, controllerBuiltAt(runner.command)))) return pairing;
     if (await workspaceBusy(pairing.localUrl, token)) return pairing;
     await stopWorkspace(runner, pairing.localUrl);
     return (await this.start(runner, pairing)).pairing;

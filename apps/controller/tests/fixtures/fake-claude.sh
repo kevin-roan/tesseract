@@ -2,7 +2,8 @@
 # Stand-in for `claude -p --output-format stream-json --verbose ...` with the
 # prompt on stdin. The prompt selects the scenario: "slow…" waits to be
 # cancelled, "fail…" exits without a result, "leak…" leaves a background
-# process running after its result, "linger…" answers and then waits on a background shell.
+# process running after its result, "linger…" answers and then waits on a background shell,
+# "notice…" first replays a queued background-task notice as its own turn (as a resumed chat does).
 set -u
 
 if [[ "${1:-}" == "--version" ]]; then
@@ -48,6 +49,16 @@ case "$prompt" in
     sleep 30 > "${TMPDIR:-/tmp}/fake-claude-$$/tasks/bgserver1.output" &
     emit '{"type":"result","subtype":"success","is_error":false,"duration_ms":10,"num_turns":1,"result":"Server started","usage":{"input_tokens":3,"output_tokens":20},"session_id":"'"$session"'"}'
     wait
+    exit 0
+    ;;
+  notice*)
+    # The notice turn ends with a 0-turn result, then the prompt's turn starts with a new init.
+    emit '{"type":"result","subtype":"success","is_error":false,"duration_ms":0,"num_turns":0,"result":"","usage":{"input_tokens":0,"output_tokens":0},"session_id":"'"$session"'"}'
+    sleep 0.1
+    emit '{"type":"system","subtype":"init","session_id":"'"$session"'","cwd":"'"$PWD"'","model":"claude-test","tools":["Bash"]}'
+    sleep 0.5
+    emit '{"type":"assistant","message":{"content":[{"type":"text","text":"the real answer"}]},"session_id":"'"$session"'"}'
+    emit '{"type":"result","subtype":"success","is_error":false,"duration_ms":600,"num_turns":1,"result":"The real answer","usage":{"input_tokens":3,"output_tokens":20},"session_id":"'"$session"'"}'
     exit 0
     ;;
   leak*)

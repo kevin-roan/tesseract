@@ -27,7 +27,7 @@ interface Bucket {
   name: string;
   logo: string | null;
   confidential: boolean;
-  runs: AgentRun[];
+  runs: Chat[];
   /** Last Claude use: an app run or any Claude Code chat (terminal, CLI). */
   claude: number;
   /** Last commit, only to order projects Claude has not touched. */
@@ -35,6 +35,35 @@ interface Bucket {
 }
 
 const NOTHING_SEEN: SeenRuns = { since: 0, ids: [] };
+
+/** A chat in the sidebar: its latest run, and the run that started it (whose prompt names the chat). */
+interface Chat {
+  run: AgentRun;
+  first: AgentRun;
+}
+
+/** Replies resume the same Claude session as new runs; each session is one chat, shown by its latest run. */
+export function sidebarChats(runs: readonly AgentRun[]): Chat[] {
+  const bySession = new Map<string, Chat>();
+  const chats: Chat[] = [];
+  for (const run of runs) {
+    if (run.archivedAt) continue;
+    if (!run.sessionId) {
+      chats.push({ run, first: run });
+      continue;
+    }
+    const chat = bySession.get(run.sessionId);
+    if (!chat) {
+      const created = { run, first: run };
+      bySession.set(run.sessionId, created);
+      chats.push(created);
+      continue;
+    }
+    if (run.startedAt > chat.run.startedAt) chat.run = run;
+    if (run.startedAt < chat.first.startedAt) chat.first = run;
+  }
+  return chats;
+}
 
 export type SessionActivity = Pick<ClaudeSession, "projectId" | "lastActiveAt">;
 
@@ -63,21 +92,21 @@ export function sidebarProjectItems(
     const bucket = session.projectId ? buckets.get(session.projectId) : undefined;
     if (bucket) bucket.claude = Math.max(bucket.claude, timestamp(session.lastActiveAt));
   }
-  for (const run of runs) {
-    if (run.archivedAt) continue;
+  for (const chat of sidebarChats(runs)) {
+    const { run } = chat;
     const key = run.projectId && buckets.has(run.projectId) ? run.projectId : null;
     let bucket = buckets.get(key);
     if (!bucket) {
       bucket = { id: null, name: unassignedName, logo: null, confidential: false, runs: [], claude: 0, commit: 0 };
       buckets.set(null, bucket);
     }
-    bucket.runs.push(run);
+    bucket.runs.push(chat);
     bucket.claude = Math.max(bucket.claude, runActivity(run));
   }
   const cutoff = nowSeconds * 1000 - SIDEBAR_MODEL.recentDays * DAY_MS;
   const recent = (bucket: Bucket, running: number) => bucket.id === null || running > 0 || bucket.claude >= cutoff;
   const ranked = [...buckets.values()]
-    .map((bucket) => ({ bucket, running: bucket.runs.filter((run) => run.state === "running").length }))
+    .map((bucket) => ({ bucket, running: bucket.runs.filter(({ run }) => run.state === "running").length }))
     .sort(
       (a, b) =>
         Number(a.bucket.id === null) - Number(b.bucket.id === null) ||
@@ -96,11 +125,11 @@ export function sidebarProjectItems(
     running,
     older: anyRecent && !recent(bucket, running),
     runs: [...bucket.runs]
-      .sort(compareRuns)
+      .sort((a, b) => compareRuns(a.run, b.run))
       .slice(0, SIDEBAR_MODEL.runsPerProject)
-      .map((run) => ({
+      .map(({ run, first }) => ({
         id: run.id,
-        title: claudeTitles && run.title ? run.title : runTitle(run.prompt, SHELL_LABELS.untitledRun),
+        title: (claudeTitles && (first.title || run.title)) || runTitle(first.prompt, SHELL_LABELS.untitledRun),
         tone: runTone(run.state),
         running: run.state === "running",
         unseen: isUnseenFinish(run, seen),

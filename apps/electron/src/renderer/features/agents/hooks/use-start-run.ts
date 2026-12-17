@@ -1,4 +1,4 @@
-import type { AgentRun, AgentRunModel, StartAgentRun } from "@tesseract/protocol";
+import type { AgentKind, AgentModel, AgentRun, StartAgentRun } from "@tesseract/protocol";
 import { useCallback, useState } from "react";
 import { describeError } from "../../../app/connection";
 import { useApiClient } from "../../../app/data";
@@ -20,13 +20,15 @@ export interface StartRunInput {
   projectId?: string | null;
   attachmentIds?: readonly string[];
   resumeSessionId?: string | null;
-  model?: AgentRunModel;
+  agent?: AgentKind;
+  model?: AgentModel;
   autoTitle?: boolean;
 }
 
-export function startRunBody({ prompt, projectId, attachmentIds, resumeSessionId, model, autoTitle }: StartRunInput): StartAgentRun {
+export function startRunBody({ prompt, projectId, attachmentIds, resumeSessionId, agent, model, autoTitle }: StartRunInput): StartAgentRun {
   return {
     prompt,
+    ...(agent && agent !== "claude" ? { agent } : {}),
     ...(projectId ? { projectId } : {}),
     ...(attachmentIds && attachmentIds.length ? { attachmentIds: [...attachmentIds] } : {}),
     ...(resumeSessionId ? { resumeSessionId } : {}),

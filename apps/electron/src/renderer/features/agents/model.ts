@@ -1,4 +1,4 @@
-import { AGENT_RUN_MODELS, AGENT_RUN_MODES, LIMITS, type AgentRun, type AgentRunMode, type AgentRunModel, type ClaudeAccountList, type ClaudeSession, type DeleteAgentRuns, type InboxItem, type Project } from "@tesseract/protocol";
+import { AGENT_KINDS, AGENT_RUN_MODELS, AGENT_RUN_MODES, LIMITS, OPENCODE_MODEL_PATTERN, type AgentKind, type AgentModel, type AgentRun, type AgentRunMode, type AgentRunModel, type ClaudeAccountList, type ClaudeSession, type DeleteAgentRuns, type InboxItem, type Project } from "@tesseract/protocol";
 import type { Tone } from "../../theme/colors";
 import type { IconName } from "../../theme/icons";
 import {
@@ -15,7 +15,7 @@ import {
   type AgentFilter,
 } from "./constants";
 import { elapsedSeconds, formatDuration, formatRelativeTime, formatTokens, joinMeta, nowSeconds, pluralize } from "./format";
-import { ACCOUNT_PICKER_LABELS, AGENTS_LABELS, LIST_LABELS, MODE_LABELS, MODEL_LABELS, MANAGE_LABELS, STATE_LABELS } from "./labels";
+import { ACCOUNT_PICKER_LABELS, AGENT_LABELS, AGENTS_LABELS, LIST_LABELS, MODE_LABELS, MODEL_LABELS, MANAGE_LABELS, STATE_LABELS } from "./labels";
 
 export type RunState = AgentRun["state"];
 export type ProjectNames = Readonly<Record<string, string>>;
@@ -102,7 +102,30 @@ export const MODEL_OPTIONS: readonly ModelOption[] = [
   ...AGENT_RUN_MODELS.map((model) => ({ id: model, label: MODEL_LABELS[model] })),
 ];
 
-/** The desktop picks Claude models only: an opencode `provider/model` shows as the default. */
+export const AGENT_OPTIONS: readonly { id: AgentKind; label: string }[] = AGENT_KINDS.map((kind) => ({ id: kind, label: AGENT_LABELS[kind] }));
+
+export const AGENT_ICONS: Record<AgentKind, IconName> = { claude: "agents", opencode: "terminal" };
+
+/** Model choices for an agent: Claude's aliases, or the `provider/model`s opencode reports (a chosen one stays listed). */
+export function agentModelOptions(agent: AgentKind, opencodeModels: readonly string[], current = ""): readonly { id: string; label: string }[] {
+  if (agent === "claude") return MODEL_OPTIONS;
+  const models = current && !opencodeModels.includes(current) ? [current, ...opencodeModels] : opencodeModels;
+  return [{ id: DEFAULT_MODEL_KEY, label: AGENT_LABELS.opencodeDefault }, ...models.map((model) => ({ id: model, label: model }))];
+}
+
+/** The composer's model key for a run: its Claude alias, or its opencode `provider/model`. */
+export function agentModelKey(agent: AgentKind, model: string | null | undefined): string {
+  return agent === "opencode" ? (model && OPENCODE_MODEL_PATTERN.test(model) ? model : DEFAULT_MODEL_KEY) : modelKey(model);
+}
+
+/** What a start request sends as `model`; the default (and a key that does not fit the agent) sends none. */
+export function runAgentModel(agent: AgentKind, key: string | null | undefined): AgentModel | undefined {
+  if (!key) return undefined;
+  if (agent === "opencode") return OPENCODE_MODEL_PATTERN.test(key) ? key : undefined;
+  return (AGENT_RUN_MODELS as readonly string[]).includes(key) ? (key as AgentRunModel) : undefined;
+}
+
+/** Claude's model key for a run; an opencode `provider/model` shows as the default. */
 export function modelKey(model: string | null | undefined): ModelKey {
   return (AGENT_RUN_MODELS as readonly string[]).includes(model ?? "") ? (model as AgentRunModel) : DEFAULT_MODEL_KEY;
 }

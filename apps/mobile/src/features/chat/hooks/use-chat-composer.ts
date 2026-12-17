@@ -4,7 +4,7 @@ import { LIMITS, projectIdFromName, type AgentKind, type AgentModel, type AgentR
 
 import { useAttachments } from "@/features/attachments/hooks/use-attachments";
 import { useClipboardImage } from "@/features/attachments/hooks/use-clipboard-image";
-import type { PickerSource } from "@/features/attachments/types";
+import type { DraftAttachment, PickerSource } from "@/features/attachments/types";
 import { fileNameOf, mimeTypeForName, pastedImageName } from "@/features/attachments/utils/files";
 import { defaultPromptFor } from "@/features/attachments/utils/files";
 import { ATTACH_OPTIONS, isPickerSource } from "@/features/attachments/utils/sources";
@@ -38,7 +38,7 @@ type ChatComposerOptions = {
   /** The user can draft but not send, e.g. while the run being continued is still working. */
   locked?: boolean;
   /** While locked, Send hands the message here to go out later instead of refusing it. */
-  onQueue?: (prompt: string, attachmentIds: string[]) => void;
+  onQueue?: (prompt: string, attachmentIds: string[], attachments: DraftAttachment[]) => void;
   onStarted: (run: AgentRun) => void;
 };
 
@@ -206,7 +206,7 @@ export function useChatComposer({
     if (!canSend) return;
     const prompt = trimmed || defaultPromptFor(attachments.items);
     if (queueing && onQueue) {
-      onQueue(prompt, attachments.uploadIds);
+      onQueue(prompt, attachments.uploadIds, attachments.items);
       setText("");
       clearAttachments();
       return;
