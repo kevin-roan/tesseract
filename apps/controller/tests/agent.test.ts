@@ -183,6 +183,16 @@ describe("headless runs", () => {
     expect((await t.json("GET", `/v1/agent/runs/${run.id}/shells/bgserver1/log`)).status).toBe(200);
   });
 
+  test("a result followed by a new turn is not the run's answer", async () => {
+    const run = await startRun({ prompt: "notice then answer" });
+    const done = await waitFor(async () => {
+      const current = AgentRunDetailSchema.parse((await t.json("GET", `/v1/agent/runs/${run.id}`)).body);
+      return current.state === "running" ? null : current;
+    }, 10_000);
+    expect(done).toMatchObject({ state: "succeeded", result: "The real answer" });
+    expect(done.events).toContainEqual(expect.objectContaining({ kind: "text", text: "the real answer" }));
+  });
+
   test("mode picks the permission mode and attachments are listed on stdin", async () => {
     const upload = async (name: string, mimeType: string) =>
       UploadSchema.parse((await t.json("POST", "/v1/uploads", { name, mimeType, data: Buffer.from("bytes").toString("base64") })).body);

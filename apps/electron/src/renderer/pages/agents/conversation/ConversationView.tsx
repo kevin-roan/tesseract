@@ -77,6 +77,7 @@ export function ConversationView(props: ConversationViewProps) {
         queued={composer.queued}
         onRemoveQueued={composer.onRemoveQueued}
         attachments={composer.attachments}
+        agent={composer.agent}
         model={composer.model}
         onModelChange={composer.onModelChange}
         mode={composer.mode}

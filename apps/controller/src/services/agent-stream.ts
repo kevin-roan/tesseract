@@ -17,6 +17,8 @@ export type AgentStreamUpdate = {
   events: AgentEventBody[];
   sessionId?: string;
   result?: AgentStreamResult;
+  /** A new turn began (Claude's `system/init`). A result reported before it was not the last one. */
+  turnStarted?: boolean;
 };
 
 type Json = Record<string, unknown>;
@@ -103,7 +105,7 @@ export class AgentStreamParser {
     const model = asString(message.model);
     const cwd = asString(message.cwd);
     const details = [model && `model ${model}`, cwd && `cwd ${cwd}`].filter(Boolean).join(", ");
-    return { events: [{ kind: "system", text: `Session started${details ? ` (${details})` : ""}` }], sessionId };
+    return { events: [{ kind: "system", text: `Session started${details ? ` (${details})` : ""}` }], sessionId, turnStarted: true };
   }
 
   private assistant(message: Json): AgentEventBody[] {

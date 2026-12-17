@@ -627,7 +627,7 @@ describe("useAgentRunScreen", () => {
     );
   });
 
-  it("queues messages sent while Claude works and sends them together once the run ends", async () => {
+  it("queues messages sent while Claude works and sends them one at a time as each run ends", async () => {
     const { result, rerender } = await render();
 
     expect(result.current.composer.locked).toBe(false);
@@ -649,7 +649,7 @@ describe("useAgentRunScreen", () => {
     await rerender({});
     await waitFor(() =>
       expect(fake.startAgentRun).toHaveBeenCalledWith({
-        prompt: "also fix the header\n\none more",
+        prompt: "also fix the header",
         agent: "claude",
         mode: sampleAgentRun.mode,
         model: sampleAgentRun.model,
@@ -659,6 +659,7 @@ describe("useAgentRunScreen", () => {
     );
     expect(fake.startAgentRun).toHaveBeenCalledTimes(1);
     expect(result.current.queued.messages).toEqual([]);
+    expect(useQueueStore.getState().queues[started.id]?.map((message) => message.prompt)).toEqual(["one more"]);
   });
 
   it("hands queued messages back as a draft when the run is stopped", async () => {

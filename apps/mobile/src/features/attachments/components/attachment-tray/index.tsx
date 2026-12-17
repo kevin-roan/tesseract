@@ -11,8 +11,9 @@ import createStyles from "./styles";
 
 export type AttachmentTrayProps = {
   items: DraftAttachment[];
-  onRemove: (key: string) => void;
-  onRetry: (key: string) => void;
+  /** Without them the tray only shows the files, e.g. on a queued message. */
+  onRemove?: (key: string) => void;
+  onRetry?: (key: string) => void;
   onPaste?: () => void;
   pasteLabel?: string;
   pasteMeta?: string;
@@ -45,8 +46,8 @@ const AttachmentTray = ({
             status={item.status}
             error={item.error}
             onPress={item.kind === "image" && item.uri ? () => setViewingKey(item.key) : undefined}
-            onRemove={() => onRemove(item.key)}
-            onRetry={() => onRetry(item.key)}
+            onRemove={onRemove ? () => onRemove(item.key) : undefined}
+            onRetry={onRetry ? () => onRetry(item.key) : undefined}
           />
         ))}
       </ScrollView>

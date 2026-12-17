@@ -24,8 +24,9 @@ export default function createStyles(theme: Theme) {
       alignItems: "center",
       gap: theme.spacing.sm,
     },
-    text: {
+    body: {
       flex: 1,
+      gap: theme.spacing.xs,
     },
   });
 }

@@ -1,4 +1,4 @@
-import type { AgentRun, AgentRunMode, InboxItem } from "@tesseract/protocol";
+import { DEFAULT_AGENT_KIND, type AgentRun, type AgentRunMode, type InboxItem } from "@tesseract/protocol";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { describeError } from "../../../app/connection";
 import { useApiClient, useApiQuery } from "../../../app/data";
@@ -12,8 +12,8 @@ import { useRunActions } from "../../../features/agents/hooks/use-run-actions";
 import { isClearCommand, newWindowPrompt } from "../../../features/agents/slash-commands";
 import { useStartInChatWindow } from "../../../features/agents/hooks/use-chat-window";
 import { useNow } from "../../../features/agents/hooks/use-now";
-import { DEFAULT_MODE, modelKey, runModel, type ModelKey } from "../../../features/agents/model";
-import { combineQueued, mergeDraft, useQueuedMessages, useQueueStore } from "../../../features/agents/queue-store";
+import { agentModelKey, DEFAULT_MODE, runAgentModel } from "../../../features/agents/model";
+import { combineQueued, mergeDraft, queuedAttachments, useQueuedMessages, useQueueStore, type QueuedMessage } from "../../../features/agents/queue-store";
 import { ATTENTION_LABELS, CONVERSATION_LABELS, formatLabel, NEW_LABELS } from "../../../features/agents/labels";
 import { useMarkSeen } from "../../../features/agents/seen-store";
 import { useTerminalsCache } from "../../../features/terminals/hooks/use-terminals-list";
@@ -93,8 +93,9 @@ export function useConversation(props: ConversationViewProps) {
   const [openingShell, setOpeningShell] = useState(false);
   const [clearOpen, setClearOpen] = useState(false);
   const runActions = useRunActions();
-  const [chosenModel, setChosenModel] = useState<ModelKey | null>(null);
-  const model = chosenModel ?? modelKey(run?.model);
+  const agent = run?.agent ?? DEFAULT_AGENT_KIND;
+  const [chosenModel, setChosenModel] = useState<string | null>(null);
+  const model = chosenModel ?? agentModelKey(agent, run?.model);
   const [chosenMode, setChosenMode] = useState<AgentRunMode | null>(null);
   const mode = chosenMode ?? run?.mode ?? DEFAULT_MODE;
   const terminals = useTerminalsCache();
@@ -106,6 +107,8 @@ export function useConversation(props: ConversationViewProps) {
   const enqueue = useQueueStore((state) => state.enqueue);
   const removeQueued = useQueueStore((state) => state.remove);
   const takeQueued = useQueueStore((state) => state.take);
+  const shiftQueued = useQueueStore((state) => state.shift);
+  const moveQueued = useQueueStore((state) => state.move);
   const { clear: clearAttachments } = attachments;
 
   /** The run a queued reply just started: moving to it keeps what the user is typing. */
@@ -254,15 +257,18 @@ export function useConversation(props: ConversationViewProps) {
           prompt,
           projectId: run.projectId ?? undefined,
           resumeSessionId: run.sessionId,
-          model: runModel(model),
+          ...(agent !== "claude" ? { agent } : {}),
+          model: runAgentModel(agent, model),
           mode,
           attachmentIds: attachmentIds.length > 0 ? attachmentIds : undefined,
         })
         .then(
           (started) => {
             setSending(false);
-            if (fromQueue) continuedRunId.current = started.id;
-            else {
+            if (fromQueue) {
+              continuedRunId.current = started.id;
+              moveQueued(run.id, started.id);
+            } else {
               setDraft("");
               attachments.clear();
             }
@@ -279,7 +285,7 @@ export function useConversation(props: ConversationViewProps) {
           },
         );
     },
-    [attachments, client, model, mode, onFollowUpStarted, onRunChanged, onSelectRun, run],
+    [agent, attachments, client, model, mode, moveQueued, onFollowUpStarted, onRunChanged, onSelectRun, run],
   );
 
   const submit = useCallback(
@@ -292,7 +298,7 @@ export function useConversation(props: ConversationViewProps) {
       }
       const windowPrompt = newWindowPrompt(text);
       if (windowPrompt !== null) {
-        const input = { prompt: attachments.prompt(windowPrompt), projectId: run.projectId, attachmentIds: attachments.uploadIds, model: runModel(model) };
+        const input = { prompt: attachments.prompt(windowPrompt), projectId: run.projectId, attachmentIds: attachments.uploadIds, agent, model: runAgentModel(agent, model) };
         void startInWindow(input).then((started) => {
           if (!started) return;
           setDraft("");
@@ -302,7 +308,7 @@ export function useConversation(props: ConversationViewProps) {
       }
       if (sending) return;
       if (queueing) {
-        enqueue(run.id, { prompt: attachments.prompt(text), attachmentIds: attachments.uploadIds });
+        enqueue(run.id, { prompt: attachments.prompt(text), attachmentIds: attachments.uploadIds, attachments: queuedAttachments(attachments.drafts) });
         setDraft("");
         attachments.clear();
         return;
@@ -314,7 +320,7 @@ export function useConversation(props: ConversationViewProps) {
         showToast(message, { tone: "danger" });
       });
     },
-    [attachments, enqueue, model, queueing, run, sending, startFollowUp, startInWindow],
+    [agent, attachments, enqueue, model, queueing, run, sending, startFollowUp, startInWindow],
   );
 
   /** `/clear`: a new chat in the same project; "delete" also removes every turn of this one. */
@@ -335,28 +341,34 @@ export function useConversation(props: ConversationViewProps) {
     [allRuns, client, navigate, run, runActions, running],
   );
 
-  /** Once the run ends, what was queued goes out as the next reply; a stopped run hands it back as a draft. */
+  /**
+   * Once the run ends, the oldest queued reply goes out as the next turn and the rest wait on that turn,
+   * so each is its own message. A stopped run hands everything back as a draft.
+   */
   const finalState = run && !running ? run.state : null;
   const queuedRunId = run?.id ?? null;
   const resumable = Boolean(run?.sessionId);
   useEffect(() => {
     if (!finalState || !queuedRunId) return;
-    const taken = takeQueued(queuedRunId);
-    if (taken.length === 0) return;
-    const { prompt, attachmentIds } = combineQueued(taken);
-    const restore = () => setDraft((current) => mergeDraft(current, prompt));
+    const restore = (messages: readonly QueuedMessage[]) => {
+      if (messages.length === 0) return;
+      const { prompt } = combineQueued(messages);
+      setDraft((current) => mergeDraft(current, prompt));
+    };
     if (finalState === "cancelled" || !resumable) {
-      restore();
+      restore(takeQueued(queuedRunId));
       return;
     }
-    startFollowUp(prompt, attachmentIds, true).catch((error: unknown) => {
-      restore();
+    const next = shiftQueued(queuedRunId);
+    if (!next) return;
+    startFollowUp(next.prompt, next.attachmentIds, true).catch((error: unknown) => {
+      restore([next, ...takeQueued(queuedRunId)]);
       const message = formatLabel(CONVERSATION_LABELS.queuedFailed, { error: describeError(error) });
       setErrorNotice(message);
       showToast(message, { tone: "danger" });
     });
     // startFollowUp changes with every run update; only the run ending should send the queue.
-  }, [finalState, queuedRunId, resumable, takeQueued]);
+  }, [finalState, queuedRunId, resumable, shiftQueued, takeQueued]);
 
   const body: ConversationBodyState = run ? "timeline" : feed.error ? "error" : "loading";
 
@@ -399,6 +411,7 @@ export function useConversation(props: ConversationViewProps) {
         if (run) removeQueued(run.id, id);
       },
       attachments,
+      agent,
       model,
       onModelChange: setChosenModel,
       mode,

@@ -296,14 +296,22 @@ export class AgentRunService {
   }
 
   private async watch(entry: LiveRun, parser: StreamParser): Promise<AgentRun> {
+    // A resumed chat can replay queued input (e.g. a notice about a background shell of the previous
+    // process) as its own turn before the prompt: that turn's result is followed by another init.
     let reported: () => void = () => {};
-    const resulted = new Promise<void>((resolve) => (reported = resolve));
+    let resulted = Promise.resolve();
+    const armResult = () => (resulted = new Promise<void>((resolve) => (reported = resolve)));
+    armResult();
     const stdout = this.readLines(entry.proc.stdout, new LineSplitter({ maxLineChars: MAX_NDJSON_LINE_CHARS, collapseCarriageReturns: false }), (line) => {
       const update = parser.parseLine(line);
       if (!update || !this.live.has(entry.run.id)) return;
       if (update.sessionId && update.sessionId !== entry.run.sessionId) {
         entry.run.sessionId = update.sessionId;
         this.commit(entry.run);
+      }
+      if (update.turnStarted && entry.result) {
+        entry.result = null;
+        armResult();
       }
       for (const body of update.events) this.emit(entry, body);
       if (update.result) {
@@ -316,9 +324,13 @@ export class AgentRunService {
     });
 
     const exited = entry.proc.exited.then(() => true);
-    await Promise.race([exited, resulted]);
-    if (!(await Promise.race([exited, resulted.then(() => Bun.sleep(RESULT_EXIT_GRACE_MS)).then(() => false)])) && !entry.cancelRequested) {
-      return this.settleLingering(entry, exited);
+    while (true) {
+      const current = resulted;
+      if (await Promise.race([exited, current.then(() => false)])) break;
+      if (await Promise.race([exited, current.then(() => Bun.sleep(RESULT_EXIT_GRACE_MS)).then(() => false)])) break;
+      if (resulted !== current) continue;
+      if (!entry.cancelRequested) return this.settleLingering(entry, exited);
+      break;
     }
 
     await exited;

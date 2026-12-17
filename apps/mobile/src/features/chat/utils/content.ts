@@ -48,4 +48,4 @@ export const CONVERSATION_COPY = {
 } as const;
 
 export const queuedLabel = (count: number): string =>
-  count === 1 ? "Queued, sends when the run finishes" : `${pluralize(count, "message")} queued, sent together when the run finishes`;
+  count === 1 ? "Queued, sends when the run finishes" : `${pluralize(count, "message")} queued, sent one at a time as each run finishes`;

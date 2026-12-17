@@ -64,6 +64,15 @@ describe("sidebar model", () => {
     expect(sidebarProjectItems([project("alpha")], [untitled], NOW, "No project", [], true)[0]?.runs[0]?.title).toBe("r2 prompt");
   });
 
+  it("shows a continued chat once, as its latest run under the chat's first prompt", () => {
+    const chat = (id: string, startedAt: string) => ({ ...run(id, "alpha", "succeeded", startedAt), sessionId: "s1" });
+    const runs = [chat("r1", "2026-10-07T09:00:00Z"), { ...chat("r3", "2026-10-07T11:00:00Z"), state: "running" as const }, chat("r2", "2026-10-07T10:00:00Z"), run("r4", "alpha", "failed", "2026-10-07T08:00:00Z")];
+    const [item] = sidebarProjectItems([project("alpha")], runs, NOW);
+    expect(item?.runs.map((entry) => entry.id)).toEqual(["r3", "r4"]);
+    expect(item?.runs[0]).toMatchObject({ title: "r1 prompt", running: true });
+    expect(item?.running).toBe(1);
+  });
+
   it("caps the runs per project and counts the agents badge", () => {
     const runs = Array.from({ length: 7 }, (_, index) => run(`r${index}`, "alpha", "succeeded", `2026-10-0${index + 1}T00:00:00Z`));
     const [item] = sidebarProjectItems([project("alpha")], runs, NOW);

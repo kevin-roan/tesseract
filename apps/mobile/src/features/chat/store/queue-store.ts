@@ -1,7 +1,9 @@
 import { create } from "zustand";
 
-/** A message sent while Claude was still working, held until the run ends. */
-export type QueuedMessage = { id: string; prompt: string; attachmentIds: string[] };
+import type { DraftAttachment } from "@/features/attachments/types";
+
+/** A message sent while Claude was still working, held until the run ends; `attachments` are what it shows of its files. */
+export type QueuedMessage = { id: string; prompt: string; attachmentIds: string[]; attachments: DraftAttachment[] };
 
 type QueueStore = {
   /** Queued messages per run they wait on, oldest first. */
@@ -10,6 +12,10 @@ type QueueStore = {
   remove: (runId: string, id: string) => void;
   /** Empties a run's queue and hands back what was in it. */
   take: (runId: string) => QueuedMessage[];
+  /** Removes and returns a run's oldest queued message. */
+  shift: (runId: string) => QueuedMessage | null;
+  /** Hands what still waits on one run to the run that follows it. */
+  move: (fromRunId: string, toRunId: string) => void;
 };
 
 let nextId = 0;
@@ -33,13 +39,25 @@ export const useQueueStore = create<QueueStore>()((set, get) => ({
     });
     return taken;
   },
+  shift: (runId) => {
+    const [first, ...rest] = get().queues[runId] ?? [];
+    if (!first) return null;
+    set((state) => ({ queues: { ...state.queues, [runId]: rest } }));
+    return first;
+  },
+  move: (fromRunId, toRunId) =>
+    set((state) => {
+      const { [fromRunId]: moving = [], ...rest } = state.queues;
+      if (moving.length === 0) return state;
+      return { queues: { ...rest, [toRunId]: [...(rest[toRunId] ?? []), ...moving] } };
+    }),
 }));
 
 const EMPTY: QueuedMessage[] = [];
 
 export const useQueuedMessages = (runId: string) => useQueueStore((state) => state.queues[runId] ?? EMPTY);
 
-/** Queued messages go out as one follow-up, in the order they were written. */
+/** Queued messages handed back to the composer at once, in the order they were written. */
 export function combineQueued(messages: readonly QueuedMessage[]): { prompt: string; attachmentIds: string[] } {
   return {
     prompt: messages.map((message) => message.prompt).join("\n\n"),

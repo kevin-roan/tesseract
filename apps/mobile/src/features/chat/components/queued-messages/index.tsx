@@ -2,6 +2,7 @@ import { View } from "react-native";
 import { ClockIcon, XIcon } from "phosphor-react-native";
 
 import IconButton from "@/components/ui/icon-button";
+import AttachmentTray from "@/features/attachments/components/attachment-tray";
 import Text from "@/components/ui/text";
 import { useThemeStyles } from "@/hooks/use-theme-styles";
 import { IconSize } from "@/theme";
@@ -15,7 +16,7 @@ export type QueuedMessagesProps = {
   onRemove: (id: string) => void;
 };
 
-/** Messages stacked while Claude works; they go out together as soon as the run ends. */
+/** Messages stacked while Claude works; they go out one at a time, each once the run before it ends. */
 const QueuedMessages = ({ messages, onRemove }: QueuedMessagesProps) => {
   const { theme, styles } = useThemeStyles(createStyles);
   if (messages.length === 0) return null;
@@ -30,9 +31,12 @@ const QueuedMessages = ({ messages, onRemove }: QueuedMessagesProps) => {
       </View>
       {messages.map((message) => (
         <View key={message.id} style={styles.row}>
-          <Text variant="bodySmall" numberOfLines={2} style={styles.text}>
-            {message.prompt}
-          </Text>
+          <View style={styles.body}>
+            <AttachmentTray items={message.attachments} />
+            <Text variant="bodySmall" numberOfLines={2}>
+              {message.prompt}
+            </Text>
+          </View>
           <IconButton compact icon={XIcon} label={COMPOSER_COPY.removeQueued} onPress={() => onRemove(message.id)} />
         </View>
       ))}

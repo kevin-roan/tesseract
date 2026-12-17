@@ -6,10 +6,12 @@ import { Notice } from "../../../components/Notice";
 import { Text } from "../../../components/Text";
 import type { AgentAttachments } from "../../../features/agents/hooks/use-attachments";
 import { AGENTS_LABELS, NEW_LABELS } from "../../../features/agents/labels";
+import { DEFAULT_MODEL_KEY } from "../../../features/agents/constants";
 import type { ProjectOption } from "../../../features/agents/model";
 import type { NewDraft } from "../../../features/agents/store";
 import { useComposerVoice } from "../../../features/voice";
 import { AccountPicker } from "../shared/AccountPicker";
+import { AgentPicker } from "../shared/AgentPicker";
 import { AttachmentDrafts } from "../shared/AttachmentDrafts";
 import { ModelPicker } from "../shared/ModelPicker";
 import { GLYPH_SIZE } from "../shared/constants";
@@ -76,8 +78,9 @@ export function NewConversationView({ draft, options, attachments, busy, error, 
             properties={
               <>
                 <ProjectPicker options={options} value={draft.projectId} onChange={(projectId) => onDraft({ projectId })} />
-                <ModelPicker value={draft.model} onChange={(model) => onDraft({ model })} />
-                <AccountPicker projectId={draft.projectId || null} />
+                <AgentPicker value={draft.agent} onChange={(agent) => agent !== draft.agent && onDraft({ agent, model: DEFAULT_MODEL_KEY })} />
+                <ModelPicker agent={draft.agent} value={draft.model} onChange={(model) => onDraft({ model })} />
+                {draft.agent === "claude" ? <AccountPicker projectId={draft.projectId || null} /> : null}
               </>
             }
             tray={<AttachmentDrafts attachments={attachments} />}
