@@ -245,7 +245,7 @@ describe("shared run titles", () => {
 });
 
 describe("accountPickerOptions", () => {
-  it("shows each account with its email, marks the default and disables missing dirs", () => {
+  it("shows each account by name without its email, marks the default and disables missing dirs", () => {
     const [primary, work] = sampleClaudeAccountList.accounts;
     const list = {
       ...sampleClaudeAccountList,
@@ -253,6 +253,9 @@ describe("accountPickerOptions", () => {
     };
     const options = accountPickerOptions(list);
     expect(options[0]?.label).toContain(primary!.id);
+    for (const [index, profile] of list.accounts.entries()) {
+      if (profile.account?.email) expect(options[index]?.label).not.toContain(profile.account.email);
+    }
     expect(options.find((option) => option.id === list.defaultAccountId)?.label).toContain("default");
     expect(options.at(-1)).toMatchObject({ id: "claude-gone", disabled: true });
     expect(options.at(-1)?.label).toContain("not signed in");

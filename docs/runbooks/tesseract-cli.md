@@ -8,7 +8,7 @@ desktop app, so the app and the CLI always agree.
 
 The sandbox has its own, much smaller `tesseract` command
 (`infra/docker/sandbox/rootfs/usr/local/bin/tesseract`, a wrapper around
-`tesseract-controller tesseract`). It only implements `--get`
+`tesseract-controller tesseract`). It only implements `--get` and `--new-issue [<title>] [--priority …] [--assignee …]` (creates an issue, like `tesseract-controller issue create`)
 ([sync-back.md §6](../architecture/sync-back.md)); everything on this page is the host command.
 
 Related: [onboarding.md](onboarding.md) (the same setup in the app),

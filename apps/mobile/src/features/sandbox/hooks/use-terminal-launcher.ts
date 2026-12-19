@@ -13,13 +13,18 @@ export function useTerminalLauncher(launch: TerminalLaunch | null, onCreated: (t
   const started = useRef(false);
   const kind = launch?.kind ?? null;
   const projectId = launch?.projectId;
+  const resumeSessionId = launch?.resumeSessionId;
+  const forkSession = launch?.forkSession;
   const { mutate } = create;
 
   const start = useCallback(() => {
     if (!kind) return;
     started.current = true;
-    mutate({ kind, projectId, ...TERMINAL_DEFAULT_SIZE }, { onSuccess: onCreated });
-  }, [kind, projectId, mutate, onCreated]);
+    mutate(
+      { kind, projectId, ...(resumeSessionId ? { resumeSessionId } : {}), ...(forkSession ? { forkSession } : {}), ...TERMINAL_DEFAULT_SIZE },
+      { onSuccess: onCreated },
+    );
+  }, [kind, projectId, resumeSessionId, forkSession, mutate, onCreated]);
 
   useEffect(() => {
     if (started.current || !client || !kind) return;

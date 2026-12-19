@@ -1,7 +1,7 @@
 import type { AgentRun, AgentRunEvent, Upload } from "@tesseract/protocol";
 import { RUN_SUMMARY, TEXT_JOINER, TIMELINE_EVENT_KINDS } from "./constants";
 
-export type TimelineItemKind = "prompt" | "text" | "activity" | "tool" | "system" | "outcome";
+export type TimelineItemKind = "prompt" | "text" | "activity" | "tool" | "thinking" | "system" | "outcome";
 export type TimelineToolStatus = "pending" | "ok" | "error" | "unknown";
 
 export interface TimelineItem {
@@ -132,6 +132,8 @@ export function buildTimeline(run: AgentRun | null, events: readonly AgentRunEve
       }
       const [index] = openTools.splice(position, 1);
       list[index!] = { ...list[index!]!, result: event.summary ?? "", status };
+    } else if (event.kind === "thinking") {
+      list.push(item(`thinking-${event.seq}`, "thinking", { text: (event.text ?? "").trim() }));
     } else if (event.kind === "system") {
       list.push(item(`system-${event.seq}`, "system", { text: (event.text ?? "").trim() }));
     }

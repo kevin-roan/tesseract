@@ -8,7 +8,9 @@ import { defineService, type HandlerContext } from "./_framework/define";
 import { updateSettings } from "../services/settings";
 import { IPC_LABELS } from "../labels";
 import { createChatWindow, isRunId } from "../windows/chat-window";
+import { collapseFloating, openFloatingWindow } from "../windows/floating-window";
 import { createDeviceWindow, fitDevice, saveDeviceScreenshot } from "../windows/device-window";
+import { dispatchCommand } from "../services/commands";
 import { createMainWindow, createOnboardingWindow, focusWindow, getWindow } from "../windows/manager";
 
 function windowOf(context: HandlerContext): BrowserWindow {
@@ -69,6 +71,15 @@ export default defineService(
       if (!isRunId(runId)) throw new IpcError("invalid_argument", IPC_LABELS.invalidRunId);
       await createChatWindow(runId);
     },
+    openFloating: async (_context, runId) => {
+      if (runId !== undefined && !isRunId(runId)) throw new IpcError("invalid_argument", IPC_LABELS.invalidRunId);
+      await openFloatingWindow(runId);
+    },
+    openInMain: async (_context, runId) => {
+      if (!isRunId(runId)) throw new IpcError("invalid_argument", IPC_LABELS.invalidRunId);
+      await dispatchCommand({ type: "navigate", page: "agents", params: { runId } });
+    },
+    collapseFloating: (context, on) => collapseFloating(windowOf(context), on === true),
     fitDevice: (context, size) => fitDevice(windowOf(context), size),
     saveDeviceScreenshot: (_context, png) => saveDeviceScreenshot(png),
     setAccelGuard: (context, active) => {

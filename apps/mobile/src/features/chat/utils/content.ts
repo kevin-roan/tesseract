@@ -28,7 +28,6 @@ export const CONVERSATION_COPY = {
   loadFailed: "Couldn't load this chat",
   retry: "Retry",
   tryAgain: "Try again",
-  reconnect: "Reconnect",
   error: "Error",
   chatTab: "Chat",
   changesTab: "Changes",
@@ -49,3 +48,20 @@ export const CONVERSATION_COPY = {
 
 export const queuedLabel = (count: number): string =>
   count === 1 ? "Queued, sends when the run finishes" : `${pluralize(count, "message")} queued, sent one at a time as each run finishes`;
+
+export const RUN_TOOLS_COPY = {
+  more: "More",
+  title: "Open",
+  shell: "Shell",
+  shellDetail: "A terminal in this project",
+  claudeCli: "Claude CLI",
+  claudeCliResume: "Continue this chat in the terminal",
+  claudeCliFork: "Continue a copy of this chat while it runs",
+  files: "Files",
+  filesDetail: "Browse this project's files",
+  allFiles: "Files on this computer",
+  terminals: "Terminals",
+  terminalsDetail: "All open terminals",
+  project: "Project",
+  projectDetail: "Processes, git and settings",
+} as const;

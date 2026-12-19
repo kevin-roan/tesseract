@@ -5,11 +5,18 @@ import { DEFAULT_SETTINGS } from "../../shared/defaults";
 import { ipc } from "../lib/ipc";
 import { DATA_KEYS } from "./data";
 
-export function useSettings(): AppSettings {
+function useSettingsQuery() {
   const queryClient = useQueryClient();
   useEffect(() => ipc.app.on("settings", (settings) => queryClient.setQueryData(DATA_KEYS.settings, settings)), [queryClient]);
-  const query = useQuery({ queryKey: DATA_KEYS.settings, queryFn: () => ipc.app.settings(), staleTime: Infinity });
-  return query.data ?? DEFAULT_SETTINGS;
+  return useQuery({ queryKey: DATA_KEYS.settings, queryFn: () => ipc.app.settings(), staleTime: Infinity });
+}
+
+export function useSettings(): AppSettings {
+  return useSettingsQuery().data ?? DEFAULT_SETTINGS;
+}
+
+export function useLoadedSettings(): AppSettings | null {
+  return useSettingsQuery().data ?? null;
 }
 
 export function useUpdateSettings() {

@@ -2,6 +2,7 @@ import type { AppSettings } from "../../shared/contracts/app";
 import { HOST_TAILNET_MODES, type HostTailnetMode } from "../../shared/contracts/tailnet";
 import { formatFeatureList, FEATURES_SETTINGS_KEY, resolveFeatures } from "../../shared/features";
 import type { Appearance } from "../../shared/runtime";
+import { resolveThemeId } from "../../shared/themes";
 import {
   APPEARANCES,
   DEFAULT_SETTINGS,
@@ -27,6 +28,8 @@ export {
 
 export const SETTINGS_KEYS = {
   appearance: "appearance",
+  darkTheme: "darkTheme",
+  lightTheme: "lightTheme",
   zoom: "zoom",
   sidebarWidth: "sidebarWidth",
   sidebarHidden: "sidebarHidden",
@@ -67,6 +70,8 @@ export function settingsFromConfig(data: ConfigData): AppSettings {
   const claudeChatTitles = data[SETTINGS_KEYS.claudeChatTitles];
   return {
     appearance: APPEARANCES.includes(appearance as Appearance) ? (appearance as Appearance) : DEFAULT_SETTINGS.appearance,
+    darkTheme: resolveThemeId(data[SETTINGS_KEYS.darkTheme], "dark"),
+    lightTheme: resolveThemeId(data[SETTINGS_KEYS.lightTheme], "light"),
     zoom: isNumber(zoom) ? clampZoom(zoom) : DEFAULT_SETTINGS.zoom,
     sidebarWidth: clampSidebarWidth(data[SETTINGS_KEYS.sidebarWidth]),
     sidebarHidden: data[SETTINGS_KEYS.sidebarHidden] === true,

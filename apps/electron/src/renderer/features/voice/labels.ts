@@ -1,6 +1,6 @@
 export const VOICE_LABELS = {
   mic: "Voice input",
-  micShortcut: "Hold Alt+Space",
+  micShortcut: "Hold Space or Alt+Space",
   noSpeech: "No speech was recognised in this recording.",
   noMicrophone: "No microphone was found.",
   denied: "Allow microphone access for Tesseract to use voice input.",

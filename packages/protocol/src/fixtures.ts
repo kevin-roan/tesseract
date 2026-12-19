@@ -319,7 +319,7 @@ export const sampleSttStatus: SttStatus = {
   cpus: 8,
   busy: false,
   queued: 0,
-  gemini: { configured: false, model: "gemini-2.5-flash", source: null },
+  gemini: { configured: false, model: "gemini-3.5-flash-lite", source: null },
 };
 
 export const sampleAgentRun: AgentRun = {

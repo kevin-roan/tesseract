@@ -1,6 +1,9 @@
 import { describe, expect, test } from "bun:test";
 import type { z } from "zod";
 import {
+  HostAppRunActionRequestSchema,
+  HostAppRunLogsQuerySchema,
+  HostAppRunLogsSchema,
   AndroidLinkHostMessageSchema,
   AndroidLinkSandboxMessageSchema,
   AndroidScreenClientMessageSchema,
@@ -165,5 +168,17 @@ describe("android", () => {
     roundTrip(AndroidScreenServerMessageSchema, { type: "error", message: "Emulator is not running" });
     expect(AndroidScreenQuerySchema.parse({ ticket: "t", maxSize: "1280" })).toEqual({ ticket: "t", maxSize: 1280 });
     rejects(AndroidScreenQuerySchema, { ticket: "t", maxSize: "0" });
+  });
+});
+
+describe("host app run logs and actions", () => {
+  test("log schemas and paths", () => {
+    expect(HostAppRunLogsSchema.parse({ lines: [{ seq: 1, stream: "system", text: "App started" }], next: 1 }).next).toBe(1);
+    expect(HostAppRunLogsSchema.safeParse({ lines: [{ seq: 1, stream: "other", text: "x" }], next: 1 }).success).toBe(false);
+    expect(HostAppRunLogsQuerySchema.parse({ after: "5" })).toEqual({ after: 5 });
+    expect(HostAppRunActionRequestSchema.safeParse({ action: "reload" }).success).toBe(true);
+    expect(HostAppRunActionRequestSchema.safeParse({ action: "focus" }).success).toBe(false);
+    expect(restPaths.hostAppRunLogs("app_1", { after: 3 })).toBe("/v1/host/app-runs/app_1/logs?after=3");
+    expect(restPaths.hostAppRunActions("app_1")).toBe("/v1/host/app-runs/app_1/actions");
   });
 });

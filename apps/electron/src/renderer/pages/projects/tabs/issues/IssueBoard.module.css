@@ -95,6 +95,11 @@
   outline-offset: 1px;
 }
 
+.marked {
+  border-color: var(--to-focus-ring);
+  background: var(--to-surface-hover, var(--to-surface));
+}
+
 .dragging {
   opacity: 0.45;
 }

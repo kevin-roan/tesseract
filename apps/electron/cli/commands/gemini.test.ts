@@ -61,3 +61,30 @@ describe("tesseract --gemini-key", () => {
     expect(requests).toHaveLength(1);
   });
 });
+
+describe("tesseract --gemini-model", () => {
+  it("sets the model on the paired sandbox", async () => {
+    const result = await runCli(sandbox, ["--gemini-model= gemini-3.5-flash-lite "]);
+    expect(result.code).toBe(0);
+    expect(requests.at(-1)).toMatchObject({ method: "PUT", url: "/v1/stt", body: { geminiModel: "gemini-3.5-flash-lite" } });
+  });
+
+  it("resets to the default with `default`", async () => {
+    const result = await runCli(sandbox, ["--gemini-model=default"]);
+    expect(result.code).toBe(0);
+    expect(requests.at(-1)?.body).toEqual({ geminiModel: null });
+  });
+});
+
+describe("tesseract config geminiModel", () => {
+  it("sets, resets and reads the sandbox model", async () => {
+    const set = await runCli(sandbox, ["config", "set", "geminiModel", "gemini-3.5-flash-lite"]);
+    expect(set.code).toBe(0);
+    expect(requests.at(-1)).toMatchObject({ method: "PUT", url: "/v1/stt", body: { geminiModel: "gemini-3.5-flash-lite" } });
+    await runCli(sandbox, ["config", "unset", "geminiModel"]);
+    expect(requests.at(-1)?.body).toEqual({ geminiModel: null });
+    const get = await runCli(sandbox, ["config", "get", "geminiModel"]);
+    expect(requests.at(-1)).toMatchObject({ method: "GET", url: "/v1/stt" });
+    expect(get.out).toEqual(["gemini-2.5-flash"]);
+  });
+});

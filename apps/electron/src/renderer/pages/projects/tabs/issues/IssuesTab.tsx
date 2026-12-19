@@ -1,4 +1,6 @@
 import type { Project } from "@tesseract/protocol";
+import { ActionButton } from "../../../../components/ActionButton";
+import { ConfirmDialog } from "../../../../components/ConfirmDialog";
 import { EmptyState } from "../../../../components/EmptyState";
 import { CrossfadeStack } from "../../../../components/Section";
 import { Spinner } from "../../../../components/Spinner";
@@ -26,6 +28,14 @@ export function IssuesTab({ project, host }: IssuesTabProps) {
   return (
     <div ref={tab.rootRef} className={styles.root}>
       <IssuesToolbar scope={tab.scope} layout={tab.layout} onScope={tab.setScope} onLayout={tab.setLayout} onCreate={openCreate} />
+      {tab.marked.length > 0 ? (
+        <div className={styles.selectionBar} role="toolbar" aria-label={L.selection}>
+          <Text variant="label">{L.selectedCount(tab.marked.length)}</Text>
+          <span className={styles.spacer} />
+          <ActionButton size="sm" variant="flat" label={L.clearSelection} onClick={tab.clearMarked} />
+          <ActionButton size="sm" variant="flat" icon="delete" label={L.deleteSelected} onClick={tab.askDeleteMarked} />
+        </div>
+      ) : null}
       <CrossfadeStack view={tab.view}>
         {tab.view === "loading" ? (
           <div className={styles.placeholder}>
@@ -43,9 +53,9 @@ export function IssuesTab({ project, host }: IssuesTabProps) {
               </Text>
             ) : null}
             {tab.layout === "board" ? (
-              <IssueBoard columns={tab.columns} drag={tab.drag} onOpen={tab.select} onCreate={tab.openCreate} />
+              <IssueBoard columns={tab.columns} drag={tab.drag} marked={tab.marked} onOpen={tab.select} onCreate={tab.openCreate} />
             ) : (
-              <IssueList columns={tab.columns} onOpen={tab.select} onCreate={tab.openCreate} />
+              <IssueList columns={tab.columns} marked={tab.marked} onOpen={tab.select} onCreate={tab.openCreate} />
             )}
           </>
         )}
@@ -59,6 +69,15 @@ export function IssuesTab({ project, host }: IssuesTabProps) {
         people={tab.people}
         onCreate={tab.create}
         onClose={tab.closeCreate}
+      />
+      <ConfirmDialog
+        open={tab.confirmingDelete}
+        heading={L.deleteSelectedHeading(tab.marked.length)}
+        body={L.deleteBody}
+        confirmLabel={L.deleteConfirm}
+        cancelLabel={L.cancel}
+        onConfirm={() => void tab.deleteMarked()}
+        onClose={tab.cancelDeleteMarked}
       />
       <IssueSheet issue={tab.selected} labelSuggestions={tab.labels} people={tab.people} actions={tab.actions} onClose={tab.closeSheet} onViewRun={tab.viewRun} />
     </div>

@@ -12,6 +12,13 @@ export const EMULATOR_PAGE_LABELS = {
 export const DEVICE_WINDOW_LABELS = {
   button: "Emulator",
   tooltip: "Open the running device in its own window",
+  float: "Float",
+  floatTooltip: "Open this device in a floating window",
+  dock: "Dock",
+  undock: "Undock",
+  dockTooltip: "Attach this device to the side panel on the right",
+  undockTooltip: "Close the side panel",
+  dockTitle: (device: string) => `${device} side panel`,
   screenshot: "Save a screenshot",
   saved: (path: string) => `Screenshot saved to ${path}`,
   reveal: "Show in folder",

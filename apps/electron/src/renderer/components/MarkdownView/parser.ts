@@ -8,6 +8,7 @@ export interface ListItem {
 export type Block =
   | { kind: "heading"; text: string; level: number }
   | { kind: "paragraph"; text: string }
+  | { kind: "media"; alt: string; uploadId: string }
   | { kind: "code"; text: string; language: string }
   | { kind: "quote"; text: string }
   | { kind: "rule" }
@@ -171,6 +172,13 @@ function listItem(indent: string, marker: string, raw: string): ListItem {
   };
 }
 
+/** `![name](tesseract-upload:<id>)` on its own line: an image or video stored as a controller upload. */
+const MEDIA_LINE = /^!\[([^\]\n]*)\]\(tesseract-upload:([\w-]+)\)$/;
+
+export function uploadMarkdown(name: string, uploadId: string): string {
+  return `![${name.replace(/[\[\]\n]/g, " ").trim()}](tesseract-upload:${uploadId})`;
+}
+
 export function parseBlocks(input: string): Block[] {
   const lines = input.replace(/\r\n/g, "\n").replace(/\r/g, "\n").split("\n");
   const blocks: Block[] = [];
@@ -179,7 +187,20 @@ export function parseBlocks(input: string): Block[] {
 
   const flush = () => {
     if (paragraph.length === 0) return;
-    blocks.push({ kind: "paragraph", text: paragraph.map((line) => line.trim()).join("\n") });
+    let text: string[] = [];
+    const flushText = () => {
+      if (text.length > 0) blocks.push({ kind: "paragraph", text: text.join("\n") });
+      text = [];
+    };
+    for (const raw of paragraph) {
+      const line = raw.trim();
+      const media = MEDIA_LINE.exec(line);
+      if (media) {
+        flushText();
+        blocks.push({ kind: "media", alt: media[1] ?? "", uploadId: media[2] ?? "" });
+      } else text.push(line);
+    }
+    flushText();
     paragraph.length = 0;
   };
 

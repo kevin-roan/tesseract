@@ -29,7 +29,7 @@ const RESTART_ERROR = "The controller restarted before this finished";
 
 type IssueRunner = Pick<AgentRunService, "start" | "cancel">;
 type IssueProjects = Pick<ProjectService, "require">;
-type RunOptions = { prompt: string; mode?: DispatchIssue["mode"]; model?: DispatchIssue["model"]; resumeSessionId?: string };
+type RunOptions = { prompt: string; agent?: DispatchIssue["agent"]; mode?: DispatchIssue["mode"]; model?: DispatchIssue["model"]; resumeSessionId?: string };
 
 export const isClosed = (status: IssueStatus) => (ISSUE_CLOSED_STATUSES as readonly IssueStatus[]).includes(status);
 export { issueIdentifier };
@@ -161,7 +161,9 @@ export class IssueService {
     const author = input.author ?? "me";
     const comment = this.addComment(issue, author, input.body);
     if (author === "me" && issue.assignee === "claude" && !isClosed(issue.status) && !isRunning(issue) && issue.sessionId !== null) {
-      this.tryStart(issue, { prompt: input.body, resumeSessionId: issue.sessionId });
+      const last = issue.agentRunId === null ? null : this.repos.agentRuns.get(issue.agentRunId);
+      // A session belongs to the agent that wrote it, so the follow-up continues with that agent.
+      this.tryStart(issue, { prompt: input.body, resumeSessionId: issue.sessionId, ...(last ? { agent: last.agent, ...(last.model ? { model: last.model } : {}) } : {}) });
     }
     return comment;
   }
@@ -173,7 +175,7 @@ export class IssueService {
     if (isRunning(issue)) throw conflict(`The agent is already working on ${issueIdentifier(issue)} (${issue.agentRunId})`);
     const next: Issue = { ...issue, assignee: "claude", ...(issue.status === "backlog" ? { status: "todo" as const } : {}) };
     const comments = this.repos.issueCommentList(id, LIMITS.maxIssueComments);
-    return this.startRun(next, { prompt: issuePrompt(next, comments, input.note), mode: input.mode, model: input.model });
+    return this.startRun(next, { prompt: issuePrompt(next, comments, input.note), agent: input.agent, mode: input.mode, model: input.model });
   }
 
   /** Keeps issues in step with their agent runs, and drops a deleted project's issues. Returns the unsubscribe function. */
@@ -245,6 +247,7 @@ export class IssueService {
       {
         ...(issue.projectId !== null ? { projectId: issue.projectId } : {}),
         prompt: options.prompt,
+        ...(options.agent ? { agent: options.agent } : {}),
         ...(options.mode ? { mode: options.mode } : {}),
         ...(options.model ? { model: options.model } : {}),
         ...(options.resumeSessionId ? { resumeSessionId: options.resumeSessionId } : {}),

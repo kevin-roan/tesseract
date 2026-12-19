@@ -12,11 +12,12 @@ import styles from "./IssueBoard.module.css";
 export interface IssueBoardProps {
   columns: readonly IssueColumn<Issue>[];
   drag: BoardDrag;
-  onOpen(id: string): void;
+  marked?: readonly string[];
+  onOpen(id: string, additive?: boolean): void;
   onCreate(status: IssueStatus): void;
 }
 
-export function IssueBoard({ columns, drag, onOpen, onCreate }: IssueBoardProps) {
+export function IssueBoard({ columns, drag, marked = [], onOpen, onCreate }: IssueBoardProps) {
   return (
     <div className={styles.board} role="group" aria-label={L.board}>
       {columns.map(({ status, issues }) => {
@@ -45,6 +46,7 @@ export function IssueBoard({ columns, drag, onOpen, onCreate }: IssueBoardProps)
                   key={issue.id}
                   issue={issue}
                   dragging={drag.draggingId === issue.id}
+                  marked={marked.includes(issue.id)}
                   dropBefore={target && drag.over?.beforeId === issue.id}
                   onOpen={onOpen}
                   onDragStart={drag.start}

@@ -1,6 +1,14 @@
 import type { TailnetPeer, TailnetStatus } from "@tesseract/protocol";
 
-import { closeTailnetForward, disconnectTailnet, loginTailnet, resolveTailnetUrl, startTailscale, waitForLoginStep } from "@/features/tailnet";
+import {
+  closeTailnetForward,
+  disconnectTailnet,
+  loginTailnet,
+  recoverTailnet,
+  resolveTailnetUrl,
+  startTailscale,
+  waitForLoginStep,
+} from "@/features/tailnet";
 import { useTailnetStore } from "@/features/tailnet/store/tailnet-store";
 import { isTailscaleConfig, ownPeers, peerForHost, peerHost } from "@/features/tailnet/utils/mode";
 
@@ -11,12 +19,13 @@ const mockLogin = jest.fn<Promise<void>, []>(async () => undefined);
 const mockStatus = jest.fn<Promise<TailnetStatus | null>, []>(async () => null);
 const mockForward = jest.fn<Promise<number>, [string, number]>(async () => 41000);
 const mockCloseForward = jest.fn<Promise<void>, [string, number]>(async () => undefined);
+const mockStop = jest.fn<Promise<void>, []>(async () => undefined);
 
 jest.mock("@/modules/tesseract-tailnet", () => ({
   isTailnetAvailable: () => true,
   start: (options: unknown) => mockStart(options),
   login: () => mockLogin(),
-  stop: () => Promise.resolve(),
+  stop: () => mockStop(),
   logout: () => Promise.resolve(),
   status: () => mockStatus(),
   forward: (host: string, port: number) => mockForward(host, port),
@@ -149,5 +158,26 @@ describe("closeTailnetForward", () => {
     await startTailscale("phone");
     await disconnectTailnet({ logout: true });
     expect(useTailnetStore.getState().config).toBeNull();
+  });
+});
+
+describe("recoverTailnet", () => {
+  it("closes every forward so the next request opens a fresh one", async () => {
+    useTailnetStore.getState().setStatus(status("running"));
+    mockStatus.mockResolvedValue(status("running"));
+    await resolveTailnetUrl("http://desk.tail1.ts.net:7700/v1/health");
+    await recoverTailnet();
+    expect(mockCloseForward).toHaveBeenCalledWith("desk.tail1.ts.net", 7700);
+    expect(mockStart).not.toHaveBeenCalled();
+    await resolveTailnetUrl("http://desk.tail1.ts.net:7700/v1/health");
+    expect(mockForward).toHaveBeenCalledTimes(2);
+  });
+
+  it("restarts the node when asked", async () => {
+    await startTailscale("phone");
+    mockStart.mockClear();
+    await recoverTailnet({ restart: true });
+    expect(mockStop).toHaveBeenCalledTimes(1);
+    expect(mockStart).toHaveBeenCalledTimes(1);
   });
 });

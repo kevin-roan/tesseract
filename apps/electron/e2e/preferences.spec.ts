@@ -15,9 +15,9 @@ test("switches settings pages and applies the theme", async () => {
   await expect(dialog.getByText("Sandbox controller")).toBeVisible();
   await dialog.getByRole("tab", { name: "Appearance" }).click();
   await expect(window).toHaveURL(/preferences=appearance/);
-  await dialog.getByRole("radio", { name: /Light/ }).click();
-  await expect(window.locator("html")).toHaveAttribute("data-scheme", "graphiteLight");
-  await dialog.getByRole("radio", { name: /Dark/ }).click();
+  await dialog.getByRole("radio", { name: /^Light/ }).click();
+  await expect(window.locator("html")).toHaveAttribute("data-scheme", "graphite-light");
+  await dialog.getByRole("radio", { name: /^Dark/ }).click();
   await expect(window.locator("html")).toHaveAttribute("data-scheme", "graphite");
 });
 

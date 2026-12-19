@@ -19,10 +19,12 @@ export type SecretFormProps = {
   removeLabel: string;
   onRemove?: () => void;
   removing?: boolean;
+  /** Mask the text; defaults to true. */
+  secret?: boolean;
   testID: string;
 };
 
-const SecretForm = ({ label, placeholder, hint, value, onChange, saveLabel, onSave, saving = false, removeLabel, onRemove, removing = false, testID }: SecretFormProps) => {
+const SecretForm = ({ label, placeholder, hint, value, onChange, saveLabel, onSave, saving = false, removeLabel, onRemove, removing = false, secret = true, testID }: SecretFormProps) => {
   const { styles } = useThemeStyles(createStyles);
   const busy = saving || removing;
   const inert = busy || value.trim() === "";
@@ -35,7 +37,7 @@ const SecretForm = ({ label, placeholder, hint, value, onChange, saveLabel, onSa
         hint={hint}
         value={value}
         onChangeText={onChange}
-        secret
+        secret={secret}
         mono
         textContentType="none"
         autoComplete="off"

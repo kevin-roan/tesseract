@@ -146,7 +146,7 @@
 
 .actions {
   display: flex;
-  margin-top: var(--to-pref-actions-offset, -8px);
+  margin-top: var(--to-pref-actions-offset, 12px);
   align-items: center;
   justify-content: flex-end;
   flex-wrap: wrap;

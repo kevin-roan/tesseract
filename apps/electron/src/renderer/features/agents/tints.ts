@@ -1,7 +1,7 @@
 import type { Project } from "@tesseract/protocol";
 import type { CSSProperties } from "react";
 import type { Tone } from "../../theme/colors";
-import { PROJECT_TINTS } from "../../theme/palettes";
+import { PROJECT_TINT_COUNT } from "../../../shared/themes";
 import { FRAMEWORK_LOGOS } from "./constants";
 
 export interface ProjectBadge {
@@ -28,7 +28,7 @@ export function crc32(text: string): number {
 }
 
 export function projectTint(projectId: string): number {
-  return crc32(projectId) % PROJECT_TINTS.length;
+  return crc32(projectId) % PROJECT_TINT_COUNT;
 }
 
 export function frameworkLogo(framework: string | null | undefined): string | null {
@@ -41,8 +41,8 @@ export function projectBadges(projects: readonly Pick<Project, "id" | "framework
   const sorted = [...(projects ?? [])].sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
   for (const project of sorted) {
     let tint = projectTint(project.id);
-    for (let step = 0; step < PROJECT_TINTS.length; step += 1) {
-      const candidate = (tint + step) % PROJECT_TINTS.length;
+    for (let step = 0; step < PROJECT_TINT_COUNT; step += 1) {
+      const candidate = (tint + step) % PROJECT_TINT_COUNT;
       if (!taken.has(candidate)) {
         tint = candidate;
         break;

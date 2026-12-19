@@ -153,6 +153,18 @@ sandbox:
   set up) is offered on both, and an unavailable Android or iOS target offers **Set up emulator** / **Set up simulator**,
   which opens the host page.
 
+### Run on host
+
+After the PIN unlock, the host screen offers **Run on host** (`host/run`, `useHostRun`). It starts a Flutter Linux app
+directly on the host (`POST /v1/host/app-runs`, target `flutter-linux`) from an absolute folder inside a linked host
+project, with optional `--dart-define` rows (`API_BASE_URL` is only placeholder text; blank rows are dropped, names are
+validated, duplicates rejected) and extra arguments split with `splitArgs`. The run state and the last 300 output lines are
+polled every 1.5 s (`getHostAppRun`, `getHostAppRunLogs(id, after)`); **Hot reload** and **Restart** show when the run
+offers them (`hostAppRunAction`), **Stop** ends it. **Show screen** opens `host/display`: the host's virtual display as the
+noVNC page (`/ui/vnc` on the host daemon with a fresh ticket and the display password) in the same WebView session as the
+sandbox display, with the same ticket reconnect, fullscreen and reconnect action. Request building lives in
+`features/host-shell/utils/run.ts`, the page URL in `utils/display.ts`.
+
 ## WebView pages
 
 The terminal and display screens embed controller-served pages through

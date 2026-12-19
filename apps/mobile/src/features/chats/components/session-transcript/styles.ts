@@ -14,6 +14,7 @@ export default function createStyles({ spacing, gutter, maxContentWidth }: Theme
       paddingTop: spacing.sm,
       paddingBottom: spacing.base,
     },
+    working: { flexDirection: "row", alignItems: "center", gap: spacing.sm, paddingVertical: spacing.sm },
     jump: { position: "absolute", right: spacing.md, bottom: spacing.sm },
   });
 }

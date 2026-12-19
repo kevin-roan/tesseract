@@ -22,6 +22,7 @@ const log = createLogger("direct-access");
 let workspace: HostWorkspaceService | null = null;
 let adopted: string | null = null;
 let failure: string | null = null;
+let paused = false;
 
 export function controllerCommand(): string[] {
   return resolveControllerCommand({
@@ -79,7 +80,7 @@ async function ensureDirect(force = false): Promise<WorkspacePairing> {
 }
 
 async function check(force = false): Promise<void> {
-  if (!directAccessEnabled()) return;
+  if (!directAccessEnabled() || paused) return;
   try {
     await ensureDirect(force);
   } catch (error) {
@@ -98,6 +99,22 @@ export async function restartDirectAccess(): Promise<void> {
   if (!directAccessEnabled() || isQuitting()) return;
   await hostWorkspace().restart();
   await check();
+}
+
+/** Takes the controller down until `resumeController` runs; the health check leaves it alone meanwhile. */
+export async function stopController(): Promise<void> {
+  if (!directAccessEnabled()) return;
+  paused = true;
+  await hostWorkspace().stop();
+}
+
+export async function resumeController(): Promise<void> {
+  if (!directAccessEnabled()) return;
+  paused = false;
+  await hostWorkspace().stop();
+  adopted = null;
+  await check(true);
+  await hostWorkspace().syncAll();
 }
 
 export async function directPairing(): Promise<PairingInfo> {

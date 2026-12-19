@@ -3,7 +3,7 @@ import { TRAY_LABELS } from "../labels";
 import { trayIconChoices, trayMenuTemplate, togglesOnClick, type TrayActions } from "./tray-menu";
 
 function actions(): TrayActions {
-  return { open: vi.fn(), hide: vi.fn(), command: vi.fn(), installUpdate: vi.fn(), quit: vi.fn() };
+  return { open: vi.fn(), hide: vi.fn(), command: vi.fn(), floatingChat: vi.fn(), restartController: vi.fn(), stopController: vi.fn(), stopSandboxes: vi.fn(), installUpdate: vi.fn(), quit: vi.fn() };
 }
 
 describe("trayMenuTemplate", () => {
@@ -16,6 +16,12 @@ describe("trayMenuTemplate", () => {
       "Pair a device…",
       "Pair this computer…",
       "Preferences",
+      "separator",
+      "Open Floating Chat",
+      "separator",
+      "Restart Controller",
+      "Stop Controller",
+      "Stop All Sandboxes",
       "separator",
       "Quit Tesseract",
     ]);

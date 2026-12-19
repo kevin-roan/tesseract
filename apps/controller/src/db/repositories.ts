@@ -930,6 +930,32 @@ export class Repositories {
       .map((row) => JSON.parse(row.event) as AgentRunEvent);
   }
 
+  /** Ids of the runs of one chat (a run, its follow-ups, and what it resumed), oldest first. */
+  chatRunIds(runId: string): string[] {
+    const first = this.agentRuns.get(runId);
+    if (!first) return [];
+    const sessions = new Set([first.sessionId, first.resumedSessionId].filter((id): id is string => Boolean(id)));
+    const ids = new Set([runId]);
+    for (let grew = true; grew; ) {
+      grew = false;
+      for (const session of [...sessions]) {
+        const rows = this.db
+          .query<{ id: string; session_id: string | null; resumed_session_id: string | null }, [string, string]>(
+            "SELECT id, session_id, resumed_session_id FROM agent_runs WHERE session_id = ? OR resumed_session_id = ?",
+          )
+          .all(session, session);
+        for (const row of rows) {
+          if (!ids.has(row.id)) (ids.add(row.id), (grew = true));
+          for (const next of [row.session_id, row.resumed_session_id]) if (next && !sessions.has(next)) (sessions.add(next), (grew = true));
+        }
+      }
+    }
+    return this.db
+      .query<{ id: string }, []>(`SELECT id FROM agent_runs WHERE id IN (${[...ids].map((id) => `'${id.replace(/'/g, "''")}'`).join(",")}) ORDER BY started_at`)
+      .all()
+      .map((row) => row.id);
+  }
+
   /** Title of the newest titled run in a Claude session, i.e. the chat's title. */
   chatTitle(sessionId: string): string | null {
     const row = this.db

@@ -11,6 +11,7 @@ import {
   type AgentShellLog,
   type ArchiveAgentRuns,
   type DeleteAgentRuns,
+  type GitDiff,
   type StartAgentRun,
   type StopSignal,
   type Upload,
@@ -29,12 +30,13 @@ import type { Config } from "../config";
 import { claudeAccountEnv, type ClaudeAccountResolver } from "./claude-accounts";
 import { claudeHookArgs } from "./claude-hook-settings";
 import { resumeLocation } from "./claude-sessions";
-import { CONFIDENTIAL_CLAUDE_ENV, confidentialClaudeArgs, type ConfidentialProjects } from "./confidential";
+import { CONFIDENTIAL_CLAUDE_ENV, confidentialClaudeArgs, redactSecrets, type ConfidentialProjects } from "./confidential";
 import { discoverShells, readShellLog } from "./agent-shells";
 import { AgentStreamParser, toEvent, type AgentEventBody, type AgentStreamResult, type AgentStreamUpdate } from "./agent-stream";
 import { OpencodeStreamParser } from "./opencode-stream";
 import { opencodeArgs, resolveOpencode } from "./opencode";
 import { generateRunTitle } from "./run-titles";
+import type { GitService } from "./git";
 import type { UploadService } from "./uploads";
 
 export type AgentEventListener = (event: AgentRunEvent) => void;
@@ -133,7 +135,43 @@ export class AgentRunService {
     private readonly accounts: ClaudeAccountResolver,
     private readonly logger: Logger,
     private readonly stopGraceMs: number = LIMITS.processStopGraceMs,
+    private readonly git: GitService | null = null,
   ) {}
+
+  private snapshotRef(runId: string): string {
+    return `refs/tesseract/runs/${runId}`;
+  }
+
+  /**
+   * Records the project's files before a chat's first run starts, so "changes" can show what the chat did.
+   * Follow-ups keep the chat's earlier baseline. Never rejects: no baseline only means no per-chat changes.
+   */
+  private async baseline(runId: string, cwd: string, resumed: boolean): Promise<void> {
+    if (!this.git) return;
+    try {
+      if (resumed) {
+        const earlier = this.repos.chatRunIds(runId).filter((id) => id !== runId);
+        for (const id of earlier) if (await this.git.hasSnapshot(cwd, this.snapshotRef(id))) return;
+      }
+      await this.git.snapshot(cwd, this.snapshotRef(runId));
+    } catch (error) {
+      this.logger.debug("run baseline failed", { id: runId, error });
+    }
+  }
+
+  /** What this chat changed in its project: the working tree against the files as the chat's first run found them. */
+  async changes(id: string): Promise<GitDiff> {
+    const run = this.live.get(id)?.run ?? this.repos.agentRuns.get(id);
+    if (!run) throw notFound(`Agent run ${id} not found`);
+    if (!run.projectId || !this.git) throw notFound("This chat has no project");
+    const location = locateConfiguredProject(this.config, run.projectId);
+    if (!location.exists) throw notFound(`Project ${location.id} not found`);
+    for (const runId of this.repos.chatRunIds(id)) {
+      const diff = await this.git.diffSince(location.path, this.snapshotRef(runId));
+      if (diff) return this.projects.isConfidential(location.id) ? { ...diff, patch: redactSecrets(diff.patch) } : diff;
+    }
+    throw notFound("Changes were not tracked for this chat");
+  }
 
   start(input: StartAgentRun, options: AgentRunStartOptions = {}): AgentRun {
     if (input.agent === "opencode") return this.startOpencode(input, options);
@@ -175,6 +213,7 @@ export class AgentRunService {
       error: null,
       archivedAt: null,
     };
+    const ready = this.baseline(run.id, cwd, input.resumeSessionId !== undefined);
     const { argv, stdin } = claudeArgs(input.prompt, input.mode ?? this.config.claudePermissionMode, {
       resumeSessionId: input.resumeSessionId,
       model: input.model,
@@ -196,7 +235,7 @@ export class AgentRunService {
     } catch (error) {
       throw unavailable(`Could not start Claude Code: ${error instanceof Error ? error.message : String(error)}`);
     }
-    const entry = this.launch(run, proc, stdin, new AgentStreamParser());
+    const entry = this.launch(run, proc, stdin, new AgentStreamParser(), ready);
     if (input.autoTitle && run.title === null) void this.writeTitle(run.id, claude, input.prompt, claudeAccountEnv(account, env), confidential !== null);
     return { ...run };
   }
@@ -239,7 +278,8 @@ export class AgentRunService {
       error: null,
       archivedAt: null,
     };
-    const { argv, stdin } = opencodeArgs(input.prompt, mode, { dir: cwd, resumeSessionId: input.resumeSessionId, model: input.model, attachments });
+    const ready = this.baseline(run.id, cwd, input.resumeSessionId !== undefined);
+    const { argv, stdin } = opencodeArgs(input.prompt, mode, { resumeSessionId: input.resumeSessionId, model: input.model, attachments });
     const { CLAUDECODE: _nested, ...env } = childEnv();
     let proc: LiveRun["proc"];
     try {
@@ -254,13 +294,16 @@ export class AgentRunService {
     } catch (error) {
       throw unavailable(`Could not start opencode: ${error instanceof Error ? error.message : String(error)}`);
     }
-    this.launch(run, proc, stdin, new OpencodeStreamParser());
+    this.launch(run, proc, stdin, new OpencodeStreamParser(), ready);
     return { ...run };
   }
 
-  private launch(run: AgentRun, proc: LiveRun["proc"], stdin: string, parser: StreamParser): LiveRun {
-    proc.stdin.write(stdin);
-    void proc.stdin.end();
+  /** `ready` holds the prompt back until the baseline snapshot is taken, so the agent cannot change files before it. */
+  private launch(run: AgentRun, proc: LiveRun["proc"], stdin: string, parser: StreamParser, ready: Promise<void> = Promise.resolve()): LiveRun {
+    void ready.then(() => {
+      proc.stdin.write(stdin);
+      void proc.stdin.end();
+    });
 
     const entry: LiveRun = {
       run,

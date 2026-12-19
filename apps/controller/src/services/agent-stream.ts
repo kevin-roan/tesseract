@@ -2,6 +2,7 @@ import type { AgentRunEvent, AgentRunUsage } from "@tesseract/protocol";
 
 export type AgentEventBody =
   | { kind: "text"; text: string }
+  | { kind: "thinking"; text: string }
   | { kind: "tool_use"; tool: string; summary: string }
   | { kind: "tool_result"; tool: string | null; isError: boolean; summary: string }
   | { kind: "system"; text: string };
@@ -117,6 +118,9 @@ export class AgentStreamParser {
       if (block.type === "text") {
         const text = asString(block.text);
         if (text?.trim()) events.push({ kind: "text", text });
+      } else if (block.type === "thinking") {
+        const thinking = asString(block.thinking);
+        if (thinking?.trim()) events.push({ kind: "thinking", text: thinking.trim() });
       } else if (block.type === "tool_use") {
         const tool = asString(block.name) ?? "tool";
         const id = asString(block.id);

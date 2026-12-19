@@ -108,6 +108,16 @@ export function countOpen(issues: readonly Pick<Issue, "status">[]): number {
   return issues.filter((issue) => !(ISSUE_CLOSED_STATUSES as readonly IssueStatus[]).includes(issue.status)).length;
 }
 
+/** Open issues assigned to Claude whose last run failed or was cancelled (for example after a session limit). */
+export function retryableIssues<T extends Pick<Issue, "status" | "assignee" | "agentState">>(issues: readonly T[]): T[] {
+  return issues.filter(
+    (issue) =>
+      issue.assignee === "claude" &&
+      (issue.agentState === "failed" || issue.agentState === "cancelled") &&
+      !(ISSUE_CLOSED_STATUSES as readonly IssueStatus[]).includes(issue.status),
+  );
+}
+
 export function filtersActive(project: string, assignee: AssigneeFilter): boolean {
   return project !== ALL_PROJECTS_CHOICE || assignee !== "all";
 }

@@ -1,4 +1,4 @@
-import { useCallback, useMemo } from "react";
+import { useCallback, useMemo, useState } from "react";
 import { ApiError } from "@tesseract/client";
 import type { Issue, UpdateIssue } from "@tesseract/protocol";
 
@@ -6,6 +6,7 @@ import type { HeaderAction } from "@/components/ui/header";
 import { useSandboxNavigation } from "@/features/sandbox/hooks/use-sandbox-navigation";
 import { useSandboxRefresh } from "@/features/sandbox/hooks/use-sandbox-refresh";
 import { describeError } from "@/features/sandbox/utils/errors";
+import { useComposerAgent } from "@/features/chat/hooks/use-composer-agent";
 import { confirm } from "@/lib/confirm";
 
 import { DELETE_ISSUE_CONFIRM, ISSUE_ACTIONS, ISSUE_DETAIL_COPY } from "../utils/content";
@@ -68,7 +69,14 @@ export function useIssueDetailScreen(issueId: string) {
     [save],
   );
 
-  const runNow = useCallback(() => mutateDispatch({ issueId }), [mutateDispatch, issueId]);
+  const picker = useComposerAgent({});
+  const [pickerSheet, setPickerSheet] = useState<"agent" | "model" | null>(null);
+  const { id: agentId } = picker.agent;
+  const modelValue = picker.model.value;
+  const runNow = useCallback(
+    () => mutateDispatch({ issueId, agent: agentId, ...(modelValue ? { model: modelValue } : {}) }),
+    [mutateDispatch, issueId, agentId, modelValue],
+  );
 
   const agentRunId = issue?.agentRunId ?? null;
   const viewRun = useMemo(() => (agentRunId ? () => sandboxNav.agentRun(agentRunId) : undefined), [agentRunId, sandboxNav]);
@@ -120,6 +128,11 @@ export function useIssueDetailScreen(issueId: string) {
       hint: issue ? claudeHint(issue) : null,
       runNow,
       viewRun,
+      agent: picker.agent,
+      model: picker.model,
+      sheet: pickerSheet,
+      openSheet: setPickerSheet,
+      closeSheet: () => setPickerSheet(null),
     },
     comments: detail.data?.comments ?? null,
     commentsLoading: detail.isLoading,

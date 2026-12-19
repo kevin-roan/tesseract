@@ -3,29 +3,31 @@ import type { DragEvent } from "react";
 import { Text } from "../../../../components/Text";
 import { cx } from "../../../../lib/cx";
 import { AgentIndicator, AssigneeAvatar, LabelPills, PriorityIcon } from "./IssueGlyphs";
-import { issueIdentifier } from "./model";
+import { isAdditive, issueIdentifier } from "./model";
 import styles from "./IssueBoard.module.css";
 
 export interface IssueCardProps {
   issue: Issue;
   dragging?: boolean;
+  marked?: boolean;
   dropBefore?: boolean;
-  onOpen(id: string): void;
+  onOpen(id: string, additive?: boolean): void;
   onDragStart?(id: string, event: DragEvent): void;
   onDragOver?(event: DragEvent<HTMLElement>): void;
   onDragEnd?(): void;
 }
 
-export function IssueCard({ issue, dragging = false, dropBefore = false, onOpen, onDragStart, onDragOver, onDragEnd }: IssueCardProps) {
+export function IssueCard({ issue, dragging = false, marked = false, dropBefore = false, onOpen, onDragStart, onDragOver, onDragEnd }: IssueCardProps) {
   const identifier = issueIdentifier(issue);
   return (
     <li className={styles.cardSlot} data-drop-before={dropBefore || undefined} onDragOver={onDragOver}>
       <button
         type="button"
-        className={cx(styles.card, dragging && styles.dragging)}
+        className={cx(styles.card, dragging && styles.dragging, marked && styles.marked)}
+        aria-pressed={marked}
         draggable={onDragStart !== undefined}
         aria-label={`${identifier} ${issue.title}`}
-        onClick={() => onOpen(issue.id)}
+        onClick={(event) => onOpen(issue.id, isAdditive(event))}
         onDragStart={onDragStart ? (event) => onDragStart(issue.id, event) : undefined}
         onDragEnd={onDragEnd}
       >

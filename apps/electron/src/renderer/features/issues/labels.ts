@@ -4,6 +4,9 @@ export const ISSUES_PAGE_LABELS = {
   title: "Issues",
   newIssue: "New issue",
   refresh: "Refresh",
+  retryFailed: "Retry failed and stopped runs",
+  retrying: (count: number) => `Retrying ${count} ${count === 1 ? "issue" : "issues"}`,
+  nothingToRetry: "No failed or stopped runs to retry",
   filters: "Issue filters",
   project: "Project",
   assignee: "Assignee",
@@ -31,4 +34,9 @@ export const ASSIGNEE_FIELD_LABELS = {
   someone: "Someone",
   nameField: "Assignee name",
   namePlaceholder: "Name",
+} as const;
+
+export const MEDIA_LABELS = {
+  pasted: "pasted-image.png",
+  failed: "Could not attach file",
 } as const;

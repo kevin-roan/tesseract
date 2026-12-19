@@ -16,6 +16,7 @@ import { useCollapsed, useForcedPane } from "./hooks/use-collapsed";
 import { useShellCommands } from "./hooks/use-shell-commands";
 import { useSidebarVisibility } from "./hooks/use-sidebar-visibility";
 import { useSidebarWidth } from "./hooks/use-sidebar-width";
+import { DeviceDock } from "./DeviceDock";
 import { ShellDialogs } from "./ShellDialogs";
 import { ShellPageHeader } from "./ShellPageHeader";
 import { ShellSidebar } from "./ShellSidebar";
@@ -61,8 +62,11 @@ export function Shell() {
         />
         <ConnectionBanner />
         <DirectAccessNotice />
-        <div className={styles.page}>
-          <PageOutlet />
+        <div className={styles.body}>
+          <div className={styles.page}>
+            <PageOutlet />
+          </div>
+          <DeviceDock />
         </div>
       </SplitView>
       <PreferencesDialog />

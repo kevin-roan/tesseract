@@ -1,12 +1,12 @@
 import type { ReactNode } from "react";
 import { cx } from "../../lib/cx";
 import { useRowList } from "./row-context";
-import { useRowActivation } from "./use-row-activation";
+import { useRowActivation, type RowActivate } from "./use-row-activation";
 import styles from "./Row.module.css";
 
 export interface RowProps {
   children: ReactNode;
-  onActivate?: () => void;
+  onActivate?: RowActivate;
   hoverActions?: ReactNode;
   selected?: boolean;
   label?: string;

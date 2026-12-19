@@ -56,7 +56,7 @@ async function useLightScheme(window: Page): Promise<void> {
   await goTo(window, "/overview?preferences=appearance");
   const dialog = window.getByRole("dialog", { name: "Settings" });
   await dialog.getByRole("radio", { name: /Light/ }).click();
-  await expect(window.locator("html")).toHaveAttribute("data-scheme", "graphiteLight");
+  await expect(window.locator("html")).toHaveAttribute("data-scheme", "graphite-light");
   await window.keyboard.press("Escape");
   await expect(dialog).toBeHidden();
 }

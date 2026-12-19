@@ -236,7 +236,7 @@ describe("useIssueDetailScreen", () => {
 
     await act(async () => result.current.claude.runNow());
     await waitFor(() => expect(result.current.claude.running).toBe(true));
-    expect(fake.dispatchIssue).toHaveBeenCalledWith(sampleIssue.id, {});
+    expect(fake.dispatchIssue).toHaveBeenCalledWith(sampleIssue.id, { agent: "claude" });
 
     await act(async () => result.current.composer.setText(" More "));
     await act(async () => result.current.composer.send());

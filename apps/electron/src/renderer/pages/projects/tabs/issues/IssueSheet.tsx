@@ -113,7 +113,7 @@ function SheetBody({ issue, labelSuggestions, people, projects, actions, onClose
           draft={sheet.comment}
           sending={sheet.sending}
           onDraft={sheet.setComment}
-          onSend={(body) => void sheet.send(body)}
+          onSend={sheet.send}
         />
       </div>
       <ConfirmDialog

@@ -65,6 +65,11 @@ export class OpencodeStreamParser {
         }
         break;
       }
+      case "reasoning": {
+        const text = asString(part.text);
+        if (text?.trim()) events.push({ kind: "thinking", text: text.trim() });
+        break;
+      }
       case "tool_use":
         events.push(...this.tool(part));
         break;

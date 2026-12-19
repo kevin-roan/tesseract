@@ -114,7 +114,13 @@ AppRun {
   error: string | null,
   startedAt, readyAt: string | null, endedAt: string | null,
 }
-StartAppRun { target, port?, reversePorts?: Port[] }   // reversePorts: §1.5, at most 32
+StartAppRun { target, port?, reversePorts?: Port[], dartDefines?: Record<string,string>, args?: string[] }
+// reversePorts: §1.5, at most 32. dartDefines (≤32, key /^[A-Za-z_][A-Za-z0-9_]*$/, value ≤1024, no newlines) and
+// args (≤32, each ≤512, no newline/NUL) are accepted by flutter-* targets only (400 otherwise) and appended to
+// `flutter run --machine -d <device>` as `--dart-define=K=V ...` then args, as an argv array (no shell).
+// `flutterRunArgv` / `maskFlutterArgv` (services/flutter-argv.ts) build and mask it.
+// Host daemon: POST /v1/host/app-runs (StartAppRun) → HostAppRun, GET/DELETE /v1/host/app-runs/:id,
+// GET /v1/host/display → HostDisplayStatus {available,width,height,vnc:{available}}, WS /v1/host/display/vnc (ticket).
 AppRunActionRequest { action }
 ```
 

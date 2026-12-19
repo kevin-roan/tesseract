@@ -1,6 +1,6 @@
 import type { TesseractClient } from "@tesseract/client";
 import type { TerminalInfo } from "@tesseract/protocol";
-import type { Scheme } from "../../../shared/runtime";
+import type { ThemeId } from "../../../shared/themes";
 import { MAX_ATTACHED, RECONNECT_DELAY_MS } from "./constants";
 import { TerminalLink } from "./link";
 import { touchAttached } from "./model";
@@ -10,7 +10,7 @@ import { createXtermHost, type TerminalHost, type TerminalHostFactory } from "./
 
 export interface SessionContext {
   client: TesseractClient;
-  scheme: Scheme;
+  scheme: ThemeId;
   openLink(url: string): void;
   readClipboard(): Promise<string>;
   writeClipboard(text: string): Promise<void>;

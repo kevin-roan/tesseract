@@ -8,7 +8,6 @@ import { copyText } from "../../../components/CopyButton";
 import { showToast } from "../../../components/Toast";
 import { AGENTS_QUERY_KEYS } from "../../../features/agents/constants";
 import { useAgentAttachments } from "../../../features/agents/hooks/use-attachments";
-import { useRunActions } from "../../../features/agents/hooks/use-run-actions";
 import { isClearCommand, newWindowPrompt } from "../../../features/agents/slash-commands";
 import { useStartInChatWindow } from "../../../features/agents/hooks/use-chat-window";
 import { useNow } from "../../../features/agents/hooks/use-now";
@@ -90,9 +89,9 @@ export function useConversation(props: ConversationViewProps) {
   const [confirmStop, setConfirmStop] = useState(false);
   const [stopping, setStopping] = useState(false);
   const [openingCli, setOpeningCli] = useState(false);
-  const [openingShell, setOpeningShell] = useState(false);
-  const [clearOpen, setClearOpen] = useState(false);
-  const runActions = useRunActions();
+  /** `/clear`: this run stays in the history; the screen shows it empty and the next message starts a fresh session. */
+  const [clearedRunId, setClearedRunId] = useState<string | null>(null);
+  const cleared = run !== null && clearedRunId === run.id;
   const agent = run?.agent ?? DEFAULT_AGENT_KIND;
   const [chosenModel, setChosenModel] = useState<string | null>(null);
   const model = chosenModel ?? agentModelKey(agent, run?.model);
@@ -188,22 +187,6 @@ export function useConversation(props: ConversationViewProps) {
       .finally(() => setOpeningCli(false));
   }, [client, openTerminal, run?.projectId, run?.sessionId, run?.state, terminals]);
 
-  const openShell = useCallback(() => {
-    if (!client || !run?.projectId) return;
-    setOpeningShell(true);
-    client
-      .createTerminal({ kind: "shell", ...estimateGrid(0, 0), projectId: run.projectId })
-      .then(
-        (terminal) => {
-          setErrorNotice(null);
-          terminals.upsertTerminal(terminal);
-          openTerminal(terminal.id);
-        },
-        (error: unknown) => setErrorNotice(formatLabel(CONVERSATION_LABELS.openShellFailed, { error: describeError(error) })),
-      )
-      .finally(() => setOpeningShell(false));
-  }, [client, openTerminal, run?.projectId, terminals]);
-
   const manage = useCallback(
     (action: ManageAction) => {
       if (run && canManage(run)) onManage?.(action, run);
@@ -217,14 +200,36 @@ export function useConversation(props: ConversationViewProps) {
   }, [run?.sessionId]);
 
   const items = useMemo(() => noticeItemsForRun(run, inboxItems), [run, inboxItems]);
-  const notices = useMemo(
-    () =>
-      buildNotices(
-        { link: feed.link, error: errorNotice, syncReport, items },
-        { dismissError: () => setErrorNotice(null), dismissSync: () => setSyncReport(null), openItem, markRead },
-      ),
-    [feed.link, errorNotice, syncReport, items, openItem, markRead],
-  );
+  /** The stopped run whose prompt is being edited: sending starts it again as a fresh run. */
+  const [rerunOfId, setRerunOfId] = useState<string | null>(null);
+  const rerunning = run !== null && rerunOfId === run.id;
+  const retryable = run !== null && (run.state === "cancelled" || run.state === "failed");
+  const startRerun = useCallback(() => {
+    if (!run) return;
+    setRerunOfId(run.id);
+    setDraft(run.prompt);
+  }, [run]);
+  const notices = useMemo(() => {
+    const base = buildNotices(
+      { link: feed.link, error: errorNotice, syncReport, items },
+      { dismissError: () => setErrorNotice(null), dismissSync: () => setSyncReport(null), openItem, markRead },
+    );
+    if (!retryable) return base;
+    const message = rerunning
+      ? CONVERSATION_LABELS.rerunning
+      : run?.state === "failed"
+        ? CONVERSATION_LABELS.failedNotice
+        : CONVERSATION_LABELS.stoppedNotice;
+    return [
+      ...base,
+      {
+        key: "rerun",
+        message,
+        tone: "info" as const,
+        ...(rerunning ? {} : { actionLabel: CONVERSATION_LABELS.editRerun, onAction: startRerun }),
+      },
+    ];
+  }, [feed.link, errorNotice, syncReport, items, openItem, markRead, retryable, rerunning, run?.state, startRerun]);
 
   const sections = useMemo(
     () => menuSections(run, { copySession, reload: feed.reload, discard, remove: () => manage("delete") }),
@@ -250,13 +255,14 @@ export function useConversation(props: ConversationViewProps) {
 
   const startFollowUp = useCallback(
     (prompt: string, attachmentIds: string[], fromQueue: boolean) => {
-      if (!run || !client || !run.sessionId) return Promise.reject(new Error("No Claude session to continue"));
+      const fresh = clearedRunId === run?.id || rerunOfId === run?.id;
+      if (!run || !client || (!fresh && !run.sessionId)) return Promise.reject(new Error("No Claude session to continue"));
       setSending(true);
       return client
         .startAgentRun({
           prompt,
           projectId: run.projectId ?? undefined,
-          resumeSessionId: run.sessionId,
+          ...(fresh || !run.sessionId ? {} : { resumeSessionId: run.sessionId }),
           ...(agent !== "claude" ? { agent } : {}),
           model: runAgentModel(agent, model),
           mode,
@@ -285,7 +291,7 @@ export function useConversation(props: ConversationViewProps) {
           },
         );
     },
-    [agent, attachments, client, model, mode, moveQueued, onFollowUpStarted, onRunChanged, onSelectRun, run],
+    [agent, attachments, client, clearedRunId, rerunOfId, model, mode, moveQueued, onFollowUpStarted, onRunChanged, onSelectRun, run],
   );
 
   const submit = useCallback(
@@ -293,7 +299,7 @@ export function useConversation(props: ConversationViewProps) {
       if (!run) return;
       if (isClearCommand(text) && !attachments.hasItems) {
         setDraft("");
-        setClearOpen(true);
+        setClearedRunId(run.id);
         return;
       }
       const windowPrompt = newWindowPrompt(text);
@@ -313,32 +319,14 @@ export function useConversation(props: ConversationViewProps) {
         attachments.clear();
         return;
       }
-      if (followUpState(run) !== "ready") return;
+      if (followUpState(run) !== "ready" && !cleared && !rerunning) return;
       startFollowUp(attachments.prompt(text), attachments.uploadIds, false).catch((error: unknown) => {
         const message = formatLabel(NEW_LABELS.failed, { error: describeError(error) });
         setErrorNotice(message);
         showToast(message, { tone: "danger" });
       });
     },
-    [agent, attachments, enqueue, model, queueing, run, sending, startFollowUp, startInWindow],
-  );
-
-  /** `/clear`: a new chat in the same project; "delete" also removes every turn of this one. */
-  const clearChat = useCallback(
-    (choice: string | null) => {
-      if (!run) return;
-      const projectId = run.projectId ?? null;
-      const ids = [...earlierRuns(run, allRuns).map((turn) => turn.id), run.id];
-      const openNewChat = () => navigate("agents", projectId ? { new: true, projectId } : { new: true });
-      if (choice !== "delete") {
-        openNewChat();
-        return;
-      }
-      /** A running turn is skipped by delete, so it is stopped first. */
-      const stopped = running && client ? client.cancelAgentRun(run.id).catch(() => undefined) : Promise.resolve();
-      void stopped.then(() => runActions.confirmDelete({ body: { ids }, ids, count: ids.length })).finally(openNewChat);
-    },
-    [allRuns, client, navigate, run, runActions, running],
+    [agent, attachments, cleared, rerunning, enqueue, model, queueing, run, sending, startFollowUp, startInWindow],
   );
 
   /**
@@ -391,12 +379,11 @@ export function useConversation(props: ConversationViewProps) {
       cli: run?.sessionId
         ? { tooltip: running ? CONVERSATION_LABELS.switchToCliFork : CONVERSATION_LABELS.switchToCliResume, busy: openingCli, open: switchToCli }
         : null,
-      shell: run?.projectId ? { tooltip: CONVERSATION_LABELS.openShellTooltip, busy: openingShell, open: openShell } : null,
       manage,
       requestStop: () => setConfirmStop(true),
     },
     stopDialog: { open: confirmStop, close: () => setConfirmStop(false), confirm: stop },
-    clearDialog: { open: clearOpen, close: () => setClearOpen(false), confirm: clearChat },
+    cleared,
     notices,
     syncReport: setSyncReport,
     composer: {
@@ -404,7 +391,7 @@ export function useConversation(props: ConversationViewProps) {
       onChange: setDraft,
       onSubmit: submit,
       busy: sending,
-      locked: queueing ? null : lockedReason(followUp),
+      locked: queueing || cleared || rerunning ? null : lockedReason(followUp),
       queueing,
       queued,
       onRemoveQueued: (id: string) => {

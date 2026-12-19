@@ -240,7 +240,7 @@ describe("engine selection", () => {
       url: null,
       apiKey: null,
       model: "whisper-1",
-      geminiModel: "gemini-2.5-flash",
+      geminiModel: "gemini-3.5-flash-lite",
     });
     expect(base({ GEMINI_API_KEY: "AIza-key", TESSERACT_GEMINI_STT_MODEL: "gemini-2.5-pro" }).stt).toEqual(expect.not.objectContaining({ geminiApiKey: expect.anything() }));
     expect(base({ TESSERACT_GEMINI_STT_MODEL: "gemini-2.5-pro" }).stt.geminiModel).toBe("gemini-2.5-pro");
@@ -467,6 +467,25 @@ describe("gemini transcriptions", () => {
       );
     } finally {
       await t.json("PUT", "/v1/stt", { profile: "eco" });
+    }
+  });
+
+  test("a retired Gemini model points at the model setting and a saved model is used", async () => {
+    const voice = await upload();
+    reply = () => Response.json({ error: { code: 404, message: "This model is no longer available", status: "NOT_FOUND" } }, { status: 404 });
+    const retired = (await transcript({ uploadId: voice.id, provider: "gemini" })).fallbackReason;
+    expect(retired).toContain('Gemini model "gemini-test" is not available (HTTP 404)');
+    expect(retired).toContain("Settings");
+
+    try {
+      const saved = await t.json("PUT", "/v1/stt", { geminiModel: "models/gemini-next" });
+      expect((saved.body as { gemini: { model: string } }).gemini.model).toBe("gemini-next");
+      reply = () => geminiText("ok");
+      await transcript({ uploadId: voice.id, provider: "gemini" });
+      expect(requests.at(-1)?.url).toContain("/models/gemini-next:generateContent");
+    } finally {
+      const reset = await t.json("PUT", "/v1/stt", { geminiModel: null });
+      expect((reset.body as { gemini: { model: string } }).gemini.model).toBe("gemini-test");
     }
   });
 

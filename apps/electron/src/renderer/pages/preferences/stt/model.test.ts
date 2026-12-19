@@ -39,9 +39,9 @@ describe("stt preferences model", () => {
 
   it("describes the gemini key source", () => {
     expect(geminiSubtitle(null)).toBe("");
-    expect(geminiSubtitle(sampleSttStatus)).toBe("Not set · gemini-2.5-flash");
-    expect(geminiSubtitle({ ...sampleSttStatus, gemini: { configured: true, model: "gemini-2.5-flash", source: "settings" } })).toBe(
-      "Saved from an app · gemini-2.5-flash",
+    expect(geminiSubtitle(sampleSttStatus)).toBe("Not set · gemini-3.5-flash-lite");
+    expect(geminiSubtitle({ ...sampleSttStatus, gemini: { configured: true, model: "gemini-3.5-flash-lite", source: "settings" } })).toBe(
+      "Saved from an app · gemini-3.5-flash-lite",
     );
   });
 });

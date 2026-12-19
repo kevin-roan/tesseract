@@ -35,6 +35,7 @@ export function SidebarRunList({ runs, onOpenRun, onSelectRun, onRunMenu, checke
             title={run.title}
             tone={run.tone}
             running={run.running}
+            unseen={run.unseen}
             time={run.time}
             checked={checked?.has(run.id) ?? false}
             onMenu={onRunMenu ? (point) => onRunMenu(run.id, point) : undefined}

@@ -43,6 +43,16 @@ export interface MachineRow {
   removable: boolean;
 }
 
+/** A saved entry flagged local but pointing at a DNS name (e.g. a tailnet sandbox) is not this computer's sandbox: removable. */
+function isNamedHost(url: string): boolean {
+  try {
+    const host = new URL(url).hostname.toLowerCase();
+    return host.includes(".") && !/^[\d.]+$/.test(host) && !host.includes(":");
+  } catch {
+    return false;
+  }
+}
+
 export function machineRow(machine: SavedMachine): MachineRow {
   const status: MachineStatus = machine.status ?? "unknown";
   const host = machine.host ?? null;
@@ -58,7 +68,7 @@ export function machineRow(machine: SavedMachine): MachineRow {
     tone: MACHINE_STATUS_TONES[status],
     host,
     hostLabel: host ? MACHINE_LABELS.hostLinked(host.name ?? machineAddress(host.url)) : MACHINE_LABELS.noHost,
-    removable: !machine.local,
+    removable: !machine.local || (!machine.direct && isNamedHost(machine.apiUrl)),
   };
 }
 

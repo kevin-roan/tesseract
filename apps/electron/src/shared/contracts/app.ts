@@ -2,9 +2,12 @@ import type { DefineContract } from "../ipc-types";
 import type { HostTailnetMode } from "./tailnet";
 import type { PageId, PreferencesSectionId } from "../routes";
 import type { Appearance, RuntimeInfo } from "../runtime";
+import type { ThemeId } from "../themes";
 
 export interface AppSettings {
   appearance: Appearance;
+  darkTheme: ThemeId;
+  lightTheme: ThemeId;
   zoom: number;
   sidebarWidth: number;
   sidebarHidden: boolean;

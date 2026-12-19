@@ -1,6 +1,7 @@
 .toolbar {
   display: flex;
   align-items: center;
+  flex-wrap: wrap;
   gap: 8px;
   flex: none;
   min-width: 0;
@@ -11,6 +12,7 @@
   display: flex;
   align-items: center;
   flex: 1 1 auto;
+  flex-wrap: wrap;
   gap: 8px;
   min-width: 0;
 }
@@ -20,4 +22,6 @@
   align-items: center;
   flex: none;
   gap: 2px;
+  margin-left: auto;
+  white-space: nowrap;
 }

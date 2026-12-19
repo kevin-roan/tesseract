@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { ISSUE_ASSIGNEES, ISSUE_COMMENT_AUTHORS, ISSUE_NO_PROJECT, ISSUE_PRIORITIES, ISSUE_STATUSES, LIMITS } from "../constants";
-import { AgentRunModeSchema, AgentRunModelSchema, AgentRunStateSchema } from "./agent";
+import { AgentKindSchema, AgentModelSchema, AgentRunModeSchema, AgentRunStateSchema } from "./agent";
 import { AgentRunIdSchema, IssueCommentIdSchema, IssueIdSchema, ProjectIdSchema, TimestampSchema } from "./primitives";
 
 export const IssueStatusSchema = z.enum(ISSUE_STATUSES);
@@ -142,8 +142,11 @@ export type CreateIssueComment = z.input<typeof CreateIssueCommentSchema>;
 
 /** `POST /v1/issues/:id/dispatch`: start (or restart) Claude on the issue now. */
 export const DispatchIssueSchema = z.object({
+  /** Defaults to Claude. */
+  agent: AgentKindSchema.optional(),
   mode: AgentRunModeSchema.optional(),
-  model: AgentRunModelSchema.optional(),
+  /** A Claude alias, or opencode's `provider/model`. */
+  model: AgentModelSchema.optional(),
   /** Extra instructions appended to the issue prompt. */
   note: z.string().trim().min(1).max(LIMITS.maxIssueCommentLength).optional(),
 });

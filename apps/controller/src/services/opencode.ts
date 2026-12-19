@@ -23,8 +23,6 @@ export function resolveOpencode(config: Pick<Config, "opencodeBin" | "home">): s
 }
 
 export type OpencodeArgsOptions = {
-  /** opencode takes its directory from `--dir` (else `$PWD`), not the process working directory. */
-  dir?: string;
   resumeSessionId?: string;
   model?: string;
   attachments?: readonly Upload[];
@@ -42,7 +40,6 @@ export function opencodeArgs(prompt: string, mode: AgentRunMode, options: Openco
     "run",
     "--format",
     "json",
-    ...(options.dir ? ["--dir", options.dir] : []),
     ...(mode === "plan" ? ["--agent", "plan"] : []),
     ...(mode === "bypassPermissions" ? ["--auto"] : []),
     ...(options.model ? ["--model", options.model] : []),

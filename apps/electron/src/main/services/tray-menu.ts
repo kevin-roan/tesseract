@@ -8,6 +8,10 @@ export interface TrayActions {
   open(): void;
   hide(): void;
   command(command: AppCommand): void;
+  floatingChat(): void;
+  restartController(): void;
+  stopController(): void;
+  stopSandboxes(): void;
   installUpdate(): void;
   quit(): void;
 }
@@ -27,6 +31,12 @@ export function trayMenuTemplate(actions: TrayActions, options: TrayMenuOptions)
     { label: TRAY_LABELS.pair, click: () => actions.command({ type: "pair" }) },
     { label: TRAY_LABELS.pairHost, click: () => actions.command({ type: "pair-host" }) },
     { label: TRAY_LABELS.preferences, click: () => actions.command({ type: "preferences" }) },
+    { type: "separator" },
+    { label: TRAY_LABELS.quickChat, click: () => actions.floatingChat() },
+    { type: "separator" },
+    { label: TRAY_LABELS.restartController, click: () => actions.restartController() },
+    { label: TRAY_LABELS.stopController, click: () => actions.stopController() },
+    { label: TRAY_LABELS.stopSandboxes, click: () => actions.stopSandboxes() },
     { type: "separator" },
     ...update,
     { label: TRAY_LABELS.quit, click: () => actions.quit() },

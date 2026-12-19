@@ -1,0 +1,45 @@
+.dock {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  width: 340px;
+  min-height: 0;
+  border-left: 1px solid var(--to-border);
+  background: var(--to-surface);
+}
+
+.header {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--to-space-sm);
+  padding: var(--to-space-sm) var(--to-space-md);
+  border-bottom: 1px solid var(--to-border);
+}
+
+.title {
+  flex: 1;
+  min-width: 0;
+}
+
+.keys {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+}
+
+.screen {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+  background: var(--to-background);
+  container-type: size;
+}
+
+.screen canvas {
+  width: min(100cqw, 100cqh * var(--device-aspect, 1));
+  height: auto;
+}

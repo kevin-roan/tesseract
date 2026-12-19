@@ -12,7 +12,7 @@ describe("registries", () => {
 
   it("shows only the host pages and the emulator by default", () => {
     expect(PAGES.map((page) => page.id)).toEqual(featurePages(DEFAULT_FEATURES).map((page) => page.id));
-    expect(PAGES.map((page) => page.id)).toEqual(["overview", "agents", "verdicts", "projects", "issues", "files", "terminals", "processes", "shell", "emulator"]);
+    expect(PAGES.map((page) => page.id)).toEqual(["overview", "agents", "chats", "verdicts", "projects", "issues", "files", "terminals", "processes", "shell", "emulator", "host-run"]);
   });
 
   it("registers every onboarding step in order with the sandbox feature", () => {

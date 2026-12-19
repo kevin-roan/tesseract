@@ -15,7 +15,7 @@ describe("ConversationsTab", () => {
     expect(screen.getByRole("button", { name: "New chat" })).toBeTruthy();
   });
 
-  it("renders sessions with run states and open actions only when there is a target", () => {
+  it("renders sessions with run states and an open action on every row", () => {
     renderTab(
       <ConversationsTab
         projectId="tesseract"
@@ -29,7 +29,8 @@ describe("ConversationsTab", () => {
     expect(screen.getByText("Fix the build")).toBeTruthy();
     expect(screen.getByText("Untitled chat")).toBeTruthy();
     expect(screen.getByLabelText("Working")).toBeTruthy();
-    expect(screen.getAllByRole("button", { name: "Open chat" })).toHaveLength(1);
-    fireEvent.click(screen.getByRole("button", { name: "Open chat" }));
+    expect(screen.getAllByRole("button", { name: "Open chat" })).toHaveLength(2);
+    fireEvent.click(screen.getAllByRole("button", { name: "Open chat" })[1]!);
+    expect(screen.getByRole("dialog")).toBeTruthy();
   });
 });

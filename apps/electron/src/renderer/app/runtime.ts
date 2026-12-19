@@ -1,6 +1,7 @@
 import { DEFAULT_FEATURES, resolveFeatures, type FeatureId } from "../../shared/features";
 import { BRIDGE_KEY, type TesseractBridge } from "../../shared/ipc";
 import { SEARCH_PARAM } from "../../shared/routes";
+import { DEFAULT_THEME } from "../../shared/themes";
 import { decodeRuntimeArg, type Appearance, type Platform, type RuntimeInfo } from "../../shared/runtime";
 
 const BROWSER_FALLBACK: RuntimeInfo = {
@@ -11,6 +12,7 @@ const BROWSER_FALLBACK: RuntimeInfo = {
   fixtures: true,
   snapshot: false,
   appearanceOverride: null,
+  theme: DEFAULT_THEME.dark,
   reducedMotion: false,
   features: DEFAULT_FEATURES,
   featuresEnv: "",

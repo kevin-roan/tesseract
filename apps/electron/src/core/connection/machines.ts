@@ -135,8 +135,18 @@ export function isStoredLocalMachine(data: ConfigData, id: string): boolean {
   return entry !== undefined && (entry[LOCAL_MACHINE_KEY] === true || isLoopbackUrl(id));
 }
 
+/** A DNS name (e.g. a tailnet host) rather than an IP or localhost: never the local docker sandbox. */
+export function isNamedHost(url: string): boolean {
+  try {
+    const host = new URL(url).hostname.toLowerCase();
+    return host.includes(".") && !/^[\d.]+$/.test(host) && !host.includes(":");
+  } catch {
+    return false;
+  }
+}
+
 export function releaseMachine(data: ConfigData, id: string): ConfigData {
-  if (!isStoredLocalMachine(data, id)) return dropMachine(data, id);
+  if (!isStoredLocalMachine(data, id) || isNamedHost(id)) return dropMachine(data, id);
   return updateEntry(data, id, (item) => {
     const next: StoredMachine = { ...item, [LOCAL_MACHINE_KEY]: true };
     delete next[TOKEN_KEY];

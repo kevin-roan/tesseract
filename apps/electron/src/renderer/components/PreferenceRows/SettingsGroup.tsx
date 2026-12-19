@@ -9,13 +9,14 @@ export interface SettingsGroupProps {
   actions?: ReactNode;
   listRole?: AriaRole;
   listLabel?: string;
+  content?: ReactNode;
   children?: ReactNode;
   className?: string;
   /** Row subtitles and values name accounts or projects (emails, paths): blank in incognito. */
   redactDetails?: boolean;
 }
 
-export function SettingsGroup({ title, description, headerSuffix, actions, listRole, listLabel, children, className, redactDetails = false }: SettingsGroupProps) {
+export function SettingsGroup({ title, description, headerSuffix, actions, listRole, listLabel, content, children, className, redactDetails = false }: SettingsGroupProps) {
   const hasRows = Children.toArray(children).length > 0;
   const hasHeader = Boolean(title || description || headerSuffix);
   return (
@@ -29,6 +30,7 @@ export function SettingsGroup({ title, description, headerSuffix, actions, listR
           {headerSuffix ? <div className={styles.groupSuffix}>{headerSuffix}</div> : null}
         </header>
       ) : null}
+      {content}
       {hasRows ? (
         <div className={styles.list} role={listRole} aria-label={listRole ? (listLabel ?? title) : undefined}>
           {children}

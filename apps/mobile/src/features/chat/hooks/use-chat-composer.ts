@@ -40,6 +40,8 @@ type ChatComposerOptions = {
   /** While locked, Send hands the message here to go out later instead of refusing it. */
   onQueue?: (prompt: string, attachmentIds: string[], attachments: DraftAttachment[]) => void;
   onStarted: (run: AgentRun) => void;
+  /** `/clear` typed alone: the screen empties in place and the chat stays in the history. */
+  onClear?: () => void;
 };
 
 export type ChatComposerState = ReturnType<typeof useChatComposer>;
@@ -54,6 +56,7 @@ export function useChatComposer({
   locked = false,
   onQueue,
   onStarted,
+  onClear,
 }: ChatComposerOptions) {
   const [text, setText] = useState("");
   const [chosenMode, setChosenMode] = useState<AgentRunMode | null>(null);
@@ -203,6 +206,11 @@ export function useChatComposer({
     !voice.active;
 
   const send = useCallback(() => {
+    if (onClear && trimmed.toLowerCase() === "/clear" && attachments.items.length === 0) {
+      setText("");
+      onClear();
+      return;
+    }
     if (!canSend) return;
     const prompt = trimmed || defaultPromptFor(attachments.items);
     if (queueing && onQueue) {
@@ -212,7 +220,7 @@ export function useChatComposer({
       return;
     }
     submit(prompt, attachments.uploadIds).catch(() => undefined);
-  }, [canSend, trimmed, attachments.items, attachments.uploadIds, queueing, onQueue, clearAttachments, submit]);
+  }, [canSend, trimmed, attachments.items, attachments.uploadIds, queueing, onQueue, onClear, clearAttachments, submit]);
 
   /** Sends what was queued while Claude worked, leaving whatever the user is drafting now in place. */
   const sendQueued = useCallback(

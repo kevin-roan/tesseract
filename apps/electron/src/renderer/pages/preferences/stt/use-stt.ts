@@ -13,6 +13,7 @@ export function useStt() {
   const queryClient = useQueryClient();
   const toast = usePreferencesToast();
   const [geminiKey, setGeminiKey] = useState("");
+  const [geminiModel, setGeminiModel] = useState("");
 
   const query = useQuery({
     queryKey: STT_KEYS.status(baseUrl),
@@ -27,7 +28,10 @@ export function useStt() {
     onSuccess: (status: SttStatus, body) => {
       queryClient.setQueryData(STT_KEYS.status(baseUrl), status);
       if (body.profile) toast(STT_TOASTS.changed(PROFILE_LABELS[body.profile].title));
-      else if (body.geminiApiKey === null) toast(STT_TOASTS.geminiRemoved);
+      else if (body.geminiModel !== undefined) {
+        setGeminiModel("");
+        toast(body.geminiModel === null ? STT_TOASTS.geminiModelReset : STT_TOASTS.geminiModelSaved(status.gemini.model));
+      } else if (body.geminiApiKey === null) toast(STT_TOASTS.geminiRemoved);
       else {
         setGeminiKey("");
         toast(STT_TOASTS.geminiSaved);
@@ -54,6 +58,11 @@ export function useStt() {
     const key = geminiKey.trim();
     if (key) update.mutate({ geminiApiKey: key });
   }, [geminiKey, update]);
+  const saveModel = useCallback(() => {
+    const model = geminiModel.trim();
+    if (model) update.mutate({ geminiModel: model });
+  }, [geminiModel, update]);
+  const resetModel = useCallback(() => update.mutate({ geminiModel: null }), [update]);
   const removeKey = useCallback(() => update.mutate({ geminiApiKey: null }), [update]);
   const refresh = useCallback(() => {
     if (online) void query.refetch();
@@ -66,6 +75,10 @@ export function useStt() {
     pendingProfile: pending ? (update.variables?.profile ?? null) : null,
     geminiKey,
     setGeminiKey,
+    geminiModel,
+    setGeminiModel,
+    saveModel,
+    resetModel,
     selectProfile,
     saveKey,
     removeKey,

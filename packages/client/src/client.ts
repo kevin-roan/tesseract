@@ -12,6 +12,9 @@ import {
   type RuntimeList,
   EmulatorInfoSchema,
   HostAndroidStatusSchema,
+  HostAppRunSchema,
+  HostAppRunLogsSchema,
+  HostDisplayStatusSchema,
   HostFoldersSchema,
   HostWorkspaceAccessSchema,
   RunTargetListSchema,
@@ -25,6 +28,10 @@ import {
   type AppRunFilter,
   type EmulatorInfo,
   type HostAndroidStatus,
+  type HostAppRun,
+  type HostAppRunLogs,
+  type HostAppRunActionRequest,
+  type HostDisplayStatus,
   type HostFolders,
   type HostWorkspaceAccess,
   type LinkSandbox,
@@ -33,6 +40,7 @@ import {
   type RunTargetInfo,
   type SandboxAndroidStatus,
   type StartAppRun,
+  type StartHostAppRun,
   type StartEmulator,
   type StopSignal,
   type BootSimulator,
@@ -893,6 +901,10 @@ export class TesseractClient {
     return this.request("GET", restPaths.agentRun(id), { read: json(AgentRunDetailSchema), options });
   }
 
+  getAgentRunChanges(id: string, options?: RequestOptions): Promise<GitDiff> {
+    return this.request("GET", restPaths.agentRunChanges(id), { read: json(GitDiffSchema), options });
+  }
+
   listAgentShells(id: string, options?: RequestOptions): Promise<AgentShell[]> {
     return this.request("GET", restPaths.agentRunShells(id), { read: json(AgentShellListSchema), options });
   }
@@ -961,6 +973,35 @@ export class TesseractClient {
   /** Host daemon (session client): the host workspace controller (URL + token) and its linked repositories; 404 before it was set up. */
   hostWorkspace(options?: RequestOptions): Promise<HostWorkspaceAccess> {
     return this.request("GET", restPaths.hostWorkspace(), { read: json(HostWorkspaceAccessSchema), options });
+  }
+
+  /** Host daemon (session client): starts a Flutter run on the host machine itself; the viewer is the host display. */
+  startHostAppRun(body: StartHostAppRun, options?: RequestOptions): Promise<HostAppRun> {
+    return this.request("POST", restPaths.hostAppRuns(), { read: json(HostAppRunSchema), body, options });
+  }
+
+  getHostAppRun(id: string, options?: RequestOptions): Promise<HostAppRun> {
+    return this.request("GET", restPaths.hostAppRun(id), { read: json(HostAppRunSchema), options });
+  }
+
+  stopHostAppRun(id: string, options?: StopRequestOptions): Promise<HostAppRun> {
+    const { query, request } = splitStopOptions(options);
+    return this.request("DELETE", `${restPaths.hostAppRun(id)}${query}`, { read: json(HostAppRunSchema), options: request });
+  }
+
+  /** Host daemon (session client): the last lines of a host run's Flutter output. */
+  getHostAppRunLogs(id: string, after?: number, options?: RequestOptions): Promise<HostAppRunLogs> {
+    return this.request("GET", restPaths.hostAppRunLogs(id, after === undefined ? undefined : { after }), { read: json(HostAppRunLogsSchema), options });
+  }
+
+  /** Host daemon (session client): hot reload or restart of a ready host run. */
+  hostAppRunAction(id: string, action: HostAppRunActionRequest["action"], options?: RequestOptions): Promise<HostAppRun> {
+    return this.request("POST", restPaths.hostAppRunActions(id), { read: json(HostAppRunSchema), body: { action }, options });
+  }
+
+  /** Host daemon (session client): the host screen stream (VNC over `wsPaths.hostDisplayVnc`). */
+  hostDisplay(options?: RequestOptions): Promise<HostDisplayStatus> {
+    return this.request("GET", restPaths.hostDisplay(), { read: json(HostDisplayStatusSchema), options });
   }
 
   /** Host daemon (session client): emulator, AVDs and the sandbox link. */

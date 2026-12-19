@@ -6,6 +6,7 @@ import { CodeBlock } from "../CodeBlock";
 import type { TextVariant } from "../Text/variants";
 import { HEADING_FALLBACK_VARIANT, HEADING_VARIANTS, LIST_INDENT_PX, TABLE_HEADER_VARIANT, TASK_MARKERS } from "./constants";
 import { Inline } from "./Inline";
+import { UploadMedia } from "./UploadMedia";
 import { parseInline, type Block, type ListItem } from "./parser";
 import styles from "./MarkdownView.module.css";
 
@@ -57,6 +58,8 @@ function MarkdownBlockView({ block, variant, color, selectable, copyLabel, copie
       );
     case "paragraph":
       return <RichText text={block.text} variant={variant} color={color} selectable={selectable} />;
+    case "media":
+      return <UploadMedia uploadId={block.uploadId} alt={block.alt} />;
     case "code":
       return <CodeBlock code={block.text} language={block.language} copyLabel={copyLabel} copiedLabel={copiedLabel} />;
     case "quote":

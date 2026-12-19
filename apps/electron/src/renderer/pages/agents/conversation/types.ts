@@ -24,6 +24,8 @@ export interface ConversationViewProps {
   syncReport?: SyncReport | null;
   onSyncReport?(report: SyncReport | null): void;
   onSelectRun(runId: string): void;
+  /** Leaves the conversation for the screen it was opened from. */
+  onBack?(): void;
   onRunChanged?(run: AgentRun): void;
   onFollowUpStarted?(run: AgentRun): void;
   onManage?(action: ManageAction, run: AgentRun): void;

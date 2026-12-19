@@ -162,7 +162,7 @@
 }
 
 .dialog.primary:hover:not(:disabled) {
-  background: #6c78e6;
+  background: var(--to-primary-hover);
   filter: none;
 }
 

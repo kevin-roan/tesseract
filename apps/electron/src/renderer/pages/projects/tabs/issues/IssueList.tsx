@@ -6,17 +6,18 @@ import { Text } from "../../../../components/Text";
 import { STATUS_APPEARANCE } from "./constants";
 import { AgentIndicator, AssigneeAvatar, LabelPills, PriorityIcon, StatusIcon } from "./IssueGlyphs";
 import { ISSUES_LABELS as L, STATUS_LABELS } from "./labels";
-import { issueIdentifier } from "./model";
+import { isAdditive, issueIdentifier } from "./model";
 import type { IssueColumn } from "./types";
 import styles from "./IssuesTab.module.css";
 
 export interface IssueListProps {
   columns: readonly IssueColumn<Issue>[];
-  onOpen(id: string): void;
+  marked?: readonly string[];
+  onOpen(id: string, additive?: boolean): void;
   onCreate(status: IssueStatus): void;
 }
 
-export function IssueList({ columns, onOpen, onCreate }: IssueListProps) {
+export function IssueList({ columns, marked = [], onOpen, onCreate }: IssueListProps) {
   return (
     <div className={styles.groups} role="group" aria-label={L.list}>
       {columns
@@ -36,7 +37,7 @@ export function IssueList({ columns, onOpen, onCreate }: IssueListProps) {
               label={STATUS_LABELS[status]}
               items={issues}
               getKey={(issue) => issue.id}
-              renderItem={(issue) => <IssueRow issue={issue} onOpen={onOpen} />}
+              renderItem={(issue) => <IssueRow issue={issue} marked={marked.includes(issue.id)} onOpen={onOpen} />}
             />
           </section>
         ))}
@@ -44,10 +45,10 @@ export function IssueList({ columns, onOpen, onCreate }: IssueListProps) {
   );
 }
 
-function IssueRow({ issue, onOpen }: { issue: Issue; onOpen(id: string): void }) {
+function IssueRow({ issue, marked, onOpen }: { issue: Issue; marked: boolean; onOpen(id: string, additive?: boolean): void }) {
   const identifier = issueIdentifier(issue);
   return (
-    <Row onActivate={() => onOpen(issue.id)} label={`${identifier} ${issue.title}`} className={styles.row}>
+    <Row onActivate={(event) => onOpen(issue.id, isAdditive(event))} selected={marked} label={`${identifier} ${issue.title}`} className={styles.row}>
       <PriorityIcon priority={issue.priority} />
       <Text variant="caption" color="text-tertiary" tabular className={styles.rowId} redact>
         {identifier}

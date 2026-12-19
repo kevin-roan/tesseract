@@ -1,7 +1,8 @@
 import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { app, BrowserWindow, nativeTheme, type BrowserWindowConstructorOptions } from "electron";
-import { encodeRuntimeArg, ENV, type Scheme, type WindowKind } from "../../shared/runtime";
+import { encodeRuntimeArg, ENV, type WindowKind } from "../../shared/runtime";
+import { activeThemeId, themeById, type ThemeId } from "../../shared/themes";
 import { DEFAULT_PAGE, ROUTE, type OnboardingStepId } from "../../shared/routes";
 import { markQuitting, shouldHideOnClose } from "../app/lifecycle";
 import { WINDOW_ICON } from "../constants";
@@ -11,17 +12,21 @@ import { trackRendererLoad } from "../services/idle";
 import { bundledResource } from "../services/resources";
 import { features, featuresEnv } from "../services/features";
 import { currentSettings } from "../services/settings";
-import { HOST_TERMINAL_WINDOW, MAIN_WINDOW, ONBOARDING_WINDOW, PRELOAD_FILE, TRAFFIC_LIGHT_POSITION, WINDOW_BACKGROUND } from "./config";
+import { HOST_TERMINAL_WINDOW, MAIN_WINDOW, ONBOARDING_WINDOW, PRELOAD_FILE, TRAFFIC_LIGHT_POSITION } from "./config";
 import { rendererEntryFile } from "./entry";
 import { persistWindowState, restoredMainWindow } from "./window-state-store";
 
 const windows = new Map<WindowKind, BrowserWindow>();
 
-export function activeScheme(): Scheme {
-  const context = mainContext();
-  const appearance = context.appearanceOverride ?? currentSettings().appearance;
+export function activeTheme(): ThemeId {
+  const settings = currentSettings();
+  const appearance = mainContext().appearanceOverride ?? settings.appearance;
   const dark = appearance === "system" ? nativeTheme.shouldUseDarkColors : appearance === "dark";
-  return dark ? "graphite" : "graphiteLight";
+  return activeThemeId(settings, dark);
+}
+
+function windowBackground(): string {
+  return themeById(activeTheme()).background;
 }
 
 function runtimeArgument(kind: WindowKind): string {
@@ -34,6 +39,7 @@ function runtimeArgument(kind: WindowKind): string {
     fixtures: context.fixtures,
     snapshot: context.args.snapshot !== null,
     appearanceOverride: context.appearanceOverride,
+    theme: activeTheme(),
     reducedMotion: context.args.snapshot !== null,
     features: features(),
     featuresEnv: featuresEnv(),
@@ -51,7 +57,7 @@ export function baseWindowOptions(kind: WindowKind): BrowserWindowConstructorOpt
   return {
     show: false,
     frame: false,
-    backgroundColor: WINDOW_BACKGROUND[activeScheme()],
+    backgroundColor: windowBackground(),
     titleBarStyle: mac ? "hiddenInset" : "hidden",
     trafficLightPosition: mac ? TRAFFIC_LIGHT_POSITION : undefined,
     icon: windowIcon(),
@@ -69,8 +75,17 @@ export function baseWindowOptions(kind: WindowKind): BrowserWindowConstructorOpt
 export async function loadRoute(window: BrowserWindow, route: string): Promise<void> {
   const devUrl = process.env[ENV.rendererUrl];
   const hash = route.startsWith("/") ? route : `/${route}`;
+  // Chromium drops a zoom factor set before the first load, so apply it again once the page is up.
+  window.webContents.once("dom-ready", () => applyZoomTo(window));
   if (devUrl) await window.loadURL(`${devUrl}#${hash}`);
   else await window.loadFile(rendererEntryFile(), { hash });
+  applyZoomTo(window);
+}
+
+function applyZoomTo(window: BrowserWindow): void {
+  if (window.isDestroyed() || windows.get("snapshot") === window) return;
+  const zoom = currentSettings().zoom;
+  if (Math.abs(window.webContents.getZoomFactor() - zoom) > 1e-6) window.webContents.setZoomFactor(zoom);
 }
 
 function track(kind: WindowKind, window: BrowserWindow): BrowserWindow {
@@ -162,7 +177,7 @@ export async function createHostTerminalWindow(url: string, title: string): Prom
     ...HOST_TERMINAL_WINDOW,
     title,
     show: false,
-    backgroundColor: WINDOW_BACKGROUND.graphite,
+    backgroundColor: windowBackground(),
     icon: windowIcon(),
     autoHideMenuBar: true,
     webPreferences: { sandbox: true, contextIsolation: true, nodeIntegration: false, spellcheck: false },
@@ -189,7 +204,7 @@ export function trackSnapshotWindow(window: BrowserWindow): BrowserWindow {
 }
 
 export function applyWindowScheme(): void {
-  const color = WINDOW_BACKGROUND[activeScheme()];
+  const color = windowBackground();
   for (const window of allWindows()) window.setBackgroundColor(color);
 }
 

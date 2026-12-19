@@ -1,12 +1,17 @@
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import { useScopedClient } from "../../../app/data";
 import { ConfirmDialog } from "../../../components/ConfirmDialog";
 import { EmptyState } from "../../../components/EmptyState";
 import { Crossfade } from "../../../components/Presence";
 import { useSlashCommands } from "../../../features/agents/hooks/use-slash-commands";
-import { CLEAR_LABELS, CONVERSATION_LABELS } from "../../../features/agents/labels";
+import { CONVERSATION_LABELS } from "../../../features/agents/labels";
 import { withAppCommands } from "../../../features/agents/slash-commands";
 import { cx } from "../../../lib/cx";
+import { DiffPanel } from "../../../features/diff/DiffPanel";
+import { TerminalsScopeContext } from "../../../features/terminals/scope";
+import { PROJECT_TERMINALS } from "../../../features/terminals/project-scope";
+import { useProjectTerminalPanel } from "../../../features/terminals/hooks/use-project-terminal-panel";
+import { TerminalDock } from "../../projects/detail/TerminalDock";
 import { RunTimeline } from "../timeline";
 import { AgentShells } from "./AgentShells";
 import { ConversationHeader } from "./ConversationHeader";
@@ -17,18 +22,25 @@ import type { ConversationViewProps } from "./types";
 import { useConversation } from "./use-conversation";
 import styles from "./Conversation.module.css";
 
-const CLEAR_OPTIONS = [
-  { id: "keep", label: CLEAR_LABELS.keep },
-  { id: "delete", label: CLEAR_LABELS.remove },
-] as const;
-
 export function ConversationView(props: ConversationViewProps) {
+  return (
+    <TerminalsScopeContext value={PROJECT_TERMINALS}>
+      <ConversationViewInner {...props} />
+    </TerminalsScopeContext>
+  );
+}
+
+function ConversationViewInner(props: ConversationViewProps) {
   const { runs, compact = false, active = true, renderSync, className } = props;
   const model = useConversation(props);
   const scoped = useScopedClient() !== null;
-  const { run, header, composer, stopDialog, clearDialog } = model;
+  const { run, header, composer, stopDialog } = model;
   const claudeCommands = useSlashCommands(run?.projectId);
   const slashCommands = useMemo(() => withAppCommands(claudeCommands, true), [claudeCommands]);
+  const [diffOpen, setDiffOpen] = useState(false);
+  const diffProject = run?.projectId ?? null;
+  const terminalPanel = useProjectTerminalPanel(diffProject ?? "");
+  const shell = !scoped && diffProject ? { tooltip: CONVERSATION_LABELS.openShellTooltip, busy: terminalPanel.creating, open: () => terminalPanel.openKind("shell") } : null;
   const sync =
     run?.projectId && renderSync
       ? renderSync({ projectId: run.projectId, compact, running: model.running, report: model.syncReport })
@@ -47,12 +59,17 @@ export function ConversationView(props: ConversationViewProps) {
         onStop={header.requestStop}
         onOpenTerminal={header.openTerminal}
         cli={scoped ? null : header.cli}
-        shell={scoped ? null : header.shell}
+        shell={shell}
         onManage={header.manage}
+        onBack={props.onBack}
+        diff={diffProject ? { open: diffOpen, setOpen: setDiffOpen } : null}
       />
+      <TerminalDock panel={terminalPanel}>
+      <div className={styles.content}>
+      {diffProject && diffOpen ? <DiffPanel key={`${diffProject}:${run?.id}`} projectId={diffProject} runId={run?.id} onClose={() => setDiffOpen(false)} /> : null}
       <ConversationNotices notices={model.notices} />
       <Crossfade id={model.body} className={styles.body} layerClassName={styles.bodyLayer}>
-        {model.body === "timeline" && run ? (
+        {model.cleared ? null : model.body === "timeline" && run ? (
           <RunTimeline run={run} events={model.events} runs={runs} now={model.now} />
         ) : model.body === "error" ? (
           <EmptyState
@@ -96,18 +113,8 @@ export function ConversationView(props: ConversationViewProps) {
         onConfirm={stopDialog.confirm}
         onClose={stopDialog.close}
       />
-      <ConfirmDialog
-        open={clearDialog.open}
-        heading={CLEAR_LABELS.title}
-        body={CLEAR_LABELS.body}
-        confirmLabel={CLEAR_LABELS.confirm}
-        cancelLabel={CLEAR_LABELS.cancel}
-        destructive={false}
-        chooseLabel={CLEAR_LABELS.choose}
-        options={CLEAR_OPTIONS}
-        onConfirm={clearDialog.confirm}
-        onClose={clearDialog.close}
-      />
+      </div>
+      </TerminalDock>
     </section>
   );
 }

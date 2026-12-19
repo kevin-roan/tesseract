@@ -17,7 +17,7 @@ import {
   scriptCommand,
 } from "@/features/sandbox/utils/projects";
 import { cpuGauge, storageGauge } from "@/features/sandbox/utils/resources";
-import { firstParam, isNewRoute, projectIdParam, terminalLaunchFromParams } from "@/features/sandbox/utils/routes";
+import { firstParam, isNewRoute, projectIdParam, terminalLaunchFromParams, terminalLaunchParams } from "@/features/sandbox/utils/routes";
 import { agentRunTone, buildTone, linkBroken, linkIconTone, linkLabel, linkTone, processTone, stateLabel } from "@/features/sandbox/utils/states";
 
 describe("state tones", () => {
@@ -151,6 +151,14 @@ describe("routes", () => {
       projectId: "electron-hello",
     });
     expect(terminalLaunchFromParams({ id: "new", kind: "rm -rf", projectId: "../etc" })).toEqual({ kind: "shell" });
+  });
+
+  it("round-trips a Claude CLI launch that resumes a session", () => {
+    const launch = { kind: "claude" as const, projectId: "app", resumeSessionId: "abc-123", forkSession: true };
+    expect(terminalLaunchFromParams(terminalLaunchParams(launch))).toEqual(launch);
+    expect(terminalLaunchFromParams({ id: "new", kind: "shell", resume: "abc-123", fork: "1" })).toEqual({ kind: "shell" });
+    expect(terminalLaunchFromParams({ id: "new", kind: "claude", resume: "../x y" })).toEqual({ kind: "claude" });
+    expect(terminalLaunchParams({ kind: "claude", forkSession: true })).toEqual({ id: "new", kind: "claude" });
   });
 
   it("reads the first value of repeated params", () => {

@@ -158,7 +158,7 @@ export const STT_ENGINE_NAMES = ["whisper.cpp", "openai-compatible", "gemini"] a
 export const STT_PROVIDERS = ["native", "gemini"] as const;
 /** Where the Gemini key comes from: `settings` (saved from the mobile or desktop app, or `tesseract --gemini-key`). */
 export const GEMINI_KEY_SOURCES = ["settings"] as const;
-export const AGENT_RUN_EVENT_KINDS = ["text", "tool_use", "tool_result", "system"] as const;
+export const AGENT_RUN_EVENT_KINDS = ["text", "thinking", "tool_use", "tool_result", "system"] as const;
 export const LOG_STREAMS = ["stdout", "stderr", "system"] as const;
 export const LOG_LEVELS = ["debug", "info", "warn", "error"] as const;
 export const INBOX_KINDS = ["needs_input", "permission", "completed", "failed", "status", "file", "verdict"] as const;

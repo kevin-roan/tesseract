@@ -1,6 +1,7 @@
 import { View } from "react-native";
 
 import Markdown from "@/components/markdown";
+import ReferencedImages from "@/features/attachments/components/referenced-images";
 import Notice from "@/components/ui/notice";
 import Text from "@/components/ui/text";
 import ReplyCopy from "@/features/chat/components/reply-copy";
@@ -19,6 +20,7 @@ const Outcome = ({ screen }: OutcomeProps) => {
   return (
     <View style={styles.footer}>
       {screen.result ? <Markdown color="bubbleAssistantText">{screen.result}</Markdown> : null}
+      <ReferencedImages text={screen.result} />
       <RunShells shells={screen.shells} />
       {screen.run?.error ? (
         <Notice
@@ -37,9 +39,6 @@ const Outcome = ({ screen }: OutcomeProps) => {
           </Text>
           <ReplyCopy text={screen.reply} testID="run-copy-reply" />
         </View>
-      ) : null}
-      {screen.streamError ? (
-        <Notice tone="warning" message={screen.streamError} actionLabel={CONVERSATION_COPY.reconnect} onAction={screen.retry} />
       ) : null}
       {screen.cancelError ? <Notice tone="danger" message={screen.cancelError} /> : null}
       {screen.syncNotice ? <Notice {...screen.syncNotice} onDismiss={screen.dismissSyncNotice} /> : null}

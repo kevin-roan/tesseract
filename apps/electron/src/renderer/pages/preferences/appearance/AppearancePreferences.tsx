@@ -1,16 +1,27 @@
 import { RadioRows } from "../../../components/RadioRows";
 import { SettingsGroup } from "../../../components/PreferenceRows";
+import { ThemePicker } from "../../../components/ThemePicker";
 import { PreferencesPage } from "../shared/PreferencesPage";
-import { APPEARANCE_CHOICES, SECTION_LABELS } from "./labels";
+import { APPEARANCE_CHOICES, SECTION_LABELS as L } from "./labels";
 import { useAppearance } from "./use-appearance";
 
 export default function AppearancePreferences() {
-  const { value, select } = useAppearance();
+  const appearance = useAppearance();
   return (
     <PreferencesPage>
-      <SettingsGroup title={SECTION_LABELS.themeGroup} description={SECTION_LABELS.themeDescription} listRole="radiogroup">
-        <RadioRows choices={APPEARANCE_CHOICES} value={value} onSelect={select} />
+      <SettingsGroup title={L.modeGroup} description={L.modeDescription} listRole="radiogroup">
+        <RadioRows choices={APPEARANCE_CHOICES} value={appearance.appearance} onSelect={appearance.selectAppearance} />
       </SettingsGroup>
+      <SettingsGroup
+        title={L.darkGroup}
+        description={L.darkDescription}
+        content={<ThemePicker themes={appearance.darkThemes} value={appearance.darkTheme} onSelect={appearance.selectTheme} label={L.darkGroup} />}
+      />
+      <SettingsGroup
+        title={L.lightGroup}
+        description={L.lightDescription}
+        content={<ThemePicker themes={appearance.lightThemes} value={appearance.lightTheme} onSelect={appearance.selectTheme} label={L.lightGroup} />}
+      />
     </PreferencesPage>
   );
 }

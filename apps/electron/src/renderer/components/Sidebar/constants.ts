@@ -5,6 +5,7 @@ export const SIDEBAR = {
   rowActionSize: 22,
   projectIndicatorSpinner: 16,
   runIndicatorSpinner: 12,
+  runIndicatorIcon: 14,
   runCheckIcon: 12,
   unassignedKey: "\u0000no-project",
   statusLines: 3,

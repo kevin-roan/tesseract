@@ -1,6 +1,6 @@
 import type { AgentRun, Project } from "@tesseract/protocol";
 import { describe, expect, it } from "vitest";
-import { agentsBadge, sidebarProjectItems } from "./sidebar-model";
+import { agentsBadge, sidebarProjectItems, sidebarRecentChats } from "./sidebar-model";
 
 function project(id: string, lastCommit: string | null = null): Project {
   return {
@@ -42,6 +42,20 @@ function run(id: string, projectId: string | null, state: AgentRun["state"], sta
 }
 
 const NOW = Date.parse("2026-10-07T12:00:00Z") / 1000;
+
+describe("sidebar recent chats", () => {
+  const now = Date.parse("2026-01-10T00:00:00Z") / 1000;
+
+  it("lists chats from every project, running first and then newest, up to the limit", () => {
+    const runs = [
+      run("old", "a", "succeeded", "2026-01-01T00:00:00Z"),
+      run("new", "b", "succeeded", "2026-01-09T00:00:00Z"),
+      run("live", null, "running", "2026-01-05T00:00:00Z"),
+    ];
+    expect(sidebarRecentChats(runs, now).map((chat) => chat.id)).toEqual(["live", "new", "old"]);
+    expect(sidebarRecentChats(runs, now, false, undefined, 2).map((chat) => chat.id)).toEqual(["live", "new"]);
+  });
+});
 
 describe("sidebar model", () => {
   it("sorts running projects first and puts unassigned runs last", () => {

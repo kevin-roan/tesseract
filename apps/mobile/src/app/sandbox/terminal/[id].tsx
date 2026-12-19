@@ -5,7 +5,7 @@ import { firstParam, terminalLaunchFromParams } from "@/features/sandbox/utils/r
 import NewTerminal from "@/features/terminals/components/new-terminal";
 import TerminalSession from "@/features/terminals/components/terminal-session";
 
-type Params = { id: string; kind?: string; projectId?: string; on?: string };
+type Params = { id: string; kind?: string; projectId?: string; resume?: string; fork?: string; on?: string };
 
 export default function TerminalScreen() {
   const params = useLocalSearchParams<Params>();

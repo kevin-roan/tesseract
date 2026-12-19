@@ -4,6 +4,7 @@ import { useUpdateStt } from "@/features/sandbox/hooks/use-sandbox-mutations";
 import { useSttStatus } from "@/features/sandbox/hooks/use-sandbox-queries";
 import { describeError } from "@/features/sandbox/utils/errors";
 
+import { SETTINGS_COPY } from "../utils/constants";
 import { geminiKeyHint, geminiUnavailable, isSttProfile, isSttProvider, sttProfileRows, sttProviderRows } from "../utils/stt";
 import { useSetSttProvider, useSttProvider } from "./use-stt-provider";
 
@@ -16,6 +17,8 @@ export function useSttSettings() {
   const pending = update.isPending ? (update.variables?.profile ?? null) : null;
   const pendingKey = update.isPending ? update.variables?.geminiApiKey : undefined;
   const [keyDraft, setKeyDraft] = useState("");
+  const [modelDraft, setModelDraft] = useState("");
+  const pendingModel = update.isPending ? update.variables?.geminiModel : undefined;
 
   const providerRows = useMemo(() => sttProviderRows(provider, data), [provider, data]);
   const profileRows = useMemo(() => (data ? sttProfileRows(data, pending) : null), [data, pending]);
@@ -46,6 +49,16 @@ export function useSttSettings() {
     if (!isPending) mutate({ geminiApiKey: null });
   }, [isPending, mutate]);
 
+  const saveModel = useCallback(() => {
+    const model = modelDraft.trim();
+    if (isPending || !model) return;
+    mutate({ geminiModel: model }, { onSuccess: () => setModelDraft("") });
+  }, [isPending, modelDraft, mutate]);
+
+  const resetModel = useCallback(() => {
+    if (!isPending) mutate({ geminiModel: null });
+  }, [isPending, mutate]);
+
   return {
     providerRows,
     selectProvider,
@@ -61,6 +74,17 @@ export function useSttSettings() {
           saving: typeof pendingKey === "string",
           remove: data.gemini.source === "settings" ? removeKey : undefined,
           removing: pendingKey === null,
+        }
+      : null,
+    geminiModel: data
+      ? {
+          value: modelDraft,
+          onChange: setModelDraft,
+          hint: SETTINGS_COPY.geminiModelHint(data.gemini.model),
+          save: saveModel,
+          saving: typeof pendingModel === "string",
+          reset: resetModel,
+          resetting: pendingModel === null,
         }
       : null,
     loading: status.isLoading,

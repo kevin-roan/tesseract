@@ -178,8 +178,8 @@
 .running {
   margin-top: 8px;
   border: 1px solid var(--to-border);
-  border-radius: var(--to-radius-md);
-  background: var(--to-surface-elevated);
+  border-radius: var(--to-radius-3xl);
+  background: #000;
   overflow: hidden;
 }
 
@@ -259,4 +259,13 @@
   .runningNames {
     visibility: hidden;
   }
+}
+
+.content {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
 }

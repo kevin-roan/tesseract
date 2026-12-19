@@ -7,6 +7,8 @@ export const SHELL = {
 
 export const SIDEBAR_MODEL = {
   runsPerProject: 5,
+  /** Chats listed in the sidebar Chats section; the Chats page has the rest. */
+  recentChats: 8,
   /** Projects without Claude use (app runs or Claude Code chats) in this many days fold under "older projects". */
   recentDays: 30,
 } as const;

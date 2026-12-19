@@ -175,6 +175,7 @@ export class ConfigError extends Error {
 const DISPLAY_PATTERN = /^[A-Za-z0-9.-]*:\d+(?:\.\d+)?$/;
 const PERMISSION_MODE_PATTERN = /^[A-Za-z]{1,32}$/;
 const HOST_PATTERN = /^[A-Za-z0-9.:[\]-]+$/;
+export const DEFAULT_GEMINI_STT_MODEL = "gemini-3.5-flash-lite";
 const STT_MODEL_PATTERN = /^[\w.:/-]{1,128}$/;
 const APNS_ID_PATTERN = /^[A-Za-z0-9]{1,64}$/;
 const BUNDLE_ID_PATTERN = /^[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)+$/;
@@ -229,7 +230,7 @@ function sttConfig(env: Env): SttConfig {
   }
   const model = read(env, "TESSERACT_STT_MODEL") ?? "whisper-1";
   if (!STT_MODEL_PATTERN.test(model)) throw new ConfigError(`TESSERACT_STT_MODEL is not a valid model name (got "${model}")`);
-  const geminiModel = read(env, "TESSERACT_GEMINI_STT_MODEL") ?? "gemini-2.5-flash";
+  const geminiModel = read(env, "TESSERACT_GEMINI_STT_MODEL") ?? DEFAULT_GEMINI_STT_MODEL;
   if (!STT_MODEL_PATTERN.test(geminiModel)) throw new ConfigError(`TESSERACT_GEMINI_STT_MODEL is not a valid model name (got "${geminiModel}")`);
   const whisperModel = read(env, "TESSERACT_WHISPER_MODEL");
   return {

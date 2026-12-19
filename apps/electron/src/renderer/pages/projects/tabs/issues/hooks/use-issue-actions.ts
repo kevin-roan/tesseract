@@ -1,5 +1,5 @@
 import { ApiError } from "@tesseract/client";
-import type { Issue, UpdateIssue } from "@tesseract/protocol";
+import type { DispatchIssue, Issue, UpdateIssue } from "@tesseract/protocol";
 import { useCallback, useMemo } from "react";
 import { useApiClient } from "../../../../../app/data";
 import { showToast } from "../../../../../components/Toast";
@@ -14,7 +14,7 @@ export interface IssueActions {
   update(id: string, patch: UpdateIssue): Promise<void>;
   move(id: string, target: DropPosition): Promise<void>;
   remove(id: string): Promise<boolean>;
-  dispatch(id: string): Promise<void>;
+  dispatch(id: string, choice?: DispatchIssue): Promise<void>;
   comment(id: string, body: string): Promise<boolean>;
 }
 
@@ -81,10 +81,10 @@ export function useIssueActions(cache: IssuesCache, report: (error: unknown) => 
   );
 
   const dispatch = useCallback(
-    async (id: string) => {
+    async (id: string, choice: DispatchIssue = {}) => {
       if (!client) return;
       try {
-        cache.upsert(await client.dispatchIssue(id));
+        cache.upsert(await client.dispatchIssue(id, choice));
       } catch (error) {
         report(error);
         cache.refreshDetail(id);

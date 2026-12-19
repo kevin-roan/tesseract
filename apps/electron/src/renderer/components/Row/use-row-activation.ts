@@ -15,11 +15,13 @@ export interface RowActivationProps {
   onKeyDown?: (event: KeyboardEvent<HTMLElement>) => void;
 }
 
-export function useRowActivation(onActivate: (() => void) | undefined): RowActivationProps {
+export type RowActivate = (event: MouseEvent<HTMLElement> | KeyboardEvent<HTMLElement>) => void;
+
+export function useRowActivation(onActivate: RowActivate | undefined): RowActivationProps {
   const onClick = useCallback(
     (event: MouseEvent<HTMLElement>) => {
       if (!onActivate || fromNestedControl(event.target, event.currentTarget)) return;
-      onActivate();
+      onActivate(event);
     },
     [onActivate],
   );
@@ -27,7 +29,7 @@ export function useRowActivation(onActivate: (() => void) | undefined): RowActiv
     (event: KeyboardEvent<HTMLElement>) => {
       if (!onActivate || event.target !== event.currentTarget || !ACTIVATION_KEYS.has(event.key)) return;
       event.preventDefault();
-      onActivate();
+      onActivate(event);
     },
     [onActivate],
   );

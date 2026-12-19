@@ -115,6 +115,7 @@ export function Composer({
           onChange={(event) => onChange(event.target.value)}
           onKeyDown={input.onKeyDown}
           onFocus={voice?.onFocus}
+          data-voice-field={voice ? "" : undefined}
           onPaste={drop.handlers?.onPaste}
         />
         {value === "" ? (
@@ -126,15 +127,15 @@ export function Composer({
       {properties && large ? <div className={styles.properties}>{properties}</div> : null}
       <div className={styles.bar} hidden={recording !== null}>
         <div className={styles.accessories}>
-          {onAttach ? (
-            <AttachButton onAttach={onAttach} size={large ? ATTACH_BUTTON_SIZE.large : ATTACH_BUTTON_SIZE.standard} disabled={isLocked} />
-          ) : null}
           {accessories}
         </div>
         {properties && !large ? <div className={styles.tools}>{properties}</div> : null}
         <span className={cx(styles.hint, isLocked && styles.hintLocked)} aria-live="polite">
           {isLocked ? locked : hint}
         </span>
+        {onAttach ? (
+          <AttachButton onAttach={onAttach} size={large ? ATTACH_BUTTON_SIZE.large : ATTACH_BUTTON_SIZE.standard} disabled={isLocked} />
+        ) : null}
         {voice ? (
           <IconButton
             icon="microphone"

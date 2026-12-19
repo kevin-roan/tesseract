@@ -3,6 +3,7 @@ import { router, type Href } from "expo-router";
 
 import { FILE_DOWNLOAD_PARAM, FILES_ROUTE } from "@/features/files/utils/constants";
 
+import { terminalLaunchParams } from "../utils/routes";
 import type { PairingPrefill, TerminalLaunch } from "../types";
 import { useSandboxScopeId } from "./sandbox-scope";
 
@@ -35,11 +36,9 @@ export function useSandboxNavigation() {
       newAgentRun: (projectId?: string) =>
         router.push({ pathname: "/sandbox/agent/[id]", params: projectId ? { id: "new", projectId, ...on } : { id: "new", ...on } }),
       terminal: (id: string) => router.push({ pathname: "/sandbox/terminal/[id]", params: { id, ...on } }),
-      newTerminal: ({ kind, projectId }: TerminalLaunch) =>
-        router.push({
-          pathname: "/sandbox/terminal/[id]",
-          params: projectId ? { id: "new", kind, projectId, ...on } : { id: "new", kind, ...on },
-        }),
+      newTerminal: (launch: TerminalLaunch) =>
+        router.push({ pathname: "/sandbox/terminal/[id]", params: { ...terminalLaunchParams(launch), ...on } }),
+      terminals: () => router.navigate("/terminals" as Href),
       replaceWithTerminal: (id: string) => router.replace({ pathname: "/sandbox/terminal/[id]", params: { id, ...on } }),
       replaceWithAgentRun: (id: string) => router.replace({ pathname: "/sandbox/agent/[id]", params: { id, ...on } }),
       back: () => (router.canGoBack() ? router.back() : router.replace("/")),

@@ -47,6 +47,19 @@ export default function SttPreferences() {
           onChange={stt.setGeminiKey}
           onActivate={stt.saveKey}
         />
+        <EntryRow
+          title={SECTION_LABELS.geminiModel}
+          subtitle={status ? SECTION_LABELS.geminiModelHint(status.gemini.model) : undefined}
+          autoComplete="off"
+          value={stt.geminiModel}
+          disabled={keyDisabled}
+          onChange={stt.setGeminiModel}
+          onActivate={stt.saveModel}
+        />
+        <SettingsActions>
+          <ActionButton variant="secondary" label={SECTION_LABELS.geminiModelReset} disabled={keyDisabled} onClick={stt.resetModel} />
+          <ActionButton variant="primary" label={SECTION_LABELS.save} disabled={keyDisabled || !stt.geminiModel.trim()} onClick={stt.saveModel} />
+        </SettingsActions>
       </SettingsGroup>
       <SettingsGroup title={SECTION_LABELS.statusGroup} headerSuffix={<RefreshButton onClick={stt.refresh} />}>
         <PropertyList items={statusItems} />

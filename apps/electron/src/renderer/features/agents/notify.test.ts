@@ -1,7 +1,7 @@
 import type { InboxItem } from "@tesseract/protocol";
 import { sampleInboxItem } from "@tesseract/protocol/fixtures";
 import { describe, expect, it } from "vitest";
-import { inboxNotification, InboxNotifier } from "./notify";
+import { inboxNotification, InboxNotifier, notificationText } from "./notify";
 
 const item = (patch: Partial<InboxItem>): InboxItem => ({ ...sampleInboxItem, readAt: null, artifactId: null, ...patch });
 
@@ -59,5 +59,12 @@ describe("inboxNotification", () => {
     const notification = inboxNotification(item({ projectId: null, agentRunId: null, terminalId: "trm_1", title: "Completed" }), {});
     expect(notification.title).toBe("Tesseract · Completed");
     expect(notification.command).toEqual({ type: "navigate", page: "terminals", params: { terminalId: "trm_1" } });
+  });
+});
+
+describe("notificationText", () => {
+  it("flattens markdown and html to plain text lines", () => {
+    const body = "## Done\n**Fixed** the `bug` in [docs](https://x.dev)\n- one\n- [x] two\n1. first\n> quote\n```ts\n```\n<b>bold</b> &amp; <br>more";
+    expect(notificationText(body)).toBe("Done\nFixed the bug in docs\n• one\n• two\n1. first\nquote\nbold &\nmore");
   });
 });

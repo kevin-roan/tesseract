@@ -105,11 +105,12 @@ describe("SidebarProjects", () => {
     );
     fireEvent.click(screen.getByRole("button", { name: "Port the sidebar" }));
     expect(onOpenRun).toHaveBeenCalledWith("r1");
-    expect(screen.queryByText("No conversations yet")).toBeNull();
+    const open = (text: string) => screen.getByText(text).closest("[data-open]") !== null;
+    expect(open("No conversations yet")).toBe(false);
     fireEvent.click(screen.getAllByRole("button", { name: "Show conversations" })[0]!);
-    expect(screen.getByText("No conversations yet")).toBeTruthy();
+    expect(open("No conversations yet")).toBe(true);
     fireEvent.click(screen.getAllByRole("button", { name: "Hide conversations" })[0]!);
-    await waitFor(() => expect(screen.queryByText("Port the sidebar")).toBeNull());
+    await waitFor(() => expect(open("Port the sidebar")).toBe(false));
   });
 
   it("folds older projects behind a toggle", async () => {

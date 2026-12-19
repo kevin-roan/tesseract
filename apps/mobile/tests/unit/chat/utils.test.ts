@@ -11,7 +11,7 @@ import {
   uploadKindOf,
 } from "@/features/attachments/utils/files";
 import { formatClock, lastText, partitionAttachments, toChatEvents } from "@/features/chat/utils/messages";
-import { activityLine, formatTimer, modelLabel, toTranscript } from "@/features/chat/utils/transcript";
+import { activityLine, formatTimer, modelFamily, modelLabel, toTranscript } from "@/features/chat/utils/transcript";
 import { AGENT_MODE_OPTIONS, isAgentMode } from "@/features/chat/utils/modes";
 import {
   formatDuration,
@@ -114,6 +114,10 @@ describe("chat utils", () => {
     expect(modelLabel(events)).toBe("Opus 5.5");
     expect(modelLabel([{ kind: "system", seq: 1, ts: TS, text: "model claude-haiku-4-5-20251001" }])).toBe("Haiku 4.5");
     expect(modelLabel([])).toBeNull();
+    expect(modelFamily(events)).toBe("opus");
+    expect(modelFamily([{ kind: "system", seq: 1, ts: TS, text: "Session started (model claude-sonnet-5-5)" }])).toBe("sonnet");
+    expect(modelFamily([{ kind: "system", seq: 1, ts: TS, text: "Session started (model claude-mythos-1)" }])).toBeNull();
+    expect(modelFamily([])).toBeNull();
     expect([formatTimer(4), formatTimer(750), formatTimer(3723)]).toEqual(["00:04", "12:30", "1:02:03"]);
   });
 

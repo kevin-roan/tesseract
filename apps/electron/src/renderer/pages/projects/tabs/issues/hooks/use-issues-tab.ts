@@ -28,6 +28,8 @@ export function useIssuesTab({ projectId, host }: IssuesTabInput) {
   const [scope, setScope] = useState<IssueScope>("all");
   const [layout, setLayout] = useState<IssueLayout>("board");
   const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [marked, setMarked] = useState<ReadonlySet<string>>(new Set());
+  const [confirmingDelete, setConfirmingDelete] = useState(false);
   const [createStatus, setCreateStatus] = useState<IssueStatus | null>(null);
   const [createOpen, setCreateOpen] = useState(false);
 
@@ -45,6 +47,34 @@ export function useIssuesTab({ projectId, host }: IssuesTabInput) {
   const labels = useMemo(() => knownLabels(issues ?? []), [issues]);
   const people = useMemo(() => knownPeople(issues ?? []), [issues]);
   const selected = useMemo(() => issues?.find((issue) => issue.id === selectedId) ?? null, [issues, selectedId]);
+
+  const markedIds = useMemo(() => (issues ?? []).filter((issue) => marked.has(issue.id)).map((issue) => issue.id), [issues, marked]);
+
+  /** Ctrl/Cmd+click toggles an issue in the multi-selection; a plain click opens it and clears the selection. */
+  const open = useCallback((id: string, additive = false) => {
+    if (additive) {
+      setSelectedId(null);
+      setMarked((current) => {
+        const next = new Set(current);
+        if (!next.delete(id)) next.add(id);
+        return next;
+      });
+      return;
+    }
+    setMarked(new Set());
+    setSelectedId(id);
+  }, []);
+  const clearMarked = useCallback(() => {
+    setMarked(new Set());
+    setConfirmingDelete(false);
+  }, []);
+  const askDeleteMarked = useCallback(() => setConfirmingDelete(true), []);
+  const cancelDeleteMarked = useCallback(() => setConfirmingDelete(false), []);
+  const deleteMarked = useCallback(async () => {
+    setConfirmingDelete(false);
+    await Promise.all(markedIds.map((id) => actions.remove(id)));
+    setMarked(new Set());
+  }, [actions, markedIds]);
 
   const drag = useBoardDrag(actions.move);
 
@@ -74,7 +104,13 @@ export function useIssuesTab({ projectId, host }: IssuesTabInput) {
     layout,
     setLayout,
     selected,
-    select: setSelectedId,
+    select: open,
+    marked: markedIds,
+    clearMarked,
+    confirmingDelete,
+    askDeleteMarked,
+    cancelDeleteMarked,
+    deleteMarked,
     closeSheet,
     createOpen,
     createStatus,

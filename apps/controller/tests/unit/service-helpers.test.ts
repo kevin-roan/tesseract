@@ -38,6 +38,7 @@ describe("agent stream parser", () => {
     expect(parser.parseMessage({ type: "system", subtype: "init", model: "opus", cwd: "/w", session_id: "s" })).toEqual({
       events: [{ kind: "system", text: "Session started (model opus, cwd /w)" }],
       sessionId: "s",
+      turnStarted: true,
     });
     expect(parser.parseMessage({ type: "system", subtype: "init" })?.events).toEqual([{ kind: "system", text: "Session started" }]);
     expect(parser.parseMessage({ type: "system", subtype: "compact", session_id: "s" })).toEqual({ events: [], sessionId: "s" });
@@ -60,6 +61,7 @@ describe("agent stream parser", () => {
     });
     expect(assistant?.events).toEqual([
       { kind: "text", text: "Working on it" },
+      { kind: "thinking", text: "hidden" },
       { kind: "tool_use", tool: "Bash", summary: "ls -la" },
       { kind: "tool_use", tool: "tool", summary: "{}" },
     ]);

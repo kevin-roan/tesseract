@@ -1,4 +1,4 @@
-import type { AgentRunEvent } from "@tesseract/protocol";
+import { AGENT_RUN_MODELS, type AgentRunEvent, type AgentRunModel } from "@tesseract/protocol";
 
 import { isRunSummary } from "./messages";
 
@@ -92,22 +92,34 @@ export function activityLine(events: AgentRunEvent[]): string | null {
   const event = events.at(-1);
   if (!event || event.kind === "text") return null;
   if (event.kind === "system") return event.text;
+  if (event.kind === "thinking") return "Thinking";
   return event.tool ? `${event.tool} · ${event.summary}` : event.summary;
 }
 
 const MODEL_PATTERN = /\bmodel (claude-[a-z0-9.-]+)/i;
 
-/** "claude-opus-5-5" → "Opus 5.5", from the controller's "Session started (model …)" line. */
-export function modelLabel(events: AgentRunEvent[]): string | null {
+function sessionModelId(events: AgentRunEvent[]): string | null {
   for (const event of events) {
     if (event.kind !== "system") continue;
     const id = MODEL_PATTERN.exec(event.text)?.[1];
-    if (!id) continue;
-    const [family, ...parts] = id.replace(/^claude-/, "").split("-").filter((part) => !/^\d{8}$/.test(part));
-    if (!family) return null;
-    const version = parts.join(".");
-    const name = family.charAt(0).toUpperCase() + family.slice(1);
-    return version ? `${name} ${version}` : name;
+    if (id) return id;
   }
   return null;
+}
+
+/** "claude-opus-5-5" → "opus", the picker alias of the model the session runs on. */
+export function modelFamily(events: AgentRunEvent[]): AgentRunModel | null {
+  const family = sessionModelId(events)?.replace(/^claude-/, "").split("-")[0];
+  return family && (AGENT_RUN_MODELS as readonly string[]).includes(family) ? (family as AgentRunModel) : null;
+}
+
+/** "claude-opus-5-5" → "Opus 5.5", from the controller's "Session started (model …)" line. */
+export function modelLabel(events: AgentRunEvent[]): string | null {
+  const id = sessionModelId(events);
+  if (!id) return null;
+  const [family, ...parts] = id.replace(/^claude-/, "").split("-").filter((part) => !/^\d{8}$/.test(part));
+  if (!family) return null;
+  const version = parts.join(".");
+  const name = family.charAt(0).toUpperCase() + family.slice(1);
+  return version ? `${name} ${version}` : name;
 }

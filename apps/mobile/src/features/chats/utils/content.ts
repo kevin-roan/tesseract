@@ -43,9 +43,10 @@ export const CHATS_SCREEN_COPY = {
   loading: "Loading the chat",
   earlierHidden: "Earlier messages are not shown.",
   previewOnly: "Only a preview is available. Update Tesseract on your computer to see the whole chat.",
+  working: "Claude is working…",
   jump: "Jump to the latest message",
 } as const;
 
 export const FILTER_LABELS = { all: "All", running: "Running", attention: "Needs you" } as const;
 
-export const STATUS_TONES = { offline: "danger", inbox: "warning", build: "info" } as const;
+export const STATUS_TONES = { inbox: "warning", build: "info" } as const;

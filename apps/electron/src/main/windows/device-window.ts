@@ -7,6 +7,7 @@ import { ROUTE } from "../../shared/routes";
 import { APP_NAME } from "../../shared/runtime";
 import { IPC_LABELS, WINDOW_LABELS } from "../labels";
 import { trackRendererLoad } from "../services/idle";
+import { currentSettings, onSettingsChanged } from "../services/settings";
 import { DEVICE_WINDOW, TRANSPARENT_BACKGROUND } from "./config";
 import { fitDeviceWindow } from "./device-fit";
 import { baseWindowOptions, focusWindow, getWindow, loadRoute } from "./manager";
@@ -15,14 +16,34 @@ const PNG_DATA_URL = "data:image/png;base64,";
 
 const windows = new Map<DeviceWindowKind, BrowserWindow>();
 
+let watchingIncognito = false;
+
+/** Incognito hides every device window (a screen shows private work); turning it off brings them back. */
+function hideForIncognito(on: boolean): void {
+  for (const window of windows.values()) {
+    if (window.isDestroyed()) continue;
+    if (on) window.hide();
+    else window.show();
+  }
+}
+
+function watchIncognito(): void {
+  if (watchingIncognito) return;
+  watchingIncognito = true;
+  onSettingsChanged((next, previous) => {
+    if (next.incognito !== previous.incognito) hideForIncognito(next.incognito);
+  });
+}
+
 export function isDeviceWindow(window: BrowserWindow | null | undefined): boolean {
   return window !== null && window !== undefined && [...windows.values()].includes(window);
 }
 
 export async function createDeviceWindow(kind: DeviceWindowKind): Promise<BrowserWindow> {
+  watchIncognito();
   const existing = windows.get(kind);
   if (existing && !existing.isDestroyed()) {
-    focusWindow(existing);
+    if (!currentSettings().incognito) focusWindow(existing);
     return existing;
   }
   const parent = getWindow("main");
@@ -43,7 +64,9 @@ export async function createDeviceWindow(kind: DeviceWindowKind): Promise<Browse
   window.on("closed", () => {
     if (windows.get(kind) === window) windows.delete(kind);
   });
-  window.once("ready-to-show", () => window.show());
+  window.once("ready-to-show", () => {
+    if (!currentSettings().incognito) window.show();
+  });
   await loadRoute(window, ROUTE.device(kind));
   return window;
 }

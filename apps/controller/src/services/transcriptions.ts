@@ -273,10 +273,11 @@ function geminiInstruction(language: string | null): string {
   );
 }
 
-async function geminiError(response: Response, apiKey: string): Promise<string> {
+async function geminiError(response: Response, apiKey: string, model: string): Promise<string> {
   const body = redact(await response.text().catch(() => ""), apiKey);
   const message = providerMessage(body, response.statusText).slice(0, ERROR_DETAIL_CHARS);
   const { status } = response;
+  if (status === 404) return `Gemini model "${model}" is not available (HTTP 404): ${message}. Choose another in Settings → Speech-to-text → Gemini model, or run tesseract --gemini-model=NAME`;
   if (status === 429) return `Gemini quota exhausted or rate limited (HTTP 429): ${message}`;
   if (status === 401 || status === 403 || (status === 400 && GEMINI_KEY_ERRORS.test(body))) return `Gemini rejected the API key (HTTP ${status}): ${message}`;
   return `Gemini returned HTTP ${status}: ${message}`;
@@ -309,7 +310,7 @@ export function geminiEngine(
         const reason = error instanceof Error && error.name === "TimeoutError" ? "timed out" : errorMessage(error);
         throw unavailable(`Could not reach Gemini: ${redact(reason, settings.apiKey)}`);
       }
-      if (!response.ok) throw unavailable(await geminiError(response, settings.apiKey));
+      if (!response.ok) throw unavailable(await geminiError(response, settings.apiKey, settings.model));
       let parsed: GeminiResponse;
       try {
         parsed = (await response.json()) as GeminiResponse;
@@ -375,6 +376,7 @@ export function selectEngine(
 
 const PROFILE_SETTING = "stt.profile";
 const GEMINI_KEY_SETTING = "stt.geminiApiKey";
+const GEMINI_MODEL_SETTING = "stt.geminiModel";
 
 const isSttProfile = (value: string | null): value is SttProfile => STT_PROFILES.includes(value as SttProfile);
 
@@ -383,6 +385,8 @@ export class TranscriptionService {
   private profile: SttProfile;
   /** Saved from an app or `tesseract --gemini-key` through `PUT /v1/stt`. */
   private geminiKey: string | null;
+  /** Saved from an app or `tesseract --gemini-model`; overrides `TESSERACT_GEMINI_STT_MODEL`. */
+  private geminiModelOverride: string | null;
   private busy = false;
   private queued = 0;
   private tail: Promise<void> = Promise.resolve();
@@ -398,6 +402,11 @@ export class TranscriptionService {
     const stored = repos.setting(PROFILE_SETTING);
     this.profile = isSttProfile(stored) ? stored : config.stt.profile;
     this.geminiKey = repos.setting(GEMINI_KEY_SETTING) || null;
+    this.geminiModelOverride = repos.setting(GEMINI_MODEL_SETTING) || null;
+  }
+
+  private geminiModel(): string {
+    return this.geminiModelOverride ?? this.config.stt.geminiModel;
   }
 
   status(): SttStatus {
@@ -425,7 +434,7 @@ export class TranscriptionService {
       queued: this.queued,
       gemini: {
         configured: this.geminiApiKey() !== null,
-        model: this.config.stt.geminiModel,
+        model: this.geminiModel(),
         source: this.geminiKey ? "settings" : null,
       },
     };
@@ -447,6 +456,13 @@ export class TranscriptionService {
       else this.repos.saveSetting(GEMINI_KEY_SETTING, body.geminiApiKey, at);
       this.logger.info(body.geminiApiKey === null ? "gemini api key removed" : "gemini api key saved");
     }
+    if (body.geminiModel !== undefined) {
+      changed ||= body.geminiModel !== this.geminiModelOverride;
+      this.geminiModelOverride = body.geminiModel;
+      if (body.geminiModel === null) this.repos.deleteSetting(GEMINI_MODEL_SETTING);
+      else this.repos.saveSetting(GEMINI_MODEL_SETTING, body.geminiModel, at);
+      this.logger.info("gemini model set", { model: this.geminiModel() });
+    }
     const status = this.status();
     if (changed) this.hub.publish({ type: "stt.updated", stt: status });
     return status;
@@ -463,7 +479,7 @@ export class TranscriptionService {
     let fallbackReason: string | null = null;
     if (input.provider === "gemini") {
       const geminiApiKey = this.geminiApiKey();
-      const { geminiModel } = this.config.stt;
+      const geminiModel = this.geminiModel();
       if (!geminiApiKey) fallbackReason = GEMINI_KEY_MISSING;
       else {
         const fetchImpl = this.options.fetch ?? ((url: string, init: RequestInit) => fetch(url, init));

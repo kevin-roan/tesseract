@@ -5,6 +5,7 @@ import { SegmentedControl } from "../../../../components/SegmentedControl";
 import { LAYOUT_CHOICES, SCOPE_CHOICES } from "./choices";
 import { CREATE_ISSUE_KEY } from "./constants";
 import { ISSUES_LABELS as L } from "./labels";
+import styles from "./IssuesTab.module.css";
 import type { IssueLayout, IssueScope } from "./types";
 
 export interface IssuesToolbarProps {
@@ -23,7 +24,7 @@ export function IssuesToolbar({ scope, layout, onScope, onLayout, onCreate }: Is
       end={
         <>
           <SegmentedControl options={LAYOUT_CHOICES} value={layout} onChange={onLayout} ariaLabel={L.layout} />
-          <ActionButton variant="primary" size="sm" icon="add" label={L.newIssue} shortcut={CREATE_ISSUE_KEY.toUpperCase()} onClick={onCreate} />
+          <ActionButton className={styles.newIssue} variant="primary" size="sm" icon="add" label={L.newIssue} shortcut={CREATE_ISSUE_KEY.toUpperCase()} onClick={onCreate} />
         </>
       }
     />

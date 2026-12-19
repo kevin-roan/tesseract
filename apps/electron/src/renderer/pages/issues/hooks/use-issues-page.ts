@@ -7,11 +7,14 @@ import { useCreateShortcut } from "../../projects/tabs/issues/hooks/use-create-s
 import { useIssueActions } from "../../projects/tabs/issues/hooks/use-issue-actions";
 import { useIssueEvents } from "../../projects/tabs/issues/hooks/use-issue-events";
 import { useIssueList } from "../../projects/tabs/issues/hooks/use-issue-list";
+import { useBoardDrag } from "../../projects/tabs/issues/hooks/use-board-drag";
 import { useIssuesCache } from "../../projects/tabs/issues/hooks/use-issues-cache";
 import { issueColumns, issuesView, knownLabels } from "../../projects/tabs/issues/model";
 import { useWorkspaceProjects } from "../../../features/projects/hooks/use-workspace";
 import { ALL_PROJECTS_CHOICE } from "../../../features/issues/constants";
-import { countOpen, filterIssues, filtersActive, knownPeople, projectFromChoice, projectRefs } from "../../../features/issues/model";
+import { countOpen, filterIssues, filtersActive, knownPeople, projectFromChoice, projectRefs, retryableIssues } from "../../../features/issues/model";
+import { ISSUES_PAGE_LABELS as L } from "../../../features/issues/labels";
+import type { IssueLayout } from "../../projects/tabs/issues/types";
 import type { AssigneeFilter } from "../../../features/issues/types";
 
 export interface IssuesPageParams {
@@ -35,6 +38,7 @@ export function useIssuesPage() {
 
   const [project, setProject] = useState<string>(ALL_PROJECTS_CHOICE);
   const [assignee, setAssignee] = useState<AssigneeFilter>("all");
+  const [layout, setLayout] = useState<IssueLayout>("board");
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [createStatus, setCreateStatus] = useState<IssueStatus | null>(null);
   const [createOpen, setCreateOpen] = useState(false);
@@ -65,6 +69,8 @@ export function useIssuesPage() {
   const people = useMemo(() => knownPeople(issues ?? []), [issues]);
   const selected = useMemo(() => issues?.find((issue) => issue.id === selectedId) ?? null, [issues, selectedId]);
 
+  const drag = useBoardDrag(actions.move);
+
   const create = useCallback(
     async (...args: Parameters<typeof actions.create>) => {
       const issue = await actions.create(...args);
@@ -73,6 +79,16 @@ export function useIssuesPage() {
     },
     [actions],
   );
+
+  const retryable = useMemo(() => retryableIssues(visible), [visible]);
+  const retryFailed = useCallback(async () => {
+    if (retryable.length === 0) {
+      void showToast(L.nothingToRetry);
+      return;
+    }
+    void showToast(L.retrying(retryable.length));
+    await Promise.all(retryable.map((issue) => actions.dispatch(issue.id)));
+  }, [retryable, actions]);
 
   const viewRun = useCallback((runId: string) => navigate("agents", { runId }), [navigate]);
 
@@ -83,6 +99,9 @@ export function useIssuesPage() {
     refresh: list.refresh,
     visible,
     columns,
+    layout,
+    setLayout,
+    drag,
     openCount: countOpen(visible),
     labels,
     people,
@@ -104,6 +123,8 @@ export function useIssuesPage() {
     create,
     actions,
     viewRun,
+    retryCount: retryable.length,
+    retryFailed,
   };
 }
 

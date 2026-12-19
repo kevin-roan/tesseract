@@ -268,7 +268,7 @@ tests/                  bun test suites; fixtures/fake-claude.sh stands in for C
     and key are set, else 503 naming the variables. An empty transcript is 400 `No speech detected`.
   - `provider: "gemini"` sends the audio inline to Gemini (the key saved from the mobile or desktop app or
     `tesseract --gemini-key=KEY` with `PUT /v1/stt { geminiApiKey }`;
-    `TESSERACT_GEMINI_STT_MODEL`, default `gemini-2.5-flash`) outside the queue and regardless of
+    `TESSERACT_GEMINI_STT_MODEL`, default `gemini-3.5-flash-lite`) outside the queue and regardless of
     the profile. Without a key or when Gemini fails (quota, rejected key, network), the native
     engine answers and `fallbackReason` explains why. `bun run dev` loads the repo-root `.env`
     (`--env-file=../../.env`, ignored when missing).

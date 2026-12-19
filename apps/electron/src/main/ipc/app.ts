@@ -12,7 +12,7 @@ import { showNotification } from "../services/notifications";
 import { features, featuresEnv } from "../services/features";
 import { currentSettings, updateSettings } from "../services/settings";
 import { isDeviceWindow } from "../windows/device-window";
-import { getWindow } from "../windows/manager";
+import { activeTheme, getWindow } from "../windows/manager";
 import { defineService, type HandlerContext } from "./_framework/define";
 
 function windowKind(context: HandlerContext): WindowKind {
@@ -45,6 +45,7 @@ export default defineService("app", {
       fixtures: main.fixtures,
       snapshot: main.args.snapshot !== null,
       appearanceOverride: main.appearanceOverride,
+      theme: activeTheme(),
       reducedMotion: main.args.snapshot !== null,
       features: features(),
       featuresEnv: featuresEnv(),

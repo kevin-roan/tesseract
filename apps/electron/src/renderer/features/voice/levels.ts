@@ -34,17 +34,13 @@ export function formatDuration(ms: number): string {
   return `${minutes}:${seconds.toString().padStart(2, "0")}`;
 }
 
-export function dashCapacity(height: number, dash: number, gap: number): number {
-  const fits = Math.max(1, Math.floor((height + gap) / (dash + gap)));
-  return fits % 2 === 0 ? fits - 1 : fits;
-}
-
-export function dashRows(level: number, capacity: number): number {
-  return 1 + 2 * Math.round((clamp(level, 0, 1) * (capacity - 1)) / 2);
-}
-
-export function dashSpan(rows: number, dash: number, gap: number): number {
-  return rows * (dash + gap) - gap;
+/** Blends each level with its neighbours so the silhouette reads as one soft wave instead of separate spikes. */
+export function smoothLevels(levels: readonly number[]): number[] {
+  return levels.map((level, index) => {
+    const before = levels[index - 1] ?? level;
+    const after = levels[index + 1] ?? level;
+    return before * 0.25 + level * 0.5 + after * 0.25;
+  });
 }
 
 export function baseMimeType(mimeType: string): string {

@@ -9,5 +9,8 @@ export const hostKeys = {
   devices: (baseUrl: string, session: string) => ["host", baseUrl, "devices", session] as const,
   workspace: (baseUrl: string, session: string) => ["host", baseUrl, "workspace", session] as const,
   workspaceProject: (workspaceId: string, projectId: string) => ["host-workspace", workspaceId, "project", projectId] as const,
+  run: (baseUrl: string, session: string, id: string) => ["host", baseUrl, "run", session, id] as const,
+  runLogs: (baseUrl: string, session: string, id: string) => ["host", baseUrl, "run-logs", session, id] as const,
+  display: (baseUrl: string, session: string) => ["host", baseUrl, "display", session] as const,
   page: (baseUrl: string, session: string, id: string) => ["host", baseUrl, "page", session, id] as const,
 };

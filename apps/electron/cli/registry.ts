@@ -9,7 +9,7 @@ import sandbox from "./commands/sandbox";
 import server from "./commands/server";
 import status from "./commands/status";
 import sync from "./commands/sync";
-import { geminiKeyFlag } from "./commands/gemini";
+import { geminiKeyFlag, geminiModelFlag } from "./commands/gemini";
 import { SYNC_FLAG_COMMANDS } from "./commands/sync-flags";
 import unsafeRepo, { add } from "./commands/unsafe-repo";
 import version, { versionFlag } from "./commands/version";
@@ -34,6 +34,7 @@ export const COMMANDS: readonly CliCommand[] = [
   ...SYNC_FLAG_COMMANDS,
   unsafeRepo,
   geminiKeyFlag,
+  geminiModelFlag,
   versionFlag,
 ];
 

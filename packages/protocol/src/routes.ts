@@ -8,6 +8,7 @@ export type TicketParam = { ticket?: string };
 export type BuildOutputParams = { path: string; ticket?: string };
 export type ProjectPathParams = { path?: string };
 export type ProjectFileParams = { path: string; ticket?: string };
+export type AgentImageParams = { path: string };
 export type HostFoldersParams = { path?: string };
 export type UsageFilter = { days?: number };
 export type SessionsFilter = { limit?: number; projectId?: string };
@@ -127,7 +128,9 @@ export const restPaths = {
   agentRuns: (query?: AgentRunFilter) => api(`/agent/runs${buildQuery(query)}`),
   agentRunsArchive: () => api("/agent/runs/archive"),
   agentRunsDelete: () => api("/agent/runs/delete"),
+  agentImage: (query: AgentImageParams) => api(`/agent/image${buildQuery(query)}`),
   agentRun: (id: string) => api(`/agent/runs/${segment(id)}`),
+  agentRunChanges: (id: string) => api(`/agent/runs/${segment(id)}/changes`),
   agentRunShells: (id: string) => api(`/agent/runs/${segment(id)}/shells`),
   agentRunShellLog: (id: string, shellId: string) => api(`/agent/runs/${segment(id)}/shells/${segment(shellId)}/log`),
   uploads: () => api("/uploads"),
@@ -159,6 +162,11 @@ export const restPaths = {
   iosInstalls: () => api("/ios/installs"),
   iosInstall: (id: string) => api(`/ios/installs/${segment(id)}`),
   iosStream: () => api("/ios/stream"),
+  hostAppRuns: () => api("/host/app-runs"),
+  hostAppRun: (id: string, query?: StopSignalParam) => api(`/host/app-runs/${segment(id)}${buildQuery(query)}`),
+  hostAppRunLogs: (id: string, query?: { after?: number }) => api(`/host/app-runs/${segment(id)}/logs${buildQuery(query)}`),
+  hostAppRunActions: (id: string) => api(`/host/app-runs/${segment(id)}/actions`),
+  hostDisplay: () => api("/host/display"),
 } as const;
 
 export const wsPaths = {
@@ -168,6 +176,7 @@ export const wsPaths = {
   buildLogStream: (id: string) => api(`/builds/${segment(id)}/logs/stream`),
   agentRunStream: (id: string) => api(`/agent/runs/${segment(id)}/stream`),
   vnc: () => api("/display/vnc"),
+  hostDisplayVnc: () => api("/host/display/vnc"),
   androidLink: () => api("/android/link"),
   androidLinkStream: (streamId: string) => api(`/android/link/streams/${segment(streamId)}`),
   androidScreen: (query?: AndroidScreenFilter) => api(`/android/screen${buildQuery(query)}`),
@@ -279,7 +288,9 @@ export const routePatterns = {
     agentRuns: api("/agent/runs"),
     agentRunsArchive: api("/agent/runs/archive"),
     agentRunsDelete: api("/agent/runs/delete"),
+    agentImage: api("/agent/image"),
     agentRun: api("/agent/runs/:id"),
+    agentRunChanges: api("/agent/runs/:id/changes"),
     agentRunShells: api("/agent/runs/:id/shells"),
     agentRunShellLog: api("/agent/runs/:id/shells/:shellId/log"),
     uploads: api("/uploads"),
@@ -305,6 +316,11 @@ export const routePatterns = {
     androidDevices: api("/android/devices"),
     androidStream: api("/android/stream"),
     androidToolchain: api("/android/toolchain"),
+    hostAppRuns: api("/host/app-runs"),
+    hostAppRun: api("/host/app-runs/:id"),
+    hostAppRunLogs: api("/host/app-runs/:id/logs"),
+    hostAppRunActions: api("/host/app-runs/:id/actions"),
+    hostDisplay: api("/host/display"),
     ios: api("/ios"),
     iosSimulator: api("/ios/simulator"),
     iosLink: api("/ios/link"),
@@ -319,6 +335,7 @@ export const routePatterns = {
     buildLogStream: api("/builds/:id/logs/stream"),
     agentRunStream: api("/agent/runs/:id/stream"),
     vnc: api("/display/vnc"),
+    hostDisplayVnc: api("/host/display/vnc"),
     androidLink: api("/android/link"),
     androidLinkStream: api("/android/link/streams/:id"),
     androidScreen: api("/android/screen"),

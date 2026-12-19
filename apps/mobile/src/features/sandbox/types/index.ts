@@ -79,6 +79,8 @@ export type ResourceGauge = {
 export type TerminalLaunch = {
   kind: TerminalKind;
   projectId?: string;
+  resumeSessionId?: string;
+  forkSession?: boolean;
 };
 
 export type BuildTargetMeta = {

@@ -59,8 +59,18 @@ describe("IssuesPage", () => {
     navigate.mockReset();
   });
 
+  it("shows a kanban board by default and a status-grouped list on request", async () => {
+    await renderPage();
+    for (const column of ["Backlog", "Todo", "In Progress", "In Review", "Done", "Canceled"]) {
+      expect(screen.getByRole("region", { name: column })).toBeTruthy();
+    }
+    fireEvent.click(within(screen.getByRole("radiogroup", { name: "Layout" })).getByRole("radio", { name: "List" }));
+    expect(screen.getByRole("heading", { name: "Backlog" })).toBeTruthy();
+  });
+
   it("lists every project's issues and the ones without a project, grouped by status", async () => {
     await renderPage();
+    fireEvent.click(within(screen.getByRole("radiogroup", { name: "Layout" })).getByRole("radio", { name: "List" }));
     for (const heading of ["Backlog", "Todo", "In Progress", "In Review", "Done", "Canceled"]) {
       expect(screen.getByRole("heading", { name: heading })).toBeTruthy();
     }

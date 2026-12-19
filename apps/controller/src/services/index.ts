@@ -205,7 +205,7 @@ export function createServices(config: Config, options: ServiceOptions = {}): Se
   const uploads = new UploadService(config, repos, logger.child("uploads"));
   uploads.prune();
   const transcriptions = new TranscriptionService(config, uploads, repos, hub, logger.child("stt"), options.transcription);
-  const agentRuns = new AgentRunService(config, repos, hub, uploads, projects, claudeAccounts, logger.child("agent"), stopGraceMs);
+  const agentRuns = new AgentRunService(config, repos, hub, uploads, projects, claudeAccounts, logger.child("agent"), stopGraceMs, git);
   const issues = new IssueService(repos, hub, projects, agentRuns, logger.child("issues"));
   issues.reconcile();
   issues.follow();

@@ -6,8 +6,10 @@ import { markQuitting, setHideOnClose } from "../app/lifecycle";
 import { platform } from "../context";
 import { broadcast } from "../ipc/_framework/events";
 import { TRAY_LABELS } from "../labels";
+import { openFloatingWindow } from "../windows/floating-window";
 import { getWindow } from "../windows/manager";
 import { dispatchCommand, showApp } from "./commands";
+import { resumeController, stopController } from "./direct-access";
 import { bundledResource } from "./resources";
 import { trayHostAvailable, watchTrayHost } from "./tray-host";
 import { trayIconChoices, trayMenuTemplate, togglesOnClick } from "./tray-menu";
@@ -40,6 +42,17 @@ async function toggleWindow(): Promise<void> {
   else await showApp();
 }
 
+async function stopSandboxes(): Promise<void> {
+  const { containersService } = await import("../ipc/containers");
+  const service = containersService();
+  const running = (await service.list()).filter((container) => container.state !== "stopped");
+  await Promise.all(running.map((container) => service.stop(container.name)));
+}
+
+function report(task: Promise<unknown>, what: string): void {
+  task.catch((error: unknown) => log.warn(`${what} failed: ${error instanceof Error ? error.message : String(error)}`));
+}
+
 function rebuildMenu(): void {
   if (!tray) return;
   tray.setContextMenu(
@@ -49,6 +62,10 @@ function rebuildMenu(): void {
           open: () => void showApp(),
           hide: () => getWindow("main")?.hide(),
           command: (command) => void dispatchCommand(command),
+          floatingChat: () => report(openFloatingWindow(), "opening the floating chat"),
+          restartController: () => report(resumeController(), "restarting the controller"),
+          stopController: () => report(stopController(), "stopping the controller"),
+          stopSandboxes: () => report(stopSandboxes(), "stopping the sandboxes"),
           installUpdate: () => installUpdate(),
           quit: () => {
             markQuitting();

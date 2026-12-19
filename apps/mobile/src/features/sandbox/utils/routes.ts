@@ -1,4 +1,4 @@
-import { TERMINAL_KINDS, normalizeProjectId, type TerminalKind } from "@tesseract/protocol";
+import { AGENT_SESSION_ID_PATTERN, TERMINAL_KINDS, normalizeProjectId, type TerminalKind } from "@tesseract/protocol";
 
 import type { TerminalLaunch } from "../types";
 
@@ -16,11 +16,34 @@ export function projectIdParam(value: Param): string | null {
   return raw ? normalizeProjectId(raw) : null;
 }
 
-export function terminalLaunchFromParams(params: { id?: Param; kind?: Param; projectId?: Param }): TerminalLaunch | null {
+const FORK_PARAM_VALUE = "1";
+
+type TerminalParams = { id?: Param; kind?: Param; projectId?: Param; resume?: Param; fork?: Param };
+
+export function terminalLaunchFromParams(params: TerminalParams): TerminalLaunch | null {
   if (firstParam(params.id) !== NEW_ROUTE_ID) return null;
-  const kind = firstParam(params.kind);
+  const raw = firstParam(params.kind);
+  const kind = isTerminalKind(raw) ? raw : "shell";
   const projectId = projectIdParam(params.projectId);
-  return { kind: isTerminalKind(kind) ? kind : "shell", ...(projectId ? { projectId } : {}) };
+  const resume = kind === "claude" ? firstParam(params.resume) : undefined;
+  const resumeSessionId = resume && AGENT_SESSION_ID_PATTERN.test(resume) ? resume : undefined;
+  const forkSession = Boolean(resumeSessionId) && firstParam(params.fork) === FORK_PARAM_VALUE;
+  return {
+    kind,
+    ...(projectId ? { projectId } : {}),
+    ...(resumeSessionId ? { resumeSessionId } : {}),
+    ...(forkSession ? { forkSession } : {}),
+  };
+}
+
+export function terminalLaunchParams({ kind, projectId, resumeSessionId, forkSession }: TerminalLaunch): { id: string } & Record<string, string> {
+  return {
+    id: NEW_ROUTE_ID,
+    kind,
+    ...(projectId ? { projectId } : {}),
+    ...(resumeSessionId ? { resume: resumeSessionId } : {}),
+    ...(resumeSessionId && forkSession ? { fork: FORK_PARAM_VALUE } : {}),
+  };
 }
 
 export const isNewRoute = (id: Param): boolean => firstParam(id) === NEW_ROUTE_ID;

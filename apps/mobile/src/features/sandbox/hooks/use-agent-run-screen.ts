@@ -14,7 +14,7 @@ import { useSessions } from "@/features/chats/hooks/use-sessions";
 import { CHAT_LIST_LIMIT } from "@/features/chats/utils/constants";
 import { sessionTitle } from "@/features/chats/utils/sessions";
 import { mergeDraftText } from "@/features/island/utils/shared";
-import { modelLabel, toTranscript } from "@/features/chat/utils/transcript";
+import { modelFamily, modelLabel, toTranscript } from "@/features/chat/utils/transcript";
 import { confirm } from "@/lib/confirm";
 
 import { describeError } from "../utils/errors";
@@ -32,6 +32,7 @@ import { useSandboxScopeId } from "./sandbox-scope";
 import { useSandboxNavigation } from "./use-sandbox-navigation";
 import type { FeedOrigin } from "../utils/run-feed";
 import { useSyncMenu } from "./use-sync-menu";
+import { useRunTools } from "./use-run-tools";
 
 /** One line under a finished run, e.g. "Succeeded in 2s · 142k tokens · 2 in · 22 out". */
 export function runBrief(run: AgentRun): string {
@@ -72,6 +73,7 @@ export function useAgentRunScreen(runId: string, switchRun?: (id: string) => voi
   const sync = useSyncMenu(runtime === "sandbox" ? projectId : null, running);
   const git = useRunChanges(projectId, runtime === "host", running);
   const shells = useAgentShells(runId, running);
+  const tools = useRunTools({ projectId, sessionId: run?.sessionId ?? null, running });
   const syncAction = sync.action;
   const onStarted = useCallback((next: AgentRun) => onSwitch(next.id), [onSwitch]);
   const queued = useQueuedMessages(runId);
@@ -84,15 +86,21 @@ export function useAgentRunScreen(runId: string, switchRun?: (id: string) => voi
     (prompt: string, attachmentIds: string[], attachments: DraftAttachment[]) => enqueue(runId, { prompt, attachmentIds, attachments }),
     [enqueue, runId],
   );
+  /** `/clear`: the run stays in the history; the screen shows it empty and the next message starts a fresh session. */
+  const [clearedRunId, setClearedRunId] = useState<string | null>(null);
+  const cleared = clearedRunId === runId;
+  const onClear = useCallback(() => setClearedRunId(runId), [runId]);
+  const sessionModel = useMemo(() => modelFamily(stream.events), [stream.events]);
   const composer = useChatComposer({
     defaultProjectId: run?.projectId ?? null,
-    resumeSessionId: run?.sessionId ?? null,
+    resumeSessionId: cleared ? null : (run?.sessionId ?? null),
     defaultMode: run?.mode ?? null,
     defaultAgent: run?.agent ?? null,
-    defaultModel: run?.model ?? null,
-    locked: running || !run?.sessionId,
+    defaultModel: sessionModel ?? run?.model ?? null,
+    locked: running || (!run?.sessionId && !cleared),
     onQueue: running ? queue : undefined,
     onStarted,
+    onClear,
   });
   const runs = useAgentRuns();
   /** Earlier messages of the same chat, so the run reads as the whole conversation rather than its last turn. */
@@ -164,11 +172,11 @@ export function useAgentRunScreen(runId: string, switchRun?: (id: string) => voi
       ? { id: "cancel", icon: StopIcon, label: CONVERSATION_COPY.stop, onPress: () => void cancel(), disabled: cancelRun.isPending }
       : { id: "reconnect", icon: ArrowsClockwiseIcon, label: CONVERSATION_COPY.reload, onPress: reconnect };
     const diff: HeaderAction[] = run?.projectId ? [{ id: "diff", icon: GitDiffIcon, label: DIFF_COPY.button, onPress: () => nav.diff(run.projectId!) }] : [];
-    if (!syncAction) return [primary, ...diff];
+    if (!syncAction) return [primary, ...diff, tools.action];
     const { id, icon, label, onPress, disabled } = syncAction;
     const pending = "active" in syncAction ? Boolean(syncAction.active) : "tone" in syncAction && syncAction.tone === "info";
-    return [primary, ...diff, { id, icon, label, onPress, disabled, active: pending }];
-  }, [running, cancel, cancelRun.isPending, reconnect, syncAction, run?.projectId, nav]);
+    return [primary, ...diff, tools.action, { id, icon, label, onPress, disabled, active: pending }];
+  }, [running, cancel, cancelRun.isPending, reconnect, syncAction, run?.projectId, nav, tools.action]);
 
   return {
     nav,
@@ -189,9 +197,10 @@ export function useAgentRunScreen(runId: string, switchRun?: (id: string) => voi
     result,
     brief: run && !running ? runBrief(run) : null,
     reply: run && !running ? run.result?.trim() || replyText : null,
+    cleared,
     canContinue: Boolean(run && !running && run.sessionId),
     /** Shown while Claude works too, so the next message can be drafted; sending waits for the run to end. */
-    showComposer: Boolean(run && (running || run.sessionId)),
+    showComposer: Boolean(run && (running || run.sessionId || cleared)),
     composer,
     queued: { messages: queued, onRemove: (id: string) => removeQueued(runId, id) },
     history,
@@ -199,8 +208,8 @@ export function useAgentRunScreen(runId: string, switchRun?: (id: string) => voi
     headerActions,
     isLoading: stream.isLoading,
     loadError: stream.loadError ? describeError(stream.loadError) : null,
-    streamError: stream.error,
     cancelError: cancelRun.error ? describeError(cancelRun.error) : null,
+    toolsMenu: tools.menu,
     syncMenu: sync.menu,
     syncNotice: sync.notice,
     dismissSyncNotice: sync.dismiss,

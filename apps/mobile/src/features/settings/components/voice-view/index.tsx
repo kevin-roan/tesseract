@@ -47,6 +47,23 @@ const VoiceView = () => {
           testID="gemini-key"
         />
       ) : null}
+      {stt.geminiModel ? (
+        <SecretForm
+          secret={false}
+          label={SETTINGS_COPY.geminiModelLabel}
+          placeholder={SETTINGS_COPY.geminiModelPlaceholder}
+          hint={stt.geminiModel.hint}
+          value={stt.geminiModel.value}
+          onChange={stt.geminiModel.onChange}
+          saveLabel={SETTINGS_COPY.geminiModelSave}
+          onSave={stt.geminiModel.save}
+          saving={stt.geminiModel.saving}
+          removeLabel={SETTINGS_COPY.geminiModelReset}
+          onRemove={stt.geminiModel.reset}
+          removing={stt.geminiModel.resetting}
+          testID="gemini-model"
+        />
+      ) : null}
       {stt.updateError ? <Notice tone="danger" message={stt.updateError} /> : null}
       {stt.engineIssue ? <Notice tone="warning" message={stt.engineIssue} /> : null}
       {stt.profileRows ? (

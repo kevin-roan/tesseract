@@ -41,7 +41,7 @@ const ChatsToolbar = ({ list, searchAction, onClearAll, onSelect }: ChatsToolbar
     <View style={styles.bar}>
       <View style={styles.row}>
         <View style={styles.tabs}>
-          <PillTabs options={list.filters} value={list.filter} onChange={list.setFilter} testID="chats-filter" />
+          <PillTabs options={list.filters} value={list.filter} onChange={list.setFilter} compact testID="chats-filter" />
         </View>
         <IconButton {...searchAction} active={list.searching} onPress={list.toggleSearch} testID="chats-search-toggle" />
         <IconButton icon={FunnelSimpleIcon} label={CHATS_TAB_COPY.options} active={list.narrowed} onPress={list.openOptions} testID="chats-options" />

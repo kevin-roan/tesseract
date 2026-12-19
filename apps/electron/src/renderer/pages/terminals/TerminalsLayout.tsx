@@ -8,7 +8,7 @@ import { DRAWER_VARIANTS, SCRIM_VARIANTS } from "../../features/terminals/motion
 import type { PlaceholderModel, TerminalsEmptyModel } from "../../features/terminals/types";
 import { fade } from "../../theme/motion";
 import { DeleteSessionDialog } from "./DeleteSessionDialog";
-import { DiffPanel } from "./DiffPanel";
+import { DiffPanel } from "../../features/diff/DiffPanel";
 import { SessionsSidebar } from "./SessionsSidebar";
 import { TerminalStage } from "./TerminalStage";
 import { TerminalToolbar } from "./TerminalToolbar";

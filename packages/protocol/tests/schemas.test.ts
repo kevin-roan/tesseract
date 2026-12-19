@@ -345,7 +345,7 @@ describe("websocket messages", () => {
   test("agent stream", () => {
     roundTrip(AgentStreamMessageSchema, { type: "event", event: sampleAgentRunEvents[1] });
     roundTrip(AgentStreamMessageSchema, { type: "run", run: sampleAgentRun });
-    rejects(AgentStreamMessageSchema, { type: "event", event: { kind: "thinking" } });
+    rejects(AgentStreamMessageSchema, { type: "event", event: { kind: "pondering" } });
   });
 
   test("server events", () => {

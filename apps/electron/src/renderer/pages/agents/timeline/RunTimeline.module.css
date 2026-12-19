@@ -182,3 +182,14 @@
 .preWrap.preWrap {
   white-space: pre-wrap;
 }
+
+.thought {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.thoughtBody {
+  padding: 2px 0 8px 26px;
+  min-width: 0;
+}

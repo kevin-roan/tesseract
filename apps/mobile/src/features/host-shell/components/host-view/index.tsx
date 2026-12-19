@@ -11,6 +11,7 @@ import { HOST_SCREEN } from "../../utils/content";
 import { describeHostError } from "../../utils/errors";
 import HostAndroid from "../host-android";
 import HostIos from "../host-ios";
+import HostRunEntry from "../host-run-entry";
 import HostSetup from "../host-setup";
 import HostShells from "../host-shells";
 import HostUnlock from "../host-unlock";
@@ -68,6 +69,7 @@ const HostView = () => {
             onClose={shells.close}
             onRetry={shells.refresh}
           />
+          <HostRunEntry onOpen={screen.nav.run} />
           {devices.offered ? <PillTabs options={devices.options} value={devices.kind} onChange={devices.select} testID="host-devices" /> : null}
           {devices.kind === "android" ? <HostAndroid android={screen.android} /> : <HostIos ios={screen.ios} />}
         </>

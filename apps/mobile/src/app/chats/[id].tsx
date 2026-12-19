@@ -1,6 +1,7 @@
 import { useLocalSearchParams } from "expo-router";
 
 import Header from "@/components/ui/header";
+import Menu from "@/components/ui/menu";
 import Screen from "@/components/ui/screen";
 import AgentRunView from "@/features/sandbox/components/agent-run-view";
 import ChatComposer from "@/features/chat/components/chat-composer";
@@ -20,10 +21,17 @@ export default function ResumeChatScreen() {
   return (
     <Screen
       scroll={false}
-      header={<Header title={chat.title} subtitle={chat.project ?? CHATS_SCREEN_COPY.resumeSubtitle} onBack={chat.back} />}
+      header={<Header title={chat.title} subtitle={chat.project ?? CHATS_SCREEN_COPY.resumeSubtitle} onBack={chat.back}
+          tone={chat.active ? "info" : undefined}
+          live={chat.active}
+          actions={chat.headerActions}
+        />}
       footer={<ChatComposer composer={chat.composer} placeholder={COMPOSER_COPY.resumePlaceholder} />}
     >
-      <SessionTranscript sessionId={sessionId} preview={chat.session?.preview ?? null} error={chat.error} />
+      {chat.cleared ? null : (
+        <SessionTranscript sessionId={sessionId} active={chat.active} preview={chat.session?.preview ?? null} error={chat.error} />
+      )}
+      <Menu {...chat.toolsMenu} testID="chat-tools" />
     </Screen>
   );
 }

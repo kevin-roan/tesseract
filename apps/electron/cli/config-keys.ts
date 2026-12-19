@@ -17,6 +17,7 @@ import { SANDBOX_CONFIG_KEYS } from "../src/core/sandbox";
 import type { AppSettings } from "../src/shared/contracts/app";
 import { parseFeatureList } from "../src/shared/features";
 import type { Appearance } from "../src/shared/runtime";
+import { isThemeId, themeById, themesFor, type ThemeMode } from "../src/shared/themes";
 import { REDACTED_KEYS, REDACTED_VALUE } from "./constants";
 import { CLI_LABELS } from "./labels";
 import { UsageError } from "./types";
@@ -66,6 +67,15 @@ function httpUrl(key: string, raw: string): string {
   return invalid(key, EXPECTED.url);
 }
 
+function themeKey(key: string, mode: ThemeMode, field: "darkTheme" | "lightTheme"): ConfigKey {
+  const expected = EXPECTED.theme(themesFor(mode).map((theme) => theme.id).join(", "));
+  return settingKey(key, expected, (raw) => {
+    const value = raw.trim().toLowerCase();
+    if (!isThemeId(value) || themeById(value).mode !== mode) invalid(key, expected);
+    return { [field]: value };
+  });
+}
+
 function without(data: ConfigData, ...keys: string[]): ConfigData {
   const next = { ...data };
   for (const key of keys) delete next[key];
@@ -92,6 +102,8 @@ export const CONFIG_KEYS: readonly ConfigKey[] = [
     if (!APPEARANCES.includes(value as Appearance)) invalid(SETTINGS_KEYS.appearance, EXPECTED.appearance);
     return { appearance: value as Appearance };
   }),
+  themeKey(SETTINGS_KEYS.darkTheme, "dark", "darkTheme"),
+  themeKey(SETTINGS_KEYS.lightTheme, "light", "lightTheme"),
   settingKey(SETTINGS_KEYS.zoom, EXPECTED.zoom, (raw) => {
     const value = parseNumber(SETTINGS_KEYS.zoom, raw, EXPECTED.zoom);
     if (value < ZOOM_MIN || value > ZOOM_MAX) invalid(SETTINGS_KEYS.zoom, EXPECTED.zoom);

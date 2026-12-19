@@ -139,6 +139,8 @@ describe("chat screens", () => {
       loading: false,
       error: null,
       composer: chatComposerState({ text: "Keep going", primary: "send", canSend: true, send }),
+      headerActions: [],
+      toolsMenu: { visible: false, items: [], title: "Open", onClose: jest.fn() },
       runId: null,
       showRun: jest.fn(),
     });
@@ -158,6 +160,8 @@ describe("chat screens", () => {
       project: null,
       error: null,
       composer: chatComposerState({}),
+      headerActions: [],
+      toolsMenu: { visible: false, items: [], title: "Open", onClose: jest.fn() },
       runId: null,
       showRun: jest.fn(),
     });

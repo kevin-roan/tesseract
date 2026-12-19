@@ -212,6 +212,7 @@ describe("AgentRunScreen", () => {
     streamError: null,
     cancelError: null,
     syncMenu: { visible: false, options: [], onSelect: jest.fn(), onClose: jest.fn(), onDismissed: jest.fn() },
+    toolsMenu: { visible: false, items: [], title: "Open", onClose: jest.fn() },
     syncNotice: null,
     dismissSyncNotice: jest.fn(),
     retry: jest.fn(),
@@ -324,7 +325,6 @@ describe("AgentRunScreen", () => {
         result: "Partial installer",
         brief: "Failed in 5m · 12.3k tokens · 8k in · 4.3k out",
         canContinue: true,
-        streamError: "Stream dropped",
         cancelError: "Cancel failed",
         retry,
         canRetryRun: true,
@@ -343,8 +343,7 @@ describe("AgentRunScreen", () => {
     expect(screen.getByText("wine crashed")).toBeOnTheScreen();
     expect(screen.getByTestId("run-brief")).toHaveTextContent("Failed in 5m · 12.3k tokens · 8k in · 4.3k out");
     expect(screen.getByText("Cancel failed")).toBeOnTheScreen();
-    await fireEvent.press(screen.getByLabelText("Reconnect"));
-    expect(retry).toHaveBeenCalled();
+    expect(screen.queryByLabelText("Reconnect")).toBeNull();
     expect(screen.getByTestId("run-composer")).toBeOnTheScreen();
     expect(screen.getByLabelText("Record voice message")).toBeOnTheScreen();
   });

@@ -13,6 +13,7 @@ export type PillTabsProps<T extends string> = {
   value: T;
   onChange: (value: T) => void;
   variant?: "pill" | "segmented";
+  compact?: boolean;
   testID?: string;
 };
 
@@ -29,6 +30,7 @@ const createStyles = ({ colors, spacing, radius }: Theme) =>
       borderRadius: radius.pill,
       backgroundColor: colors.surface,
     },
+    compact: { height: ControlHeight.sm - spacing.xs, paddingHorizontal: spacing.md },
     selected: { backgroundColor: colors.text },
     track: {
       gap: spacing.xxs,
@@ -42,7 +44,7 @@ const createStyles = ({ colors, spacing, radius }: Theme) =>
     segmentSelected: { backgroundColor: colors.backgroundSelected },
   });
 
-const PillTabs = <T extends string>({ options, value, onChange, variant = "pill", testID }: PillTabsProps<T>) => {
+const PillTabs = <T extends string>({ options, value, onChange, variant = "pill", compact, testID }: PillTabsProps<T>) => {
   const { styles } = useThemeStyles(createStyles);
   const segmented = variant === "segmented";
   return (
@@ -66,7 +68,7 @@ const PillTabs = <T extends string>({ options, value, onChange, variant = "pill"
             haptic={selected ? false : "selection"}
             hitSlop={HitSlop.sm}
             onPress={() => onChange(option.value)}
-            style={[styles.pill, segmented && styles.segment, selected && (segmented ? styles.segmentSelected : styles.selected)]}
+            style={[styles.pill, compact && styles.compact, segmented && styles.segment, selected && (segmented ? styles.segmentSelected : styles.selected)]}
             testID={testID ? `${testID}-${option.value}` : undefined}
           >
             <Text variant="label" color={selected ? (segmented ? "text" : "textInverse") : "textSecondary"} maxFontSizeMultiplier={MaxFontSizeMultiplier.chrome}>

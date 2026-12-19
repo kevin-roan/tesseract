@@ -53,6 +53,7 @@ describe("findShortcut", () => {
     expect(findShortcut(press("k", { ctrlKey: true }), "linux", SHORTCUT_ORDER)?.id).toBe("palette");
     expect(findShortcut(press("F5", { code: "F5" }), "linux", SHORTCUT_ORDER)?.id).toBe("refresh");
     expect(findShortcut(press(",", { ctrlKey: true, code: "Comma" }), "linux", SHORTCUT_ORDER)?.id).toBe("preferences");
+    expect(findShortcut(press("d", { ctrlKey: true, code: "KeyD" }), "linux", SHORTCUT_ORDER)?.id).toBe("preferences");
     expect(findShortcut(press("=", { ctrlKey: true, code: "Equal" }), "linux", SHORTCUT_ORDER)?.id).toBe("zoomIn");
     expect(findShortcut(press("-", { ctrlKey: true, code: "Minus" }), "linux", SHORTCUT_ORDER)?.id).toBe("zoomOut");
     expect(findShortcut(press("0", { ctrlKey: true, code: "Digit0" }), "linux", SHORTCUT_ORDER)?.id).toBe("zoomReset");

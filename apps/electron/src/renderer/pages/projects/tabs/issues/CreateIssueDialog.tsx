@@ -1,4 +1,6 @@
 import type { Issue, IssueStatus } from "@tesseract/protocol";
+import { useRef } from "react";
+import { useMediaPaste } from "../../../../features/issues/hooks/use-media-paste";
 import { FieldGroup, FormDialog, TitleEntry } from "../../../../components/FormDialog";
 import type { ProjectRef } from "../../../../features/issues/types";
 import { ClaudeCallout } from "./ClaudeCallout";
@@ -35,6 +37,8 @@ export function CreateIssueDialog({
 }: CreateIssueDialogProps) {
   const form = useCreateIssue(open, initialStatus, initialProjectId, onCreate);
   const { draft, set } = form;
+  const description = useRef<HTMLTextAreaElement>(null);
+  const media = useMediaPaste(description, set.description);
   return (
     <FormDialog
       open={open}
@@ -57,6 +61,8 @@ export function CreateIssueDialog({
           onChange={(event) => set.title(event.target.value)}
         />
         <textarea
+          ref={description}
+          {...media}
           className={styles.description}
           aria-label={L.descriptionField}
           placeholder={L.descriptionPlaceholder}

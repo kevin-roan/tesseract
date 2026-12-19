@@ -3,14 +3,16 @@ import { EmptyState } from "../../components/EmptyState";
 import { IconButton } from "../../components/IconButton";
 import { SplitDiff } from "../../components/SplitDiff";
 import { Text } from "../../components/Text";
-import { useProjectDiff } from "../../features/diff/hooks/use-project-diff";
-import { DIFF_LABELS } from "../../features/diff/labels";
-import { fileCode, splitPath } from "../../features/diff/split";
-import type { DiffFile } from "../../features/diff/types";
+import { useProjectDiff } from "./hooks/use-project-diff";
+import { DIFF_LABELS } from "./labels";
+import { fileCode, splitPath } from "./split";
+import type { DiffFile } from "./types";
 import styles from "./DiffPanel.module.css";
 
 export interface DiffPanelProps {
   projectId: string;
+  /** Show only this chat's changes instead of the whole project's. */
+  runId?: string;
   onClose(): void;
 }
 
@@ -36,8 +38,8 @@ function FileRow({ file, selected, onSelect }: { file: DiffFile; selected: boole
   );
 }
 
-export function DiffPanel({ projectId, onClose }: DiffPanelProps) {
-  const diff = useProjectDiff(projectId);
+export function DiffPanel({ projectId, runId, onClose }: DiffPanelProps) {
+  const diff = useProjectDiff(projectId, runId);
   const root = useRef<HTMLDivElement>(null);
   useEffect(() => root.current?.focus(), []);
 

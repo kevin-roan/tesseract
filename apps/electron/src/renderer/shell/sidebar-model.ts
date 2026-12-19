@@ -1,5 +1,5 @@
 import type { AgentRun, ClaudeSession, Project } from "@tesseract/protocol";
-import { runTitle, runTone, workspaceState, type SidebarProjectItem, type SidebarProjectsState } from "../components/Sidebar";
+import { runTitle, runTone, workspaceState, type SidebarProjectItem, type SidebarProjectsState, type SidebarRunItem } from "../components/Sidebar";
 import { formatRelativeTime } from "../features/agents/format";
 import { isUnseenFinish, type SeenRuns } from "../features/agents/seen-runs";
 import { frameworkLogo } from "../features/agents/tints";
@@ -63,6 +63,27 @@ export function sidebarChats(runs: readonly AgentRun[]): Chat[] {
     if (run.startedAt < chat.first.startedAt) chat.first = run;
   }
   return chats;
+}
+
+/** The latest chats across every project, running first, for the sidebar Chats section. */
+export function sidebarRecentChats(
+  runs: readonly AgentRun[],
+  nowSeconds: number,
+  claudeTitles = false,
+  seen: SeenRuns = NOTHING_SEEN,
+  limit: number = SIDEBAR_MODEL.recentChats,
+): SidebarRunItem[] {
+  return sidebarChats(runs)
+    .sort((a, b) => compareRuns(a.run, b.run))
+    .slice(0, limit)
+    .map(({ run, first }) => ({
+      id: run.id,
+      title: (claudeTitles && (first.title || run.title)) || runTitle(first.prompt, SHELL_LABELS.untitledRun),
+      tone: runTone(run.state),
+      running: run.state === "running",
+      unseen: isUnseenFinish(run, seen),
+      time: formatRelativeTime(run.startedAt, nowSeconds),
+    }));
 }
 
 export type SessionActivity = Pick<ClaudeSession, "projectId" | "lastActiveAt">;

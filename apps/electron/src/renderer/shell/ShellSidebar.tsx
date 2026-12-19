@@ -14,6 +14,7 @@ import {
   SidebarNav,
   SidebarNavRow,
   SidebarProjects,
+  SidebarRunList,
   SidebarSection,
   SidebarSelectionBar,
   WorkspaceSwitcher,
@@ -23,11 +24,12 @@ import { SELECTION_LABELS } from "../features/verdicts/labels";
 import { SidebarComposer } from "../components/SidebarComposer";
 import { Titlebar } from "../components/Titlebar";
 import { pageKeyOf } from "../app/feedback";
-import { AttachmentChip, AttachmentTray } from "../components/Composer";
+import { AttachmentDrafts } from "../pages/agents/shared/AttachmentDrafts";
 import { useComposerProject } from "./hooks/use-composer-project";
 import { useHistoryNav } from "./hooks/use-history-nav";
 import { useMachineTitle } from "./hooks/use-machine-title";
 import { useMainMenu } from "./hooks/use-main-menu";
+import { ipc } from "../lib/ipc";
 import { useSidebarComposer } from "./hooks/use-sidebar-composer";
 import { useSidebarContainers } from "./hooks/use-sidebar-containers";
 import { useSidebarProjects } from "./hooks/use-sidebar-projects";
@@ -140,27 +142,15 @@ function SidebarFooter({ collapsed }: ShellSidebarProps) {
         hasAttachments={composer.attachments.items.length > 0}
         attachmentsBlocked={composer.attachments.blocked}
         slashCommands={slashCommands}
-        tray={
-          <AttachmentTray>
-            {composer.attachments.items.map((item) => (
-              <AttachmentChip
-                key={item.key}
-                name={item.name}
-                kind={item.kind}
-                status={item.status}
-                error={item.error}
-                onRemove={() => composer.attachments.remove(item.key)}
-                onRetry={() => composer.attachments.retry(item.key)}
-              />
-            ))}
-          </AttachmentTray>
-        }
+        onDropFiles={composer.attachments.dropFiles}
+        tray={<AttachmentDrafts attachments={composer.attachments} />}
       />
       <div className={styles.footerActions}>
         <IconButton icon="smartphone" label={SHELL_LABELS.pairPhone} onClick={() => openShellDialog("pair")} />
         <IconButton icon="connection" label={SHELL_LABELS.footer.manage} onClick={() => openPreferences("connection")} />
         <IconButton icon="add" label={SHELL_LABELS.footer.add} onClick={openAdd} />
         <span className={styles.footerSpacer} />
+        <IconButton icon="external" label={SHELL_LABELS.footer.floating} onClick={() => void ipc.window.openFloating().catch(() => undefined)} />
         <IconButton icon="settings" label={SHELL_LABELS.footer.settings} onClick={() => openPreferences()} />
       </div>
     </>
@@ -209,7 +199,7 @@ export function ShellSidebar({ collapsed }: ShellSidebarProps) {
   };
   const createProject = () => navigateTo("projects", { create: true });
   const openRun = (runId: string) => navigateTo("agents", { runId });
-  const verdicts = useSidebarVerdicts(sidebar.items, openRun);
+  const verdicts = useSidebarVerdicts(sidebar.items, openRun, sidebar.recent);
   const projectMenu = useProjectMenu({
     projects: sidebar.projects,
     online: sidebar.online,
@@ -242,6 +232,25 @@ export function ShellSidebar({ collapsed }: ShellSidebarProps) {
           </SidebarSection>
         ))}
       </SidebarNav>
+      <SidebarSection
+        title={SHELL_LABELS.chats}
+        redact
+        actions={
+          <>
+            <IconButton icon="list" label={SHELL_LABELS.allChats} size={22} onClick={() => navigateTo("chats")} />
+            <IconButton icon="compose" label={SHELL_LABELS.newChat} size={22} disabled={!sidebar.online} onClick={() => newConversation(null)} />
+          </>
+        }
+      >
+        <SidebarRunList
+          runs={sidebar.recent}
+          emptyLabel={SHELL_LABELS.chatStates.empty}
+          onOpenRun={openRun}
+          onSelectRun={verdicts.selection.select}
+          onRunMenu={verdicts.runMenu.openFor}
+          checked={verdicts.selection.checked}
+        />
+      </SidebarSection>
       <SidebarSection
         title={SHELL_LABELS.projects}
         redact

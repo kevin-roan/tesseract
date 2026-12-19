@@ -290,7 +290,7 @@
 }
 
 .rowProject {
-  flex: 0 1 auto;
+  flex: 0 0 auto;
   max-width: 180px;
 }
 
@@ -314,7 +314,8 @@
   gap: 6px;
   min-width: 0;
   height: 22px;
-  padding: 0 8px 0 6px;
+  padding: 0 8px 0 3px;
+  overflow: hidden;
   border: 1px solid var(--to-border);
   border-radius: var(--to-radius-pill);
   color: var(--to-text-secondary);
@@ -331,6 +332,15 @@
 
 .projectName {
   min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.projectChip .projectLogo {
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
 }
 
 .projectMark {

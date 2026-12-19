@@ -1,4 +1,4 @@
-import type { Issue, IssuePriority, IssueStatus } from "@tesseract/protocol";
+import type { DispatchIssue, Issue, IssuePriority, IssueStatus } from "@tesseract/protocol";
 import { useCallback, useMemo, useState } from "react";
 import { assigneeUpdate } from "../../../../../features/issues/model";
 import type { AssigneeValue } from "../../../../../features/issues/types";
@@ -28,16 +28,18 @@ export function useIssueSheet(issue: Issue | null, actions: IssueActions, onClos
     };
   }, [id, issue, actions]);
 
-  const dispatch = useCallback(() => {
-    if (id) void actions.dispatch(id);
+  const dispatch = useCallback((choice: DispatchIssue) => {
+    if (id) void actions.dispatch(id, choice);
   }, [id, actions]);
 
   const send = useCallback(
     async (body: string) => {
-      if (!id || sending) return;
+      if (!id || sending) return false;
       setSending(true);
       try {
-        if (await actions.comment(id, body)) setComment("");
+        const sent = await actions.comment(id, body);
+        if (sent) setComment("");
+        return sent;
       } finally {
         setSending(false);
       }

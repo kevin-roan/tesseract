@@ -434,6 +434,10 @@ describe("issue CLI", () => {
     const split = capture();
     expect(await runCli(["issue", "create", "--title", "Follow-up", "--json"], { env: { ...env(), TESSERACT_ISSUE_ID: id }, output: split, cwd: t.workspace })).toBe(0);
     expect(IssueSchema.parse(JSON.parse(split.stdout.join("\n")))).toMatchObject({ projectId: "cli", number: 2 });
+
+    const viaTesseract = capture();
+    expect(await runCli(["tesseract", "--new-issue", "From tesseract", "--priority", "urgent", "--json"], { env: env(), output: viaTesseract, cwd: t.workspace })).toBe(0);
+    expect(IssueSchema.parse(JSON.parse(viaTesseract.stdout.join("\n")))).toMatchObject({ title: "From tesseract", priority: "urgent" });
   });
 
   test("usage errors", async () => {

@@ -1,0 +1,80 @@
+.page {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-width: 300px;
+  min-height: 280px;
+  background: var(--to-surface);
+}
+
+.body {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+}
+
+.side {
+  display: flex;
+  flex-direction: column;
+  gap: var(--to-space-md);
+  width: 340px;
+  padding: var(--to-space-base);
+  overflow-y: auto;
+  border-right: 1px solid var(--to-border);
+}
+
+.form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--to-space-md);
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--to-space-xs);
+}
+
+.define {
+  display: grid;
+  grid-template-columns: 1fr 1.4fr auto;
+  gap: var(--to-space-xs);
+  align-items: center;
+}
+
+.actions {
+  display: flex;
+  align-items: center;
+  gap: var(--to-space-md);
+}
+
+.state {
+  color: var(--to-text-secondary);
+}
+
+.main {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+}
+
+.logs {
+  flex: 0 0 220px;
+  border-top: 1px solid var(--to-border);
+}
+
+.viewer {
+  position: relative;
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  background: var(--to-background);
+}
+
+.viewer > * {
+  flex: 1;
+  min-height: 0;
+}

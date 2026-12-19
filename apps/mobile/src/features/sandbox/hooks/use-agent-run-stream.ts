@@ -8,6 +8,7 @@ import { RESUMABLE_STREAM_OPTIONS, createReconnectGuard } from "../api/streams";
 import { mergeBySeq } from "../utils/collections";
 import { AGENT_EVENT_LIMIT } from "../utils/constants";
 import { describeError } from "../utils/errors";
+import { useLinkRestored } from "./use-link-restored";
 import { useSandboxClient } from "./use-sandbox-client";
 import { useAgentRun } from "./use-sandbox-queries";
 import { useStreamBuffer } from "./use-stream-buffer";
@@ -68,6 +69,11 @@ export function useAgentRunStream(runId: string): AgentRunStream {
 
   const reconnect = useCallback(() => setGeneration((value) => value + 1), []);
   const current = meta?.key === connectionKey ? meta : null;
+  const stalled = current?.state === "connecting" || (current?.state === "closed" && current.error !== null);
+  const resume = useCallback(() => {
+    if (stalled) reconnect();
+  }, [stalled, reconnect]);
+  useLinkRestored(resume);
   const baseEvents = detail.data?.events;
   const events = useMemo(() => mergeEvents(baseEvents ?? [], items), [baseEvents, items]);
 

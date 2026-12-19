@@ -4,8 +4,10 @@ import { ArrowDownIcon } from "phosphor-react-native";
 import type { SessionMessage } from "@tesseract/protocol";
 
 import Markdown from "@/components/markdown";
+import ReferencedImages from "@/features/attachments/components/referenced-images";
 import EmptyState from "@/components/ui/empty-state";
 import IconButton from "@/components/ui/icon-button";
+import Spinner from "@/components/ui/spinner";
 import Text from "@/components/ui/text";
 import Notice from "@/components/ui/notice";
 import RunMessage from "@/features/chat/components/run-message";
@@ -22,6 +24,8 @@ export type SessionTranscriptProps = {
   /** Shown when the computer cannot send the whole conversation. */
   preview: string | null;
   error: string | null;
+  /** Claude is working on this chat right now. */
+  active?: boolean;
 };
 
 const toolStyles = StyleSheet.create({ turn: { gap: 4 } });
@@ -34,6 +38,7 @@ const renderItem: ListRenderItem<SessionMessage> = ({ item }) =>
   ) : (
     <View style={toolStyles.turn}>
       {item.text ? <Markdown color="bubbleAssistantText">{item.text}</Markdown> : null}
+      <ReferencedImages text={item.text} />
       {/* Controllers older than tool summaries send none. */}
       {(item.tools ?? []).map((tool, index) => (
         <Text key={`${item.id}:${index}`} variant="caption" color="textTertiary" numberOfLines={2}>
@@ -44,9 +49,9 @@ const renderItem: ListRenderItem<SessionMessage> = ({ item }) =>
   );
 
 /** The whole conversation of a chat that was not started from the app. */
-const SessionTranscript = ({ sessionId, preview, error }: SessionTranscriptProps) => {
+const SessionTranscript = ({ sessionId, preview, error, active = false }: SessionTranscriptProps) => {
   const { styles } = useThemeStyles(createStyles);
-  const conversation = useSessionMessages(sessionId);
+  const conversation = useSessionMessages(sessionId, { refetchInterval: active ? 3000 : undefined });
   const listRef = useRef<FlatList<SessionMessage>>(null);
   const getScrollable = useCallback(() => listRef.current, []);
   const { following, scrollProps, jumpToEnd } = useStickToBottom(getScrollable);
@@ -78,7 +83,19 @@ const SessionTranscript = ({ sessionId, preview, error }: SessionTranscriptProps
             {conversation.data?.truncated ? <Notice tone="neutral" message={CHATS_SCREEN_COPY.earlierHidden} /> : null}
           </>
         }
-        ListFooterComponent={!conversation.data && preview ? <Markdown color="bubbleAssistantText">{preview}</Markdown> : null}
+        ListFooterComponent={
+          <>
+            {!conversation.data && preview ? <Markdown color="bubbleAssistantText">{preview}</Markdown> : null}
+            {active ? (
+              <View style={styles.working} testID="session-working">
+                <Spinner label={CHATS_SCREEN_COPY.working} />
+                <Text variant="caption" color="textSecondary">
+                  {CHATS_SCREEN_COPY.working}
+                </Text>
+              </View>
+            ) : null}
+          </>
+        }
         testID="session-feed"
       />
       {following ? null : (

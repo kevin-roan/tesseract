@@ -58,7 +58,7 @@ describe("PreferencesDialog", () => {
   it("opens on the requested section and switches from the nav", async () => {
     renderRoutes(routes, "/overview?preferences=appearance");
     const dialog = await screen.findByRole("dialog", { name: "Settings" });
-    expect(await within(dialog).findByText("Choose how Tesseract looks on this computer.")).toBeTruthy();
+    expect(await within(dialog).findByText("Choose when Tesseract uses its light or dark theme.")).toBeTruthy();
     expect(screen.getByRole("tab", { name: "Appearance" }).getAttribute("aria-selected")).toBe("true");
     fireEvent.click(screen.getByRole("tab", { name: "Speech-to-text" }));
     await waitFor(() => expect(screen.getByTestId("location").textContent).toBe("?preferences=stt"));
@@ -92,12 +92,14 @@ describe("PreferencesDialog", () => {
       },
     });
     renderRoutes(routes, "/overview?preferences=appearance");
-    const dark = await screen.findByRole("radio", { name: /Dark/ });
+    const dark = await screen.findByRole("radio", { name: /^Dark/ });
     await waitFor(() => expect(dark.getAttribute("aria-checked")).toBe("true"));
     fireEvent.click(dark);
-    fireEvent.click(screen.getByRole("radio", { name: /Light/ }));
+    fireEvent.click(screen.getByRole("radio", { name: /^Light/ }));
     await waitFor(() => expect(patches).toEqual([{ appearance: "light" }]));
-    await waitFor(() => expect(screen.getByRole("radio", { name: /Light/ }).getAttribute("aria-checked")).toBe("true"));
+    await waitFor(() => expect(screen.getByRole("radio", { name: /^Light/ }).getAttribute("aria-checked")).toBe("true"));
+    fireEvent.click(screen.getByRole("radio", { name: "Gruvbox Dark" }));
+    await waitFor(() => expect(patches.at(-1)).toEqual({ darkTheme: "gruvbox-dark", appearance: "dark" }));
   });
 
   it("loads the sandbox speech-to-text status and changes the profile", async () => {

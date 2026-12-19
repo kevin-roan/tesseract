@@ -9,6 +9,7 @@ import type { LogSource } from "../types";
 import { mergeBySeq } from "../utils/collections";
 import { LOG_BUFFER_LIMIT } from "../utils/constants";
 import { describeError } from "../utils/errors";
+import { useLinkRestored } from "./use-link-restored";
 import { useSandboxClient } from "./use-sandbox-client";
 import { useStreamBuffer } from "./use-stream-buffer";
 
@@ -73,6 +74,11 @@ export function useLogStream(source: LogSource | null): LogStream {
 
   const reconnect = useCallback(() => setGeneration((value) => value + 1), []);
   const current = meta?.key === connectionKey ? meta : null;
+  const stalled = current?.state === "connecting" || (current?.state === "closed" && current.error !== null);
+  const resume = useCallback(() => {
+    if (stalled) reconnect();
+  }, [stalled, reconnect]);
+  useLinkRestored(resume);
 
   return {
     lines: items,

@@ -42,7 +42,7 @@ describe("opencode runs", () => {
       result: "prompt length 11",
       usage: { inputTokens: 105, outputTokens: 15, cacheReadTokens: 80, cacheWriteTokens: 0, totalTokens: 200 },
     });
-    expect(texts(done)).toContainEqual(expect.stringMatching(/^args: run --format json --dir \S+\/projects\/app --auto --model opencode\/big-pickle$/));
+    expect(texts(done)).toContainEqual(expect.stringMatching(/^args: run --format json --auto --model opencode\/big-pickle$/));
     expect(done.events).toContainEqual(expect.objectContaining({ kind: "tool_result", tool: "bash", summary: "a b" }));
     expect(done.events.at(-1)).toMatchObject({ kind: "system", text: "Run finished, 2 steps, 200 tokens" });
   });
@@ -50,7 +50,7 @@ describe("opencode runs", () => {
   test("follow-ups continue the opencode session", async () => {
     const done = await finished((await startRun({ agent: "opencode", prompt: "more", mode: "plan", resumeSessionId: "ses_older" })).id);
     expect(done).toMatchObject({ state: "succeeded", sessionId: "ses_older", resumedSessionId: "ses_older" });
-    expect(texts(done)[0]).toMatch(/^args: run --format json --dir \S+ --agent plan --session ses_older$/);
+    expect(texts(done)[0]).toMatch(/^args: run --format json --agent plan --session ses_older$/);
   });
 
   test("an error event fails the run", async () => {

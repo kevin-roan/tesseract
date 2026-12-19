@@ -5,6 +5,7 @@ import { STEP_GLYPH_SIZE } from "./constants";
 import { ACTIVITY_LABELS } from "./labels";
 import type { TimelineItem } from "./model";
 import { activitySummary } from "./run-info";
+import { ThinkingStep } from "./ThinkingStep";
 import { ToolStep } from "./ToolStep";
 import styles from "./RunTimeline.module.css";
 
@@ -13,7 +14,8 @@ export interface ActivityGroupProps {
   now?: number;
 }
 
-function Step({ step }: { step: TimelineItem }) {
+function Step({ step, live }: { step: TimelineItem; live: boolean }) {
+  if (step.kind === "thinking") return <ThinkingStep step={step} live={live} />;
   if (step.kind === "tool") return <ToolStep step={step} />;
   return (
     <Text variant="caption" color="text-tertiary" wrap lines={null} selectable className={styles.systemStep}>
@@ -24,8 +26,10 @@ function Step({ step }: { step: TimelineItem }) {
 
 /** Claude's tool calls between two replies: "Working 00:04" while live, "Worked for 6m" once done; click to unfold. */
 function ActivityGroupView({ activity, now }: ActivityGroupProps) {
-  const [expanded, setExpanded] = useState(false);
+  const [toggled, setToggled] = useState<boolean | null>(null);
   const summary = activitySummary(activity, now);
+  // A live activity lists what Claude is doing right now; a finished one folds away until opened.
+  const expanded = toggled ?? summary.active;
   const foldable = activity.steps.length > 0;
   return (
     <div className={styles.activity} data-active={summary.active || undefined}>
@@ -35,7 +39,7 @@ function ActivityGroupView({ activity, now }: ActivityGroupProps) {
         aria-expanded={foldable ? expanded : undefined}
         aria-label={foldable ? (expanded ? ACTIVITY_LABELS.hide : ACTIVITY_LABELS.show) : undefined}
         disabled={!foldable}
-        onClick={() => setExpanded((open) => !open)}
+        onClick={() => setToggled(!expanded)}
       >
         <Text variant="bodySmall" color="text-tertiary">
           {summary.title}
@@ -51,7 +55,7 @@ function ActivityGroupView({ activity, now }: ActivityGroupProps) {
           </span>
         ) : null}
       </button>
-      {summary.line && !expanded ? (
+      {summary.line && !expanded && !activity.steps.length ? (
         <div className={styles.rail}>
           <Text variant="bodySmall" color="text-secondary" wrap lines={2}>
             {summary.line}
@@ -60,8 +64,8 @@ function ActivityGroupView({ activity, now }: ActivityGroupProps) {
       ) : null}
       {expanded ? (
         <div className={styles.rail}>
-          {activity.steps.map((step) => (
-            <Step key={step.key} step={step} />
+          {activity.steps.map((step, index) => (
+            <Step key={step.key} step={step} live={summary.active && index === activity.steps.length - 1} />
           ))}
         </div>
       ) : null}

@@ -1,6 +1,6 @@
 import { useCallback } from "react";
 
-import { describeError, issueForError } from "../utils/errors";
+import { describeError, isConnectionError, issueForError } from "../utils/errors";
 import { issueNotice } from "../utils/states";
 import { useSandboxClient } from "./use-sandbox-client";
 import { useSandboxIssue } from "./use-sandbox-events";
@@ -20,6 +20,6 @@ export function useSandboxProblems(error: Error | null) {
     missingToken,
     issue: issue ? issueNotice(issue) : null,
     repair,
-    error: error && !issue ? describeError(error) : null,
+    error: error && !issue && !isConnectionError(error) ? describeError(error) : null,
   };
 }

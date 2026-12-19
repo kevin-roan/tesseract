@@ -147,6 +147,7 @@ export const SUGGESTIONS: readonly { label: string; prompt: string }[] = [
 ];
 
 export const CONVERSATION_LABELS = {
+  back: "Back",
   session: "Session {id}",
   you: "You",
   claude: "Claude",
@@ -162,7 +163,6 @@ export const CONVERSATION_LABELS = {
   switchToCliFailed: "Couldn't open the Claude CLI: {error}",
   openShell: "Shell",
   openShellTooltip: "Open a shell in this project's folder",
-  openShellFailed: "Couldn't open a shell: {error}",
   download: "Download",
   reload: "Reload",
   loading: "Loading conversation…",
@@ -175,6 +175,10 @@ export const CONVERSATION_LABELS = {
   followUpPlaceholder: "Reply to Claude…",
   followUpRunning: "Claude is still working. You can reply when this run ends.",
   followUpNoSession: "This run has no Claude session to continue. Start a new conversation instead.",
+  stoppedNotice: "This run was stopped.",
+  failedNotice: "This run failed.",
+  editRerun: "Edit and rerun",
+  rerunning: "Editing the stopped prompt: sending starts it again as a fresh run.",
   followUpSend: "Reply",
   followUpQueue: "Queue reply",
   queuedTitle: "Queued replies",
@@ -249,14 +253,7 @@ export const NEW_WINDOW_LABELS = {
 } as const;
 
 export const CLEAR_LABELS = {
-  description: "Start a new chat in this project, optionally deleting this one",
-  title: "Clear this chat?",
-  body: "A new chat starts in the same project. Claude won't remember this one.",
-  choose: "This chat",
-  keep: "Keep it in the list",
-  remove: "Delete it",
-  confirm: "Start new chat",
-  cancel: "Cancel",
+  description: "Clear this chat's screen and start fresh; the chat stays in the list",
 } as const;
 
 export const SLASH_TAG_LABELS = {

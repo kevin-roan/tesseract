@@ -39,7 +39,7 @@ services:
       TESSERACT_STT_URL: ${TESSERACT_STT_URL:-}
       TESSERACT_STT_API_KEY: ${TESSERACT_STT_API_KEY:-}
       TESSERACT_STT_MODEL: ${TESSERACT_STT_MODEL:-whisper-1}
-      TESSERACT_GEMINI_STT_MODEL: ${TESSERACT_GEMINI_STT_MODEL:-gemini-2.5-flash}
+      TESSERACT_GEMINI_STT_MODEL: ${TESSERACT_GEMINI_STT_MODEL:-gemini-3.5-flash-lite}
       TESSERACT_WHISPER_MODELS_DIR: ${TESSERACT_WHISPER_MODELS_DIR:-/opt/whisper/models}
       TESSERACT_WHISPER_MODEL: ${TESSERACT_WHISPER_MODEL:-/opt/whisper/models/ggml-model.bin}
       # Claude Code credentials for hosts whose login the bind mount below cannot carry

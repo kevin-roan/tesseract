@@ -7,7 +7,7 @@ import { DEVICE_WINDOW_LABELS } from "../labels";
 import type { DeviceKind } from "../types";
 import { useDeviceView } from "./use-device-view";
 
-export function useDeviceWindow(kind: DeviceKind) {
+export function useDeviceWindow(kind: DeviceKind, { fit = true }: { fit?: boolean } = {}) {
   const host = useHostGate();
   const view = useDeviceView(kind);
   const { session, state } = view.screen;
@@ -16,8 +16,8 @@ export function useDeviceWindow(kind: DeviceKind) {
   const height = size?.height ?? null;
 
   useEffect(() => {
-    if (width && height) void ipc.window.fitDevice({ width, height }).catch(() => undefined);
-  }, [width, height]);
+    if (fit && width && height) void ipc.window.fitDevice({ width, height }).catch(() => undefined);
+  }, [fit, width, height]);
 
   const screenshot = useCallback(async () => {
     const png = session.capture();

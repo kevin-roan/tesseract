@@ -7,6 +7,10 @@ export const TRAY_LABELS = {
   pair: "Pair a device…",
   pairHost: "Pair this computer…",
   preferences: "Preferences",
+  quickChat: "Open Floating Chat",
+  restartController: "Restart Controller",
+  stopController: "Stop Controller",
+  stopSandboxes: "Stop All Sandboxes",
   restartToUpdate: (version: string) => `Restart to Update to ${version}`,
   quit: "Quit Tesseract",
   tooltip: (status: string) => (status ? `${APP_NAME} · ${status}` : APP_NAME),
@@ -77,6 +81,7 @@ export const WINDOW_LABELS = {
   onboarding: `Set up ${APP_NAME}`,
   device: { android: "Android Emulator", ios: "iOS Simulator" },
   chat: `Chat · ${APP_NAME}`,
+  float: `Quick chat · ${APP_NAME}`,
 } as const;
 
 export const LOCAL_COMMAND_LABELS = {

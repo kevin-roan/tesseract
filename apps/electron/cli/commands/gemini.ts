@@ -5,6 +5,7 @@ import { CLI_LABELS } from "../labels";
 import { defineCommand, EXIT, type CliContext } from "../types";
 
 const FLAG = "gemini-key";
+const MODEL_FLAG = "gemini-model";
 const LABELS = CLI_LABELS.gemini;
 
 async function run(context: CliContext): Promise<number> {
@@ -28,4 +29,28 @@ export const geminiKeyFlag = defineCommand({
   usage: [LABELS.usage],
   valueFlags: [FLAG],
   run: (context) => guarded(context, () => run(context)),
+});
+
+async function runModel(context: CliContext): Promise<number> {
+  const model = context.values.get(MODEL_FLAG)?.trim();
+  if (!model) usageError(LABELS.missingModel);
+  const config = await resolveConnection({ env: context.env, configFile: context.runtime.configFile }, context.io);
+  if (!config) return EXIT.error;
+  const client = new TesseractClient({ baseUrl: config.apiUrl, token: config.token });
+  // "default" forgets the saved model and goes back to the sandbox default.
+  const status = await client.updateStt({ geminiModel: model === "default" ? null : model }, { signal: context.signal });
+  emit(context, { ok: true, sandbox: config.name || config.apiUrl, model: status.gemini.model }, (result) => [
+    LABELS.modelSaved(result.sandbox, result.model),
+  ]);
+  return EXIT.ok;
+}
+
+export const geminiModelFlag = defineCommand({
+  name: "--gemini-model",
+  trigger: { flag: MODEL_FLAG },
+  summary: CLI_LABELS.help.geminiModel,
+  hostSummary: CLI_LABELS.hostHelp.geminiModel,
+  usage: [LABELS.modelUsage],
+  valueFlags: [MODEL_FLAG],
+  run: (context) => guarded(context, () => runModel(context)),
 });

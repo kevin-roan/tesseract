@@ -78,7 +78,7 @@ async function openInitialWindow(launch: LaunchArgs): Promise<void> {
 
 function wireAppearance(): () => void {
   const stopSettings = onSettingsChanged((next, previous) => {
-    if (next.appearance !== previous.appearance) applyWindowScheme();
+    if (next.appearance !== previous.appearance || next.darkTheme !== previous.darkTheme || next.lightTheme !== previous.lightTheme) applyWindowScheme();
     if (next.zoom !== previous.zoom) applyWindowZoom(next.zoom);
   });
   nativeTheme.on("updated", applyWindowScheme);

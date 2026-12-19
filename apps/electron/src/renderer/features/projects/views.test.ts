@@ -123,14 +123,14 @@ describe("detail view", () => {
   it("counts tabs", () => {
     const tabs = detailTabs({ processes: [], builds: null, artifacts: [], sessions: Array(23).fill({}), syncCount: 11 });
     expect(tabs.map((tab) => [tab.label, tab.count])).toEqual([
+      ["Chats", 23],
+      ["Issues", null],
       ["Processes", 0],
       ["Builds", null],
       ["Artifacts", 0],
       ["Files", null],
       ["Git", null],
       ["Sync back", 11],
-      ["Chats", 23],
-      ["Issues", null],
     ]);
   });
 });

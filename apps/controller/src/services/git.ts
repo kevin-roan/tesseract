@@ -1,4 +1,5 @@
-import { dirname } from "node:path";
+import { rm } from "node:fs/promises";
+import { dirname, join } from "node:path";
 import type { GitCommit, GitDetails, GitDiff, GitFileStatus, GitSummary, ProjectGitAction } from "@tesseract/protocol";
 import { conflict } from "../core/errors";
 import { childEnv, run, type Env } from "../core/exec";
@@ -104,11 +105,12 @@ export class GitService {
     return result.ok && result.stdout.trim() !== "";
   }
 
-  private git(dir: string, args: string[], config: string[] = NEUTRAL_CONFIG, timeoutMs = this.timeoutMs) {
+  private git(dir: string, args: string[], config: string[] = NEUTRAL_CONFIG, timeoutMs = this.timeoutMs, extraEnv: Env = {}) {
     return run(["git", ...config, "-C", dir, ...args], {
       timeoutMs,
       env: {
         ...repositoryEnv(this.ceilingOf(dir)),
+        ...extraEnv,
         GIT_OPTIONAL_LOCKS: "0",
         GIT_TERMINAL_PROMPT: "0",
         LC_ALL: "C",
@@ -201,6 +203,50 @@ export class GitService {
       truncated = true;
     }
     return { patch, truncated };
+  }
+
+  /**
+   * Records the project's files as they are now (tracked and untracked, not ignored) as a tree kept alive by
+   * `ref`, using a throwaway index so the user's staging area is untouched. `null` when `dir` is not a git checkout.
+   */
+  async snapshot(dir: string, ref: string): Promise<boolean> {
+    const tree = await this.workTree(dir);
+    if (!tree) return false;
+    return (await this.git(dir, ["update-ref", ref, tree])).ok;
+  }
+
+  /** Whether `ref` (see `snapshot`) exists. */
+  async hasSnapshot(dir: string, ref: string): Promise<boolean> {
+    return (await this.git(dir, ["rev-parse", "-q", "--verify", ref])).ok;
+  }
+
+  /** What changed in the project since `snapshot(dir, ref)`, as one unified patch; `null` when there is no such snapshot. */
+  async diffSince(dir: string, ref: string): Promise<GitDiff | null> {
+    if (!(await this.hasSnapshot(dir, ref))) return null;
+    const now = await this.workTree(dir);
+    if (!now) return null;
+    const config = await this.safeConfig(dir);
+    const result = await this.git(dir, ["diff", ...DIFF_FLAGS, ref, now, ...PROJECT_SCOPE], config, DIFF_TIMEOUT_MS);
+    if (!result.ok) return null;
+    const truncated = result.stdout.length > DIFF_LIMIT;
+    return { patch: truncated ? result.stdout.slice(0, DIFF_LIMIT) : result.stdout, truncated };
+  }
+
+  /** Tree id of the project's current files, via a temporary index. */
+  private async workTree(dir: string): Promise<string | null> {
+    const config = await this.safeConfig(dir);
+    const gitDir = await this.git(dir, ["rev-parse", "--absolute-git-dir"]);
+    if (!gitDir.ok) return null;
+    const index = join(gitDir.stdout.trim(), `tesseract-index-${process.pid}-${Math.random().toString(36).slice(2)}`);
+    const env = { GIT_INDEX_FILE: index };
+    try {
+      const added = await this.git(dir, ["add", "--all", ...PROJECT_SCOPE], config, DIFF_TIMEOUT_MS * 4, env);
+      if (!added.ok) return null;
+      const written = await this.git(dir, ["write-tree"], config, DIFF_TIMEOUT_MS, env);
+      return written.ok ? written.stdout.trim() : null;
+    } finally {
+      await rm(index, { force: true });
+    }
   }
 
   async summary(dir: string): Promise<GitSummary | null> {

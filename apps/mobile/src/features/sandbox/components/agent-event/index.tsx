@@ -3,6 +3,7 @@ import { CheckCircleIcon, WrenchIcon, XCircleIcon } from "phosphor-react-native"
 import type { AgentRunEvent } from "@tesseract/protocol";
 
 import Markdown from "@/components/markdown";
+import ReferencedImages from "@/features/attachments/components/referenced-images";
 import Text from "@/components/ui/text";
 
 import ToolRow from "../tool-row";
@@ -14,7 +15,18 @@ export type AgentEventProps = {
 const AgentEvent = ({ event }: AgentEventProps) => {
   switch (event.kind) {
     case "text":
-      return <Markdown color="bubbleAssistantText">{event.text}</Markdown>;
+      return (
+        <>
+          <Markdown color="bubbleAssistantText">{event.text}</Markdown>
+          <ReferencedImages text={event.text} />
+        </>
+      );
+    case "thinking":
+      return (
+        <Text variant="caption" color="textTertiary">
+          {event.text}
+        </Text>
+      );
     case "tool_use":
       return <ToolRow icon={WrenchIcon} iconColor="textSecondary" tool={event.tool} summary={event.summary} />;
     case "tool_result":

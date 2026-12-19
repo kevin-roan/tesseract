@@ -5,6 +5,7 @@ import { ActionMenu, useActionMenu, type MenuSections } from "../../../component
 import { Icon } from "../../../components/Icon";
 import { IconButton } from "../../../components/IconButton";
 import { Text } from "../../../components/Text";
+import { DIFF_LABELS } from "../../../features/diff/labels";
 import { CONVERSATION_LABELS, MANAGE_LABELS } from "../../../features/agents/labels";
 import type { HeaderActions, ManageAction } from "./model";
 import { RunStateGlyph } from "./RunStateGlyph";
@@ -29,6 +30,9 @@ export interface ConversationHeaderProps {
   cli?: HeaderLaunch | null;
   shell?: HeaderLaunch | null;
   onManage(action: ManageAction): void;
+  onBack?(): void;
+  /** Toggles the project's uncommitted changes; null when the run has no project. */
+  diff?: { open: boolean; setOpen(open: boolean): void } | null;
 }
 
 export function ConversationHeader({
@@ -44,6 +48,8 @@ export function ConversationHeader({
   cli,
   shell,
   onManage,
+  onBack,
+  diff,
 }: ConversationHeaderProps) {
   const menu = useActionMenu();
   const moreRef = useRef<HTMLSpanElement>(null);
@@ -51,6 +57,7 @@ export function ConversationHeader({
   return (
     <header className={styles.header}>
       <div className={styles.headerStart}>
+        {onBack ? <IconButton icon="chevron-left" label={CONVERSATION_LABELS.back} onClick={onBack} /> : null}
         {run ? <RunStateGlyph state={run.state} /> : null}
         <Text variant="label" color="text-secondary" className={styles.headerProject} title={project} redact>
           {project}
@@ -75,6 +82,7 @@ export function ConversationHeader({
         {terminalId ? (
           <IconButton icon="terminal" label={CONVERSATION_LABELS.openTerminal} onClick={() => onOpenTerminal(terminalId)} />
         ) : null}
+        {diff ? <IconButton icon="diff" label={DIFF_LABELS.toggle} checked={diff.open} onClick={() => diff.setOpen(!diff.open)} /> : null}
         {shell ? (
           <ActionButton label={CONVERSATION_LABELS.openShell} icon="terminal" variant="secondary" tooltip={shell.tooltip} disabled={shell.busy} onClick={shell.open} />
         ) : null}

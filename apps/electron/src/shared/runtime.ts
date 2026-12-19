@@ -1,4 +1,5 @@
 import { FEATURES_ENV, type FeatureFlags } from "./features";
+import type { ThemeId } from "./themes";
 
 export const APP_ID = "dev.tesseract.Desktop";
 export const APP_NAME = "Tesseract";
@@ -25,8 +26,7 @@ export const SNAPSHOT_ARG = "--tesseract-snapshot=";
 
 export type Platform = "linux" | "darwin" | "win32";
 export type Appearance = "system" | "light" | "dark";
-export type Scheme = "graphite" | "graphiteLight";
-export type WindowKind = "main" | "onboarding" | "snapshot" | "device" | "chat";
+export type WindowKind = "main" | "onboarding" | "snapshot" | "device" | "chat" | "float";
 
 export interface RuntimeInfo {
   platform: Platform;
@@ -36,6 +36,7 @@ export interface RuntimeInfo {
   fixtures: boolean;
   snapshot: boolean;
   appearanceOverride: Appearance | null;
+  theme: ThemeId;
   reducedMotion: boolean;
   /** Fixed at launch (src/shared/features.ts). */
   features: FeatureFlags;

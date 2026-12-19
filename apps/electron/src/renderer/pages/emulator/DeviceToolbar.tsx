@@ -5,7 +5,10 @@ import { IconButton } from "../../components/IconButton";
 import { StatusBadge } from "../../components/StatusBadge";
 import { Text } from "../../components/Text";
 import type { DeviceView } from "../../features/emulator/hooks/use-device-view";
-import { CONTROL_LABELS, LINK_LABELS, STREAM_LABELS } from "../../features/emulator/labels";
+import { useDeviceDock } from "../../features/emulator/dock-store";
+import { CONTROL_LABELS, DEVICE_WINDOW_LABELS, LINK_LABELS, STREAM_LABELS } from "../../features/emulator/labels";
+import { showToast } from "../../components/Toast";
+import { ipc } from "../../lib/ipc";
 import { StreamDialog } from "./StreamDialog";
 import styles from "./DeviceToolbar.module.css";
 
@@ -17,6 +20,13 @@ export function DeviceToolbar({ view }: DeviceToolbarProps) {
   const { controls, link } = view;
   const labels = view.kind.labels;
   const [streamOpen, setStreamOpen] = useState(false);
+  const docked = useDeviceDock((state) => state.kind === view.kind.id);
+  const toggleDock = useDeviceDock((state) => state.toggle);
+  const undock = useDeviceDock((state) => state.undock);
+  const float = () => {
+    if (docked) undock();
+    ipc.window.openDevice(view.kind.id).catch((error: unknown) => showToast(DEVICE_WINDOW_LABELS.openFailed(error instanceof Error ? error.message : String(error))));
+  };
   return (
     <div className={styles.toolbar}>
       <div className={styles.group}>
@@ -67,6 +77,14 @@ export function DeviceToolbar({ view }: DeviceToolbarProps) {
         </div>
       ) : null}
       <span className={styles.spacer} />
+      <ActionButton label={DEVICE_WINDOW_LABELS.float} icon="external" size="sm" tooltip={DEVICE_WINDOW_LABELS.floatTooltip} onClick={float} />
+      <ActionButton
+        label={docked ? DEVICE_WINDOW_LABELS.undock : DEVICE_WINDOW_LABELS.dock}
+        icon="panelRight"
+        size="sm"
+        tooltip={docked ? DEVICE_WINDOW_LABELS.undockTooltip : DEVICE_WINDOW_LABELS.dockTooltip}
+        onClick={() => toggleDock(view.kind.id)}
+      />
       <ActionButton
         label={STREAM_LABELS.open}
         icon="settings"

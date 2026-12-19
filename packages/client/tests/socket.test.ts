@@ -309,6 +309,34 @@ describe("events stream", () => {
     connection.close();
   });
 
+  test("idle watchdog retries a handshake that never answers", async () => {
+    const harness = startServer({});
+    let created = 0;
+    class SilentSocket {
+      readyState = 0;
+      onopen: unknown = null;
+      onmessage: unknown = null;
+      onerror: unknown = null;
+      onclose: unknown = null;
+      constructor() {
+        created += 1;
+      }
+      send(): void {}
+      close(): void {}
+    }
+    const client = new TesseractClient({
+      baseUrl: harness.client.baseUrl,
+      token: TOKEN,
+      WebSocket: SilentSocket as unknown as typeof WebSocket,
+    });
+    const errors: TesseractError[] = [];
+    const connection = client.openEvents({ onEvent: () => undefined, onError: (error) => errors.push(error) }, { ...fast, idleTimeoutMs: 40 });
+    await waitFor(() => created >= 2);
+    expect(connection.state).toBe("connecting");
+    expect(errors.some((error) => error.message.includes("No frames"))).toBe(true);
+    connection.close();
+  });
+
   test("an abnormal close from the backpressure limit reconnects with a fresh ticket", async () => {
     const harness = startServer({
       backpressureLimit: 64 * 1024,

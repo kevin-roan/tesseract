@@ -72,6 +72,15 @@ export function useConversations() {
     ];
   }, [items, grouping, projectId, projectName]);
 
+  const projectChips = useMemo(() => {
+    const groups = new Map<string, string>();
+    for (const item of items) {
+      const id = conversationGroupKey(item);
+      if (!groups.has(id)) groups.set(id, id === NO_PROJECT_KEY ? CHATS_TAB_COPY.noProject : (conversationPlace(item, projectName) ?? id));
+    }
+    return [...groups].map(([id, label]) => ({ id, label }));
+  }, [items, projectName]);
+
   const toggleSearch = useCallback(() => {
     setSearching((open) => !open);
     setQuery("");
@@ -105,6 +114,9 @@ export function useConversations() {
     searching,
     toggleSearch,
     options,
+    projectChips,
+    projectId,
+    setProjectId,
     optionsOpen,
     openOptions: () => setOptionsOpen(true),
     closeOptions: () => setOptionsOpen(false),

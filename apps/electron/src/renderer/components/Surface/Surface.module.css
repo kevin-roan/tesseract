@@ -22,7 +22,7 @@
 }
 
 .violet {
-  --to-highlight: #bb87fc;
+  --to-highlight: var(--to-brand);
 }
 
 .indigo {

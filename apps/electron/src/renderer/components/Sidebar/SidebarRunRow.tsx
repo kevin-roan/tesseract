@@ -1,3 +1,4 @@
+import { CircleAlert, CircleCheck, CircleX, type LucideIcon } from "lucide-react";
 import type { MouseEvent } from "react";
 import { cx } from "../../lib/cx";
 import type { Tone } from "../../theme/colors";
@@ -12,6 +13,8 @@ export interface SidebarRunRowProps {
   title: string;
   tone?: Tone;
   running?: boolean;
+  /** Finished and not opened yet. */
+  unseen?: boolean;
   time?: string;
   /** Part of the multi-selection (distinct from the open page). */
   checked?: boolean;
@@ -21,12 +24,19 @@ export interface SidebarRunRowProps {
   className?: string;
 }
 
-export function SidebarRunRow({ title, running = false, time, checked = false, onClick, onMenu, className }: SidebarRunRowProps) {
+const DONE: Partial<Record<Tone, { icon: LucideIcon; className: string }>> = {
+  success: { icon: CircleCheck, className: "doneSuccess" },
+  danger: { icon: CircleX, className: "doneDanger" },
+  warning: { icon: CircleAlert, className: "doneWarning" },
+};
+
+export function SidebarRunRow({ title, tone = "neutral", running = false, unseen = false, time, checked = false, onClick, onMenu, className }: SidebarRunRowProps) {
+  const done = running ? undefined : DONE[tone];
   const menu = useContextMenu((point) => onMenu?.(point), { disabled: !onMenu });
   return (
     <button
       type="button"
-      className={cx(styles.runRow, running && styles.running, checked && styles.runChecked, className)}
+      className={cx(styles.runRow, running && styles.running, unseen && styles.unseen, checked && styles.runChecked, className)}
       title={title}
       aria-pressed={checked || undefined}
       data-checked={checked || undefined}
@@ -34,7 +44,13 @@ export function SidebarRunRow({ title, running = false, time, checked = false, o
       {...menu}
     >
       <span className={styles.runIndicator}>
-        {running ? <Spinner size={SIDEBAR.runIndicatorSpinner} className={styles.runSpinner} /> : null}
+        {running ? (
+          <Spinner size={SIDEBAR.runIndicatorSpinner} className={styles.runSpinner} />
+        ) : done ? (
+          <Icon icon={done.icon} size={SIDEBAR.runIndicatorIcon} className={styles[done.className]} />
+        ) : (
+          <span className={styles.runRing} />
+        )}
       </span>
       <Text variant="bodySmall" color="text-secondary" className={styles.runTitle}>
         {title}

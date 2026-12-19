@@ -18,7 +18,7 @@ export interface ShortcutDefinition {
 export const SHORTCUTS: Record<ShortcutId, ShortcutDefinition> = {
   palette: { keys: ["CmdOrCtrl+K"] },
   quit: { keys: ["CmdOrCtrl+Q"], inDialog: true },
-  preferences: { keys: ["CmdOrCtrl+,"] },
+  preferences: { keys: ["CmdOrCtrl+,", "CmdOrCtrl+D"] },
   refresh: { keys: ["CmdOrCtrl+R", "F5"] },
   hide: { keys: ["CmdOrCtrl+W"], inDialog: true },
   newConversation: { keys: ["CmdOrCtrl+N"] },

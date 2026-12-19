@@ -40,7 +40,6 @@ async function typeClear() {
   fireEvent.keyDown(input, { key: "Enter" });
   expect((input as HTMLTextAreaElement).value).toBe("/clear ");
   fireEvent.keyDown(input, { key: "Enter" });
-  expect(await screen.findByText("Clear this chat?")).toBeTruthy();
 }
 
 describe("ConversationView", () => {
@@ -69,7 +68,7 @@ describe("ConversationView", () => {
   it("streams a running run and keeps the composer open for queued replies", async () => {
     renderView({ runId: conversationRunningRun.id, run: conversationRunningRun });
     expect(await screen.findByText("Working")).toBeTruthy();
-    expect(await screen.findByText(/^Read · /)).toBeTruthy();
+    expect(await screen.findByRole("button", { name: /^Read · / })).toBeTruthy();
     expect(screen.getByRole("button", { name: "Stop this run" })).toBeTruthy();
     expect(screen.queryByText("Replies send when Claude finishes.")).toBeNull();
     expect(screen.getByRole("button", { name: "Stop" })).toBeTruthy();
@@ -126,25 +125,15 @@ describe("ConversationView", () => {
     expect((input as HTMLTextAreaElement).value).toBe("/deploy ");
   });
 
-  it("suggests /clear and starts a new chat in the same project, keeping this one", async () => {
-    renderWithAgents({ runId: conversationDoneRun.id });
+  it("/clear empties the screen in place and keeps the chat in the list", async () => {
+    const onSelectRun = vi.fn();
+    renderWithAgents({ runId: conversationDoneRun.id, onSelectRun });
+    expect(await screen.findByText(/^Done in/)).toBeTruthy();
     await typeClear();
-    fireEvent.click(screen.getByRole("button", { name: "Start new chat" }));
-    const probe = await screen.findByText(/^new chat/);
-    expect(probe.textContent).toContain('"new":true');
-    if (conversationDoneRun.projectId) expect(probe.textContent).toContain(`"projectId":"${conversationDoneRun.projectId}"`);
+    await waitFor(() => expect(screen.queryByText(/^Done in/)).toBeNull());
+    expect(screen.queryByText(/^new chat/)).toBeNull();
+    expect(onSelectRun).not.toHaveBeenCalled();
     expect(useToastStore.getState().queue.some((toast) => toast.message.startsWith("Deleted "))).toBe(false);
-  });
-
-  it("/clear can delete the chat it leaves", async () => {
-    renderWithAgents({ runId: conversationDoneRun.id });
-    await typeClear();
-    fireEvent.click(screen.getByRole("button", { name: "This chat" }));
-    fireEvent.click(await screen.findByRole("option", { name: "Delete it" }));
-    fireEvent.click(screen.getByRole("button", { name: "Start new chat" }));
-    expect(await screen.findByText(/^new chat/)).toBeTruthy();
-    const messages = () => useToastStore.getState().queue.map((toast) => toast.message);
-    expect(messages().some((message) => message.startsWith("Deleted "))).toBe(true);
   });
 
   it("stops a running run after confirmation", async () => {

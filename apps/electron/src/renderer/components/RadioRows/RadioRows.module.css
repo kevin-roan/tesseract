@@ -21,7 +21,7 @@
   width: 8px;
   height: 8px;
   border-radius: 50%;
-  background: #ffffff;
+  background: var(--to-accent-ink);
   opacity: 0;
   transform: scale(0.4);
   transition: opacity var(--to-duration-fast) var(--to-ease-standard), transform var(--to-duration-fast) var(--to-ease-overshoot);

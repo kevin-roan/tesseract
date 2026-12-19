@@ -6,6 +6,8 @@ export const VOICE = {
   pollMs: 80,
   /** A shorter Alt+Space press latches recording on; a longer one is push-to-talk. */
   holdMs: 350,
+  /** How long Space is held in an empty composer before voice mode opens. */
+  spaceHoldMs: 400,
   minLevel: 0.06,
   levelCount: 40,
   /** RMS of a loud voice; anything above reads as a full column. */

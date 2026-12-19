@@ -24,6 +24,9 @@ export const SECTION_LABELS = {
     "Cloud transcription for voice notes sent with the Gemini provider. The key is stored on the active Tesseract and shared with the mobile app.",
   geminiKey: "API key",
   geminiRemove: "Remove saved key",
+  geminiModel: "Gemini model",
+  geminiModelHint: (model: string) => `Currently ${model}. Change it if Google retires the model (e.g. gemini-3.5-flash-lite).`,
+  geminiModelReset: "Use default model",
   save: "Save",
   outdated:
     "This sandbox is too old for speech-to-text settings. Rebuild and restart it: `bun run sandbox build` then `bun run sandbox up`.",
@@ -46,5 +49,7 @@ export const STT_TOASTS = {
   changeFailed: (error: string) => `Couldn't change speech-to-text: ${error}`,
   geminiSaved: "Gemini API key saved",
   geminiRemoved: "Gemini API key removed",
+  geminiModelSaved: (model: string) => `Gemini model set to ${model}`,
+  geminiModelReset: "Gemini model reset to the default",
   geminiFailed: (error: string) => `Couldn't update the Gemini API key: ${error}`,
 } as const;

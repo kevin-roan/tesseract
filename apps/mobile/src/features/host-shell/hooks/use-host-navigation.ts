@@ -20,6 +20,8 @@ export function useHostNavigation() {
       projectShell: (projectId: string, workspaceId: string) =>
         router.push({ pathname: "/sandbox/terminal/[id]", params: { id: "new", kind: "shell", projectId, on: workspaceId } }),
       terminal: (id: string) => router.push({ pathname: "/host/terminal/[id]", params: { id } }),
+      run: () => router.push("/host/run" as Href),
+      display: () => router.push("/host/display" as Href),
       screen: (target: HostScreenTarget) => showScreen(router.push, target),
       stream: (kind?: HostDeviceKind) =>
         kind === "ios" ? router.push({ pathname: "/host/stream", params: { kind } }) : router.push("/host/stream"),

@@ -31,6 +31,11 @@ export function isRetryableError(error: unknown): boolean {
   return true;
 }
 
+/** Lost reach to the computer: the connection island reports it, so screens don't add a card of their own. */
+export function isConnectionError(error: unknown): boolean {
+  return error instanceof NetworkError || error instanceof TimeoutError;
+}
+
 /** Problems that retrying cannot fix: the token was revoked or the controller speaks another protocol version. */
 export function issueForError(error: unknown): SandboxIssue | null {
   if (isAuthError(error)) return "unauthorized";

@@ -74,6 +74,8 @@ export type AgentRun = z.infer<typeof AgentRunSchema>;
 const eventBase = { seq: SequenceSchema, ts: TimestampSchema };
 
 export const AgentRunTextEventSchema = z.object({ kind: z.literal("text"), ...eventBase, text: z.string() });
+/** The model's reasoning between tool calls. */
+export const AgentRunThinkingEventSchema = z.object({ kind: z.literal("thinking"), ...eventBase, text: z.string() });
 export const AgentRunToolUseEventSchema = z.object({
   kind: z.literal("tool_use"),
   ...eventBase,
@@ -91,6 +93,7 @@ export const AgentRunSystemEventSchema = z.object({ kind: z.literal("system"), .
 
 export const AgentRunEventSchema = z.discriminatedUnion("kind", [
   AgentRunTextEventSchema,
+  AgentRunThinkingEventSchema,
   AgentRunToolUseEventSchema,
   AgentRunToolResultEventSchema,
   AgentRunSystemEventSchema,

@@ -63,14 +63,14 @@ describe("ProjectsPage", () => {
     expect(screen.getByRole("button", { name: "Ask Claude" })).toBeTruthy();
     const sections = screen.getByRole("tablist", { name: "Project sections" });
     expect(within(sections).getAllByRole("tab").map((tab) => tab.textContent?.replace(/\d+/g, ""))).toEqual([
+      "Chats",
+      "Issues",
       "Processes",
       "Builds",
       "Artifacts",
       "Files",
       "Git",
       "Sync back",
-      "Chats",
-      "Issues",
     ]);
     expect(await screen.findByText("Node · bun")).toBeTruthy();
   });

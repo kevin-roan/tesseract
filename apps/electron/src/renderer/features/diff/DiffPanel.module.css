@@ -67,7 +67,7 @@
 }
 
 .file:hover {
-  background: var(--to-surface-tone-fill);
+  background: var(--to-background-element);
 }
 
 .file[aria-current] {

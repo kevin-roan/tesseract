@@ -5,6 +5,7 @@ import { RecordRow } from "../../../../components/RecordRow";
 import { useConversationsTab } from "./hooks/use-conversations-tab";
 import { CONVERSATIONS_LABELS as L } from "./labels";
 import { sessionRow } from "./rows";
+import { SessionTranscriptDialog } from "./SessionTranscriptDialog";
 
 export interface ConversationsTabProps {
   projectId: string;
@@ -33,6 +34,7 @@ export function ConversationsTab({ projectId, sessions, runs }: ConversationsTab
         getKey={(session) => session.sessionId}
         renderItem={(session) => <RecordRow {...sessionRow(session, runs, tab.openSession)} />}
       />
+      {tab.transcript ? <SessionTranscriptDialog session={tab.transcript} onClose={tab.closeTranscript} /> : null}
     </ListGroup>
   );
 }

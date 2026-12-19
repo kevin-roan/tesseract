@@ -15,11 +15,13 @@ let starting: Promise<void> | null = null;
 let generation = 0;
 const forwards = new Map<string, Promise<number>>();
 const ports = new Map<string, number>();
+const targets = new Map<string, TailnetTarget>();
 
 function clearForwards(): void {
   generation += 1;
   forwards.clear();
   ports.clear();
+  targets.clear();
 }
 
 function applyStatus(status: TailnetStatus | null): void {
@@ -147,6 +149,26 @@ export async function resumeTailnet(): Promise<void> {
   await startNode(config);
 }
 
+/**
+ * What an app restart used to fix after the network dropped: every loopback forward is closed (they can outlive the
+ * path behind them and hang), and a node that stopped is started again. `restart` also cycles a node that still
+ * claims to be running. The next request opens fresh forwards.
+ */
+export async function recoverTailnet(options?: { restart?: boolean }): Promise<void> {
+  if (!Tailnet.isTailnetAvailable() || starting) return;
+  const stale = [...targets.values()];
+  clearForwards();
+  await Promise.all(stale.map((target) => Tailnet.closeForward(target.host, target.port).catch(() => undefined)));
+  if (options?.restart) {
+    const config = await storedConfig();
+    if (!config || starting) return;
+    await Tailnet.stop().catch(() => undefined);
+    await startNode(config);
+    return;
+  }
+  await resumeTailnet();
+}
+
 export async function disconnectTailnet(options?: { logout?: boolean }): Promise<void> {
   clearForwards();
   if (Tailnet.isTailnetAvailable()) {
@@ -203,6 +225,7 @@ function forwardPort(target: TailnetTarget): Promise<number> {
     },
   );
   forwards.set(key, pending);
+  targets.set(key, target);
   return pending;
 }
 
@@ -223,6 +246,7 @@ export async function closeTailnetForward(url: string): Promise<void> {
   if (!forwards.has(key)) return;
   forwards.delete(key);
   ports.delete(key);
+  targets.delete(key);
   await Tailnet.closeForward(target.host, target.port).catch(() => undefined);
 }
 

@@ -6,6 +6,8 @@ export const TOOL_LABELS = { input: CONVERSATION_LABELS.toolInput, output: CONVE
 export const ACTIVITY_LABELS = {
   working: "Working",
   worked: "Worked for",
+  thought: "Thought",
+  thinking: "Thinking",
   ready: "Getting ready…",
   steps: (count: number) => (count === 1 ? "1 step" : `${count} steps`),
   show: "Show steps",

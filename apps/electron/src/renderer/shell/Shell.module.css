@@ -1,4 +1,11 @@
+.body {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+}
+
 .page {
+  min-width: 0;
   composes: to-overlay-scrollbar from global;
   position: relative;
   display: flex;

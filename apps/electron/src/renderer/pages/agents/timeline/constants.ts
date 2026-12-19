@@ -1,6 +1,6 @@
 import type { AgentRun } from "@tesseract/protocol";
 
-export const TIMELINE_EVENT_KINDS = ["text", "tool_use", "tool_result", "system"] as const;
+export const TIMELINE_EVENT_KINDS = ["text", "thinking", "tool_use", "tool_result", "system"] as const;
 
 export const TEXT_JOINER = "\n\n";
 

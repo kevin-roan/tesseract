@@ -486,7 +486,7 @@ actions and old scripts that call the app with `--sync` keep working.
   sidebar composers records the default microphone (MediaRecorder, mp4/ogg/webm, whichever Chromium
   supports first), uploads it (`POST /v1/uploads`) and transcribes it (`POST /v1/transcriptions`,
   provider `gemini`, which falls back to the native engine like on mobile). The text is appended to the
-  draft to edit before sending. Alt+Space anywhere in the window: hold to talk and release to transcribe,
+  draft to edit before sending. Holding Space in an empty composer, or Alt+Space anywhere in the window: hold to talk and release to transcribe,
   or a quick press to keep recording until the next Alt+Space; Escape cancels. The recording bar
   (live dash waveform, elapsed time, finish/retry) replaces the composer of the last focused or opened
   one; with none on screen a new chat opens. One session per window, shared by all its composers.

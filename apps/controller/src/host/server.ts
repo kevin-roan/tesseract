@@ -5,6 +5,9 @@ import {
   DecideIosInstallSchema,
   DeviceScreenClientMessageSchema,
   IosScreenQuerySchema,
+  HostAppRunActionRequestSchema,
+  HostAppRunLogsQuerySchema,
+  LogTailQuerySchema,
   StopSignalQuerySchema,
   CreateHostTerminalSchema,
   errorBody,
@@ -25,6 +28,7 @@ import {
   TerminalClientMessageSchema,
   TICKET_PARAM,
   UpdateAndroidStreamSchema,
+  VNC_WS_SUBPROTOCOL,
   UpdateHostToolchainSchema,
   UpdateIosStreamSchema,
   validate,
@@ -44,9 +48,13 @@ import { createLogger, type Logger } from "../core/logger";
 import androidPage from "../ui/android.html";
 import iosPage from "../ui/ios.html";
 import hostTerminalPage from "../ui/host-terminal.html";
+import vncPage from "../ui/vnc.html";
+import type { VncBridge } from "../services/vnc-bridge";
 import { VERSION } from "../version";
 import { HostAndroid, type HostAndroidOptions } from "./android";
 import type { ScreenClient, ScreenRequest } from "./android/screen";
+import { HostAppRuns, StartHostAppRunSchema, type HostAppRunsOptions } from "./app-runs";
+import { HostDisplay, openDisplayBridge, type HostDisplayOptions } from "./display";
 import { HostAuth, type HostAuthOptions } from "./auth";
 import { HostDocker, type HostDockerOptions } from "./docker";
 import type { HostConfig } from "./config";
@@ -56,15 +64,16 @@ import { HostDeviceTokenStore, HostStateStore } from "./state";
 import { HostTerminals } from "./terminals";
 import { HostToolchainSettings, type HostToolchainOptions } from "./toolchain";
 import type { LocalLinkDiscovery } from "./android/link";
-import { hostWorkspaceAccess, localWorkspaceLink } from "./workspace";
+import { hostWorkspaceAccess, linkedRepositories, loadHostWorkspaceConfig, localWorkspaceLink } from "./workspace";
 
 type WsData = {
-  kind: "terminal" | "screen" | "iosScreen";
+  kind: "terminal" | "screen" | "iosScreen" | "vnc";
   id: string;
   request: ScreenRequest;
   ios: IosScreenRequest;
   screen: ScreenClient | null;
   cleanup: (() => void) | null;
+  bridge?: VncBridge;
 };
 
 export type HostShellOptions = HostAuthOptions & {
@@ -83,6 +92,8 @@ export type HostShellOptions = HostAuthOptions & {
   /** The direct-access controller the emulator and Simulator link to while no sandbox link is set; null turns that off. */
   localLink?: LocalLinkDiscovery | null;
   claims?: DeviceClaimsOptions;
+  display?: HostDisplayOptions;
+  appRuns?: Partial<HostAppRunsOptions>;
 };
 
 export type HostShell = {
@@ -94,6 +105,8 @@ export type HostShell = {
   android: HostAndroid;
   ios: HostIos;
   toolchain: HostToolchainSettings;
+  display: HostDisplay;
+  appRuns: HostAppRuns;
   /** Settles once a running emulator was adopted and the stored sandbox link dialled. */
   ready: Promise<void>;
   stop: () => Promise<void>;
@@ -112,6 +125,9 @@ const ACTIVE_EMULATOR_STATES = new Set<string>(["starting", "running", "stopping
 const TERMINAL_PATH = new RegExp(`^${routePatterns.rest.terminal.replace(":id", "([^/]+)")}$`);
 const STREAM_PATH = new RegExp(`^${routePatterns.ws.terminalStream.replace(":id", "([^/]+)")}$`);
 const IOS_INSTALL_PATH = new RegExp(`^${routePatterns.rest.iosInstall.replace(":id", "([^/]+)")}$`);
+const APP_RUN_PATH = new RegExp(`^${routePatterns.rest.hostAppRun.replace(":id", "([^/]+)")}$`);
+const APP_RUN_LOGS_PATH = new RegExp(`^${routePatterns.rest.hostAppRunLogs.replace(":id", "([^/]+)")}$`);
+const APP_RUN_ACTIONS_PATH = new RegExp(`^${routePatterns.rest.hostAppRunActions.replace(":id", "([^/]+)")}$`);
 const DEVICE_PATH = new RegExp(`^${routePatterns.rest.authDevice.replace(":id", "([^/]+)")}$`);
 
 const CORS_HEADERS = {
@@ -193,6 +209,17 @@ export function startHostShell(config: HostConfig, options: HostShellOptions = {
   const localLink = options.localLink === undefined ? () => localWorkspaceLink(process.env) : options.localLink;
   const android = new HostAndroid(config.android, store, { hostId: config.hostId, version: VERSION }, logger, { localLink, ...options.android });
   const ios = new HostIos(config.ios, store, { hostId: config.hostId, version: VERSION }, logger, { localLink, ...options.ios });
+  const display = new HostDisplay(logger, options.display);
+  const appRuns = new HostAppRuns(display, logger, {
+    projects: () => {
+      try {
+        return linkedRepositories(loadHostWorkspaceConfig(process.env, {}, false));
+      } catch {
+        return [];
+      }
+    },
+    ...options.appRuns,
+  });
   const ready = Promise.all([
     android.init().catch((error: unknown) => logger.error("android init failed", { error: errorMessage(error) })),
     ios.init().catch((error: unknown) => logger.error("ios init failed", { error: errorMessage(error) })),
@@ -214,6 +241,17 @@ export function startHostShell(config: HostConfig, options: HostShellOptions = {
       if (!tickets.consume(url.searchParams.get(TICKET_PARAM))) throw new HttpError("unauthorized", "Missing, expired or already used ticket");
       if (!isIdOfKind("terminal", streamId) || !terminals.has(streamId)) throw notFound(`Terminal ${streamId.slice(0, 80)} not found`);
       if (server.upgrade(request, { data: { kind: "terminal", id: streamId, request: {}, ios: {}, screen: null, cleanup: null } })) return undefined;
+      throw badRequest("WebSocket upgrade failed");
+    }
+
+    if (path === wsPaths.hostDisplayVnc() || path === wsPaths.vnc()) {
+      if (request.headers.get("upgrade")?.toLowerCase() !== "websocket") throw badRequest("WebSocket upgrade required");
+      if (!tickets.consume(url.searchParams.get(TICKET_PARAM))) throw new HttpError("unauthorized", "Missing, expired or already used ticket");
+      const bridge = await openDisplayBridge(display);
+      const offered = (request.headers.get("sec-websocket-protocol") ?? "").split(",").map((entry) => entry.trim());
+      const headers = offered.includes(VNC_WS_SUBPROTOCOL) ? { "Sec-WebSocket-Protocol": VNC_WS_SUBPROTOCOL } : undefined;
+      if (server.upgrade(request, { headers, data: { kind: "vnc", id: "vnc", request: {}, ios: {}, screen: null, cleanup: null, bridge } })) return undefined;
+      bridge.clientClosed();
       throw badRequest("WebSocket upgrade failed");
     }
 
@@ -286,7 +324,10 @@ export function startHostShell(config: HostConfig, options: HostShellOptions = {
     const installId = decodeId(IOS_INSTALL_PATH.exec(path));
     const iosPaths: string[] = [restPaths.ios(), restPaths.iosSimulator(), restPaths.iosLink(), restPaths.iosInstalls(), restPaths.iosStream()];
     const iosPath = iosPaths.includes(path) || installId !== null;
-    const known = path === restPaths.authTicket() || path === restPaths.hostWorkspace() || path === restPaths.hostDocker() || path === restPaths.terminals() || terminalId !== null || androidPath || iosPath;
+    const appRunId = decodeId(APP_RUN_PATH.exec(path));
+    const appRunLogsId = decodeId(APP_RUN_LOGS_PATH.exec(path));
+    const appRunActionsId = decodeId(APP_RUN_ACTIONS_PATH.exec(path));
+    const known = path === restPaths.hostAppRuns() || appRunLogsId !== null || appRunActionsId !== null || path === restPaths.hostDisplay() || appRunId !== null || path === restPaths.authTicket() || path === restPaths.hostWorkspace() || path === restPaths.hostDocker() || path === restPaths.terminals() || terminalId !== null || androidPath || iosPath;
     if (!known) throw notFound(`No route for ${method} ${path}`);
     auth.requireSession(authorization);
 
@@ -307,6 +348,17 @@ export function startHostShell(config: HostConfig, options: HostShellOptions = {
       const body = docker.run(spec, request.body, request.signal);
       return new Response(body, { status: 200, headers: { ...CORS_HEADERS, "Content-Type": "application/x-ndjson", "Cache-Control": "no-store" } });
     }
+    if (path === restPaths.hostDisplay() && method === "GET") return respond(await display.status());
+    if (path === restPaths.hostAppRuns() && method === "GET") return respond(appRuns.list());
+    if (path === restPaths.hostAppRuns() && method === "POST") return respond(await appRuns.start(await readBody(request, StartHostAppRunSchema)), 201);
+    if (appRunLogsId !== null && method === "GET") {
+      const query = validate(HostAppRunLogsQuerySchema, { after: url.searchParams.get("after") ?? undefined });
+      if (!query.ok) throw badRequest("after must be a whole number");
+      return respond(appRuns.logs(appRunLogsId, query.value.after));
+    }
+    if (appRunActionsId !== null && method === "POST") return respond(await appRuns.action(appRunActionsId, (await readBody(request, HostAppRunActionRequestSchema)).action));
+    if (appRunId !== null && method === "GET") return respond(appRuns.get(appRunId));
+    if (appRunId !== null && method === "DELETE") return respond(await appRuns.stop(appRunId, stopSignal(url)));
     if (path === restPaths.terminals() && method === "GET") return respond(terminals.list());
     if (path === restPaths.terminals() && method === "POST") return respond(terminals.create(await readBody(request, CreateHostTerminalSchema)), 201);
     if (terminalId !== null && method === "GET") return respond(terminals.get(terminalId));
@@ -358,7 +410,7 @@ export function startHostShell(config: HostConfig, options: HostShellOptions = {
     development: false,
     idleTimeout: HTTP_IDLE_TIMEOUT_SEC,
     maxRequestBodySize: MAX_REQUEST_BODY_BYTES,
-    routes: { [routePatterns.ui.terminal]: hostTerminalPage, [routePatterns.ui.android]: androidPage, [routePatterns.ui.ios]: iosPage },
+    routes: { [routePatterns.ui.vnc]: vncPage, [routePatterns.ui.terminal]: hostTerminalPage, [routePatterns.ui.android]: androidPage, [routePatterns.ui.ios]: iosPage },
     async fetch(request, bunServer) {
       try {
         return await route(request, bunServer);
@@ -375,6 +427,10 @@ export function startHostShell(config: HostConfig, options: HostShellOptions = {
       perMessageDeflate: false,
       sendPings: true,
       open(ws) {
+        if (ws.data.kind === "vnc") {
+          ws.data.bridge?.attach({ send: (chunk) => ws.send(chunk), close: (code, reason) => ws.close(code, reason), terminate: () => ws.terminate() });
+          return;
+        }
         if (ws.data.kind === "screen" || ws.data.kind === "iosScreen") {
           openScreen(ws);
           return;
@@ -389,6 +445,10 @@ export function startHostShell(config: HostConfig, options: HostShellOptions = {
         }
       },
       message(ws, message) {
+        if (ws.data.kind === "vnc") {
+          ws.data.bridge?.fromClient(message);
+          return;
+        }
         if (typeof message !== "string") return;
         if (ws.data.kind === "screen" || ws.data.kind === "iosScreen") {
           const parsed = parseJsonWith(DeviceScreenClientMessageSchema, message);
@@ -402,7 +462,11 @@ export function startHostShell(config: HostConfig, options: HostShellOptions = {
         if (parsed.value.type === "input") terminals.write(ws.data.id, parsed.value.data);
         else terminals.resize(ws.data.id, parsed.value.cols, parsed.value.rows);
       },
+      drain(ws) {
+        if (ws.data.kind === "vnc") ws.data.bridge?.clientDrained();
+      },
       close(ws) {
+        if (ws.data.kind === "vnc") ws.data.bridge?.clientClosed();
         ws.data.cleanup?.();
         ws.data.cleanup = null;
       },
@@ -414,7 +478,8 @@ export function startHostShell(config: HostConfig, options: HostShellOptions = {
     stopping ??= (async () => {
       if (netnsTimer) clearInterval(netnsTimer);
       void server.stop(false);
-      await Promise.all([terminals.shutdown(), android.shutdown(), ios.shutdown()]);
+      await appRuns.shutdown();
+      await Promise.all([terminals.shutdown(), android.shutdown(), ios.shutdown(), display.shutdown()]);
       await server.stop(true);
     })();
     return stopping;
@@ -422,5 +487,5 @@ export function startHostShell(config: HostConfig, options: HostShellOptions = {
 
   const url = new URL(server.url.href);
   logger.info("host shell listening", { url: url.href, host: config.hostId, state: config.stateFile });
-  return { server, url, auth, claims, terminals, android, ios, toolchain, ready, stop };
+  return { server, url, auth, claims, terminals, android, ios, toolchain, display, appRuns, ready, stop };
 }

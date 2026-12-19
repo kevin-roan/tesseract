@@ -42,6 +42,9 @@ Usage:
   tesseract-controller guard [--as <pseudonym>]
                                      PreToolUse hook of a confidential project's Claude: exits 2 (reason on stderr) for
                                      claude.ai connector tools and outbound calls naming the project, a remote or an author
+  tesseract-controller tesseract --new-issue [<title>] [--title <title>] [issue create options]
+                                     create an issue from any sandbox chat (same as issue create; a leading
+                                     bare <title> is the title)
   tesseract-controller tesseract --get [--force] [--json]
                                      what the sandbox's /usr/local/bin/tesseract runs (only --get; --sync is the
                                      host CLI's): in a project folder, bring in the changes made on the linked
@@ -245,6 +248,7 @@ export async function runCli(argv: string[], io: CliIo = {}): Promise<number | n
       case "issue":
         return await issue(config, rest, output, { env: io.env ?? process.env, cwd: io.cwd ?? process.cwd(), readStdin: io.readStdin ?? readProcessStdin });
       case "tesseract":
+        if (rest[0] === "--new-issue") return await issue(config, ["create", ...newIssueArgs(rest.slice(1))], output, { env: io.env ?? process.env, cwd: io.cwd ?? process.cwd(), readStdin: io.readStdin ?? readProcessStdin });
         return await withInterrupt(io.signal, (signal) =>
           tesseract(config, rest, output, {
             cwd: io.cwd ?? process.cwd(),
@@ -270,4 +274,10 @@ export async function runCli(argv: string[], io: CliIo = {}): Promise<number | n
     output.err(`error: ${error instanceof Error ? error.message : String(error)}`);
     return 1;
   }
+}
+
+/** `tesseract --new-issue "Title" --priority high`: a leading bare title becomes `--title`. */
+export function newIssueArgs(args: string[]): string[] {
+  const [first, ...rest] = args;
+  return first !== undefined && !first.startsWith("-") ? ["--title", first, ...rest] : args;
 }

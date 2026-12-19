@@ -1,7 +1,14 @@
 import type { Hono } from "hono";
-import { AgentRunQuerySchema, ArchiveAgentRunsSchema, DeleteAgentRunsSchema, routePatterns, StartAgentRunSchema } from "@tesseract/protocol";
+import { realpath, stat } from "node:fs/promises";
+import { isAbsolute } from "node:path";
+import { AgentRunQuerySchema, ArchiveAgentRunsSchema, DeleteAgentRunsSchema, ProjectFileQuerySchema, routePatterns, StartAgentRunSchema } from "@tesseract/protocol";
 import type { Services } from "../../services";
+import { badRequest } from "../../core/errors";
+import { fileResponse } from "../file-response";
 import { idParam, jsonBody, parseWith } from "../validation";
+
+const IMAGE_TYPES: Record<string, string> = { png: "image/png", jpg: "image/jpeg", jpeg: "image/jpeg", gif: "image/gif", webp: "image/webp" };
+const MAX_IMAGE_BYTES = 25 * 1024 * 1024;
 
 const isTruthy = (flag: string | undefined) => flag === "1" || flag === "true";
 
@@ -23,7 +30,26 @@ export function registerAgentRoutes(app: Hono, services: Services): void {
 
   app.post(rest.agentRunsDelete, async (c) => c.json(agentRuns.delete(await jsonBody(c, DeleteAgentRunsSchema))));
 
+  // Images the agent mentions by absolute path (e.g. screenshots in /tmp), so the chat can show them.
+  app.get(rest.agentImage, async (c) => {
+    const { path } = parseWith(ProjectFileQuerySchema, c.req.query(), "query");
+    const mime = IMAGE_TYPES[/\.([^./]+)$/.exec(path)?.[1]?.toLowerCase() ?? ""];
+    if (!isAbsolute(path) || !mime) throw badRequest("path must be an absolute path to an image file");
+    const real = await realpath(path).catch(() => null);
+    const info = real ? await stat(real).catch(() => null) : null;
+    if (!real || !info?.isFile()) throw badRequest("image not found");
+    if (info.size > MAX_IMAGE_BYTES) throw badRequest("image is too large");
+    return fileResponse(real, {
+      fileName: path.slice(path.lastIndexOf("/") + 1),
+      contentType: mime,
+      disposition: "inline",
+      headers: { "X-Content-Type-Options": "nosniff", "Content-Security-Policy": "sandbox" },
+    });
+  });
+
   app.get(rest.agentRun, (c) => c.json(agentRuns.get(idParam(c, "agentRun"))));
+
+  app.get(rest.agentRunChanges, async (c) => c.json(await agentRuns.changes(idParam(c, "agentRun"))));
 
   app.get(rest.agentRunShells, (c) => c.json(agentRuns.shells(idParam(c, "agentRun"))));
 

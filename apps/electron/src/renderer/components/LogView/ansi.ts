@@ -1,5 +1,5 @@
 import type { CSSProperties } from "react";
-import type { Scheme } from "../../../shared/runtime";
+import type { ThemeId } from "../../../shared/themes";
 import { terminalTheme } from "../../theme/palettes";
 import type { AnsiSegment } from "./model";
 
@@ -22,7 +22,7 @@ const ANSI_KEYS = [
   "brightWhite",
 ] as const;
 
-export function ansiPaletteVars(scheme: Scheme): CSSProperties {
+export function ansiPaletteVars(scheme: ThemeId): CSSProperties {
   const theme = terminalTheme(scheme);
   return Object.fromEntries(ANSI_KEYS.map((key, index) => [`--log-ansi-${index}`, theme[key]])) as CSSProperties;
 }

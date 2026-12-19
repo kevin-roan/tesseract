@@ -54,8 +54,19 @@ export const GeminiApiKeySchema = z
   .max(256, "The Gemini API key is too long")
   .regex(/^[\x21-\x7e]+$/, "The Gemini API key must not contain spaces or special characters");
 
-/** Any subset of the fields; `geminiApiKey: null` forgets the saved key. */
+/** A Gemini model name such as "gemini-3.5-flash-lite" (a leading "models/" is accepted and dropped). */
+export const GeminiModelSchema = z
+  .string()
+  .trim()
+  .transform((value) => value.replace(/^models\//, ""))
+  .pipe(z.string().min(1, "The Gemini model must not be empty").max(128, "The Gemini model is too long").regex(/^[\w.:-]+$/, "The Gemini model must be a plain model name such as gemini-3.5-flash-lite"));
+
+/** Any subset of the fields; `geminiApiKey: null` forgets the saved key, `geminiModel: null` goes back to the default model. */
 export const UpdateSttSchema = z
-  .object({ profile: SttProfileSchema.optional(), geminiApiKey: GeminiApiKeySchema.nullable().optional() })
-  .refine((body) => body.profile !== undefined || body.geminiApiKey !== undefined, "Nothing to update");
+  .object({
+    profile: SttProfileSchema.optional(),
+    geminiApiKey: GeminiApiKeySchema.nullable().optional(),
+    geminiModel: GeminiModelSchema.nullable().optional(),
+  })
+  .refine((body) => body.profile !== undefined || body.geminiApiKey !== undefined || body.geminiModel !== undefined, "Nothing to update");
 export type UpdateStt = z.infer<typeof UpdateSttSchema>;

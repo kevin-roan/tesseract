@@ -1,5 +1,6 @@
 import type { AgentRun } from "@tesseract/protocol";
 import { useCallback, useMemo, useState } from "react";
+import { useBackToOrigin } from "../../../app/navigation";
 import { useHostRuntime } from "../../../app/connection";
 import { useAgentDetails, useRefreshDetails } from "../../../features/agents/hooks/use-agent-details";
 import { useAgentProjects, useAgentRuns, useArchivedRuns } from "../../../features/agents/hooks/use-agent-runs";
@@ -23,6 +24,7 @@ export function ConversationPane({ runId, compact }: ConversationPaneProps) {
   const runActions = useRunActions();
   const attention = useAttentionActions();
   const select = useAgentsUi((state) => state.select);
+  const back = useBackToOrigin();
 
   const known = useMemo(() => [...(runs ?? []), ...(archived ?? [])], [runs, archived]);
   const run = useMemo(() => known.find((candidate) => candidate.id === runId) ?? null, [known, runId]);
@@ -67,6 +69,7 @@ export function ConversationPane({ runId, compact }: ConversationPaneProps) {
         </>
       )}
       onSelectRun={select}
+      onBack={back ?? undefined}
       onRunChanged={cache.upsert}
       onFollowUpStarted={onFollowUpStarted}
       onManage={onManage}

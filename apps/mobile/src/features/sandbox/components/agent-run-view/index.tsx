@@ -54,7 +54,7 @@ const AgentRunView = ({ runId, onSwitch }: AgentRunViewProps) => {
   const listRef = useRef<FlatList<FeedItem>>(null);
   const getScrollable = useCallback(() => listRef.current, []);
   const { following, scrollProps, jumpToEnd } = useStickToBottom(getScrollable);
-  const feed = useMemo(() => (run ? runFeed(history, run, transcript, origin) : []), [history, run, transcript, origin]);
+  const feed = useMemo(() => (run && !screen.cleared ? runFeed(history, run, transcript, origin) : []), [history, run, transcript, origin, screen.cleared]);
   const tabs = useMemo(() => runTabs(changes.length), [changes.length]);
   const syncItems = useMemo(
     () => screen.syncMenu.options.map(({ id, label, icon, disabled, ...rest }) => ({ id, label, icon, disabled, detail: "description" in rest ? rest.description : undefined })),
@@ -121,7 +121,7 @@ const AgentRunView = ({ runId, onSwitch }: AgentRunViewProps) => {
             keyboardShouldPersistTaps="handled"
             keyboardDismissMode="interactive"
             contentContainerStyle={styles.list}
-            ListFooterComponent={<Outcome screen={screen} />}
+            ListFooterComponent={screen.cleared ? null : <Outcome screen={screen} />}
             testID="run-feed"
           />
           {following ? null : (
@@ -140,6 +140,7 @@ const AgentRunView = ({ runId, onSwitch }: AgentRunViewProps) => {
         onDismissed={screen.syncMenu.onDismissed}
         testID="sync-menu"
       />
+      <Menu {...screen.toolsMenu} testID="run-tools" />
     </Screen>
   );
 };

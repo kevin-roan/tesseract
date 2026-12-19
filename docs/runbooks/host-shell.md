@@ -127,6 +127,41 @@ and the daemon dials the sandbox's `/v1/android/link`, so builds in the sandbox 
 emulator through `adb` (serial `127.0.0.1:15555` there). The host token + PIN therefore also
 give control of the linked sandbox.
 
+## Flutter Linux apps on the host display
+
+The daemon can run a Flutter Linux app **on the host itself** (no sandbox) and stream its window to the
+phone or desktop app. Linux hosts only.
+
+Needs on the host: `flutter` on PATH (with the Linux desktop toolchain), a project linked into the host
+workspace (`tesseract-controller host workspace add`), and either TigerVNC (`Xvnc`, plus `vncpasswd` for
+a password) or `Xvfb` with `x11vnc`. `openbox` is started on the display when installed.
+
+The daemon starts a private virtual display (`:77`, or the next free number) on first use. Its VNC server
+listens on **127.0.0.1 only**, with a random per-run password; the daemon's WebSocket bridge is the only
+way in, and the display stops with the daemon.
+
+| Route (host token or unlocked session) | |
+|---|---|
+| `GET /v1/host/display` | `{ available, width, height, vnc: { available }, reason, password, webPath: "/ui/vnc" }`; `reason` says what to install |
+| `POST /v1/host/app-runs` | `{ target: "flutter-linux", cwd?, projectId?, dir?, dartDefines?, args? }` → `201` run. `cwd` must be inside a linked project (symlinks resolved); or give `projectId` (+ `dir` for a monorepo package). `409` when that app already runs, `503` without Flutter or a display |
+| `GET /v1/host/app-runs`, `GET /v1/host/app-runs/:id` | runs (`starting` → `ready` on `app.started`, `viewer: { kind: "display" }`; `failed` carries the tail of stderr) |
+| `DELETE /v1/host/app-runs/:id[?signal=SIGKILL]` | stops the whole process group |
+| `GET /v1/host/app-runs/:id/logs[?after=<seq>]` | `{ lines: [{ seq, stream: "stdout"\|"stderr"\|"system", text }], next }`: the last 1000 output lines, secret-looking define values masked. Poll again with `after=<next>` |
+| `POST /v1/host/app-runs/:id/actions` | `{ action: "reload"\|"restart" }` → run. Hot reload or full restart through the Flutter machine protocol (`app.restart`); `409` unless the run is `ready`, `502` when Flutter fails or does not answer. A ready run lists `actions: ["reload","restart"]` |
+| `POST /v1/auth/ticket`, then WS `/v1/host/display/vnc?ticket=` | binary RFB bridge (`/v1/display/vnc` is an alias so the stock noVNC page works) |
+| `GET /ui/vnc#ticket=…&password=…` | the noVNC page, served by the daemon |
+
+Example, equal to `flutter run -d linux --dart-define=API_BASE_URL=http://localhost:8000/api/v1` in the project:
+
+```bash
+curl -H "Authorization: Bearer $SESSION" -H 'Content-Type: application/json' \
+  -d '{"target":"flutter-linux","projectId":"my-app","dartDefines":{"API_BASE_URL":"http://localhost:8000/api/v1"}}' \
+  http://<host>:7701/v1/host/app-runs
+```
+
+Here `localhost` is the host itself. Defines are passed as argv (never through a shell) and logged with
+secret-looking values (`KEY`, `TOKEN`, `SECRET`, `PASSWORD`) masked. Reload and restart are not available yet.
+
 ## Run it as a user service (systemd)
 
 `~/.config/systemd/user/tesseract-host-shell.service`:

@@ -1,3 +1,5 @@
+import { useRef } from "react";
+import { useMediaPaste } from "../../../../features/issues/hooks/use-media-paste";
 import { ActionButton } from "../../../../components/ActionButton";
 import { MarkdownView } from "../../../../components/MarkdownView";
 import { Text } from "../../../../components/Text";
@@ -12,6 +14,8 @@ export interface IssueDescriptionProps {
 
 export function IssueDescription({ value, onSave }: IssueDescriptionProps) {
   const editor = useEditableText(value, onSave);
+  const input = useRef<HTMLTextAreaElement>(null);
+  const media = useMediaPaste(input, editor.setText);
   return (
     <section className={styles.section} aria-label={L.description}>
       <div className={styles.sectionHeader}>
@@ -23,6 +27,8 @@ export function IssueDescription({ value, onSave }: IssueDescriptionProps) {
       {editor.editing ? (
         <>
           <textarea
+            ref={input}
+            {...media}
             className={styles.descriptionInput}
             aria-label={L.descriptionField}
             placeholder={L.descriptionPlaceholder}

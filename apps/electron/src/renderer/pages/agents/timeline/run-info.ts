@@ -70,6 +70,7 @@ export function runBrief(run: AgentRun, now: number = nowSeconds()): string {
 export function activityLine(steps: readonly TimelineItem[]): string | null {
   const step = steps.at(-1);
   if (!step) return null;
+  if (step.kind === "thinking") return ACTIVITY_LABELS.thought;
   if (step.kind === "system") return step.text;
   const summary = step.text || step.result || "";
   return step.tool ? joinMeta(step.tool, summary) : summary;

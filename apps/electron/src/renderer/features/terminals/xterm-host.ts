@@ -3,7 +3,7 @@ import { Unicode11Addon } from "@xterm/addon-unicode11";
 import { WebLinksAddon } from "@xterm/addon-web-links";
 import { WebglAddon } from "@xterm/addon-webgl";
 import { Terminal } from "@xterm/xterm";
-import type { Scheme } from "../../../shared/runtime";
+import type { ThemeId } from "../../../shared/themes";
 import { FONT_SIZE, HIDE_CURSOR_SEQUENCE, SHIFT_ENTER_SEQUENCE } from "./constants";
 import { LINK_LABELS } from "./labels";
 import { clampFontSize, isLinkActivation, keyCommand } from "./model";
@@ -30,14 +30,14 @@ export interface TerminalHost {
   write(data: string): void;
   reset(): void;
   setInputEnabled(enabled: boolean): void;
-  setScheme(scheme: Scheme): void;
+  setScheme(scheme: ThemeId): void;
   run(command: TerminalCommand): void;
   hasSelection(): boolean;
   mouseTracking(): boolean;
   dispose(): void;
 }
 
-export type TerminalHostFactory = (scheme: Scheme, callbacks: TerminalHostCallbacks) => TerminalHost;
+export type TerminalHostFactory = (scheme: ThemeId, callbacks: TerminalHostCallbacks) => TerminalHost;
 
 class XtermHost implements TerminalHost {
   readonly element: HTMLDivElement;
@@ -50,7 +50,7 @@ class XtermHost implements TerminalHost {
   private fontSize: number = FONT_SIZE.default;
 
   constructor(
-    scheme: Scheme,
+    scheme: ThemeId,
     private readonly callbacks: TerminalHostCallbacks,
   ) {
     this.element = document.createElement("div");
@@ -149,7 +149,7 @@ class XtermHost implements TerminalHost {
     if (!enabled) this.term.write(HIDE_CURSOR_SEQUENCE);
   }
 
-  setScheme(scheme: Scheme): void {
+  setScheme(scheme: ThemeId): void {
     this.term.options.theme = xtermTheme(scheme);
   }
 

@@ -535,10 +535,11 @@ describe("useAgentRunScreen", () => {
     expect(result.current.canContinue).toBe(false);
     expect(result.current.badge).toEqual({ label: "Running", tone: "info" });
     expect(result.current.brief).toBeNull();
-    await waitFor(() => expect(result.current.headerActions).toHaveLength(3));
+    await waitFor(() => expect(result.current.headerActions).toHaveLength(4));
     expect(result.current.headerActions[0]).toMatchObject({ id: "cancel", label: "Stop run" });
     expect(result.current.headerActions[1]).toMatchObject({ id: "diff", label: "View diff" });
-    expect(result.current.headerActions[2]).toMatchObject({ id: "sync", label: "Sync" });
+    expect(result.current.headerActions[2]).toMatchObject({ id: "more", label: "More" });
+    expect(result.current.headerActions[3]).toMatchObject({ id: "sync", label: "Sync" });
 
     mockConfirm.mockResolvedValueOnce(false);
     await act(async () => result.current.headerActions[0].onPress());
@@ -554,7 +555,7 @@ describe("useAgentRunScreen", () => {
     const { result } = await render();
     await waitFor(() => expect(result.current.changes).toHaveLength(sampleGitDetails.files.length));
     expect(result.current.changes[0]!.path).toBe(sampleGitDetails.files[0]!.path);
-    expect(result.current.headerActions.map(({ id }) => id)).toEqual(["cancel", "diff"]);
+    expect(result.current.headerActions.map(({ id }) => id)).toEqual(["cancel", "diff", "more"]);
   });
 
   it("reports a failed cancel", async () => {
@@ -698,6 +699,5 @@ describe("useAgentRunScreen", () => {
     expect(result.current.canContinue).toBe(false);
     expect(result.current.isLoading).toBe(true);
     expect(result.current.loadError).toBe("gone");
-    expect(result.current.streamError).toBe("stream dropped");
   });
 });

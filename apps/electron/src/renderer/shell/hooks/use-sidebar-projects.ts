@@ -8,7 +8,7 @@ import { useWorkspaceProjects, useWorkspaceRuns } from "../../features/projects/
 import { useSeenRuns, useSeenRunsSync } from "../../features/agents/seen-store";
 import { nowSeconds } from "../../features/agents/format";
 import { SHELL_LABELS } from "../labels";
-import { agentsBadge, sidebarProjectItems, sidebarProjectsState } from "../sidebar-model";
+import { agentsBadge, sidebarProjectItems, sidebarProjectsState, sidebarRecentChats } from "../sidebar-model";
 
 const NO_SESSIONS: ClaudeSession[] = [];
 
@@ -29,9 +29,14 @@ export function useSidebarProjects() {
     () => sidebarProjectItems(projects ?? [], runs, nowSeconds(), SHELL_LABELS.noProject, sessions, claudeChatTitles, { since, ids: seenIds }),
     [projects, runs, sessions, claudeChatTitles, since, seenIds],
   );
+  const recent = useMemo(
+    () => sidebarRecentChats(runs, nowSeconds(), claudeChatTitles, { since, ids: seenIds }),
+    [runs, claudeChatTitles, since, seenIds],
+  );
   return {
     online,
     items,
+    recent,
     projects: projects ?? [],
     state: sidebarProjectsState(online, projects, items.length),
     agentsCount: agentsBadge(runs, inbox.attentionCount),

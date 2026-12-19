@@ -169,6 +169,8 @@ export class SocketSession<Incoming, Outgoing> implements StreamConnection {
       return;
     }
     this.socket = socket;
+    // A handshake that never answers (a dead tunnel or forward) would otherwise wait forever in "connecting".
+    this.armIdleTimer();
 
     socket.onopen = () => {
       if (generation !== this.generation) return;

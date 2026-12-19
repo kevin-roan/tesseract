@@ -5,7 +5,7 @@
   --to-pref-entry-width: 340px;
   --to-pref-group-line-height: 18px;
   --to-pref-group-text-gap: 5px;
-  --to-pref-actions-offset: -8px;
+  --to-pref-actions-offset: 12px;
   display: flex;
   flex-direction: column;
   gap: 22px;

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { VOICE } from "./constants";
-import { appendTranscript, baseMimeType, dashCapacity, dashRows, dashSpan, formatDuration, levelFromRms, padLevels, pickMimeType, pushLevel, rmsOf, voiceFileName } from "./levels";
+import { appendTranscript, baseMimeType, formatDuration, levelFromRms, padLevels, pickMimeType, pushLevel, rmsOf, smoothLevels, voiceFileName } from "./levels";
 
 describe("voice levels", () => {
   it("maps microphone loudness to a column level", () => {
@@ -18,11 +18,10 @@ describe("voice levels", () => {
     expect(padLevels([0.1, 0.2, 0.3], 2)).toEqual([0.2, 0.3]);
   });
 
-  it("sizes dash columns around the midline", () => {
-    expect(dashCapacity(32, 2, 2)).toBe(7);
-    expect(dashRows(0, 7)).toBe(1);
-    expect(dashRows(1, 7)).toBe(7);
-    expect(dashSpan(3, 2, 2)).toBe(10);
+  it("smooths neighbouring levels and keeps the edges steady", () => {
+    expect(smoothLevels([0, 1, 0])).toEqual([0.25, 0.5, 0.25]);
+    expect(smoothLevels([0.4])).toEqual([0.4]);
+    expect(smoothLevels([])).toEqual([]);
   });
 
   it("formats durations, file names and mime types", () => {

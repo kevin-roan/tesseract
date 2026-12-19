@@ -14,6 +14,11 @@ import type { AgentIndicator, ClaudeHint, DropPosition, IssueColumn, IssueDraft,
 
 export { issueIdentifier } from "@tesseract/protocol";
 
+/** Ctrl (Windows/Linux) or Cmd (macOS) held during a click or key activation. */
+export function isAdditive(event?: { ctrlKey: boolean; metaKey: boolean }): boolean {
+  return event !== undefined && (event.ctrlKey || event.metaKey);
+}
+
 export type IssuesView = "loading" | "error" | "empty" | "content";
 
 export function inScope(issue: Pick<Issue, "projectId">, projectId: string | null): boolean {

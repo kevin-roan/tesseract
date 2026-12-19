@@ -36,3 +36,8 @@ export const DEFAULT_INPUT_MODE = "trackpad" satisfies InputMode;
 export const UPLOAD_TIMEOUT_MS = 120_000;
 export const RESOURCE_HISTORY_STORE_NAME = "tesseract.resource-history";
 export const RESOURCE_HISTORY_STORE_VERSION = 1;
+/** Backoff ceiling of the events socket, so a returning computer is noticed within seconds. */
+export const EVENTS_MAX_RECONNECT_DELAY_MS = 8_000;
+/** Failed events reconnects before the tailnet forwards are rebuilt, and before the node itself is restarted. */
+export const EVENTS_DROPS_BEFORE_RECOVERY = 3;
+export const EVENTS_DROPS_BEFORE_RESTART = 6;

@@ -81,3 +81,13 @@ describe("parseInline", () => {
     expect(parseInline("snake_case_name x")).toEqual([{ type: "text", text: "snake_case_name x" }]);
   });
 });
+
+describe("upload media blocks", () => {
+  it("turns a lone upload reference into a media block and keeps surrounding text", () => {
+    expect(parseBlocks("before\n![shot.png](tesseract-upload:upl_1)\nafter")).toEqual([
+      { kind: "paragraph", text: "before" },
+      { kind: "media", alt: "shot.png", uploadId: "upl_1" },
+      { kind: "paragraph", text: "after" },
+    ]);
+  });
+});

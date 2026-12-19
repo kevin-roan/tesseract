@@ -34,6 +34,7 @@ import type { AndroidLinkService } from "./android-link";
 import type { IosLinkService } from "./ios-link";
 import { isLocalHost } from "./browser";
 import type { DisplayService } from "./display";
+import { flutterRunArgv } from "./flutter-argv";
 import type { IdentityService } from "./identity";
 import type { LineTransform, ProcessService } from "./processes";
 import { detectRunTargetSources, devScript, type ProjectFacts } from "./project-detect";
@@ -103,6 +104,9 @@ type LiveRun = {
   cwd: string;
   /** `adb reverse` ports of an `*-android` run, set up on the emulator before the app is installed. */
   reversePorts: number[];
+  /** `--dart-define` pairs and extra args of a flutter run. */
+  dartDefines: Record<string, string>;
+  args: string[];
   facts: ProjectFacts;
   pids: number[];
   stopRequested: boolean;
@@ -296,6 +300,8 @@ export class AppRunService {
   async start(projectId: string, input: StartAppRun): Promise<AppRun> {
     const location = this.projects.require(projectId);
     const { target } = input;
+    const hasExtras = (input.args?.length ?? 0) > 0 || Object.keys(input.dartDefines ?? {}).length > 0;
+    if (hasExtras && !FLUTTER_TARGETS.has(target)) throw badRequest(`dartDefines and args are only accepted by flutter targets, not ${target}`);
     const source = detectRunTargetSources(location.path).find((entry) => entry.target === target);
     if (!source) throw badRequest(`Run target ${target} is not offered for project ${location.id}`);
     const { facts, dir } = source;
@@ -331,6 +337,8 @@ export class AppRunService {
       },
       cwd,
       reversePorts,
+      dartDefines: input.dartDefines ?? {},
+      args: input.args ?? [],
       facts,
       pids: [],
       stopRequested: false,
@@ -610,11 +618,9 @@ export class AppRunService {
           },
         ];
       case "flutter-web":
-        return single([flutter, "run", "--machine", "-d", "web-server", "--web-hostname", "0.0.0.0", "--web-port", port]);
       case "flutter-linux":
-        return single([flutter, "run", "--machine", "-d", "linux"]);
       case "flutter-android":
-        return single([flutter, "run", "--machine", "-d", serial]);
+        return single(flutterRunArgv({ flutter, target: run.target, port, serial, dartDefines: live.dartDefines, args: live.args }));
       case "electron-dev":
         return single(packageScriptCommand(pm, devScript(facts.scripts) ?? "dev"));
       case "test":

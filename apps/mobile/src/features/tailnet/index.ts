@@ -12,6 +12,7 @@ export {
   isTailnetAvailable,
   loginTailnet,
   peekTailnetUrl,
+  recoverTailnet,
   resolveTailnetUrl,
   resumeTailnet,
   startTailscale,

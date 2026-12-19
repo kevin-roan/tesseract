@@ -1,5 +1,6 @@
 import { lazy, Suspense } from "react";
 
+const ConnectionIsland = lazy(() => import("@/features/connection/components/connection-island"));
 const InboxNotifier = lazy(() => import("@/features/inbox/components/inbox-notifier"));
 const MachineLinker = lazy(() => import("@/features/machines/components/machine-linker"));
 const IslandHost = lazy(() => import("@/features/island/components/island-host"));
@@ -13,6 +14,7 @@ export default function DeferredHosts() {
       <MachineLinker />
       <IslandHost />
       <UpdatePrompt />
+      <ConnectionIsland />
     </Suspense>
   );
 }

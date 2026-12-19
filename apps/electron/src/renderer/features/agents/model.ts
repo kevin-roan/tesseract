@@ -405,13 +405,13 @@ export function attentionMeta(item: InboxItem, names: ProjectNames): string {
   return joinMeta(parts.lead, parts.rest);
 }
 
-/** Composer account choices: `claude-work · me@work.com`, the default marked; accounts without a login can't be picked. */
+/** Composer account choices: `claude-work`, the default marked, never the email (the composer is on screen); accounts without a login can't be picked. */
 export function accountPickerOptions(list: ClaudeAccountList): { id: string; label: string; disabled?: boolean }[] {
   return list.accounts.map((profile) => ({
     id: profile.id,
     label: joinMeta(
       profile.id,
-      profile.account?.email ?? (profile.present && profile.loggedIn ? null : ACCOUNT_PICKER_LABELS.notSignedIn),
+      profile.present && profile.loggedIn ? null : ACCOUNT_PICKER_LABELS.notSignedIn,
       profile.id === list.defaultAccountId ? ACCOUNT_PICKER_LABELS.defaultBadge : null,
     ),
     disabled: !profile.present,

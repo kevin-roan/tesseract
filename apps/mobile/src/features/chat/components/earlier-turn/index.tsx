@@ -3,6 +3,7 @@ import { View } from "react-native";
 import type { AgentRun } from "@tesseract/protocol";
 
 import Markdown from "@/components/markdown";
+import ReferencedImages from "@/features/attachments/components/referenced-images";
 import { useThemeStyles } from "@/hooks/use-theme-styles";
 
 import ReplyCopy from "../reply-copy";
@@ -22,6 +23,7 @@ const EarlierTurn = ({ run }: EarlierTurnProps) => {
     <View style={styles.turn}>
       <RunMessage run={run} />
       {reply ? <Markdown color={run.result ? "bubbleAssistantText" : "danger"}>{reply}</Markdown> : null}
+      <ReferencedImages text={run.result} />
       <ReplyCopy text={run.result} />
     </View>
   );

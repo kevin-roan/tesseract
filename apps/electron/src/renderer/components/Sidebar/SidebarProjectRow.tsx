@@ -4,7 +4,6 @@ import { useContextMenu, type MenuPoint } from "../ActionMenu";
 import { Icon } from "../Icon";
 import { IconButton } from "../IconButton";
 import { ProjectLogo } from "../ProjectLogo";
-import { Reveal } from "../Reveal";
 import { Spinner } from "../Spinner";
 import { SIDEBAR } from "./constants";
 import { SIDEBAR_LABELS } from "./labels";
@@ -84,7 +83,9 @@ export function SidebarProjectRow({
           </>
         }
       />
-      <Reveal open={expanded}>{children}</Reveal>
+      <div className={styles.collapse} data-open={expanded || undefined} inert={!expanded}>
+        <div className={styles.collapseInner}>{children}</div>
+      </div>
     </div>
   );
 }

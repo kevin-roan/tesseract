@@ -112,6 +112,17 @@ export class HostWorkspaceService {
     });
   }
 
+  /** Stops the controller now, even when it is busy. Nothing restarts it until `ensure` or `restart` runs. */
+  stop(): Promise<void> {
+    return this.serialized(async () => {
+      const runner = await this.deps.runner();
+      const pairing = await this.readPairing(runner);
+      await stopWorkspace(runner, pairing.localUrl);
+      this.pairing = null;
+      this.launched = false;
+    });
+  }
+
   private async applyEnv(runner: WorkspaceRunner): Promise<void> {
     if (!this.envChanged) return;
     this.pairing = null;

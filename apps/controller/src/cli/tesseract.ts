@@ -17,6 +17,10 @@ Usage:
       tesseract --sync on your computer can be got; nothing on your computer is changed.
       --force   also overwrite sandbox edits to the same files (copies of them are kept)
       --json    print the finished sync request as JSON
+  tesseract --new-issue [<title>] [--title <title>] [--description <text>] [--priority <priority>]
+                        [--assignee me|claude|person] [--label <label>]... [--project <id>|none] [--json]
+      Create an issue (like tesseract-controller issue create) from any chat. It goes to the
+      project of the current folder, else to no project; --assignee claude starts a run.
   tesseract --help`;
 
 const HOST_ONLY_FLAGS = ["--sync", "--pull", "--revert", "--sync-status", "--dry-run"];

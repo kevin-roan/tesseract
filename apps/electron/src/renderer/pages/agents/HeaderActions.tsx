@@ -2,7 +2,7 @@ import { useMemo, useRef } from "react";
 import { ActionMenu, useActionMenu, type MenuSections } from "../../components/ActionMenu";
 import { openConversationSearch } from "../../app/palette";
 import { IconButton } from "../../components/IconButton";
-import { ALL_PROJECTS_KEY } from "../../features/agents/constants";
+import { ALL_PROJECTS_KEY, NO_PROJECT_KEY } from "../../features/agents/constants";
 import { useAgentRuns, useArchivedRuns } from "../../features/agents/hooks/use-agent-runs";
 import { useRunActions } from "../../features/agents/hooks/use-run-actions";
 import { LIST_LABELS, MANAGE_LABELS } from "../../features/agents/labels";
@@ -18,6 +18,12 @@ export function HeaderActions() {
   const actions = useRunActions();
   const manageMenu = useActionMenu();
   const manageRef = useRef<HTMLSpanElement | null>(null);
+
+  const openNew = () => {
+    const open = ui.view === "conversation" ? runs?.find((run) => run.id === ui.selectedRunId) : undefined;
+    if (open) ui.openNew({ projectId: open.projectId ?? NO_PROJECT_KEY });
+    else ui.openNew();
+  };
 
   const sections = useMemo<MenuSections>(() => {
     if (ui.projectFilter !== ALL_PROJECTS_KEY) return [];
@@ -46,7 +52,7 @@ export function HeaderActions() {
         />
       </span>
       <ActionMenu anchor={manageMenu.anchor} sections={sections} onClose={manageMenu.close} ariaLabel={MANAGE_LABELS.more} ignoreRef={manageRef} />
-      <IconButton icon="compose" label={LIST_LABELS.new} onClick={() => ui.openNew()} />
+      <IconButton icon="compose" label={LIST_LABELS.new} onClick={openNew} />
     </div>
   );
 }

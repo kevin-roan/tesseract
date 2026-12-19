@@ -1,0 +1,144 @@
+.grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(156px, 1fr));
+  gap: 10px;
+}
+
+.card {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 6px 6px 8px;
+  border: 1px solid var(--to-border);
+  border-radius: var(--to-radius-lg);
+  background: var(--to-surface);
+  cursor: pointer;
+  outline: none;
+  transition: var(--to-state-transition);
+}
+
+.card:hover {
+  border-color: var(--to-border-strong);
+}
+
+.card[data-checked] {
+  border-color: var(--to-accent);
+  box-shadow: 0 0 0 1px var(--to-accent);
+}
+
+.card:focus-visible {
+  box-shadow: 0 0 0 var(--to-border-focus) var(--to-focus-ring);
+}
+
+.card[aria-disabled="true"] {
+  cursor: default;
+  opacity: 0.6;
+}
+
+.card:active:not([aria-disabled="true"]) {
+  transform: scale(var(--to-press-scale-card));
+}
+
+.preview {
+  display: flex;
+  height: 84px;
+  overflow: hidden;
+  border: 1px solid var(--swatch-border);
+  border-radius: var(--to-radius-sm);
+  background: var(--swatch-background);
+}
+
+.sidebar {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  gap: 6px;
+  width: 30%;
+  padding: 10px 6px;
+  background: var(--swatch-sidebar);
+}
+
+.sideLine {
+  height: 4px;
+  border-radius: 2px;
+  background: var(--swatch-text-tertiary);
+  opacity: 0.55;
+}
+
+.sideLine[data-active] {
+  background: var(--swatch-accent);
+  opacity: 1;
+}
+
+.main {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 5px;
+  min-width: 0;
+  padding: 9px 8px;
+}
+
+.titleLine {
+  width: 62%;
+  height: 5px;
+  border-radius: 2px;
+  background: var(--swatch-text);
+}
+
+.bodyLine {
+  width: 86%;
+  height: 4px;
+  border-radius: 2px;
+  background: var(--swatch-text-secondary);
+  opacity: 0.7;
+}
+
+.bodyLine[data-short] {
+  width: 48%;
+}
+
+.panel {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px;
+  border: 1px solid var(--swatch-border);
+  border-radius: 3px;
+  background: var(--swatch-surface);
+}
+
+.pill {
+  flex: none;
+  width: 16px;
+  height: 6px;
+  border-radius: 3px;
+  background: var(--swatch-accent);
+}
+
+.hues {
+  display: flex;
+  gap: 3px;
+  margin-top: auto;
+}
+
+.hue {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+}
+
+.footer {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 4px;
+}
+
+.name {
+  overflow: hidden;
+  color: var(--to-text);
+  font-size: 13px;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
