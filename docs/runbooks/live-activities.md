@@ -1,5 +1,8 @@
 # Live Activities (iOS Dynamic Island)
 
+Off by default in the iOS app (Settings › Live Activity). Ordinary push notifications do not use the
+settings below; they need the key on Expo ([push notifications](mobile-updates.md#push-notifications-on-ios)).
+
 The controller pushes the sandbox state (`IslandState`) into the app's Live Activity through
 APNs. Without the APNs key the feature is off: the app can still register tokens, the controller
 stores them and logs `live activity pushes disabled` at `debug`.

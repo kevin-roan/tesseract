@@ -23,7 +23,9 @@ import type { IslandPlacement } from "@/features/island/types";
 import type { AppearancePreference, ChoiceOption, SpeechEngine } from "../types";
 
 export const SETTINGS_STORE_NAME = "tesseract.settings";
-export const SETTINGS_STORE_VERSION = 1;
+export const SETTINGS_STORE_VERSION = 2;
+/** iPhones get push notifications; the Dynamic Island is opt-in. */
+export const DEFAULT_LIVE_ACTIVITY = Platform.OS !== "ios";
 export const DEFAULT_STT_PROVIDER: SttProvider = "gemini";
 export const DEFAULT_APPEARANCE: AppearancePreference = "dark";
 export const APPEARANCE_PREFERENCES = ["system", "light", "dark"] as const satisfies readonly AppearancePreference[];
@@ -57,7 +59,7 @@ export const ISLAND_PLACEMENT_OPTIONS: ChoiceOption[] = [
   { id: "topRight", label: "Top right", icon: ArrowUpRightIcon },
   { id: "bottomLeft", label: "Bottom left", icon: ArrowDownLeftIcon },
   { id: "bottomRight", label: "Bottom right", icon: ArrowDownRightIcon },
-  { id: "hidden", label: `${Platform.OS === "ios" ? "Dynamic Island" : "Notification"} only`, icon: EyeSlashIcon },
+  { id: "hidden", label: Platform.OS === "ios" ? "Hidden" : "Notification only", icon: EyeSlashIcon },
 ] satisfies (ChoiceOption & { id: IslandPlacement })[];
 
 export const SETTINGS_COPY = {

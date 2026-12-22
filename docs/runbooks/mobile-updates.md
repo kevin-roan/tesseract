@@ -88,6 +88,12 @@ version; it must match the one `eas update` prints for iOS.
 - **Signing** is ad hoc (App Store for `production`) with the `TEAM_ID` team, which overrides
   `appleTeamId` in `app.json`. Ad hoc builds only
   install on devices registered with that team.
+- **New bundle ids** must be registered by hand first, on the `TEAM_ID` team
+  at developer.apple.com > Identifiers. Without that the archive fails with
+  "Authentication failed: Make sure a bearer token was provided". The
+  development app needs `com.kevinroan.tesseract.dev` (App Groups, Push
+  Notifications, Sign in with Apple), `.dev.share` and `.dev.island` (App
+  Groups), each assigned to `group.com.kevinroan.tesseract`.
 - **On the Mac** everything is in `~/tesseract-build`: `repo/` (the synced
   copy), `logs/` (one log per step), `out/<profile>/` (the archive with its
   dSYMs, and the `.ipa`) and `DerivedData/`. The whole directory can be
@@ -95,6 +101,15 @@ version; it must match the one `eas update` prints for iOS.
 - **Build number**: a timestamp, or for `production` the latest TestFlight
   build + 1.
 - Builds share that directory, so a second one waits for the first.
+
+## Push notifications on iOS
+
+Inbox pushes go through Expo, which needs an APNs key of the `TEAM_ID` team for each bundle id. Builds made
+on the Mac do not upload one, so add it once: `eas-northwind credentials --platform ios` from `apps/mobile`
+(with `APP_VARIANT=development` for `com.kevinroan.tesseract.dev`), or expo.dev > the project > Credentials.
+The Live Activity key works if it is not limited to Sandbox. No new app build is needed.
+
+Without it nothing arrives and the controller logs `push rejected error=InvalidCredentials`.
 
 ## Is the phone on the update?
 

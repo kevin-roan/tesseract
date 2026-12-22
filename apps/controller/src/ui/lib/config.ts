@@ -4,6 +4,7 @@ import type { DesktopViewState } from "@tesseract/protocol/desktop";
 import type { ITheme } from "@xterm/xterm";
 import type { DesktopGestureOptions } from "./desktop-gestures";
 import type { MouseButton, TrackpadOptions } from "./gestures";
+import type { TouchScrollOptions } from "./touch-scroll";
 
 export type KeyDefinition<K extends string = KeyId> = {
   id: K;
@@ -80,6 +81,9 @@ export const TERMINAL_THEME: ITheme = {
   brightMagenta: "#e0b0ff",
   brightCyan: "#a3f7ea",
   brightWhite: "#ffffff",
+  scrollbarSliderBackground: "#8a96ad99",
+  scrollbarSliderHoverBackground: "#8a96adcc",
+  scrollbarSliderActiveBackground: "#82aaff",
 };
 
 export const TERMINAL_OPTIONS = {
@@ -91,6 +95,14 @@ export const TERMINAL_OPTIONS = {
   macOptionIsMeta: true,
   allowProposedApi: false,
 } as const;
+
+export const TOUCH_SCROLL_OPTIONS: TouchScrollOptions = {
+  slop: 8,
+  restMs: 80,
+  decayMs: 325,
+  minVelocity: 0.05,
+  maxVelocity: 6,
+};
 
 export const VNC_OPTIONS = {
   qualityLevel: 6,

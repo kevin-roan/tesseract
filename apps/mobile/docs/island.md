@@ -79,6 +79,9 @@ commands are non-final builds (`Build <target>`) followed by active processes, u
 
 ### Live Activity sync (`useLiveActivity`)
 
+Off by default on iOS, where push notifications report runs; Settings › Live Activity turns it on. While it is off the
+app withdraws its tokens from every paired computer (`api/live-activity.ts`), or they could still open one.
+
 - Any run or command, or a floating chat minimized into the island (`useFloatingChatStore.pinned`, persisted) → `startActivity(state)` (Android 13+ asks for the notification permission first).
 - Changes → `updateActivity(state)`, throttled to 1 s and skipped when the JSON (minus `updatedAt`) is unchanged.
 - Nothing running and not pinned → one last update, then `endActivity()` after a 5 s grace.

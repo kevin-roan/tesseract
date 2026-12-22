@@ -14,6 +14,7 @@ import {
   TERMINAL_OPTIONS,
   TERMINAL_SEQUENCES,
   TERMINAL_THEME,
+  TOUCH_SCROLL_OPTIONS,
   type KeyId,
 } from "./lib/config";
 import { requireElement, trackVisualViewport } from "./lib/dom";
@@ -22,6 +23,7 @@ import { exposeHostApi, hasHost, postToHost } from "./lib/host";
 import { loadHostTerminal } from "./lib/host-terminal";
 import { withCtrl } from "./lib/keys";
 import { webSocketUrl } from "./lib/socket";
+import { TouchScroll } from "./lib/touch-scroll";
 
 const fragment = takeFragment();
 const sessionId = fragment.get(FRAGMENT_KEYS.session);
@@ -133,15 +135,53 @@ function takesWheel(): boolean {
   return term.buffer.active.type === "alternate" || term.modes.mouseTrackingMode !== "none";
 }
 
-let swipeY: number | null = null;
-let swipeCarry = 0;
+function rowHeight(): number {
+  return (screen?.clientHeight || stage.clientHeight) / Math.max(1, term.rows);
+}
+
+function sendWheel(rows: number): void {
+  for (let step = 0; step < Math.abs(rows); step += 1) {
+    screen?.dispatchEvent(
+      new WheelEvent("wheel", {
+        deltaY: Math.sign(rows) * rowHeight(),
+        deltaMode: WheelEvent.DOM_DELTA_PIXEL,
+        clientX: touchPoint.x,
+        clientY: touchPoint.y,
+        bubbles: true,
+        cancelable: true,
+      }),
+    );
+  }
+}
+
+const screen = stage.querySelector<HTMLElement>(".xterm-screen");
+let touchPoint = { x: 0, y: 0 };
+let flingFrame = 0;
+
+/** xterm 6 does not scroll its own scrollback from touch, so swipes drive it here too. */
+const touchScroll = new TouchScroll(TOUCH_SCROLL_OPTIONS, rowHeight, (rows) => {
+  if (takesWheel()) sendWheel(rows);
+  else term.scrollLines(rows);
+});
+
+function stopTouchScroll(): void {
+  cancelAnimationFrame(flingFrame);
+  touchScroll.cancel();
+}
+
+function fling(previous: number): void {
+  flingFrame = requestAnimationFrame((now) => {
+    if (!takesWheel() && touchScroll.step(Math.max(0, now - previous))) fling(now);
+  });
+}
 
 stage.addEventListener(
   "touchstart",
   (event) => {
+    stopTouchScroll();
     const touch = event.touches[0];
-    swipeY = event.touches.length === 1 && touch && takesWheel() ? touch.clientY : null;
-    swipeCarry = 0;
+    const onScrollbar = event.target instanceof Element && event.target.closest(".scrollbar") !== null;
+    if (event.touches.length === 1 && touch && !onScrollbar) touchScroll.down(touch.clientY, event.timeStamp);
   },
   { capture: true, passive: true },
 );
@@ -150,34 +190,32 @@ stage.addEventListener(
   "touchmove",
   (event) => {
     const touch = event.touches[0];
-    if (swipeY === null || event.touches.length !== 1 || !touch) return;
-    event.preventDefault();
+    if (event.touches.length !== 1 || !touch) return;
+    touchPoint = { x: touch.clientX, y: touch.clientY };
+    if (!touchScroll.move(touch.clientY, event.timeStamp)) return;
+    if (event.cancelable) event.preventDefault();
     event.stopPropagation();
-    swipeCarry += swipeY - touch.clientY;
-    swipeY = touch.clientY;
-    const rowHeight = Math.max(1, (term.element?.clientHeight ?? stage.clientHeight) / Math.max(1, term.rows));
-    const steps = Math.trunc(swipeCarry / rowHeight);
-    if (steps === 0) return;
-    swipeCarry -= steps * rowHeight;
-    const target = term.element?.querySelector(".xterm-screen") ?? term.element;
-    for (let step = 0; step < Math.abs(steps); step += 1) {
-      target?.dispatchEvent(
-        new WheelEvent("wheel", {
-          deltaY: Math.sign(steps) * rowHeight,
-          deltaMode: WheelEvent.DOM_DELTA_PIXEL,
-          clientX: touch.clientX,
-          clientY: touch.clientY,
-          bubbles: true,
-          cancelable: true,
-        }),
-      );
-    }
   },
   { capture: true, passive: false },
 );
 
-stage.addEventListener("touchend", () => (swipeY = null), { capture: true, passive: true });
-stage.addEventListener("touchcancel", () => (swipeY = null), { capture: true, passive: true });
+stage.addEventListener(
+  "touchend",
+  (event) => {
+    if (touchScroll.up(event.timeStamp) && !takesWheel()) fling(performance.now());
+  },
+  { capture: true, passive: true },
+);
+stage.addEventListener("touchcancel", stopTouchScroll, { capture: true, passive: true });
+
+/** Keeps the scrollbar on screen while there is scrollback: a phone has no hover to reveal it. */
+function syncScrollbar(): void {
+  stage.toggleAttribute("data-scrollable", term.buffer.active.baseY > 0);
+}
+
+term.onWriteParsed(syncScrollbar);
+term.onResize(syncScrollbar);
+term.buffer.onBufferChange(syncScrollbar);
 
 new ResizeObserver(refit).observe(stage);
 window.addEventListener("orientationchange", () => setTimeout(refit, 150));

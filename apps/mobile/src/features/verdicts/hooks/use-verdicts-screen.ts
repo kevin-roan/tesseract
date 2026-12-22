@@ -1,6 +1,8 @@
-import { useMemo, useState } from "react";
+import { useCallback, useMemo, useState } from "react";
+import { PlusIcon } from "phosphor-react-native";
 import type { Verdict } from "@tesseract/protocol";
 
+import type { HeaderAction } from "@/components/ui/header";
 import { useSandboxRefresh } from "@/features/sandbox/hooks/use-sandbox-refresh";
 import { describeError } from "@/features/sandbox/utils/errors";
 
@@ -26,6 +28,12 @@ export function useVerdictsScreen() {
     [active.length, all.length],
   );
 
+  const create = useCallback(() => nav.create(), [nav]);
+  const headerActions = useMemo<HeaderAction[]>(
+    () => [{ id: "create", icon: PlusIcon, label: VERDICT_COPY.create, onPress: create }],
+    [create],
+  );
+
   return {
     items: shown === "active" ? active : all,
     filter: shown,
@@ -36,6 +44,8 @@ export function useVerdictsScreen() {
     error: query.error ? describeError(query.error) : null,
     retry: () => void query.refetch(),
     open: (verdict: Verdict) => nav.open(verdict.id),
+    create,
+    headerActions,
     back: nav.back,
     refreshing,
     refresh,

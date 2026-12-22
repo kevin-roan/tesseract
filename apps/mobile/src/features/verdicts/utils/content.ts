@@ -8,8 +8,9 @@ export const VERDICT_COPY = {
   all: "All",
   active: "Active",
   finished: "Finished",
+  create: "New verdict",
   emptyTitle: "No verdicts yet",
-  emptyMessage: "Select chats in the chat list and tap Verdict to watch them, get notified and run follow-ups once they finish.",
+  emptyMessage: "Pick chats to watch, get notified and run follow-ups once they finish.",
   failed: "Verdicts are unavailable",
   retry: "Retry",
   loading: "Loading the verdict",
@@ -36,12 +37,13 @@ export const VERDICT_COPY = {
 
 export const VERDICT_FORM_COPY = {
   title: "New verdict",
-  subtitle: (count: number) => `Watch ${pluralize(count, "chat")}`,
+  subtitle: (count: number) => (count > 0 ? `Watch ${pluralize(count, "chat")}` : "Choose the chats to watch"),
   close: "Close",
   name: "Name",
   namePlaceholder: "Optional, e.g. Sidebar bugs",
   chats: "Chats",
-  noChats: "No chats selected. Go back and select chats that ran in Tesseract.",
+  chooseChats: "Choose chats",
+  noChats: "No chats selected yet.",
   notify: "Notify me when",
   notifyAttention: "A chat needs me",
   notifyFailure: "A chat fails",
@@ -62,6 +64,17 @@ export const VERDICT_FORM_COPY = {
   submit: "Start verdict",
   incomplete: "Fill in every step or remove it.",
   createFailed: "Could not start the verdict",
+} as const;
+
+export const VERDICT_PICKER_COPY = {
+  title: "Choose chats",
+  search: "Search chats",
+  done: (count: number) => (count > 0 ? `Done, ${count} selected` : "Done"),
+  empty: "No chats to watch",
+  noMatch: "No chats match",
+  emptyMessage: "Only chats started from Tesseract can be watched.",
+  failed: "Chats are unavailable",
+  retry: "Retry",
 } as const;
 
 export const SELECTION_COPY = {

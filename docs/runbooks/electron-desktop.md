@@ -271,6 +271,22 @@ Electron fuses: `runAsNode`, `NODE_OPTIONS` and `--inspect` are off, `onlyLoadAp
 
 Putting `tesseract` on `PATH` per OS is described in [tesseract-cli.md](tesseract-cli.md#install).
 
+### Linux packages through Docker
+
+The `.deb` is made by electron-builder's bundled `fpm`, which needs `libcrypt.so.1`. Distributions without it
+(Arch without `libxcrypt-compat`) stop at `target=deb` with `fpm process failed 127`. Build on the host, then package in a
+Debian container, from the repository root:
+
+```bash
+bun run electron:dist --platform linux --dir
+docker run --rm --user "$(id -u):$(id -g)" -e HOME="$HOME" \
+  -v "$PWD:$PWD" -v "$HOME/.cache/electron:$HOME/.cache/electron" \
+  -v "$HOME/.cache/electron-builder:$HOME/.cache/electron-builder" -w "$PWD/apps/electron" \
+  node:24-bookworm node scripts/dist.ts --platform linux --skip-build --skip-cli --skip-sandbox --skip-tailnet
+```
+
+This does not work for the dmg, which needs a Mac (`swiftc`, `lipo`, `codesign`) or the CI job.
+
 ### Smoke checks (Linux)
 
 ```bash

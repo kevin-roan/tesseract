@@ -32,6 +32,7 @@ const fake = {
   getAgentRun: jest.fn(),
   answerAgentQuestion: jest.fn(),
   registerLiveActivity: jest.fn(),
+  unregisterLiveActivity: jest.fn(),
 };
 const started = { ...sampleAgentRun, id: "run_started" };
 const question = { id: "q1", questions: [{ question: "Ship it?", header: "", multiSelect: false, options: [{ label: "Yes", description: "" }] }] };
@@ -51,6 +52,7 @@ beforeEach(() => {
   fake.getAgentRun.mockResolvedValue({ ...sampleAgentRun, events: [], pendingQuestion: question });
   fake.answerAgentQuestion.mockResolvedValue(sampleAgentRun);
   fake.registerLiveActivity.mockResolvedValue({});
+  fake.unregisterLiveActivity.mockResolvedValue({});
   (TesseractClient as unknown as jest.Mock).mockReset().mockImplementation(() => fake);
 });
 
@@ -133,5 +135,30 @@ describe("pinned Live Activity", () => {
     await act(async () => useFloatingChatStore.getState().close());
     expect(fake.registerLiveActivity).toHaveBeenLastCalledWith(token);
     expect(endActivity).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("Live Activity turned off", () => {
+  const idle = islandState({ sandbox: TEST_SANDBOX });
+  const starter = { kind: "push-to-start" as const, token: "cd".repeat(32), activityId: null };
+
+  it("takes the push-to-start token back so the computer cannot open one", async () => {
+    await renderHook(() => useLiveActivity(idle, false), { wrapper: wrapper() });
+    await act(async () => __emitPushToken(starter));
+    expect(fake.unregisterLiveActivity).toHaveBeenCalledWith(starter.token);
+    expect(fake.registerLiveActivity).not.toHaveBeenCalled();
+  });
+
+  it("follows the setting with the token it already has", async () => {
+    const hook = await renderHook(({ enabled }: { enabled: boolean }) => useLiveActivity(idle, enabled), {
+      wrapper: wrapper(),
+      initialProps: { enabled: true },
+    });
+    await act(async () => __emitPushToken(starter));
+    expect(fake.registerLiveActivity).toHaveBeenCalledTimes(1);
+    await hook.rerender({ enabled: false });
+    expect(fake.unregisterLiveActivity).toHaveBeenCalledWith(starter.token);
+    await hook.rerender({ enabled: true });
+    expect(fake.registerLiveActivity).toHaveBeenCalledTimes(2);
   });
 });

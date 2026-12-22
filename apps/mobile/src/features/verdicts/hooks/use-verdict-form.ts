@@ -17,12 +17,14 @@ import {
   type NotifyKey,
   type VerdictDraft,
 } from "../utils/form";
+import { toggleRunId } from "../utils/selection";
+import { useVerdictChatPicker } from "./use-verdict-chat-picker";
 import { useCreateVerdict } from "./use-verdict-mutations";
 import { useVerdictNavigation } from "./use-verdict-navigation";
 
 export type DraftChat = { runId: string; title: string; place: string | null };
 
-/** The new-verdict form: chats picked in the chat list, notifications and follow-up steps. */
+/** The new-verdict form: the chats to watch, notifications and follow-up steps. */
 export function useVerdictForm(runIds: readonly string[]) {
   const nav = useVerdictNavigation();
   const conversations = useConversations();
@@ -47,10 +49,11 @@ export function useVerdictForm(runIds: readonly string[]) {
     (key: NotifyKey, value: boolean) => setDraft((current) => ({ ...current, notify: { ...current.notify, [key]: value } })),
     [],
   );
-  const removeChat = useCallback(
-    (runId: string) => setDraft((current) => ({ ...current, runIds: current.runIds.filter((id) => id !== runId) })),
+  const toggleChat = useCallback(
+    (runId: string) => setDraft((current) => ({ ...current, runIds: toggleRunId(current.runIds, runId) })),
     [],
   );
+  const picker = useVerdictChatPicker({ conversations, runIds: draft.runIds, onToggle: toggleChat });
   const addAction = useCallback((preset: ActionPreset) => {
     const key = `action-${nextKey.current++}`;
     setDraft((current) => ({ ...current, actions: [...current.actions, draftAction(preset, key)] }));
@@ -94,7 +97,8 @@ export function useVerdictForm(runIds: readonly string[]) {
     setName,
     setNotify,
     setRequireSuccess,
-    removeChat,
+    toggleChat,
+    picker,
     addAction,
     updateAction,
     shiftAction,

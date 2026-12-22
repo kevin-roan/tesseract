@@ -162,6 +162,24 @@ body {
 
 .stage--terminal {
   padding: 4px 0 0 4px;
+  touch-action: none;
+}
+
+.stage--terminal[data-scrollable] .xterm .xterm-scrollable-element > .scrollbar.vertical {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.stage--terminal .xterm .scrollbar.vertical > .slider {
+  border-radius: 7px;
+}
+
+@media (pointer: coarse) {
+  .stage--terminal .xterm .scrollbar.vertical::before {
+    content: "";
+    position: absolute;
+    inset: 0 0 0 -14px;
+  }
 }
 
 .stage--terminal .xterm {

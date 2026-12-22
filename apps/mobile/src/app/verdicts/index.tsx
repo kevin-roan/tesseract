@@ -18,14 +18,14 @@ export default function VerdictsScreen() {
       refreshing={screen.refreshing}
       onRefresh={screen.refresh}
       testID="verdicts-screen"
-      header={<Header title={VERDICT_COPY.title} subtitle={VERDICT_COPY.subtitle} onBack={screen.back} />}
+      header={<Header title={VERDICT_COPY.title} subtitle={VERDICT_COPY.subtitle} onBack={screen.back} actions={screen.headerActions} />}
     >
       {screen.error ? (
         <Notice tone="danger" title={VERDICT_COPY.failed} message={screen.error} actionLabel={VERDICT_COPY.retry} onAction={screen.retry} />
       ) : screen.loading ? (
         <SkeletonRows count={3} />
       ) : screen.empty ? (
-        <EmptyState icon={GavelIcon} title={VERDICT_COPY.emptyTitle} message={VERDICT_COPY.emptyMessage} />
+        <EmptyState icon={GavelIcon} title={VERDICT_COPY.emptyTitle} message={VERDICT_COPY.emptyMessage} actionLabel={VERDICT_COPY.create} onAction={screen.create} />
       ) : (
         <>
           <PillTabs options={screen.filters} value={screen.filter} onChange={screen.setFilter} testID="verdicts-filter" />

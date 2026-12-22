@@ -11,7 +11,7 @@ import { listStorage } from "@/features/sandbox/store/list-storage";
 
 import type { AppearancePreference, SpeechEngine } from "../types";
 import { DEFAULT_THEME_CHOICE, isAppearancePreference, themePatch, type AppearanceSettings } from "../utils/appearance";
-import { DEFAULT_APPEARANCE, DEFAULT_STT_PROVIDER, SETTINGS_STORE_NAME, SETTINGS_STORE_VERSION } from "../utils/constants";
+import { DEFAULT_APPEARANCE, DEFAULT_LIVE_ACTIVITY, DEFAULT_STT_PROVIDER, SETTINGS_STORE_NAME, SETTINGS_STORE_VERSION } from "../utils/constants";
 import { isSpeechEngine } from "../utils/stt";
 
 type SettingsPrefs = {
@@ -48,7 +48,7 @@ export const useSettingsStore = create<SettingsStore>()(
       sttProvider: DEFAULT_STT_PROVIDER,
       islandPlacement: DEFAULT_ISLAND_PLACEMENT,
       islandDock: DEFAULT_ISLAND_DOCK,
-      liveActivity: true,
+      liveActivity: DEFAULT_LIVE_ACTIVITY,
       shakeToChat: true,
       floatOverApps: false,
       floatingFrame: null,
@@ -84,6 +84,9 @@ export const useSettingsStore = create<SettingsStore>()(
         darkTheme,
         lightTheme,
       }),
+      /** Version 1 saved the Live Activity as on without anyone choosing it. */
+      migrate: (persisted, version) =>
+        (version < 2 ? { ...(persisted as Partial<SettingsPrefs> | null), liveActivity: DEFAULT_LIVE_ACTIVITY } : persisted) as SettingsStore,
       merge: (persisted, current) => {
         const saved = (persisted ?? {}) as Partial<SettingsPrefs>;
         return {

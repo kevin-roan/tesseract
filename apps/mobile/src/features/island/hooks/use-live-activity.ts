@@ -1,7 +1,6 @@
 import { useEffect, useRef } from "react";
 import { Platform } from "react-native";
 import * as Notifications from "expo-notifications";
-import type { TesseractClient } from "@tesseract/client";
 
 import { useFloatingChatStore } from "@/features/floating-chat/store/floating-chat-store";
 import { useSandboxClient } from "@/features/sandbox/hooks/use-sandbox-client";
@@ -17,6 +16,7 @@ import {
   type IslandState,
 } from "@/modules/tesseract-island";
 
+import { registerActivityToken, reportIslandError, withdrawActivityToken } from "../api/live-activity";
 import { ACTIVITY_END_GRACE_MS, ACTIVITY_UPDATE_THROTTLE_MS } from "../utils/constants";
 import { hasLiveWork, stateSignature } from "../utils/state";
 
@@ -28,14 +28,6 @@ async function ensureNotificationPermission(): Promise<boolean> {
   if (current.granted) return true;
   if (!current.canAskAgain) return false;
   return (await Notifications.requestPermissionsAsync()).granted;
-}
-
-function register(client: TesseractClient, { kind, token, activityId }: IslandPushToken, pinned: boolean): void {
-  client.registerLiveActivity({ kind, token, activityId, ...(kind === "activity" && pinned ? { pinned } : {}) }).catch(reportIslandError);
-}
-
-function reportIslandError(error: unknown): void {
-  if (__DEV__) console.warn("[island]", error);
 }
 
 /**
@@ -52,6 +44,7 @@ export function useLiveActivity(state: IslandState, enabled = true): void {
   const wasPinnedRef = useRef(pinned);
   const pinnedRef = useRef(pinned);
   const tokenRef = useRef<IslandPushToken | null>(null);
+  const starterRef = useRef<IslandPushToken | null>(null);
   const stateRef = useRef(state);
   const lastSentRef = useRef<string | null>(null);
   const lastSentAtRef = useRef(0);
@@ -143,14 +136,25 @@ export function useLiveActivity(state: IslandState, enabled = true): void {
     }
   }, [sandboxId, live]);
 
+  /** iOS hands out the push-to-start token once per launch, so it is kept for when the setting or the computer changes. */
   useEffect(() => {
     if (!client || !isIslandAvailable()) return;
+    const sync = (event: IslandPushToken) => {
+      if (enabled) registerActivityToken(client, event, pinnedRef.current);
+      else void withdrawActivityToken(event.token);
+    };
+    if (starterRef.current) sync(starterRef.current);
+    if (!enabled && tokenRef.current) {
+      sync(tokenRef.current);
+      tokenRef.current = null;
+    }
     const subscription = addPushTokenListener((event: IslandPushToken) => {
-      if (event.kind === "activity") tokenRef.current = event;
-      register(client, event, pinnedRef.current);
+      if (event.kind === "push-to-start") starterRef.current = event;
+      else if (enabled) tokenRef.current = event;
+      sync(event);
     });
     return () => subscription.remove();
-  }, [client]);
+  }, [client, enabled]);
 
   /**
    * The computer ends activities with nothing left to show, so it has to know which ones to leave up. Unpinning is told
@@ -159,6 +163,6 @@ export function useLiveActivity(state: IslandState, enabled = true): void {
   useEffect(() => {
     if (pinnedRef.current === pinned) return;
     pinnedRef.current = pinned;
-    if (client && tokenRef.current) register(client, tokenRef.current, pinned);
+    if (client && tokenRef.current) registerActivityToken(client, tokenRef.current, pinned);
   }, [client, pinned]);
 }

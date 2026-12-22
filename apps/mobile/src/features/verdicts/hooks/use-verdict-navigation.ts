@@ -8,7 +8,7 @@ export function useVerdictNavigation() {
     () => ({
       list: () => router.push(VERDICTS_ROUTE),
       open: (id: string) => router.push(verdictRoute(id)),
-      create: (runIds: readonly string[]) => router.push(newVerdictRoute(runIds)),
+      create: (runIds: readonly string[] = []) => router.push(newVerdictRoute(runIds)),
       replaceWith: (id: string) => router.replace(verdictRoute(id)),
       back: () => (router.canGoBack() ? router.back() : router.replace("/")),
     }),

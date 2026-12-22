@@ -1,5 +1,5 @@
 import { StyleSheet, View } from "react-native";
-import { XIcon } from "phosphor-react-native";
+import { PlusIcon, XIcon } from "phosphor-react-native";
 import { LIMITS } from "@tesseract/protocol";
 
 import Chip from "@/components/ui/chip";
@@ -15,6 +15,7 @@ import type { VerdictFormState } from "../../hooks/use-verdict-form";
 import { VERDICT_FORM_COPY } from "../../utils/content";
 import { ACTION_PRESETS, NOTIFY_OPTIONS } from "../../utils/form";
 import VerdictActionEditor from "../verdict-action-editor";
+import VerdictChatPicker from "../verdict-chat-picker";
 
 export type VerdictFormProps = { form: VerdictFormState };
 
@@ -47,14 +48,15 @@ const VerdictForm = ({ form }: VerdictFormProps) => {
             title={chat.title}
             subtitle={chat.place ?? undefined}
             trailing={
-              form.chats.length > 1 ? (
-                <IconButton icon={XIcon} label={VERDICT_FORM_COPY.remove} compact disabled={saving} onPress={() => form.removeChat(chat.runId)} />
-              ) : undefined
+              <IconButton icon={XIcon} label={VERDICT_FORM_COPY.remove} compact disabled={saving} onPress={() => form.toggleChat(chat.runId)} />
             }
             testID={`verdict-form-chat-${chat.runId}`}
           />
         ))}
       </ListSection>
+      <View style={styles.presets}>
+        <Chip label={VERDICT_FORM_COPY.chooseChats} icon={PlusIcon} disabled={saving} onPress={form.picker.open} testID="verdict-form-choose-chats" />
+      </View>
       <ListSection title={VERDICT_FORM_COPY.notify}>
         {NOTIFY_OPTIONS.map((option) => (
           <SwitchRow
@@ -107,6 +109,7 @@ const VerdictForm = ({ form }: VerdictFormProps) => {
         />
       </ListSection>
       {form.incomplete ? <Notice tone="warning" message={VERDICT_FORM_COPY.incomplete} /> : null}
+      <VerdictChatPicker picker={form.picker} />
     </View>
   );
 };
