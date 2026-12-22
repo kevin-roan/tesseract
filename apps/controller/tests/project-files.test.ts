@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { existsSync, symlinkSync } from "node:fs";
 import { join } from "node:path";
-import { ProjectDirectorySchema, ProjectStorageSchema, restPaths, type ProjectStorage } from "@tesseract/protocol";
+import { ProjectDirectorySchema, ProjectFileSearchSchema, ProjectStorageSchema, restPaths, type ProjectStorage } from "@tesseract/protocol";
 import { removeTempDirs, startTestController, writeFiles, type TestController } from "./helpers";
 
 let t: TestController;
@@ -52,6 +52,33 @@ describe("GET /v1/projects/:id/files", () => {
     expect(ProjectDirectorySchema.parse(body).entries.map((entry) => entry.path)).toEqual(["src/index.ts", "src/leak.txt"]);
     expect((await t.json("GET", restPaths.projectFiles("app", { path: "../loose" }))).status).toBe(404);
     expect((await t.json("GET", restPaths.projectFiles("app", { path: "package.json" }))).status).toBe(400);
+  });
+});
+
+describe("GET /v1/projects/:id/files/search", () => {
+  const search = async (id: string, query?: { q?: string; limit?: number }) =>
+    ProjectFileSearchSchema.parse((await t.json("GET", restPaths.projectFileSearch(id, query))).body).paths;
+
+  test("lists files git does not ignore", async () => {
+    const paths = await search("app");
+    expect(paths).toContain("src/index.ts");
+    expect(paths).toContain("package.json");
+    expect(paths.some((path) => path.includes("node_modules") || path.startsWith("dist/"))).toBe(false);
+  });
+
+  test("matches names and limits the result", async () => {
+    expect((await search("app", { q: "INDEX" }))[0]).toBe("src/index.ts");
+    expect(await search("app", { limit: 1 })).toHaveLength(1);
+    expect(await search("app", { q: "no-such-file" })).toEqual([]);
+  });
+
+  test("walks a project outside git without its dependencies", async () => {
+    expect(await search("loose")).toEqual(["dist/index.js"]);
+  });
+
+  test("rejects unknown projects and bad limits", async () => {
+    expect((await t.json("GET", restPaths.projectFileSearch("missing"))).status).toBe(404);
+    expect((await t.json("GET", restPaths.projectFileSearch("app", { limit: 0 }))).status).toBe(400);
   });
 });
 

@@ -11,9 +11,10 @@ public class TesseractIslandModule: Module {
   public func definition() -> ModuleDefinition {
     Name("TesseractIsland")
 
-    Events("onIslandAction", "onPushToken", "onSharedItems")
+    Events("onIslandAction", "onPushToken", "onSharedItems", "onOverlayChange")
 
     OnCreate {
+      IslandContract.clearResults()
       self.startObservingDarwinNotifications()
       self.attachToExistingActivity()
       self.observePushToStartToken()
@@ -101,6 +102,12 @@ public class TesseractIslandModule: Module {
       IslandContract.drainActions()
     }
 
+    AsyncFunction("completeAction") { (id: String, result: [String: Any]) in
+      let ok = result["ok"] as? Bool ?? false
+      let message = result["message"] as? String ?? ""
+      IslandContract.setResult(IslandActionResult(ok: ok, message: message), for: id)
+    }
+
     AsyncFunction("captureScreen") { (source: String, promise: Promise) in
       guard source == "app" else {
         promise.reject(IslandException("iOS cannot capture other apps; only source \"app\" is supported"))
@@ -124,6 +131,14 @@ public class TesseractIslandModule: Module {
 
     AsyncFunction("takeSharedItems") { () throws -> [[String: Any]] in
       try IslandInbox.take()
+    }
+
+    View(IslandDropView.self) {
+      Events("onDropActive", "onDropItems")
+
+      Prop("enabled") { (view: IslandDropView, enabled: Bool?) in
+        view.isDropEnabled = enabled ?? true
+      }
     }
   }
 
@@ -177,16 +192,6 @@ public class TesseractIslandModule: Module {
     }
   }
 
-  /// Re-renders the activity on the task picked with its previous / next buttons.
-  private func refreshFocus() {
-    guard let activity else { return }
-    var state = activity.content.state
-    state.focusId = IslandContract.focusId
-    Task {
-      await activity.update(ActivityContent(state: state, staleDate: nil))
-    }
-  }
-
   private func flushActions() {
     guard hasActionListeners else { return }
     for item in IslandContract.drainActions() {
@@ -202,7 +207,7 @@ public class TesseractIslandModule: Module {
       let module = Unmanaged<TesseractIslandModule>.fromOpaque(observer).takeUnretainedValue()
       module.handleDarwinNotification(name.rawValue as String)
     }
-    for name in [IslandContract.actionNotification, IslandContract.sharedNotification, IslandContract.focusNotification] {
+    for name in [IslandContract.actionNotification, IslandContract.sharedNotification] {
       CFNotificationCenterAddObserver(center, observer, callback, name as CFString, nil, .deliverImmediately)
     }
   }
@@ -220,8 +225,6 @@ public class TesseractIslandModule: Module {
         self.flushActions()
       case IslandContract.sharedNotification:
         self.sendEvent("onSharedItems", ["count": IslandInbox.count()])
-      case IslandContract.focusNotification:
-        self.refreshFocus()
       default:
         break
       }
@@ -251,6 +254,7 @@ enum IslandCoding {
     do {
       var content = try JSONDecoder().decode(IslandAttributes.ContentState.self, from: data)
       content.focusId = IslandContract.focusId
+      content.dictation = IslandContract.dictation
       return content
     } catch {
       throw IslandException("Invalid island state: \(error.localizedDescription)")

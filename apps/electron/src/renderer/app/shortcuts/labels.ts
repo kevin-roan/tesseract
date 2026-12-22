@@ -1,3 +1,80 @@
+import type { KeyContext } from "./when";
+
+export const chatJumpTitle = (position: number) => `Chat: Go to ${position}`;
+
 export const SHORTCUT_LABELS = {
   zoomToast: (percent: number) => `Zoom ${percent}%`,
+  hints: "Key hints",
+  vimOn: "Vim mode on",
+  vimOff: "Vim mode off",
 } as const;
+
+export const SHORTCUT_TITLES = {
+  palette: "Command Palette: Toggle",
+  conversationSearch: "Conversations: Search",
+  back: "Navigation: Back",
+  forward: "Navigation: Forward",
+  toggleSidebar: "Sidebar: Toggle",
+  goOverview: "Go to: Overview",
+  goChats: "Go to: Chats",
+  goProjects: "Go to: Projects",
+  goIssues: "Go to: Issues",
+  goShell: "Go to: Shell",
+  goTerminals: "Go to: Terminals",
+  preferences: "Settings: Open",
+  keybindings: "Settings: Keybindings",
+  themes: "Settings: Appearance",
+  toggleVim: "Vim Mode: Toggle",
+  refresh: "Refresh",
+  newConversation: "Chat: New",
+  floatingChat: "Chat: Floating Window",
+  chatNext: "Chat: Next",
+  chatPrevious: "Chat: Previous",
+  chatFocusComposer: "Chat: Focus Message Box",
+  chatDiff: "Chat: Toggle Changes",
+  chatOpenWindow: "Chat: Open in Own Window",
+  chatStop: "Chat: Stop",
+  chatClear: "Chat: Clear",
+  chatArchive: "Chat: Archive",
+  shellOpen: "Shell: Open",
+  shellNew: "Shell: New",
+  terminalToggle: "Terminal: Toggle Panel",
+  splitRight: "Split: Right",
+  splitDown: "Split: Down",
+  paneLeft: "Pane: Focus Left",
+  paneDown: "Pane: Focus Down",
+  paneUp: "Pane: Focus Up",
+  paneRight: "Pane: Focus Right",
+  resizeLeft: "Pane: Resize Left",
+  resizeDown: "Pane: Resize Down",
+  resizeUp: "Pane: Resize Up",
+  resizeRight: "Pane: Resize Right",
+  paneZoom: "Pane: Zoom",
+  paneClose: "Pane: Close",
+  paneCloseOthers: "Pane: Close Others",
+  terminalNext: "Terminal: Next",
+  terminalPrevious: "Terminal: Previous",
+  sendPrefix: "Terminal: Send Prefix Key",
+  voiceDictate: "Voice: Dictate",
+  zoomIn: "Window: Zoom In",
+  zoomOut: "Window: Zoom Out",
+  zoomReset: "Window: Actual Size",
+  hide: "Window: Close",
+  quit: "App: Quit",
+} as const;
+
+export const SHORTCUT_GROUP_LABELS = {
+  navigation: "Navigation",
+  chat: "Chat",
+  terminal: "Shell and panes",
+  voice: "Voice",
+  window: "Window",
+} as const;
+
+export const KEY_CONTEXT_LABELS: Record<KeyContext, string> = {
+  terminalFocus: "A terminal has the keyboard",
+  textFocus: "A text field has the keyboard",
+  vimNormal: "A text field is in Vim normal mode",
+  chatOpen: "A chat is on screen",
+  terminalOpen: "A terminal is on screen",
+};

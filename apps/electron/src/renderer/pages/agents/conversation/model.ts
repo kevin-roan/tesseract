@@ -1,6 +1,6 @@
 import type { AgentRun, ClaudeSession, InboxItem } from "@tesseract/protocol";
 import type { MenuSections } from "../../../components/ActionMenu";
-import { ATTENTION_LABELS, CONVERSATION_LABELS, MANAGE_LABELS } from "../../../features/agents/labels";
+import { ATTENTION_LABELS, CLEAR_LABELS, CONVERSATION_LABELS, MANAGE_LABELS } from "../../../features/agents/labels";
 import type { Tone } from "../../../theme/colors";
 import type { IconName } from "../../../theme/icons";
 import {
@@ -79,6 +79,7 @@ export interface NoticeInput {
   error: string | null;
   syncReport: SyncReport | null;
   items: readonly InboxItem[];
+  cleared?: boolean;
 }
 
 export interface NoticeHandlers {
@@ -86,12 +87,16 @@ export interface NoticeHandlers {
   dismissSync(): void;
   openItem(item: InboxItem): void;
   markRead(item: InboxItem): void;
+  restoreChat?(): void;
 }
 
-export function buildNotices({ link, error, syncReport, items }: NoticeInput, handlers: NoticeHandlers): ConversationNotice[] {
+export function buildNotices({ link, error, syncReport, items, cleared = false }: NoticeInput, handlers: NoticeHandlers): ConversationNotice[] {
   const notices: ConversationNotice[] = [];
   if (link === "reconnecting") notices.push({ key: "link", message: CONVERSATION_LABELS.reconnecting, tone: "warning" });
   else if (link === "polling") notices.push({ key: "link", message: CONVERSATION_LABELS.polling, tone: "info" });
+  if (cleared) {
+    notices.push({ key: "cleared", message: CLEAR_LABELS.notice, tone: "info", actionLabel: CLEAR_LABELS.restore, onAction: handlers.restoreChat });
+  }
   if (error) {
     notices.push({ key: "error", message: error, tone: "danger", onDismiss: handlers.dismissError });
   }

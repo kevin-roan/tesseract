@@ -2,8 +2,8 @@ import { describe, expect, it } from "vitest";
 import { ALL_FEATURES, DEFAULT_FEATURES } from "../../shared/features";
 import { ONBOARDING_STEP_ALIASES, ONBOARDING_STEP_IDS, PAGE_IDS, PREFERENCES_SECTION_IDS } from "../../shared/routes";
 import { featureOnboardingSteps, ONBOARDING_STEPS } from "./registry/onboarding";
-import { featurePages, PAGES } from "./registry/pages";
-import { featurePreferencesSections, PREFERENCES_SECTIONS } from "./registry/preferences";
+import { featurePages, PAGES, pagesFor } from "./registry/pages";
+import { featurePreferencesSections, PREFERENCES_SECTIONS, preferencesSectionsFor } from "./registry/preferences";
 
 describe("registries", () => {
   it("registers every page in GTK order with the sandbox feature", () => {
@@ -13,6 +13,14 @@ describe("registries", () => {
   it("shows only the host pages and the emulator by default", () => {
     expect(PAGES.map((page) => page.id)).toEqual(featurePages(DEFAULT_FEATURES).map((page) => page.id));
     expect(PAGES.map((page) => page.id)).toEqual(["overview", "agents", "chats", "verdicts", "projects", "issues", "files", "terminals", "processes", "shell", "emulator", "host-run"]);
+  });
+
+  it("adds containers, domains, display and their settings while a sandbox is active", () => {
+    const pages = pagesFor(false, true).map((page) => page.id);
+    expect(pages).toEqual(expect.arrayContaining(["containers", "domains", "display"]));
+    expect(pagesFor(true, false)).toEqual(PAGES);
+    expect(preferencesSectionsFor(true).map((section) => section.id)).toEqual(expect.arrayContaining(["containers", "sandbox"]));
+    expect(preferencesSectionsFor(false)).toBe(PREFERENCES_SECTIONS);
   });
 
   it("registers every onboarding step in order with the sandbox feature", () => {
@@ -28,6 +36,6 @@ describe("registries", () => {
   });
 
   it("hides the containers and sandbox preferences by default", () => {
-    expect(PREFERENCES_SECTIONS.map((section) => section.id)).toEqual(["connection", "account", "appearance", "claude", "host-shell", "stt", "android", "about"]);
+    expect(PREFERENCES_SECTIONS.map((section) => section.id)).toEqual(["appearance", "keybindings", "claude", "stt", "about", "connection", "account", "host-shell", "remote-desktop", "android", "dynamic-island"]);
   });
 });

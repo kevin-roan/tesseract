@@ -16,7 +16,7 @@
 
 App group: `group.com.kevinroan.tesseract`.
 
-- Action queue: `UserDefaults(suiteName:)` key `island.actions` holds a JSON string with an array of `{ action: "stop" | "capture" | "open" | "share", runId?: string }`. Intents in the widget append to it and post the Darwin notification `com.kevinroan.tesseract.island.action`. The module drains the queue and emits `onIslandAction` per item when JS is listening; otherwise items stay until `drainActions()`.
+- Action queue: `UserDefaults(suiteName:)` key `island.actions` holds a JSON string with an array of `IslandAction` (`stop`, `capture`, `open`, `share`, `chat`, `ask`, `answer`, see `src/types.ts`). Intents in the widget append to it and post the Darwin notification `com.kevinroan.tesseract.island.action`. The module drains the queue and emits `onIslandAction` per item when JS is listening; otherwise items stay until `drainActions()`.
 - Shared inbox: `<container>/shared-inbox/` with the copied files and `manifest.json` (array of `{ id, kind, file, text, name, mimeType, sizeBytes, createdAt }`). The share extension posts `com.kevinroan.tesseract.island.shared`; the module emits `onSharedItems { count }`. `takeSharedItems()` copies files into `Caches/shared/` and deletes the inbox.
 - Push tokens: `onPushToken { kind: "activity", token, activityId }` after `startActivity`, and `{ kind: "push-to-start", token, activityId: null }` on iOS 17.2+. The controller sends the same `IslandState` JSON as the APNs `content-state`.
 
@@ -25,6 +25,7 @@ App group: `group.com.kevinroan.tesseract`.
 - `tesseract://island/open` (tap on the activity, "Open" without a running run)
 - `tesseract://island/run/<runId>` ("Open" with a running run)
 - `tesseract://island/capture` ("Capture" button)
+- `tesseract://island/chat?attach=photos|camera|files|voice&runId=<id>` (opens the [floating chat](floating-chat.md); both parameters are optional, unknown values are dropped)
 - `tesseract://island/share` (share extension after writing the inbox)
 
 ## Screen capture
@@ -33,10 +34,10 @@ App group: `group.com.kevinroan.tesseract`.
 
 ## Builds
 
-Targets and entitlements changed, so a new EAS development build is required:
+Targets and entitlements changed, so a new development build is required (from the repo root):
 
 ```sh
-eas build --profile development --platform ios
+scripts/ios-build.sh development
 ```
 
 The development profile sets `APP_VARIANT=development`, which gives the app, the
@@ -54,8 +55,8 @@ and `TESSERACT_APNS_ENV=sandbox` on the controller.
 
 ```text
 src/features/island/
-├── components/   island-host (mounted once in the root layout, paired only) · island-capsule · island-panel · island-pager
-│                 · island-header · island-section · island-row · island-stats · capture-sheet
+├── components/   island-host (mounted once in the root layout, paired only) · island-capsule (the floating chat button)
+│                 · capture-sheet
 │                 · capture-source-step · crop-step · text-confirm-step · attach-target-sheet
 │                 · draft-preview
 ├── hooks/        use-island-host (composes the rest) · use-island-state · use-live-activity · use-island-actions
@@ -78,30 +79,40 @@ commands are non-final builds (`Build <target>`) followed by active processes, u
 
 ### Live Activity sync (`useLiveActivity`)
 
-- Any run or command → `startActivity(state)` (Android 13+ asks for the notification permission first).
+- Any run or command, or a floating chat minimized into the island (`useFloatingChatStore.pinned`, persisted) → `startActivity(state)` (Android 13+ asks for the notification permission first).
 - Changes → `updateActivity(state)`, throttled to 1 s and skipped when the JSON (minus `updatedAt`) is unchanged.
-- Nothing running → one last update, then `endActivity()` after a 5 s grace.
-- `onPushToken` → `client.registerLiveActivity({ kind, token, activityId })` on the active sandbox.
+- Nothing running and not pinned → one last update, then `endActivity()` after a 5 s grace.
+- Unpinning with nothing running ends it right away.
+- `onPushToken` → `client.registerLiveActivity({ kind, token, activityId, pinned? })` on the active sandbox, sent again when
+  `pinned` changes, so the controller leaves a pinned activity up.
 
 ### Actions and deep links
 
 `useIslandActions` subscribes to `onIslandAction` / `onSharedItems` and drains `drainActions()` + `takeSharedItems()`
 on mount and whenever the app returns to the foreground. `useIslandDispatch` maps actions: `stop` → cancel the run,
-`open` → `nav.agentRun(id)` or the Agents hub, `capture` → capture sheet, `share` → shared items into the attach flow.
+`open` → `nav.agentRun(id)` or the Agents hub, `capture` → capture sheet, `share` → shared items into the attach flow, `chat` → floating chat.
+`ask` starts a **new chat** without a screen (`useQuickAsk`, `QUICK_ASK_DEFAULTS`: Claude, default mode and model, no
+project) and adds its card; `answer` answers a pending question (`useIslandChat`). Both first wait up to 15 s for the
+computer (`reachComputer`), finish with `completeAction(id, { ok, message })`, and are handled once (`claimAction`). A
+message that could not be sent becomes `pendingDraft`. Links can never `ask`, `answer` or `stop`.
 The routes `src/app/island/[action].tsx` and `src/app/island/run/[id].tsx` dispatch the same actions and immediately
 `router.back()` / `router.replace("/")`, so `tesseract://island/*` never leaves a blank screen.
+
+### In-app island
+
+The capsule is the floating chat button. It opens the [floating chat](floating-chat.md), which replaced the island panel;
+`useFloatingChatStore` holds whether it is open.
 
 ### Store contract (`useIslandStore`)
 
 | Field | Meaning |
 | --- | --- |
-| `expanded` | in-app island card open |
 | `pendingDraft: AttachDraft \| null` | `{ text, files: PickedFile[], source: "capture" \| "share" }` waiting for the next focused composer |
 | `sharedItems: SharedItem[]` | items taken from the native inbox but not yet attached (the capsule shows the count) |
 | `captureOpen`, `captureSeed` | capture sheet visibility and optional seed (shared images to crop, text and files to carry along) |
 | `attachOpen`, `stagedDraft` | attach-target sheet visibility and the draft it previews |
 
-Actions: `toggleExpanded`, `setExpanded`, `openCapture(seed?)`, `closeCapture`, `openAttach(draft)`, `closeAttach`,
+Actions: `openCapture(seed?)`, `closeCapture`, `openAttach(draft)`, `closeAttach`,
 `queueSharedItems`, `takeSharedItems`, `setPendingDraft`, `takePendingDraft`, `reset`.
 
 ### Draft injection

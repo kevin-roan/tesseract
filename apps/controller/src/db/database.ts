@@ -361,6 +361,12 @@ const MIGRATIONS: readonly string[] = [
   `
   ALTER TABLE agent_runs ADD COLUMN agent TEXT;
   `,
+  `
+  ALTER TABLE issues ADD COLUMN archived_at TEXT;
+  `,
+  `
+  ALTER TABLE live_activity_tokens ADD COLUMN pinned INTEGER NOT NULL DEFAULT 0;
+  `,
 ];
 
 export const SCHEMA_VERSION = MIGRATIONS.length;

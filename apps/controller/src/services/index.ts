@@ -198,7 +198,7 @@ export function createServices(config: Config, options: ServiceOptions = {}): Se
   push.follow(hub);
   const artifacts = new ArtifactService(config, repos, hub, inbox, projects, logger.child("artifacts"));
   const buildOutputs = new BuildOutputService(projects);
-  const projectFiles = new ProjectFileService(projects, logger.child("files"));
+  const projectFiles = new ProjectFileService(projects, git, logger.child("files"));
   const builds = new BuildService(config, repos, logs, hub, projects, artifacts, tools, logger.child("builds"), stopGraceMs);
   const hostFolders = new HostFolderService(config);
   const display = new DisplayService(config);
@@ -234,6 +234,8 @@ export function createServices(config: Config, options: ServiceOptions = {}): Se
     repos,
     {
       runs: () => [...agentRuns.list(), ...agentRuns.list({ archived: true })],
+      reply: (runId) => agentRuns.lastReply(runId),
+      onReply: (listener) => agentRuns.onReply(listener),
       processes: () => processes.running(),
       builds: () => builds.activeBuilds(),
       usage: (days) => usage.usage({ days }),

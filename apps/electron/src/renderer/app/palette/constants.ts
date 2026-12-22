@@ -1,3 +1,6 @@
+import type { IconName } from "../../theme/icons";
+import type { ShortcutId } from "../shortcuts/constants";
+
 export const PALETTE_WIDTH_PX = 640;
 export const PALETTE_RECENT_LIMIT = 5;
 export const PALETTE_RESULT_LIMIT = 50;
@@ -19,3 +22,34 @@ export const MATCH_SCORE = {
   subtitle: 200,
   fuzzy: 100,
 } as const;
+
+export interface PaletteKeyCommand {
+  id: ShortcutId;
+  icon: IconName;
+  /** Listed only while this is on screen. */
+  needs?: "chat" | "terminal";
+}
+
+export const SHELL_COMMANDS: readonly PaletteKeyCommand[] = [
+  { id: "shellOpen", icon: "terminal" },
+  { id: "shellNew", icon: "terminal" },
+  { id: "terminalToggle", icon: "panelBottom" },
+  { id: "splitRight", icon: "splitRight" },
+  { id: "splitDown", icon: "splitDown" },
+  { id: "paneZoom", icon: "fit", needs: "terminal" },
+  { id: "paneClose", icon: "close", needs: "terminal" },
+  { id: "paneCloseOthers", icon: "close", needs: "terminal" },
+  { id: "terminalNext", icon: "forward", needs: "terminal" },
+  { id: "terminalPrevious", icon: "back", needs: "terminal" },
+];
+
+export const CHAT_COMMANDS: readonly PaletteKeyCommand[] = [
+  { id: "chatNext", icon: "forward" },
+  { id: "chatPrevious", icon: "back" },
+  { id: "chatFocusComposer", icon: "compose", needs: "chat" },
+  { id: "chatDiff", icon: "diff", needs: "chat" },
+  { id: "chatStop", icon: "stop", needs: "chat" },
+  { id: "chatClear", icon: "clear", needs: "chat" },
+  { id: "chatArchive", icon: "archive", needs: "chat" },
+  { id: "chatOpenWindow", icon: "external", needs: "chat" },
+];

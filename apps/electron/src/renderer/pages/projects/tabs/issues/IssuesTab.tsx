@@ -33,6 +33,7 @@ export function IssuesTab({ project, host }: IssuesTabProps) {
           <Text variant="label">{L.selectedCount(tab.marked.length)}</Text>
           <span className={styles.spacer} />
           <ActionButton size="sm" variant="flat" label={L.clearSelection} onClick={tab.clearMarked} />
+          <ActionButton size="sm" variant="flat" icon="archive" label={L.archiveSelected} onClick={() => void tab.archiveMarked()} />
           <ActionButton size="sm" variant="flat" icon="delete" label={L.deleteSelected} onClick={tab.askDeleteMarked} />
         </div>
       ) : null}

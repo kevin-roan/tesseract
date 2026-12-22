@@ -123,7 +123,7 @@ block it. Routes are split with `Stack.Protected`:
 | `(tabs)/machine` | resources, processes (log, stop), recent builds and chats, tailnet identity, and rows for files, issues, analytics, activity, devices, Claude accounts, display (sandbox only) and settings |
 | `(onboarding)/welcome` | **Pair with your computer**: continue with Tailscale (the desktop app signed in to the same account pairs on its own), or **Scan a pairing code** from the desktop app (desktop app, command line or server steps), a notice that Claude works on real files with no isolation, **Enter details by hand** and the account entry. No Docker or sandbox setup |
 | `pair` (modal) | QR scanner (`expo-camera`; a scanned code pairs at once) plus the manual form; `?manual=1` leaves out the scanner. The `tesseract://pair?…` deep link pre-fills the form and needs a tap on **Add computer**. Loopback addresses are explained: they point at the phone (still allowed, for simulators) |
-| `settings/index`, `settings/{account,voice,about}` | Accounts, appearance, voice, display input, work indicator, Live Activity; account and devices; speech to text; app info and OTA updates |
+| `settings/index`, `settings/{account,voice,about}` | Accounts, appearance, voice, display input, work indicator, Live Activity; account and devices; speech to text (Gemini or whisper.cpp on the computer, or Apple dictation on an iPhone or iPad, which shows the words live and uploads nothing to the computer); app info and OTA updates |
 | `sandbox/projects/new` | **Open folder** (browser over `client.hostFolders`, direct access only), **Clone** with a live log, **Create** |
 | `sandbox/projects/[id]` | pill tabs: Overview, Chats, Issues, Run, Builds, Git, Files, and Sync on a sandbox only |
 | `sandbox/builds/[id]` | stage, progress, live log, artifacts with download, cancel |
@@ -131,6 +131,8 @@ block it. Routes are split with `Stack.Protected`:
 | `sandbox/terminal/[id]` | xterm page in a WebView (`shell` or `claude`) |
 | `island/[action]`, `island/run/[id]` | targets of `tesseract://island/{open,capture,share}` and `tesseract://island/run/<id>`: dispatch the island action (capture sheet, shared-items attach flow, open the run or the Chats tab) and leave the route at once |
 | `sandbox/display` | sandbox feature only (redirects home on a direct access machine with the flag off). noVNC page in a WebView, loaded only while `display.available` and `display.vnc.available` are true; otherwise it explains whether X or VNC is down and offers **Check again**. The single-use page URL is dropped during an outage so recovery fetches a fresh ticket |
+| `host/desktop/index` | **Screens & windows** tile of the Machine tab (shown once a host is paired): the computer's real screens and windows with previews, opened with control or view only. See [remote-desktop.md](remote-desktop.md) |
+| `host/desktop/view` | one screen or window live (`/ui/desktop` in a WebView): connection state and quality, View/Control, pointer modes, keyboard with a shortcut bar, landscape, full screen |
 
 ## Devices (host shell)
 
@@ -141,8 +143,7 @@ sandbox:
 
 - **Which host.** The host shell is paired per machine entry (`useHostStore.hosts[sandboxId]`, by a claim's
   `host-shell` step or the Host shell QR code). `selectHostOwner` also finds it from the other side of the same computer
-  (`workspaces`: sandbox ↔ host workspace), so a direct-access machine reaches the host paired from its sandbox and back,
-  and switching between the two sides keeps the unlocked session. Unpair forgets that shared entry.
+  (`workspaces`: sandbox ↔ host workspace), so a direct-access machine reaches the host paired from its sandbox and back. Unpair forgets that shared entry.
 - **Link.** On direct access the host daemon links the emulator and Simulator to the controller on the same computer by
   itself (`link.local` in the host Android/iOS status). The device page shows **Linked to this computer** (Waiting while
   no controller runs) and never asks to link a sandbox; isolation notices and the isolation link block are hidden.
@@ -155,7 +156,7 @@ sandbox:
 
 ### Run on host
 
-After the PIN unlock, the host screen offers **Run on host** (`host/run`, `useHostRun`). It starts a Flutter Linux app
+The host screen offers **Run on host** (`host/run`, `useHostRun`). It starts a Flutter Linux app
 directly on the host (`POST /v1/host/app-runs`, target `flutter-linux`) from an absolute folder inside a linked host
 project, with optional `--dart-define` rows (`API_BASE_URL` is only placeholder text; blank rows are dropped, names are
 validated, duplicates rejected) and extra arguments split with `splitArgs`. The run state and the last 300 output lines are

@@ -10,8 +10,8 @@ export const HOST_DEVICE_KEYS = {
 } as const;
 
 export const HOST_SHELL_SECTION: PreferencesSectionId = "host-shell";
-export const HOST_PROXY_TOKEN = "host-session";
-export const HOST_SESSION_MARGIN_MS = 30_000;
+/** Placeholder: the main process puts the real host token on every request, so the renderer never holds it. */
+export const HOST_PROXY_TOKEN = "host-proxy";
 export const HOST_EMULATOR_REFRESH_MS = { idle: 10_000, busy: 2_000 } as const;
 
 export const HOST_GATE_ICONS: Record<Exclude<HostAccess, "ready">, IconName> = {
@@ -20,6 +20,4 @@ export const HOST_GATE_ICONS: Record<Exclude<HostAccess, "ready">, IconName> = {
   starting: "host",
   failed: "warning",
   noHost: "host",
-  noPin: "key",
-  locked: "confidential",
 };

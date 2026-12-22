@@ -12,6 +12,7 @@ import type { HttpContract } from "./contracts/http";
 import type { MasterHostContract } from "./contracts/masterHost";
 import type { MetricsContract } from "./contracts/metrics";
 import type { OnboardingContract } from "./contracts/onboarding";
+import type { RemoteDesktopContract } from "./contracts/remoteDesktop";
 import type { SandboxContract } from "./contracts/sandbox";
 import type { SttContract } from "./contracts/stt";
 import type { SyncBackContract } from "./contracts/syncback";
@@ -44,6 +45,7 @@ export type IpcContract = {
   metrics: MetricsContract;
   account: AccountContract;
   tailnet: TailnetContract;
+  remoteDesktop: RemoteDesktopContract;
 };
 
 export const SERVICE_NAMES = [
@@ -68,6 +70,7 @@ export const SERVICE_NAMES = [
   "metrics",
   "account",
   "tailnet",
+  "remoteDesktop",
 ] as const satisfies readonly (keyof IpcContract)[];
 
 export type ServiceName = (typeof SERVICE_NAMES)[number];

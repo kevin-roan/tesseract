@@ -5,7 +5,6 @@ import { sampleHostIosStatus, sampleSimDevice } from "@tesseract/protocol/fixtur
 
 import HostIos from "@/features/host-shell/components/host-ios";
 import { useHostIos, type HostIosState } from "@/features/host-shell/hooks/use-host-ios";
-import { useHostSessionStore } from "@/features/host-shell/store/host-session-store";
 import { useHostStore } from "@/features/host-shell/store/host-store";
 import { IOS_POLL_INTERVAL_MS } from "@/features/host-shell/utils/constants";
 import { IOS_COPY, LOCAL_LINK_COPY, SIMULATOR_KILL_CONFIRM } from "@/features/host-shell/utils/content";
@@ -197,13 +196,11 @@ describe("useHostIos", () => {
     for (const fn of Object.values(session)) fn.mockReset();
     mockConfirm.mockReset();
     mockRouter.push.mockClear();
-    MockClient.mockReset().mockImplementation(() => ({ sessionClient: () => session }));
+    MockClient.mockReset().mockImplementation(() => session);
     useSandboxStore.setState({ activeId: "sbx_a", hydrated: true });
     useHostStore.setState({ hosts: { sbx_a: HOST }, tokens: { sbx_a: `token-${Math.random()}` }, hydrated: true });
-    useHostSessionStore.setState({ current: { session: `hss_${Math.random()}`, expiresAt: new Date(Date.now() + 600_000).toISOString() } });
   });
 
-  afterEach(() => useHostSessionStore.getState().clear());
 
   const mount = () => renderHook(() => useHostIos(true), { wrapper: createWrapper(createTestQueryClient()) });
 
@@ -269,11 +266,11 @@ describe("useHostIos", () => {
     await waitFor(() => expect(result.current.localLink).toBeNull());
   });
 
-  it("drops the session when the host rejects it", async () => {
+  it("reports a host that rejects the token", async () => {
     const { ApiError } = jest.requireActual<typeof import("@tesseract/client")>("@tesseract/client");
-    session.hostIosStatus.mockRejectedValue(new ApiError(401, "unauthorized", "Session expired"));
-    await mount();
-    await waitFor(() => expect(useHostSessionStore.getState().current).toBeNull());
+    session.hostIosStatus.mockRejectedValue(new ApiError(401, "unauthorized", "Missing or invalid host token"));
+    const { result } = await mount();
+    await waitFor(() => expect(result.current.error).toContain("Pair again"));
   });
 
   it("is not supported by a host without the ios routes", async () => {

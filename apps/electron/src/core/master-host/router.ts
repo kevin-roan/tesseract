@@ -9,7 +9,6 @@ export interface HostRouterDeps {
   emit(state: HostShellState): void;
   autostart?(): boolean;
   fetch?: FetchLike;
-  now?(): number;
 }
 
 export class HostRouter {
@@ -35,9 +34,7 @@ export class HostRouter {
     const key = hostRouteKey(route);
     if (key === this.key) return false;
     this.key = key;
-    const previous = this.remote;
     this.remote = route.kind === "local" ? null : this.create(route.kind === "remote" ? route.host : null);
-    if (previous) void previous.lock().catch(() => undefined);
     this.deps.emit(this.current().state());
     if (this.remote) void this.remote.refresh().catch(() => undefined);
     return true;
@@ -50,7 +47,6 @@ export class HostRouter {
   private create(target: SavedMasterHost | null): RemoteHostShell {
     const shell: RemoteHostShell = new RemoteHostShell(target, {
       fetch: this.deps.fetch,
-      now: this.deps.now,
       autostart: this.deps.autostart?.() === true,
       onChange: (state) => {
         if (this.remote === shell) this.deps.emit(state);

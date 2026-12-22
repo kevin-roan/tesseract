@@ -14,6 +14,8 @@ export interface IssueActions {
   update(id: string, patch: UpdateIssue): Promise<void>;
   move(id: string, target: DropPosition): Promise<void>;
   remove(id: string): Promise<boolean>;
+  /** Hides the issues from the board but keeps them with their history. */
+  archive(ids: readonly string[]): Promise<void>;
   dispatch(id: string, choice?: DispatchIssue): Promise<void>;
   comment(id: string, body: string): Promise<boolean>;
 }
@@ -80,6 +82,24 @@ export function useIssueActions(cache: IssuesCache, report: (error: unknown) => 
     [client, cache, report],
   );
 
+  const archive = useCallback(
+    async (ids: readonly string[]) => {
+      if (!client) return;
+      await Promise.all(
+        ids.map(async (id) => {
+          try {
+            await client.updateIssue(id, { archived: true });
+            cache.remove(id);
+          } catch (error) {
+            if (isNotFound(error)) cache.remove(id);
+            else report(error);
+          }
+        }),
+      );
+    },
+    [client, cache, report],
+  );
+
   const dispatch = useCallback(
     async (id: string, choice: DispatchIssue = {}) => {
       if (!client) return;
@@ -107,5 +127,5 @@ export function useIssueActions(cache: IssuesCache, report: (error: unknown) => 
     [client, cache, report],
   );
 
-  return useMemo(() => ({ create, update, move, remove, dispatch, comment }), [create, update, move, remove, dispatch, comment]);
+  return useMemo(() => ({ create, update, move, remove, archive, dispatch, comment }), [create, update, move, remove, archive, dispatch, comment]);
 }

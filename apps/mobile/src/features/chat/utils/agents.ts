@@ -1,5 +1,7 @@
 import { AGENT_KINDS, DEFAULT_AGENT_KIND, type AgentKind } from "@tesseract/protocol";
-import { SparkleIcon, TerminalWindowIcon, type Icon } from "phosphor-react-native";
+import type { Icon } from "phosphor-react-native";
+
+import { imageIcon } from "@/components/ui/image-icon";
 
 import type { ComposerOption } from "./options";
 
@@ -14,12 +16,12 @@ export const AGENT_DETAILS: Record<AgentKind, AgentDetails> = {
   claude: {
     label: "Claude",
     description: "Claude Code, with your Claude accounts.",
-    icon: SparkleIcon,
+    icon: imageIcon(require("@/assets/images/agents/claude.png"), { name: "claude" }),
   },
   opencode: {
     label: "opencode",
     description: "opencode, with the providers it is set up for.",
-    icon: TerminalWindowIcon,
+    icon: imageIcon(require("@/assets/images/agents/opencode.png"), { name: "opencode", tinted: true }),
   },
 };
 

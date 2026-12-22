@@ -1,16 +1,11 @@
 import { defineIpcFixtures } from "../types";
 import { hostAndroid, hostState } from "./data";
 
-const SESSION_MS = 15 * 60_000;
-
 export default defineIpcFixtures({
   hostShell: {
     state: () => hostState,
     refresh: () => hostState,
-    unlock: () => Object.assign(hostState, { sessionExpiresAt: Date.now() + SESSION_MS }),
-    lock: () => Object.assign(hostState, { sessionExpiresAt: null }),
     localState: () => hostState,
-    localUnlock: () => Object.assign(hostState, { sessionExpiresAt: Date.now() + SESSION_MS }),
     androidStatus: () => hostAndroid,
     stopEmulator: () => {
       hostAndroid.emulator = { ...hostAndroid.emulator, state: "stopped", serial: null };

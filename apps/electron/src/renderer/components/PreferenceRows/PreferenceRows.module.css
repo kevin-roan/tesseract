@@ -22,9 +22,9 @@
 .groupTitle {
   margin: 0;
   color: var(--to-text);
-  font-size: 13px;
-  line-height: var(--to-pref-group-line-height, 16px);
-  font-weight: 500;
+  font-size: var(--to-pref-group-title-size, 13px);
+  line-height: var(--to-pref-group-title-line-height, var(--to-pref-group-line-height, 16px));
+  font-weight: var(--to-pref-group-title-weight, 500);
 }
 
 .groupDescription {
@@ -46,7 +46,7 @@
   flex-direction: column;
   overflow: hidden;
   border: 1px solid var(--to-border);
-  border-radius: var(--to-radius-md);
+  border-radius: var(--to-pref-list-radius, var(--to-radius-md));
   background: var(--to-surface);
 }
 
@@ -99,6 +99,7 @@
   overflow: hidden;
   color: var(--to-text);
   font-size: 13px;
+  font-weight: var(--to-pref-row-title-weight, 400);
   line-height: 16px;
   text-overflow: ellipsis;
   white-space: nowrap;

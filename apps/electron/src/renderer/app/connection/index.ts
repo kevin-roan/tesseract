@@ -28,5 +28,5 @@ export {
   type UsePollerOptions,
 } from "./hooks";
 export { isActiveDirect } from "./active-direct";
-export { machineRuntime, useActiveDirect, useHostRuntime } from "./use-machine-runtime";
+export { isSandboxMachine, machineRuntime, useActiveDirect, useHostRuntime, useSandboxUi } from "./use-machine-runtime";
 export { useTrayStatus } from "./use-tray-status";

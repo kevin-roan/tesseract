@@ -1,13 +1,16 @@
 import { QueryClientProvider, type QueryClient } from "@tanstack/react-query";
 import { MotionConfig } from "motion/react";
 import type { ReactNode } from "react";
+import { useVimMode } from "../features/vim";
 import { useStrayDropGuard } from "./drop-guard";
 import { runtime } from "./runtime";
-import { useApplyScheme } from "./scheme";
+import { useApplyFonts, useApplyScheme } from "./scheme";
 
 function SchemeSync({ children }: { children: ReactNode }) {
   useApplyScheme();
+  useApplyFonts();
   useStrayDropGuard();
+  useVimMode();
   return children;
 }
 

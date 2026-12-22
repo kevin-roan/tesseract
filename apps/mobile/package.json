@@ -1,6 +1,6 @@
 {
   "name": "@tesseract/mobile",
-  "main": "expo-router/entry",
+  "main": "index.js",
   "version": "1.0.0",
   "scripts": {
     "start": "expo start",
@@ -60,6 +60,7 @@
     "expo-secure-store": "~56.0.4",
     "expo-sensors": "~56.0.6",
     "expo-sharing": "~56.0.26",
+    "expo-speech-recognition": "~56.0.4",
     "expo-splash-screen": "~56.0.15",
     "expo-sqlite": "~56.0.6",
     "expo-status-bar": "~56.0.4",

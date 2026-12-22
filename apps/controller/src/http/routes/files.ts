@@ -1,5 +1,5 @@
 import type { Hono } from "hono";
-import { ClearProjectStorageSchema, ProjectFileQuerySchema, ProjectPathQuerySchema, routePatterns, SendProjectFileSchema } from "@tesseract/protocol";
+import { ClearProjectStorageSchema, ProjectFileQuerySchema, ProjectFileSearchQuerySchema, ProjectPathQuerySchema, routePatterns, SendProjectFileSchema } from "@tesseract/protocol";
 import type { Services } from "../../services";
 import { fileResponse } from "../file-response";
 import { jsonBody, optionalJsonBody, parseWith } from "../validation";
@@ -13,6 +13,11 @@ export function registerFileRoutes(app: Hono, services: Services): void {
   app.get(rest.projectFiles, async (c) => {
     const { path } = parseWith(ProjectPathQuerySchema, c.req.query(), "query");
     return c.json(await projectFiles.list(projectId(c), path));
+  });
+
+  app.get(rest.projectFileSearch, async (c) => {
+    const { q, limit } = parseWith(ProjectFileSearchQuerySchema, c.req.query(), "query");
+    return c.json(await projectFiles.search(projectId(c), q, limit));
   });
 
   app.get(rest.projectFileDownload, async (c) => {

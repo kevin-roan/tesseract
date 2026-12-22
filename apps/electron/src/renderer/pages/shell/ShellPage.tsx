@@ -4,12 +4,11 @@ import { SHELL_LABELS } from "../../features/shell/labels";
 import { HOST_TERMINALS } from "../../features/shell/scope";
 import { TerminalsScopeContext } from "../../features/terminals/scope";
 import { TerminalsLayout } from "../terminals/TerminalsLayout";
-import { HostUnlock } from "./HostUnlock";
-import { useHostLockHeader } from "./HostLockAction";
+import { usePageHeader } from "../../shell/header-store";
 
 function HostShellView() {
   const { host, workspace, empty } = useHostShellPage();
-  useHostLockHeader({ title: SHELL_LABELS.title, visible: host.access === "ready", onLock: host.lock });
+  usePageHeader({ title: SHELL_LABELS.title });
   return (
     <TerminalsLayout
       page={workspace}
@@ -18,9 +17,7 @@ function HostShellView() {
       onEmptySecondary={host.onSecondary}
       launchers={HOST_LAUNCHERS}
       placeholder={HOST_PLACEHOLDER}
-    >
-      <HostUnlock dialog={host.unlockDialog} />
-    </TerminalsLayout>
+    />
   );
 }
 

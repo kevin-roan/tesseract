@@ -20,11 +20,9 @@ const store = () => useIslandStore.getState();
 beforeEach(() => store().reset());
 
 describe("island store", () => {
-  it("toggles the card and closes it when a flow opens", () => {
-    store().toggleExpanded();
-    expect(store().expanded).toBe(true);
+  it("opens and closes the capture flow", () => {
     store().openCapture();
-    expect(store()).toMatchObject({ expanded: false, captureOpen: true, captureSeed: null, attachOpen: false });
+    expect(store()).toMatchObject({ captureOpen: true, captureSeed: null, attachOpen: false });
     store().closeCapture();
     expect(store().captureOpen).toBe(false);
   });

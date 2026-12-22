@@ -8,6 +8,8 @@ import { sampleBuild, sampleStatus } from "@tesseract/protocol/fixtures";
 import { sandboxKeys } from "@/features/sandbox/api/query-keys";
 import { useSandboxEvents, useSandboxIssue } from "@/features/sandbox/hooks/use-sandbox-events";
 import { useConnectionStore } from "@/features/sandbox/store/connection-store";
+import { EVENTS_RESUME_CHECK_MS, EVENTS_SUSPENDED_AFTER_MS } from "@/features/sandbox/utils/constants";
+import * as tailnet from "@/features/tailnet/services/tailnet";
 import { useSandboxStore } from "@/features/sandbox/store/sandbox-store";
 
 import {
@@ -125,6 +127,64 @@ describe("useSandboxEvents", () => {
     connection.state = "open";
     appStateListener?.("active");
     expect(connection.reconnect).toHaveBeenCalledTimes(1);
+  });
+
+  it("replaces an open socket after the app was in the background", async () => {
+    await renderHook(() => useSandboxEvents(), { wrapper: createWrapper(createTestQueryClient()) });
+    connection.state = "open";
+
+    appStateListener?.("background");
+    appStateListener?.("active");
+
+    expect(connection.reconnect).toHaveBeenCalledTimes(1);
+  });
+
+  it("refreshes the tailnet before replacing the socket after a suspension", async () => {
+    const recover = jest.spyOn(tailnet, "recoverTailnet").mockResolvedValue(undefined);
+    const now = jest.spyOn(Date, "now");
+    await renderHook(() => useSandboxEvents(), { wrapper: createWrapper(createTestQueryClient()) });
+    connection.state = "open";
+
+    now.mockReturnValue(1_000_000);
+    appStateListener?.("background");
+    now.mockReturnValue(1_000_000 + EVENTS_SUSPENDED_AFTER_MS);
+    await act(async () => appStateListener?.("active"));
+
+    expect(recover).toHaveBeenCalledWith({ restart: false });
+    expect(connection.reconnect).toHaveBeenCalledTimes(1);
+  });
+
+  it("keeps the socket when the app kept running in the background", async () => {
+    jest.spyOn(tailnet, "survivedBackground").mockReturnValue(true);
+    const recover = jest.spyOn(tailnet, "recoverTailnet").mockResolvedValue(undefined);
+    await renderHook(() => useSandboxEvents(), { wrapper: createWrapper(createTestQueryClient()) });
+    connection.state = "open";
+    await emit({ type: "hello", protocolVersion: 1, sandboxId: "tesseract-sandbox" });
+
+    appStateListener?.("background");
+    await act(async () => appStateListener?.("active"));
+
+    expect(connection.reconnect).not.toHaveBeenCalled();
+    expect(recover).not.toHaveBeenCalled();
+  });
+
+  it("rebuilds the connection when no hello arrives soon after the foreground", async () => {
+    jest.useFakeTimers();
+    try {
+      await renderHook(() => useSandboxEvents(), { wrapper: createWrapper(createTestQueryClient()) });
+      connection.state = "connecting";
+      appStateListener?.("active");
+      expect(connection.reconnect).toHaveBeenCalledTimes(1);
+
+      await act(async () => jest.advanceTimersByTime(EVENTS_RESUME_CHECK_MS));
+      expect(connection.reconnect).toHaveBeenCalledTimes(2);
+
+      await emit({ type: "hello", protocolVersion: 1, sandboxId: "tesseract-sandbox" });
+      await act(async () => jest.advanceTimersByTime(EVENTS_RESUME_CHECK_MS * 2));
+      expect(connection.reconnect).toHaveBeenCalledTimes(2);
+    } finally {
+      jest.useRealTimers();
+    }
   });
 
   it("opens a fresh socket on foreground when the previous one gave up for good", async () => {

@@ -7,6 +7,8 @@ import { DEFAULT_SETTINGS } from "../../../shared/defaults";
 import { resetConnectionRuntime } from "../../app/connection";
 import { useToastStore } from "../../components/Toast";
 import { overrideIpcFixtures } from "../../fixtures";
+import { SIGNED_OUT, TAILNET_NEEDS_LOGIN, TAILNET_RUNNING } from "../../fixtures/account/data";
+import { serveHostController } from "../../test/host-controller";
 import { renderRoutes } from "../../test/render";
 import { PreferencesDialog } from "./PreferencesDialog";
 import { nextSectionId } from "./use-preferences-dialog";
@@ -47,9 +49,9 @@ afterEach(() => {
 describe("nextSectionId", () => {
   it("moves through the sections and clamps at the ends", () => {
     expect(nextSectionId("connection", "ArrowDown")).toBe("account");
-    expect(nextSectionId("connection", "ArrowUp")).toBe("connection");
-    expect(nextSectionId("appearance", "End")).toBe("about");
-    expect(nextSectionId("stt", "Home")).toBe("connection");
+    expect(nextSectionId("appearance", "ArrowUp")).toBe("appearance");
+    expect(nextSectionId("appearance", "End")).toBe("dynamic-island");
+    expect(nextSectionId("stt", "Home")).toBe("appearance");
     expect(nextSectionId("stt", "x")).toBeNull();
   });
 });
@@ -66,8 +68,9 @@ describe("PreferencesDialog", () => {
   });
 
   it("falls back to the first section and closes on Escape", async () => {
+    restore = serveHostController();
     renderRoutes(routes, "/overview?preferences=nope");
-    expect(await screen.findByText("Controller")).toBeTruthy();
+    expect((await screen.findByRole("tab", { name: "Appearance" })).getAttribute("aria-selected")).toBe("true");
     fireEvent.keyDown(window, { key: "Escape" });
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
     expect(screen.getByTestId("location").textContent).toBe("");
@@ -77,6 +80,63 @@ describe("PreferencesDialog", () => {
     renderRoutes(routes, "/overview?preferences=connection");
     const tab = await screen.findByRole("tab", { name: "Connection" });
     fireEvent.keyDown(tab, { key: "ArrowDown" });
+    await waitFor(() => expect(screen.getByTestId("location").textContent).toBe("?preferences=account"));
+  });
+
+  it("groups the sections in the sidebar", async () => {
+    renderRoutes(routes, "/overview?preferences=appearance");
+    const list = await screen.findByRole("tablist");
+    expect(within(list).getByText("Connections")).toBeTruthy();
+    expect(within(list).getByText("Devices")).toBeTruthy();
+  });
+
+  it("focuses the search with / and opens a setting from the results", async () => {
+    renderRoutes(routes, "/overview?preferences=appearance");
+    fireEvent.keyDown(await screen.findByRole("tab", { name: "Appearance" }), { key: "/" });
+    const search = screen.getByRole("searchbox", { name: "Search settings" });
+    expect(document.activeElement).toBe(search);
+    await screen.findByRole("textbox", { name: "API URL", hidden: true });
+    fireEvent.change(search, { target: { value: "api url" } });
+    const results = screen.getByRole("group", { name: "Search results" });
+    fireEvent.click(within(results).getByRole("button", { name: "API URL" }));
+    await waitFor(() => expect(screen.getByTestId("location").textContent).toBe("?preferences=connection"));
+    await waitFor(() => expect(screen.getByRole("textbox", { name: "API URL" }).closest("[data-revealed]")).toBeTruthy());
+  });
+
+  it("finds sections by keyword with Enter, and Escape clears the search before closing", async () => {
+    renderRoutes(routes, "/overview?preferences=appearance");
+    const search = await screen.findByRole("searchbox", { name: "Search settings" });
+    fireEvent.change(search, { target: { value: "dictation" } });
+    fireEvent.keyDown(search, { key: "Enter" });
+    await waitFor(() => expect(screen.getByTestId("location").textContent).toBe("?preferences=stt"));
+    fireEvent.change(search, { target: { value: "zzzz" } });
+    expect(screen.getByText("No settings found")).toBeTruthy();
+    fireEvent.keyDown(search, { key: "Escape" });
+    expect(await screen.findByRole("tablist")).toBeTruthy();
+    fireEvent.keyDown(search, { key: "Escape" });
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  });
+
+  it("shows the profile photo in the sidebar and opens the account from it", async () => {
+    const photo = "data:image/png;base64,cG5n";
+    restore = overrideIpcFixtures({
+      account: { state: () => SIGNED_OUT },
+      tailnet: {
+        state: () => ({ ...TAILNET_RUNNING, user: { ...TAILNET_RUNNING.user!, profilePicUrl: "https://pics.example/dev.png" } }),
+        avatar: () => photo,
+      },
+    });
+    renderRoutes(routes, "/overview?preferences=appearance");
+    const profile = await screen.findByRole("button", { name: "Account: dev@example.com" });
+    await waitFor(() => expect(profile.querySelector("img")?.getAttribute("src")).toBe(photo));
+    fireEvent.click(profile);
+    await waitFor(() => expect(screen.getByTestId("location").textContent).toBe("?preferences=account"));
+  });
+
+  it("offers sign-in from the sidebar when signed out", async () => {
+    restore = overrideIpcFixtures({ account: { state: () => SIGNED_OUT }, tailnet: { state: () => TAILNET_NEEDS_LOGIN } });
+    renderRoutes(routes, "/overview?preferences=appearance");
+    fireEvent.click(await screen.findByRole("button", { name: "Sign in" }));
     await waitFor(() => expect(screen.getByTestId("location").textContent).toBe("?preferences=account"));
   });
 

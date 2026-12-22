@@ -1,5 +1,6 @@
 import { ApiError } from "@tesseract/client";
 import type { Artifact, ArtifactSource, BuildOutput, Project, TaildropTarget, TaildropTargets } from "@tesseract/protocol";
+import type { ReceivedFile } from "../../../shared/contracts/tailnet";
 import { IpcError } from "../../../shared/ipc-types";
 import type { ChoiceOption } from "../../components/ChoiceDropdown";
 import type { PillTab } from "../../components/PillTabs";
@@ -12,11 +13,13 @@ import {
   FILE_ICONS,
   FILE_VIEWS,
   OUTPUT_PLATFORM_HIDDEN,
+  RECEIVED_GROUP_KEY,
+  RECEIVED_SOURCE,
   SOURCE_TONES,
   type FileView,
 } from "./constants";
 import { formatBytes, formatRelativeTime, joinMeta, parseIso } from "../overview/format";
-import { EMPTY_PLATFORM, FILES_LABELS, OUTPUT_LABELS, SOURCE_LABELS, VIEW_LABELS } from "./labels";
+import { EMPTY_PLATFORM, FILES_LABELS, OUTPUT_LABELS, RECEIVED_LABELS, SOURCE_LABELS, VIEW_LABELS } from "./labels";
 
 export interface FileGroup<T> {
   key: string;
@@ -24,7 +27,9 @@ export interface FileGroup<T> {
   items: T[];
 }
 
-export const artifactKey = (artifact: Artifact) => artifact.id;
+export type SharedItem = { kind: "artifact"; artifact: Artifact } | { kind: "received"; file: ReceivedFile };
+
+export const sharedItemKey = (item: SharedItem) => (item.kind === "artifact" ? item.artifact.id : item.file.path);
 
 export interface EmptyCopy {
   title: string;
@@ -94,6 +99,25 @@ export function filterArtifacts(artifacts: readonly Artifact[] | null | undefine
   );
 }
 
+export function filterReceived(files: readonly ReceivedFile[] | null, projectId: string = ALL, source: string = ALL): ReceivedFile[] {
+  if (projectId || (source && source !== RECEIVED_SOURCE)) return [];
+  return [...(files ?? [])];
+}
+
+export function receivedMeta(file: ReceivedFile, now?: number): string {
+  return joinMeta(formatBytes(file.sizeBytes), formatRelativeTime(file.receivedAt, now));
+}
+
+export function sharedGroups(received: readonly ReceivedFile[], artifacts: readonly Artifact[], names: Record<string, string>): FileGroup<SharedItem>[] {
+  const projects = byProject(artifacts, names).map((group) => ({
+    ...group,
+    items: group.items.map((artifact): SharedItem => ({ kind: "artifact", artifact })),
+  }));
+  if (received.length === 0) return projects;
+  const items = received.map((file): SharedItem => ({ kind: "received", file }));
+  return [{ key: RECEIVED_GROUP_KEY, title: RECEIVED_LABELS.group, items }, ...projects];
+}
+
 export function upsertArtifact(artifacts: readonly Artifact[] | null | undefined, artifact: Artifact): Artifact[] {
   return newestArtifacts([artifact, ...(artifacts ?? []).filter((item) => item.id !== artifact.id)]);
 }
@@ -123,6 +147,7 @@ export function sourceOptions(): ChoiceOption[] {
     { id: ALL, label: FILES_LABELS.allSources },
     { id: "build", label: SOURCE_LABELS.build },
     { id: "agent", label: SOURCE_LABELS.agent },
+    { id: RECEIVED_SOURCE, label: SOURCE_LABELS.received },
   ];
 }
 
@@ -157,9 +182,9 @@ export function isFileView(value: unknown): value is FileView {
   return typeof value === "string" && (FILE_VIEWS as readonly string[]).includes(value);
 }
 
-export function viewTabs(artifacts: readonly Artifact[] | null, outputs: readonly BuildOutput[] | null): PillTab[] {
+export function viewTabs(shared: number | null, outputs: readonly BuildOutput[] | null): PillTab[] {
   return [
-    { id: "shared", label: VIEW_LABELS.shared, count: artifacts?.length ?? null },
+    { id: "shared", label: VIEW_LABELS.shared, count: shared },
     { id: "builds", label: VIEW_LABELS.builds, count: outputs?.length ?? null },
   ];
 }

@@ -14,7 +14,7 @@ export default defineGalleryEntry({
       presentation="inline"
       onClose={noop}
       sandbox={PAIR_SAMPLES.sandbox}
-      host={PAIR_SAMPLES.hostNoPin}
+      host={PAIR_SAMPLES.host}
       master={PAIR_SAMPLES.masterLinked}
       onOpenPreferences={noop}
       onStartHost={noop}
@@ -22,7 +22,6 @@ export default defineGalleryEntry({
       onLinkMaster={resolved}
       onUnlinkMaster={resolved}
       onRefreshMaster={noop}
-      onSavePin={resolved}
       onCopy={noop}
     />
   ),

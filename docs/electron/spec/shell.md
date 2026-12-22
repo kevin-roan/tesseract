@@ -1,5 +1,8 @@
 # Shell spec: window, titlebar, sidebar, navigation, dialogs, tray
 
+> **Removed (December 2026):** the host shell PIN, its dialogs (Host PIN, Host Unlock), `host pin`, `/v1/host/lock` and
+> `/v1/host/unlock`. The host token alone opens the host shell; ignore the PIN, unlock and session steps below.
+
 This spec describes the app shell of the GTK4/libadwaita desktop app (`apps/desktop`, "Tesseract", app id
 `dev.tesseract.Desktop`, version `0.1.0`). Use it to rebuild the shell in React/Electron so it matches the
 GTK app pixel for pixel. Every number here comes from the Python source. File references point to

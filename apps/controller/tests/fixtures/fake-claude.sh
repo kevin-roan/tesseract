@@ -3,7 +3,9 @@
 # prompt on stdin. The prompt selects the scenario: "slow…" waits to be
 # cancelled, "fail…" exits without a result, "leak…" leaves a background
 # process running after its result, "linger…" answers and then waits on a background shell,
-# "notice…" first replays a queued background-task notice as its own turn (as a resumed chat does).
+# "ask…" asks two questions and repeats the reply it gets, "write…" asks to use a tool,
+# "notice…" first replays a queued background-task notice as its own turn (as a resumed chat does),
+# "agents…" answers while a background agent works, then takes another turn once it reports back.
 set -u
 
 if [[ "${1:-}" == "--version" ]]; then
@@ -11,7 +13,15 @@ if [[ "${1:-}" == "--version" ]]; then
   exit 0
 fi
 
-prompt="$(cat)"
+# Runs get one stream-json user message and keep stdin open; other calls get plain text.
+if [[ " $* " == *" --input-format stream-json "* ]]; then
+  IFS= read -r line
+  prompt="${line#*\"content\":\"}"
+  prompt="${prompt%\"\}\}}"
+  prompt="${prompt//\\n/$'\n'}"
+else
+  prompt="$(cat)"
+fi
 
 if [[ " $* " == *" --no-session-persistence "* ]]; then
   # Run title call: "untitled…" prompts get no title.
@@ -33,6 +43,24 @@ emit '{"type":"system","subtype":"init","session_id":"'"$session"'","cwd":"'"$PW
 emit '{"type":"assistant","message":{"content":[{"type":"text","text":"args: '"${args:0:4000}"'"}]},"session_id":"'"$session"'"}'
 
 case "$prompt" in
+  ask*)
+    emit '{"type":"control_request","request_id":"req-1","request":{"subtype":"can_use_tool","tool_name":"AskUserQuestion","input":{"questions":[{"question":"Which project?","header":"Project","multiSelect":false,"options":[{"label":"Web apps","description":"Frontend"},{"label":"Systems"}]},{"question":"Which languages?","header":"Languages","multiSelect":true,"options":[{"label":"Go"},{"label":"Rust"}]}]}}}'
+    IFS= read -r reply
+    reply="${reply//\\/}"
+    emit '{"type":"assistant","message":{"content":[{"type":"text","text":"reply: '"${reply//\"/\'}"'"}]},"session_id":"'"$session"'"}'
+    # Claude only exits once stdin closes.
+    emit '{"type":"result","subtype":"success","is_error":false,"duration_ms":10,"num_turns":2,"result":"Thanks","usage":{"input_tokens":3,"output_tokens":20},"session_id":"'"$session"'"}'
+    cat > /dev/null
+    exit 0
+    ;;
+  write*)
+    emit '{"type":"control_request","request_id":"req-2","request":{"subtype":"can_use_tool","tool_name":"Write","input":{"file_path":"a.txt"}}}'
+    IFS= read -r reply
+    emit '{"type":"assistant","message":{"content":[{"type":"text","text":"reply: '"${reply//\"/\'}"'"}]},"session_id":"'"$session"'"}'
+    emit '{"type":"result","subtype":"success","is_error":false,"duration_ms":10,"num_turns":1,"result":"Refused","usage":{"input_tokens":3,"output_tokens":20},"session_id":"'"$session"'"}'
+    cat > /dev/null
+    exit 0
+    ;;
   slow*)
     emit '{"type":"assistant","message":{"content":[{"type":"text","text":"working slowly"}]},"session_id":"'"$session"'"}'
     sleep 60 &
@@ -59,6 +87,19 @@ case "$prompt" in
     sleep 0.5
     emit '{"type":"assistant","message":{"content":[{"type":"text","text":"the real answer"}]},"session_id":"'"$session"'"}'
     emit '{"type":"result","subtype":"success","is_error":false,"duration_ms":600,"num_turns":1,"result":"The real answer","usage":{"input_tokens":3,"output_tokens":20},"session_id":"'"$session"'"}'
+    exit 0
+    ;;
+  agents*)
+    emit '{"type":"system","subtype":"task_started","task_id":"agent-1","description":"Build the app","task_type":"local_agent","is_backgrounded":true,"session_id":"'"$session"'"}'
+    emit '{"type":"system","subtype":"background_tasks_changed","tasks":[{"task_id":"agent-1","task_type":"local_agent"},{"task_id":"shell-1","task_type":"local_bash"}],"session_id":"'"$session"'"}'
+    emit '{"type":"result","subtype":"success","is_error":false,"duration_ms":10,"num_turns":1,"result":"Waiting on the build agent","usage":{"input_tokens":3,"output_tokens":20},"session_id":"'"$session"'"}'
+    # Longer than the grace a run gets after its result.
+    sleep 3.5
+    emit '{"type":"system","subtype":"task_notification","task_id":"agent-1","status":"completed","summary":"Built","session_id":"'"$session"'"}'
+    emit '{"type":"system","subtype":"background_tasks_changed","tasks":[{"task_id":"shell-1","task_type":"local_bash"}],"session_id":"'"$session"'"}'
+    emit '{"type":"system","subtype":"init","session_id":"'"$session"'","cwd":"'"$PWD"'","model":"claude-test","tools":["Bash"]}'
+    emit '{"type":"assistant","message":{"content":[{"type":"text","text":"the build is done"}]},"session_id":"'"$session"'"}'
+    emit '{"type":"result","subtype":"success","is_error":false,"duration_ms":10,"num_turns":1,"result":"The build is done","usage":{"input_tokens":3,"output_tokens":20},"session_id":"'"$session"'"}'
     exit 0
     ;;
   leak*)

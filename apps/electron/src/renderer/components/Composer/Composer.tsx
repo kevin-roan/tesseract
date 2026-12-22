@@ -1,17 +1,31 @@
 import { type ReactNode, type Ref, useId } from "react";
 import type { ComposerVoice } from "../../features/voice";
+import { VimBadge } from "../../features/vim/VimBadge";
 import { cx } from "../../lib/cx";
 import { IconButton } from "../IconButton";
 import { RecordingBar } from "../Voice";
 import { AttachButton } from "./AttachButton";
 import { ATTACH_BUTTON_SIZE, COMPOSER_SIZE } from "./constants";
-import { type AttachKind, canSubmitComposer, type SlashCommand, type SlashHintsPlacement } from "./model";
+import { type AttachKind, canSubmitComposer, type FileMentions, type SlashCommand, type SlashHintsPlacement } from "./model";
+import { expandPastedText } from "./pasted-text";
 import { SendButton } from "./SendButton";
 import { SlashHints } from "./SlashHints";
 import { useComposerInput } from "./use-composer-input";
 import { useFileDrop } from "./use-file-drop";
 import { useRefocusAfter } from "./use-refocus-after";
 import styles from "./Composer.module.css";
+
+export interface ComposerClear {
+  label: string;
+  shortcut?: string;
+  disabled?: boolean;
+  onClear(): void;
+}
+
+export interface ComposerSendTo {
+  label: string;
+  onSend(text: string): void;
+}
 
 export interface ComposerProps {
   value: string;
@@ -35,11 +49,16 @@ export interface ComposerProps {
   onAttach?: (kind: AttachKind) => void;
   onDropFiles?: (files: File[]) => void;
   slashCommands?: readonly SlashCommand[];
+  fileMentions?: FileMentions;
   slashPlacement?: SlashHintsPlacement;
   inputRef?: Ref<HTMLTextAreaElement>;
   autoFocus?: boolean;
   /** Mic button, recording bar and Alt+Space dictation into this composer. */
   voice?: ComposerVoice;
+  /** Clear button before the attach button. */
+  clear?: ComposerClear;
+  /** Second send action before the send button. */
+  sendTo?: ComposerSendTo;
   className?: string;
 }
 
@@ -65,18 +84,24 @@ export function Composer({
   onAttach,
   onDropFiles,
   slashCommands,
+  fileMentions,
   slashPlacement,
   inputRef,
   autoFocus,
   voice,
+  clear,
+  sendTo,
   className,
 }: ComposerProps) {
   const isLocked = locked !== null && locked !== "";
   const canSubmit = canSubmitComposer({ text: value, hasAttachments, busy, locked: isLocked, attachmentsBlocked });
-  const submit = () => {
-    if (canSubmit) onSubmit(value.trim());
+  const submitWith = (send: (text: string) => void) => {
+    if (!canSubmit) return;
+    input.textareaRef.current?.focus();
+    send(expandPastedText(value).trim());
   };
-  const input = useComposerInput({ value, onChange, onSubmit: submit, minHeight, maxHeight, locked: isLocked, inputRef, slashCommands });
+  const submit = () => submitWith(onSubmit);
+  const input = useComposerInput({ value, onChange, onSubmit: submit, minHeight, maxHeight, locked: isLocked, inputRef, slashCommands, fileMentions });
   const drop = useFileDrop(onDropFiles, isLocked);
   const hintsId = useId();
   const stoppable = onStop !== undefined && (busy || (value.trim() === "" && !hasAttachments));
@@ -86,16 +111,19 @@ export function Composer({
   return (
     <div
       className={cx(styles.composer, large && styles.large, isLocked && styles.locked, drop.dragging && styles.dropTarget, className)}
+      data-composer=""
       data-drop-target={drop.dragging || undefined}
       {...(drop.handlers ? { onDragEnter: drop.handlers.onDragEnter, onDragOver: drop.handlers.onDragOver, onDragLeave: drop.handlers.onDragLeave, onDrop: drop.handlers.onDrop } : {})}
     >
       <SlashHints
         id={hintsId}
-        open={input.slash.open}
-        matches={input.slash.matches}
-        activeIndex={input.slash.activeIndex}
+        open={input.hints.open}
+        matches={input.hints.matches}
+        label={input.hints.label}
+        message={input.hints.message}
+        activeIndex={input.hints.activeIndex}
         placement={slashPlacement}
-        onPick={input.acceptSlash}
+        onPick={input.acceptHint}
       />
       {tray}
       {recording ? <RecordingBar {...recording} /> : null}
@@ -109,14 +137,18 @@ export function Composer({
           autoFocus={autoFocus}
           spellCheck
           aria-label={placeholder}
-          aria-autocomplete={slashCommands ? "list" : undefined}
-          aria-controls={input.slash.open ? hintsId : undefined}
-          aria-activedescendant={input.slash.open ? `${hintsId}-${input.slash.activeIndex}` : undefined}
-          onChange={(event) => onChange(event.target.value)}
+          aria-autocomplete={slashCommands || fileMentions ? "list" : undefined}
+          aria-controls={input.hints.open ? hintsId : undefined}
+          aria-activedescendant={input.hints.open ? `${hintsId}-${input.hints.activeIndex}` : undefined}
+          onChange={input.onTextChange}
+          onSelect={input.onSelect}
           onKeyDown={input.onKeyDown}
           onFocus={voice?.onFocus}
           data-voice-field={voice ? "" : undefined}
-          onPaste={drop.handlers?.onPaste}
+          onPaste={(event) => {
+            drop.handlers?.onPaste(event);
+            input.onPaste(event);
+          }}
         />
         {value === "" ? (
           <span className={styles.placeholder} aria-hidden>
@@ -130,9 +162,21 @@ export function Composer({
           {accessories}
         </div>
         {properties && !large ? <div className={styles.tools}>{properties}</div> : null}
+        <VimBadge fieldRef={input.textareaRef} />
         <span className={cx(styles.hint, isLocked && styles.hintLocked)} aria-live="polite">
           {isLocked ? locked : hint}
         </span>
+        {clear ? (
+          <IconButton
+            icon="clear"
+            label={clear.label}
+            shortcut={clear.shortcut}
+            size={large ? 32 : 28}
+            disabled={clear.disabled}
+            onClick={clear.onClear}
+            className={styles.action}
+          />
+        ) : null}
         {onAttach ? (
           <AttachButton onAttach={onAttach} size={large ? ATTACH_BUTTON_SIZE.large : ATTACH_BUTTON_SIZE.standard} disabled={isLocked} />
         ) : null}
@@ -144,7 +188,17 @@ export function Composer({
             size={large ? 32 : 28}
             disabled={isLocked || voice.micDisabled}
             onClick={voice.onMic}
-            className={styles.mic}
+            className={styles.action}
+          />
+        ) : null}
+        {sendTo ? (
+          <IconButton
+            icon="external"
+            label={sendTo.label}
+            size={large ? 32 : 28}
+            disabled={!canSubmit}
+            onClick={() => submitWith(sendTo.onSend)}
+            className={styles.action}
           />
         ) : null}
         <SendButton

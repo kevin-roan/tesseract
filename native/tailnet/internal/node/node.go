@@ -101,6 +101,9 @@ func Start(cfg Config) (*Node, error) {
 	if err := os.MkdirAll(cfg.StateDir, 0o700); err != nil {
 		return nil, fmt.Errorf("tailnet: create state dir: %w", err)
 	}
+	if err := prepareProcess(cfg.StateDir); err != nil {
+		return nil, fmt.Errorf("tailnet: prepare process: %w", err)
+	}
 	logf := cfg.Logf
 	if logf == nil {
 		logf = logger.Discard
@@ -337,6 +340,42 @@ func (n *Node) emitLocked(st Status) {
 	if n.cfg.OnChange != nil {
 		n.cfg.OnChange(js)
 	}
+}
+
+// Wake replaces the node's UDP sockets and relay connections. iOS kills the
+// sockets of a suspended app, and tailscale's own wake-from-sleep detection is
+// compiled out on mobile, so the node would keep reporting "running" over a
+// dead path. Forwards stay open but drop their idle tailnet connections.
+func (n *Node) Wake() error {
+	n.mu.Lock()
+	if n.closed {
+		n.mu.Unlock()
+		return ErrNotStarted
+	}
+	forwards := make([]*httpForward, 0, len(n.forwards))
+	for _, f := range n.forwards {
+		forwards = append(forwards, f)
+	}
+	n.mu.Unlock()
+
+	sys := n.srv.Sys()
+	if nm, ok := sys.NetMon.GetOK(); ok {
+		nm.InjectEvent() // the network may have changed too
+	}
+	ms, ok := sys.MagicSock.GetOK()
+	if !ok {
+		return ErrNotStarted
+	}
+	ms.Rebind()
+	if err := ms.DebugBreakDERPConns(); err != nil {
+		return fmt.Errorf("tailnet: reconnect relay: %w", err)
+	}
+	ms.ReSTUN("app-wake")
+	for _, f := range forwards {
+		f.transport.CloseIdleConnections()
+	}
+	n.requestRefresh()
+	return nil
 }
 
 // Stop closes forwarders, listeners and the node. It is idempotent.

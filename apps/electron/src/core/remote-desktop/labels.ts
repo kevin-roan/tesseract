@@ -1,0 +1,15 @@
+export const REMOTE_DESKTOP_LABELS = {
+  screen: (index: number) => `Screen ${index}`,
+  portalSource: "Screen (chosen on the computer)",
+  sharingOff: "Remote desktop is turned off on this computer",
+  sourceGone: "That screen or window is no longer open",
+  expired: "The viewing session expired; open it again",
+  timeout: "Nobody answered on the computer",
+  viewDenied: "The request was declined on the computer",
+  controlDenied: "Control was declined on the computer",
+  controlRevoked: "Control was taken back on the computer",
+  notAllowed: "Nobody allowed this screen to be viewed",
+  portalCancelled: "No screen was chosen on the computer",
+  captureCrashed: "Screen capture stopped unexpectedly",
+  noScreenPermission: "Allow Tesseract under System Settings › Privacy & Security › Screen Recording to share this Mac.",
+} as const;

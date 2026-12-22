@@ -1,15 +1,18 @@
 import { readFileSync } from "node:fs";
-import type {
-  AgentRun,
-  BuildJob,
-  IslandCommand,
-  IslandRun,
-  IslandState,
-  LiveActivityToken,
-  ProcessInfo,
-  RegisterLiveActivity,
-  ServerEvent,
-  UsageReport,
+import {
+  islandQuestion,
+  islandReply,
+  truncateText,
+  type AgentRun,
+  type BuildJob,
+  type IslandCommand,
+  type IslandRun,
+  type IslandState,
+  type LiveActivityToken,
+  type ProcessInfo,
+  type RegisterLiveActivity,
+  type ServerEvent,
+  type UsageReport,
 } from "@tesseract/protocol";
 import type { Config } from "../config";
 import { notFound } from "../core/errors";
@@ -22,6 +25,10 @@ import { PUSH_TITLE } from "./push";
 export type IslandSources = {
   /** Every stored agent run (the running ones become `runs`, the rest count towards `runsToday`). */
   runs: () => AgentRun[];
+  /** Latest text of a running agent. */
+  reply?: (runId: string) => string | null;
+  /** Calls back when a running agent writes text; returns the unsubscribe function. */
+  onReply?: (listener: () => void) => () => void;
   processes: () => ProcessInfo[];
   builds: () => BuildJob[];
   usage: (days: number) => Promise<UsageReport>;
@@ -32,6 +39,8 @@ export type IslandSources = {
 export type LiveActivityOptions = {
   transport?: ApnsTransport;
   debounceMs?: number;
+  /** Shortest time between pushes that only bring a new reply or token count. */
+  minorIntervalMs?: number;
   /** Seconds after `end` when iOS removes the activity. */
   dismissAfterSec?: number;
   /** Seconds after which iOS shows the content as stale. */
@@ -42,8 +51,13 @@ export type LiveActivityOptions = {
 export type ActivityEvent = "start" | "update" | "end";
 
 const DEFAULT_DEBOUNCE_MS = 1_000;
+/** iOS budgets frequent pushes, so streaming replies must not use up what a question or a finished run needs. */
+const DEFAULT_MINOR_INTERVAL_MS = 15_000;
+/** ActivityKit drops payloads over 4096 bytes. */
+const MAX_PAYLOAD_BYTES = 4_000;
 const DEFAULT_DISMISS_AFTER_SEC = 5 * 60;
-const DEFAULT_STALE_AFTER_SEC = 2 * 60;
+/** Only changes are pushed and a run can be quiet for hours, so this is as long as iOS keeps an activity. */
+const DEFAULT_STALE_AFTER_SEC = 8 * 60 * 60;
 const TITLE_LIMIT = 60;
 const ATTRIBUTES_TYPE = "IslandAttributes";
 const WATCHED: ReadonlySet<ServerEvent["type"]> = new Set(["agent.updated", "agent.deleted", "process.updated", "build.updated"]);
@@ -52,7 +66,7 @@ const RUN_STATES: Record<AgentRun["state"], IslandRun["state"]> = { running: "ru
 
 export function runTitle(prompt: string): string {
   const line = prompt.split(/\r?\n/).map((part) => part.trim()).find(Boolean) ?? "";
-  return line.length > TITLE_LIMIT ? `${line.slice(0, TITLE_LIMIT - 1).trimEnd()}…` : line;
+  return truncateText(line, TITLE_LIMIT);
 }
 
 const commandOf = (process: ProcessInfo): IslandCommand => ({ id: process.id, label: process.name, project: process.projectId, state: process.state });
@@ -65,6 +79,7 @@ const buildCommandOf = (build: BuildJob): IslandCommand => ({ id: build.id, labe
 export class LiveActivityService {
   private readonly transport: ApnsTransport;
   private readonly debounceMs: number;
+  private readonly minorIntervalMs: number;
   private readonly dismissAfterSec: number;
   private readonly staleAfterSec: number;
   private readonly now: () => number;
@@ -73,6 +88,8 @@ export class LiveActivityService {
   private readonly topic: string;
   private current: IslandState | null = null;
   private timer: ReturnType<typeof setTimeout> | null = null;
+  private minorTimer: ReturnType<typeof setTimeout> | null = null;
+  private lastPushAt = Number.NEGATIVE_INFINITY;
   private pending: Promise<void> = Promise.resolve();
   private dirty = false;
   private unsubscribe: (() => void) | null = null;
@@ -87,6 +104,7 @@ export class LiveActivityService {
   ) {
     this.transport = options.transport ?? new Http2ApnsTransport();
     this.debounceMs = options.debounceMs ?? DEFAULT_DEBOUNCE_MS;
+    this.minorIntervalMs = options.minorIntervalMs ?? DEFAULT_MINOR_INTERVAL_MS;
     this.dismissAfterSec = options.dismissAfterSec ?? DEFAULT_DISMISS_AFTER_SEC;
     this.staleAfterSec = options.staleAfterSec ?? DEFAULT_STALE_AFTER_SEC;
     this.now = options.now ?? Date.now;
@@ -101,8 +119,8 @@ export class LiveActivityService {
 
   register(input: RegisterLiveActivity): LiveActivityToken {
     const now = new Date(this.now()).toISOString();
-    const record = this.repos.saveLiveActivityToken({ kind: input.kind, token: input.token.toLowerCase(), activityId: input.activityId, createdAt: now, updatedAt: now });
-    if (input.kind === "activity" && this.current) void this.push(this.current, [record], this.active(this.current) ? "update" : "end");
+    const record = this.repos.saveLiveActivityToken({ kind: input.kind, token: input.token.toLowerCase(), activityId: input.activityId, ...(input.pinned ? { pinned: true } : {}), createdAt: now, updatedAt: now });
+    if (input.kind === "activity" && this.current) void this.push(this.current, [record], this.eventFor(this.current, record));
     return record;
   }
 
@@ -123,9 +141,14 @@ export class LiveActivityService {
   /** Follows run, process and build events; changes are pushed after a short debounce. */
   start(hub: EventHub): void {
     this.unsubscribe?.();
-    this.unsubscribe = hub.subscribe((event) => {
+    const offEvents = hub.subscribe((event) => {
       if (WATCHED.has(event.type)) this.schedule();
     });
+    const offReplies = this.sources.onReply?.(() => this.scheduleMinor());
+    this.unsubscribe = () => {
+      offEvents();
+      offReplies?.();
+    };
   }
 
   async stop(): Promise<void> {
@@ -133,6 +156,8 @@ export class LiveActivityService {
     this.unsubscribe = null;
     if (this.timer) clearTimeout(this.timer);
     this.timer = null;
+    if (this.minorTimer) clearTimeout(this.minorTimer);
+    this.minorTimer = null;
     await this.pending;
     this.transport.close();
   }
@@ -143,7 +168,14 @@ export class LiveActivityService {
     const next = await this.compute();
     this.current = next;
     if (previous && sameContent(previous, next)) return next;
-    await this.dispatch(previous, next);
+    const minor = previous !== null && sameContent(withoutMinor(previous), withoutMinor(next));
+    if (minor && this.minorWait() > 0) {
+      this.current = previous;
+      this.scheduleMinor();
+      return next;
+    }
+    this.lastPushAt = this.now();
+    await this.dispatch(previous, next, minor);
     return next;
   }
 
@@ -154,7 +186,7 @@ export class LiveActivityService {
     const runs = await Promise.all(
       allRuns
         .filter((run) => run.state === "running")
-        .sort((a, b) => a.startedAt.localeCompare(b.startedAt))
+        .sort((a, b) => Number(Boolean(b.pendingQuestion)) - Number(Boolean(a.pendingQuestion)) || a.startedAt.localeCompare(b.startedAt))
         .map(async (run) => ({
           id: run.id,
           title: runTitle(run.prompt),
@@ -162,6 +194,9 @@ export class LiveActivityService {
           state: RUN_STATES[run.state],
           startedAt: run.startedAt,
           tokens: run.usage?.totalTokens ?? null,
+          ...(run.pendingQuestion ? { waiting: true } : {}),
+          ...optional("reply", islandReply(this.sources.reply?.(run.id))),
+          ...optional("question", islandQuestion(run.pendingQuestion)),
         })),
     );
     const commands = [
@@ -178,6 +213,19 @@ export class LiveActivityService {
       usage,
       updatedAt: new Date(nowMs).toISOString(),
     };
+  }
+
+  private minorWait(): number {
+    return Math.max(0, this.lastPushAt + this.minorIntervalMs - this.now());
+  }
+
+  /** Replies stream in constantly; they go out together, at most once per `minorIntervalMs`. */
+  private scheduleMinor(): void {
+    if (this.minorTimer) return;
+    this.minorTimer = setTimeout(() => {
+      this.minorTimer = null;
+      this.schedule();
+    }, this.minorWait());
   }
 
   private schedule(): void {
@@ -225,7 +273,11 @@ export class LiveActivityService {
     return state.runs.length > 0 || state.commands.length > 0;
   }
 
-  private async dispatch(previous: IslandState | null, next: IslandState): Promise<void> {
+  private eventFor(state: IslandState, record: LiveActivityToken): ActivityEvent {
+    return this.active(state) || record.pinned ? "update" : "end";
+  }
+
+  private async dispatch(previous: IslandState | null, next: IslandState, minor = false): Promise<void> {
     if (!this.signer) {
       this.logger.debug("live activity changed; APNs is not configured", { runs: next.runs.length, commands: next.commands.length });
       return;
@@ -233,18 +285,22 @@ export class LiveActivityService {
     const tokens = this.repos.liveActivityTokens();
     const activities = tokens.filter((record) => record.kind === "activity");
     if (activities.length > 0) {
-      await this.push(next, activities, this.active(next) ? "update" : "end");
-      return;
+      for (const event of ["update", "end"] as const) {
+        const records = activities.filter((record) => this.eventFor(next, record) === event);
+        if (records.length > 0) await this.push(next, records, event, { minor });
+      }
+      // Tokens of activities that ended while the phone was unreachable are only found out now.
+      if (this.repos.liveActivityTokens().some((record) => record.kind === "activity")) return;
     }
     const known = new Set(previous?.runs.map((run) => run.id) ?? []);
     const started = next.runs.find((run) => !known.has(run.id));
     const starters = tokens.filter((record) => record.kind === "push-to-start");
-    if (started && starters.length > 0) await this.push(next, starters, "start", started);
+    if (started && starters.length > 0) await this.push(next, starters, "start", { started });
   }
 
-  private async push(state: IslandState, tokens: readonly LiveActivityToken[], event: ActivityEvent, started?: IslandRun): Promise<void> {
+  private async push(state: IslandState, tokens: readonly LiveActivityToken[], event: ActivityEvent, { started, minor = false }: { started?: IslandRun; minor?: boolean } = {}): Promise<void> {
     if (!this.signer) return;
-    const body = JSON.stringify(this.payload(state, event, started));
+    const body = fitPayload(state, (fitted) => JSON.stringify(this.payload(fitted, event, started)));
     const authorization = `bearer ${this.signer.token()}`;
     const gone: string[] = [];
     for (const record of tokens) {
@@ -255,7 +311,7 @@ export class LiveActivityService {
           authorization,
           "apns-topic": this.topic,
           "apns-push-type": "liveactivity",
-          "apns-priority": "10",
+          "apns-priority": minor ? "5" : "10",
           "apns-expiration": "0",
         },
         body,
@@ -306,6 +362,30 @@ export class LiveActivityService {
       return null;
     }
   }
+}
+
+const optional = <K extends string, V>(key: K, value: V | null): Partial<Record<K, V>> => (value === null ? {} : ({ [key]: value } as Record<K, V>));
+
+/** What can change many times a minute without the user having to know at once. */
+function withoutMinor(state: IslandState): IslandState {
+  return { ...state, usage: { todayTokens: 0, weekTokens: 0, runsToday: 0, messagesToday: 0 }, runs: state.runs.map(({ reply: _reply, ...run }) => ({ ...run, tokens: null })) };
+}
+
+/** Drops what matters least until the payload fits: replies of the runs further down, commands, runs, then the first reply. */
+function fitPayload(state: IslandState, render: (state: IslandState) => string): string {
+  let fitted = state;
+  let body = render(fitted);
+  while (Buffer.byteLength(body) > MAX_PAYLOAD_BYTES) {
+    const { runs, commands } = fitted;
+    const replied = runs.findLastIndex((run) => run.reply);
+    if (replied > 0 || (replied === 0 && commands.length === 0 && runs.length === 1)) {
+      fitted = { ...fitted, runs: runs.map(({ reply, ...run }, index) => (index === replied || !reply ? run : { ...run, reply })) };
+    } else if (commands.length > 0) fitted = { ...fitted, commands: commands.slice(0, -1) };
+    else if (runs.length > 1) fitted = { ...fitted, runs: runs.slice(0, -1) };
+    else return body;
+    body = render(fitted);
+  }
+  return body;
 }
 
 function sameContent(a: IslandState, b: IslandState): boolean {

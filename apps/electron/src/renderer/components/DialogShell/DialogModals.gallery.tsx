@@ -2,18 +2,15 @@ import { useState } from "react";
 import { defineGalleryEntry } from "../../app/define";
 import { ActionButton } from "../ActionButton";
 import { ConfirmDialog } from "../ConfirmDialog";
-import { HostPinDialog } from "../HostPinDialog";
-import { HostUnlockDialog } from "../HostUnlockDialog";
 import { PairDialog } from "../PairDialog";
 import { PAIR_SAMPLES } from "../PairDialog/gallery-samples";
 import { Text } from "../Text";
 import { DialogShell } from "./DialogShell";
-import { DIALOG_SAMPLES as S, SAMPLE_PIN_DELAY_MS } from "./gallery-samples";
+import { DIALOG_SAMPLES as S } from "./gallery-samples";
 import styles from "./DialogShell.gallery.module.css";
 
-type Demo = "shell" | "confirm" | "pair" | "pin" | "unlock" | null;
+type Demo = "shell" | "confirm" | "pair" | null;
 
-const wait = () => new Promise<void>((resolve) => setTimeout(resolve, SAMPLE_PIN_DELAY_MS));
 const noop = () => undefined;
 
 function ModalDemo() {
@@ -24,8 +21,6 @@ function ModalDemo() {
       <ActionButton label={S.openShell} onClick={() => setDemo("shell")} />
       <ActionButton label={S.openConfirm} onClick={() => setDemo("confirm")} />
       <ActionButton label={S.openPair} onClick={() => setDemo("pair")} />
-      <ActionButton label={S.openPin} onClick={() => setDemo("pin")} />
-      <ActionButton label={S.openUnlock} onClick={() => setDemo("unlock")} />
       <DialogShell
         open={demo === "shell"}
         title={S.title}
@@ -51,15 +46,12 @@ function ModalDemo() {
         open={demo === "pair"}
         onClose={close}
         sandbox={PAIR_SAMPLES.sandbox}
-        host={PAIR_SAMPLES.hostNoPin}
+        host={PAIR_SAMPLES.host}
         onOpenPreferences={noop}
         onStartHost={noop}
         onRefreshHost={noop}
-        onSavePin={wait}
         onCopy={noop}
       />
-      <HostPinDialog open={demo === "pin"} onClose={close} onSave={wait} />
-      <HostUnlockDialog open={demo === "unlock"} onClose={close} onUnlock={wait} />
     </div>
   );
 }

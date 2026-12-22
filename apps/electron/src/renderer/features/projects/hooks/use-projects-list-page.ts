@@ -26,7 +26,7 @@ export function useProjectsListPage({ onAsk, onCreate }: Options) {
 
   const onAction = useCallback(
     (action: ListStateAction) => {
-      if (action === "preferences") openPreferences();
+      if (action === "preferences") openPreferences("connection");
       else if (action === "retry") connection.refresh();
       else if (action === "create") onCreate();
       else if (action === "ask") onAsk();

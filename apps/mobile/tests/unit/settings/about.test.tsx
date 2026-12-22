@@ -55,6 +55,14 @@ function state(updates: object = {}) {
     appRows: appRows(info),
     updateRows: updateRows(info),
     developer: developerLinks(),
+    logs: {
+      canSend: true,
+      sendSubtitle: ABOUT_COPY.logsSendSubtitle("studio"),
+      send: jest.fn(),
+      sending: false,
+      share: jest.fn(),
+      sharing: false,
+    },
     updates: {
       enabled: true,
       statusText: ABOUT_COPY.noCheck,
@@ -135,6 +143,18 @@ describe("AboutScreen", () => {
     expect(screen.getByText("abc123")).toBeOnTheScreen();
     await fireEvent.press(screen.getByTestId("about-check"));
     expect(value.updates.check).toHaveBeenCalled();
+  });
+
+  it("sends the device log to the computer or shares it", async () => {
+    const value = state();
+    mockScreen.mockReturnValue(value);
+    await render(<AboutScreen />);
+
+    expect(screen.getByText(ABOUT_COPY.logsSendSubtitle("studio"))).toBeOnTheScreen();
+    await fireEvent.press(screen.getByTestId("about-send-logs"));
+    expect(value.logs.send).toHaveBeenCalled();
+    await fireEvent.press(screen.getByTestId("about-share-logs"));
+    expect(value.logs.share).toHaveBeenCalled();
   });
 
   it("opens the developer links", async () => {

@@ -10,7 +10,6 @@ import { DEVICE_WINDOW_LABELS, EMULATOR_PAGE_LABELS } from "../features/emulator
 import type { DeviceKindId } from "../features/emulator/types";
 import { ipc } from "../lib/ipc";
 import { ScreenViewport } from "../pages/emulator/ScreenViewport";
-import { HostUnlock } from "../pages/shell/HostUnlock";
 import styles from "./DeviceDock.module.css";
 
 /** The device side panel on the right of the window; hidden while incognito is on. */
@@ -62,7 +61,6 @@ function DockPanel({ kindId }: { kindId: DeviceKindId }) {
           <ScreenViewport screen={view.screen} overlay={view.overlay} />
         )}
       </div>
-      <HostUnlock dialog={host.unlockDialog} />
     </aside>
   );
 }

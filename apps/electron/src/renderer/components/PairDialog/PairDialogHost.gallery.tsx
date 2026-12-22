@@ -23,7 +23,6 @@ export default defineGalleryEntry({
       onLinkMaster={resolved}
       onUnlinkMaster={resolved}
       onRefreshMaster={noop}
-      onSavePin={resolved}
       onCopy={noop}
     />
   ),

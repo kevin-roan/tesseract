@@ -21,30 +21,93 @@
 
 .nav {
   display: flex;
+  flex: none;
   flex-direction: column;
-  gap: 4px;
-  min-width: 216px;
-  padding: 12px 8px;
+  gap: 8px;
+  box-sizing: border-box;
+  width: 232px;
+  padding: 8px;
+  border-right: 1px solid var(--to-divider);
+  background: var(--to-surface);
+}
+
+.search.search {
+  flex: none;
+  height: 32px;
+  padding-right: 6px;
+  border-color: transparent;
+  background: transparent;
+}
+
+.search.search:focus-within {
+  outline: none;
+  background: var(--to-background-element);
+}
+
+.navList {
+  composes: to-overlay-scrollbar from global;
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  gap: 12px;
+  min-height: 0;
+  overflow-x: hidden;
+  overflow-y: auto;
+}
+
+.navGroup {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  gap: 2px;
 }
 
 .overline {
   padding: 4px 8px;
 }
 
-.navList {
+.noResults {
+  padding: 8px;
+}
+
+.resultRow {
+  flex: none;
+  min-height: 28px;
+  padding: 0 8px 0 34px;
+  overflow: hidden;
+  border: none;
+  border-radius: var(--to-radius-sm);
+  background: transparent;
+  color: var(--to-text-secondary);
+  font: 400 12px/16px var(--to-font-sans);
+  text-align: left;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  transition: var(--to-state-transition);
+}
+
+.resultRow:hover,
+.resultRow:focus-visible {
+  background: var(--to-background-element);
+  color: var(--to-text);
+}
+
+.navFooter {
   display: flex;
-  flex-direction: column;
+  flex: none;
+  align-items: center;
+  padding: 4px 4px 0;
 }
 
 .navRow {
   position: relative;
   isolation: isolate;
   display: flex;
+  flex: none;
   align-items: center;
   gap: 10px;
-  min-height: 28px;
+  min-height: 32px;
   padding: 0 8px;
-  margin-bottom: 1px;
   border: none;
   border-radius: var(--to-radius-sm);
   background: transparent;
@@ -74,8 +137,8 @@
   transition: color var(--to-duration-fast) var(--to-ease-standard);
 }
 
-.navLabel {
-  color: var(--to-text);
+.navRow:hover .navLabel {
+  color: var(--to-text) !important;
 }
 
 .selected:hover {
@@ -92,10 +155,7 @@
   flex-direction: column;
   flex: 1;
   min-width: 0;
-  margin: 8px 8px 8px 0;
-  border: 1px solid var(--to-border);
-  border-radius: var(--to-radius-card);
-  background: var(--to-surface);
+  background: var(--to-background);
   overflow: hidden;
 }
 
@@ -103,15 +163,15 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  min-height: 24px;
-  padding: 8px 8px 8px 16px;
+  min-height: 32px;
+  padding: 8px 12px 8px 24px;
   border-bottom: 1px solid var(--to-divider);
 }
 
 .breadcrumb {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: 10px;
 }
 
 .body {
@@ -125,4 +185,15 @@
 
 .pane[hidden] {
   display: none;
+}
+
+.body [data-revealed] {
+  animation: reveal 1600ms var(--to-ease-standard);
+}
+
+@keyframes reveal {
+  0%,
+  40% {
+    background: var(--to-background-selected);
+  }
 }

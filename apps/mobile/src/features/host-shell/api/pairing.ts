@@ -9,6 +9,6 @@ import { createHostProbeClient } from "./client";
 export async function pairHost(input: ValidPairing, sandboxId?: string): Promise<PairedHost> {
   const probe = createHostProbeClient(input.baseUrl, input.token);
   const health = await probe.hostHealth();
-  await probe.lockStatus();
+  await probe.listTerminals();
   return useHostStore.getState().pair({ name: hostName(input.name, health.hostId), baseUrl: input.baseUrl, token: input.token }, sandboxId);
 }

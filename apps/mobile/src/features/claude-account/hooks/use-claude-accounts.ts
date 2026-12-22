@@ -1,4 +1,4 @@
-import type { ClaudeAccountList, SetDefaultClaudeAccount, SetProjectClaudeAccount } from "@tesseract/protocol";
+import type { ClaudeAccountList, CopyClaudeSession, SetDefaultClaudeAccount, SetProjectClaudeAccount } from "@tesseract/protocol";
 
 import { storeProject } from "@/features/sandbox/api/cache";
 import { sandboxKeys } from "@/features/sandbox/api/query-keys";
@@ -20,6 +20,12 @@ export const useSetDefaultClaudeAccount = () =>
         queryClient.invalidateQueries({ queryKey: sandboxKeys.projects(sandboxId) }),
       ]);
     },
+  );
+
+export const useCopyClaudeSession = () =>
+  useSandboxMutation(
+    (client, { sessionId, ...body }: CopyClaudeSession & { sessionId: string }) => client.copyClaudeSession(sessionId, body),
+    () => undefined,
   );
 
 export const useSetProjectClaudeAccount = () =>

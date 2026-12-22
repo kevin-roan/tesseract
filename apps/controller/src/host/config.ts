@@ -23,6 +23,11 @@ export type HostConfig = {
   account: AccountClaimConfig;
   /** Tailnet auto-pairing (ADR 0017): the embedded node's whois socket (`TESSERACT_TAILNET_WHOIS_SOCKET`), else the system tailscaled (its CLI on macOS/Windows). */
   tailnet: TailnetClaimConfig;
+  /**
+   * The embedded tailnet node's whois socket. While set, that node pipes tailnet connections to this daemon's loopback
+   * port as raw TCP, so a loopback peer may be another device (see `desktop/locality.ts`).
+   */
+  embeddedWhoisSocket?: string | null;
 };
 
 export type HostOverrides = { bind?: string; port?: string };
@@ -116,7 +121,7 @@ export function hostStateDir(env: Env): string {
   return join(configBase(env), "tesseract", "host-shell");
 }
 
-/** Bind and port are resolved only when `resolveBind` is set (serve, pair), so `pin`/`token` work without Tailscale. */
+/** Bind and port are resolved only when `resolveBind` is set (serve, pair), so `token` works without Tailscale. */
 /** macOS has no `bash -l` worth using (3.2) and launchd sets no SHELL, so default to the system zsh there. */
 export const defaultShell = (platform: NodeJS.Platform) => (platform === "darwin" ? "/bin/zsh" : "bash");
 
@@ -136,10 +141,12 @@ export function loadHostConfig(env: Env, overrides: HostOverrides = {}, resolveB
   adoptLegacySdkRoot(home, platform);
   let account: AccountClaimConfig;
   let tailnet: TailnetClaimConfig;
+  let embeddedWhoisSocket: string | null;
   try {
     account = accountClaimConfig(env, null);
-    const { socket, autopair, cli } = tailnetClaimConfig(env, SYSTEM_TAILSCALED_SOCKET, systemTailscaleCli(env, platform));
+    const { socket, autopair, cli, whoisSocket } = tailnetClaimConfig(env, SYSTEM_TAILSCALED_SOCKET, systemTailscaleCli(env, platform));
     tailnet = { socket, autopair, cli };
+    embeddedWhoisSocket = whoisSocket;
   } catch (error) {
     if (error instanceof ConfigError) throw new HostConfigError(error.message);
     throw error;
@@ -157,5 +164,6 @@ export function loadHostConfig(env: Env, overrides: HostOverrides = {}, resolveB
     ios: loadIosConfig(env, platform),
     account,
     tailnet,
+    embeddedWhoisSocket,
   };
 }

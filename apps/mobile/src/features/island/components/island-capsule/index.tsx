@@ -1,6 +1,6 @@
 import { View, type ViewStyle } from "react-native";
 import { GestureDetector, GestureHandlerRootView, type GestureType } from "react-native-gesture-handler";
-import { CubeIcon } from "phosphor-react-native";
+import { ChatsCircleIcon, CubeIcon } from "phosphor-react-native";
 import Animated, { type AnimatedStyle } from "react-native-reanimated";
 
 import Pressable from "@/components/ui/pressable";
@@ -30,6 +30,8 @@ const IslandCapsule = ({ state, sharedCount, hasDraft, title, expanded, onPress,
   const { colors } = theme;
   const { value, live } = useIslandSummary(state, sharedCount, hasDraft);
 
+  const IconComponent = live ? CubeIcon : ChatsCircleIcon;
+
   return (
     <Animated.View
       style={[styles.capsule, style]}
@@ -50,7 +52,7 @@ const IslandCapsule = ({ state, sharedCount, hasDraft, title, expanded, onPress,
             style={styles.press}
             testID={testID}
           >
-            <CubeIcon size={IconSize.md} weight={live ? "fill" : "duotone"} color={colors[live ? "accentStrong" : "textSecondary"]} />
+            <IconComponent size={IconSize.md} weight={live ? "fill" : "duotone"} color={colors[live ? "accentStrong" : "textSecondary"]} />
             <Text variant="label" numberOfLines={1} tabular maxFontSizeMultiplier={MaxFontSizeMultiplier.chrome} style={styles.value}>
               {value}
             </Text>

@@ -34,6 +34,9 @@ export const FEATURE_SERVICES: Readonly<Record<FeatureId, readonly ServiceName[]
   sandbox: ["docker", "sandbox", "containers", "syncback", "masterHost"],
 };
 
+/** With their feature off, these start on their first call: the renderer shows them while a sandbox is the active machine. */
+export const ON_DEMAND_SERVICES: readonly ServiceName[] = ["containers", "masterHost"];
+
 export function isFeatureId(value: string): value is FeatureId {
   return (FEATURE_IDS as readonly string[]).includes(value);
 }

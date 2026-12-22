@@ -31,6 +31,13 @@ export type TextVariant = keyof typeof TextVariants;
 const AndroidTextMetrics: TextStyle =
   Platform.OS === 'android' ? { includeFontPadding: false, textAlignVertical: 'center' } : {};
 
+/**
+ * iOS measures a paragraph and then draws it in a box of that height. Line heights on whole pixels fill the box exactly,
+ * so a rounding error of the layout can make it a hair too short: the last line is dropped and the one before it is cut
+ * off instead of wrapping. Slightly shorter lines leave room, since the measured height is rounded up to a pixel.
+ */
+const LineHeightSlack = Platform.OS === 'ios' ? 0.007 : 0;
+
 /** Scales every variant for the window and resolves its weight to a face; the system font stands in until `fonts` is true. */
 export function createTextStyles(width: number, height: number, fonts = true): Record<TextVariant, TextStyle> {
   const entries = Object.entries(TextVariants).map(([key, variant]) => {
@@ -43,7 +50,7 @@ export function createTextStyles(width: number, height: number, fonts = true): R
         ...AndroidTextMetrics,
         ...(fonts ? face : { fontWeight }),
         ...(fontSize !== undefined && { fontSize: scaleFont(fontSize, width, height) }),
-        ...(lineHeight !== undefined && { lineHeight: scaleFont(lineHeight, width, height) }),
+        ...(lineHeight !== undefined && { lineHeight: scaleFont(lineHeight, width, height) - LineHeightSlack }),
       },
     ];
   });

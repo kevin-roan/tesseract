@@ -5,11 +5,13 @@ import { useSandboxNavigation } from "@/features/sandbox/hooks/use-sandbox-navig
 import { appRows, developerLinks, updateRows, updateStatusText } from "../utils/about";
 import { useAppInfo } from "./use-app-info";
 import { useAppUpdates } from "./use-app-updates";
+import { useDeviceLogs } from "./use-device-logs";
 
 export function useAboutScreen() {
   const nav = useSandboxNavigation();
   const info = useAppInfo();
   const updates = useAppUpdates();
+  const logs = useDeviceLogs(info);
   const { status } = updates;
 
   const rows = useMemo(() => ({ app: appRows(info), updates: updateRows(info) }), [info]);
@@ -20,6 +22,7 @@ export function useAboutScreen() {
     appRows: rows.app,
     updateRows: rows.updates,
     developer,
+    logs,
     updates: {
       enabled: status.enabled,
       statusText: updateStatusText(status),

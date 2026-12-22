@@ -12,7 +12,12 @@ export type AgentStreamResult = {
   result: string | null;
   usage: AgentRunUsage | null;
   subtype: string | null;
+  /** 0 for a replayed notice (or a slash command), which another turn may follow. */
+  turns?: number;
 };
+
+/** Claude asks whether it may use a tool and waits for the reply on stdin. */
+export type ToolRequest = { id: string; tool: string; input: Record<string, unknown> };
 
 export type AgentStreamUpdate = {
   events: AgentEventBody[];
@@ -20,10 +25,16 @@ export type AgentStreamUpdate = {
   result?: AgentStreamResult;
   /** A new turn began (Claude's `system/init`). A result reported before it was not the last one. */
   turnStarted?: boolean;
+  toolRequest?: ToolRequest;
+  /** Id of a tool request Claude no longer waits for. */
+  withdrawnRequest?: string;
+  /** How many background agents are still at work (Claude's `system/background_tasks_changed`). */
+  backgroundAgents?: number;
 };
 
 type Json = Record<string, unknown>;
 
+export const ASK_TOOL = "AskUserQuestion";
 const SUMMARY_LENGTH = 200;
 const INPUT_KEYS = ["command", "file_path", "path", "pattern", "url", "query", "description", "prompt", "notebook_path"];
 
@@ -42,6 +53,8 @@ function parseUsage(value: unknown): AgentRunUsage | null {
   return { inputTokens, outputTokens, cacheReadTokens, cacheWriteTokens, totalTokens };
 }
 
+const isAgentTask = (task: Json): boolean => (asString(task.task_type) ?? "").includes("agent");
+
 export function truncate(text: string, length = SUMMARY_LENGTH): string {
   const single = text.replace(/\s+/g, " ").trim();
   return single.length > length ? `${single.slice(0, length - 1)}…` : single;
@@ -49,6 +62,9 @@ export function truncate(text: string, length = SUMMARY_LENGTH): string {
 
 export function summarizeToolInput(tool: string, input: unknown): string {
   if (!isObject(input)) return "";
+  if (tool === ASK_TOOL && Array.isArray(input.questions)) {
+    return truncate(input.questions.map((entry) => (isObject(entry) ? (asString(entry.question) ?? "") : "")).join(" "));
+  }
   if (tool === "TodoWrite" && Array.isArray(input.todos)) return `${input.todos.length} todos`;
   for (const key of INPUT_KEYS) {
     const value = asString(input[key]);
@@ -72,6 +88,8 @@ function resultText(content: unknown): string {
  */
 export class AgentStreamParser {
   private readonly toolNames = new Map<string, string>();
+  /** Descriptions of the background agents Claude started, by task id. */
+  private readonly backgroundAgents = new Map<string, string>();
 
   parseLine(line: string): AgentStreamUpdate | null {
     const trimmed = line.trim();
@@ -96,17 +114,58 @@ export class AgentStreamParser {
         return { events: this.toolResults(message), sessionId };
       case "result":
         return this.result(message, sessionId);
+      case "control_request":
+        return this.toolRequest(message);
+      case "control_cancel_request": {
+        const withdrawnRequest = asString(message.request_id);
+        return withdrawnRequest ? { events: [], withdrawnRequest } : null;
+      }
       default:
         return sessionId ? { events: [], sessionId } : null;
     }
   }
 
+  private toolRequest(message: Json): AgentStreamUpdate | null {
+    const id = asString(message.request_id);
+    const request = isObject(message.request) ? message.request : null;
+    if (!id || request?.subtype !== "can_use_tool") return null;
+    return { events: [], toolRequest: { id, tool: asString(request.tool_name) ?? "a tool", input: isObject(request.input) ? request.input : {} } };
+  }
+
   private system(message: Json, sessionId: string | undefined): AgentStreamUpdate {
+    if (message.subtype === "background_tasks_changed") return { events: [], sessionId, backgroundAgents: this.pendingAgents(message.tasks) };
+    if (message.subtype === "task_started") return { events: this.agentStarted(message), sessionId };
+    if (message.subtype === "task_notification") return { events: this.agentEnded(message), sessionId };
     if (message.subtype !== "init") return { events: [], sessionId };
     const model = asString(message.model);
     const cwd = asString(message.cwd);
     const details = [model && `model ${model}`, cwd && `cwd ${cwd}`].filter(Boolean).join(", ");
     return { events: [{ kind: "system", text: `Session started${details ? ` (${details})` : ""}` }], sessionId, turnStarted: true };
+  }
+
+  /**
+   * Background shells (dev servers, watchers) can run for hours, so only agents count: Claude
+   * starts another turn once they report back, and that turn still belongs to the run.
+   */
+  private pendingAgents(tasks: unknown): number {
+    if (!Array.isArray(tasks)) return 0;
+    return tasks.filter((task) => isObject(task) && isAgentTask(task)).length;
+  }
+
+  private agentStarted(message: Json): AgentEventBody[] {
+    const id = asString(message.task_id);
+    if (!id || message.is_backgrounded !== true || message.owned_by_subagent === true || !isAgentTask(message)) return [];
+    this.backgroundAgents.set(id, asString(message.description) ?? "agent");
+    return [];
+  }
+
+  private agentEnded(message: Json): AgentEventBody[] {
+    const id = asString(message.task_id);
+    const description = id ? this.backgroundAgents.get(id) : undefined;
+    if (!id || description === undefined) return [];
+    this.backgroundAgents.delete(id);
+    const status = asString(message.status) ?? "completed";
+    return [{ kind: "system", text: `Background agent ${status === "completed" ? "finished" : status}: ${description}` }];
   }
 
   private assistant(message: Json): AgentEventBody[] {
@@ -158,7 +217,7 @@ export class AgentStreamParser {
     return {
       sessionId,
       events: [{ kind: "system", text: `${isError ? `Run failed (${subtype ?? "error"})` : "Run finished"}${duration}${turns}${tokens}` }],
-      result: { isError, result: asString(message.result), usage, subtype },
+      result: { isError, result: asString(message.result), usage, subtype, ...(typeof message.num_turns === "number" ? { turns: message.num_turns } : {}) },
     };
   }
 }

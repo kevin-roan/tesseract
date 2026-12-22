@@ -1,6 +1,5 @@
 import type { ITheme } from "@xterm/xterm";
-import { alpha, mix } from "../../shared/themes/color";
-import { themeById, themeLayers, type ThemeId } from "../../shared/themes";
+import { alpha, mix, themeById, themeLayers, type ThemeId } from "../../shared/themes";
 
 export function terminalTheme(id: ThemeId): ITheme {
   const theme = themeById(id);

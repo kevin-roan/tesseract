@@ -2,7 +2,6 @@ import type { AppRun, RunTargetInfo } from "@tesseract/protocol";
 import { useCallback, useMemo } from "react";
 import { useNavigateTo } from "../../../../app/navigation";
 import { ActionButton } from "../../../../components/ActionButton";
-import { HostUnlockDialog } from "../../../../components/HostUnlockDialog";
 import type { NoticeAction } from "../../../../features/projects/types";
 import { TabConfirm } from "../kit";
 import { useEmulatorLauncher } from "./hooks/use-emulator-launcher";
@@ -63,12 +62,6 @@ export function EmulatorButton({
         className={className}
       />
       <TabConfirm state={launcher.confirm} />
-      <HostUnlockDialog
-        open={launcher.unlockOpen}
-        onUnlock={launcher.unlock}
-        onClose={launcher.closeUnlock}
-        onUnlocked={launcher.onUnlocked}
-      />
     </>
   );
 }

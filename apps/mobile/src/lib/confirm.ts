@@ -21,3 +21,28 @@ export function confirm({ title, message, confirmLabel, cancelLabel = "Cancel", 
     );
   });
 }
+
+export type ChooseOptions = {
+  title: string;
+  message: string;
+  primaryLabel: string;
+  secondaryLabel: string;
+  cancelLabel?: string;
+};
+
+export type Choice = "primary" | "secondary" | "cancel";
+
+export function choose({ title, message, primaryLabel, secondaryLabel, cancelLabel = "Cancel" }: ChooseOptions): Promise<Choice> {
+  return new Promise((resolve) => {
+    Alert.alert(
+      title,
+      message,
+      [
+        { text: cancelLabel, style: "cancel", onPress: () => resolve("cancel") },
+        { text: secondaryLabel, onPress: () => resolve("secondary") },
+        { text: primaryLabel, onPress: () => resolve("primary") },
+      ],
+      { cancelable: true, onDismiss: () => resolve("cancel") },
+    );
+  });
+}

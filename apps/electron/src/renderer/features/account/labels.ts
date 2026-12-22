@@ -35,3 +35,8 @@ export const TAILSCALE_SIGN_IN_LABELS = {
   signInFailed: (error: string) => `Couldn't sign in: ${error}`,
   signOutFailed: (error: string) => `Couldn't sign out: ${error}`,
 } as const;
+
+export const PROFILE_LABELS = {
+  signedOut: "Sign in",
+  open: (who: string) => `Account: ${who}`,
+} as const;

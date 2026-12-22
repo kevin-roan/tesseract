@@ -1,17 +1,18 @@
 import { Appearance } from "react-native";
 import { act, renderHook } from "@testing-library/react-native";
+import { THEME_IDS, themeById, themeLayers } from "@tesseract/protocol/themes";
 
 import { useAppScheme } from "@/features/settings/hooks/use-app-scheme";
 import { useSettingsStore } from "@/features/settings/store/settings-store";
-import { isAppearancePreference, nativeScheme, resolveMode, schemeForMode } from "@/features/settings/utils/appearance";
+import { DEFAULT_THEME_CHOICE, isAppearancePreference, nativeScheme, resolveMode } from "@/features/settings/utils/appearance";
 import { DEFAULT_APPEARANCE, SETTINGS_STORE_NAME } from "@/features/settings/utils/constants";
-import { ChartColors, Colors, createTheme, Gradients, Surfaces } from "@/theme";
+import { colorsFor, createTheme } from "@/theme";
 
 import { __reset as resetKvStore, __seed as seedKvStore } from "../../mocks/expo-sqlite-kv-store";
 
 beforeEach(() => {
   resetKvStore();
-  useSettingsStore.setState({ appearance: DEFAULT_APPEARANCE });
+  useSettingsStore.setState({ appearance: DEFAULT_APPEARANCE, ...DEFAULT_THEME_CHOICE });
 });
 
 describe("appearance", () => {
@@ -21,8 +22,6 @@ describe("appearance", () => {
     expect(resolveMode("system", null)).toBe("dark");
     expect(resolveMode("light", "dark")).toBe("light");
     expect(resolveMode("dark", "light")).toBe("dark");
-    expect(schemeForMode("light")).toBe("graphiteLight");
-    expect(schemeForMode("dark")).toBe("graphite");
     expect(nativeScheme("system")).toBe("unspecified");
     expect(nativeScheme("light")).toBe("light");
     expect(isAppearancePreference("light")).toBe(true);
@@ -47,7 +46,7 @@ describe("appearance", () => {
     expect(setColorScheme).toHaveBeenLastCalledWith("dark");
 
     await act(() => useSettingsStore.getState().setAppearance("light"));
-    expect(result.current).toBe("graphiteLight");
+    expect(result.current).toBe("graphite-light");
     expect(setColorScheme).toHaveBeenLastCalledWith("light");
 
     await act(() => useSettingsStore.getState().setAppearance("system"));
@@ -56,22 +55,39 @@ describe("appearance", () => {
   });
 });
 
-describe("graphite light scheme", () => {
-  it("declares every table the dark graphite scheme does", () => {
-    expect(Object.keys(Colors.graphiteLight).sort()).toEqual(Object.keys(Colors.graphite).sort());
-    expect(Object.keys(Surfaces.graphiteLight).sort()).toEqual(Object.keys(Surfaces.graphite).sort());
-    expect(Object.keys(Gradients.graphiteLight).sort()).toEqual(Object.keys(Gradients.graphite).sort());
-    expect(Object.keys(ChartColors.graphiteLight).sort()).toEqual(Object.keys(ChartColors.graphite).sort());
+describe("themes", () => {
+  it("draws the picked theme for the mode and shows it right away", async () => {
+    const { result } = await renderHook(() => useAppScheme());
+    await act(() => useSettingsStore.getState().setTheme("gruvbox-dark"));
+    expect(result.current).toBe("gruvbox-dark");
+
+    await act(() => useSettingsStore.getState().setTheme("github-light"));
+    expect(result.current).toBe("github-light");
+    expect(useSettingsStore.getState()).toMatchObject({ appearance: "light", darkTheme: "gruvbox-dark", lightTheme: "github-light" });
+
+    await act(() => useSettingsStore.getState().setAppearance("dark"));
+    expect(result.current).toBe("gruvbox-dark");
   });
 
-  it("keeps the graphite look but resolves to light mode", () => {
-    const light = createTheme({ scheme: "graphiteLight", width: 390, height: 844 });
-    const dark = createTheme({ scheme: "graphite", width: 390, height: 844 });
-    expect(light.mode).toBe("light");
-    expect(dark.mode).toBe("dark");
-    expect(light.radius).toEqual(dark.radius);
-    expect(light.keyboardAppearance).toBe("light");
-    expect(light.colors.background).not.toBe(dark.colors.background);
-    expect(light.colors.text).toBe("#1B1B1F");
+  it("keeps following the device when a theme is picked in system mode", () => {
+    useSettingsStore.setState({ appearance: "system" });
+    useSettingsStore.getState().setTheme("nord-light");
+    expect(useSettingsStore.getState()).toMatchObject({ appearance: "system", lightTheme: "nord-light" });
+  });
+
+  it("restores saved themes and replaces unknown or wrong-mode ones with the default", async () => {
+    seedKvStore(SETTINGS_STORE_NAME, JSON.stringify({ state: { darkTheme: "nord", lightTheme: "dracula" }, version: 1 }));
+    await useSettingsStore.persist.rehydrate();
+    expect(useSettingsStore.getState()).toMatchObject({ darkTheme: "nord", lightTheme: "graphite-light" });
+  });
+
+  it.each(THEME_IDS)("draws %s in the desktop app's colors", (scheme) => {
+    const palette = themeById(scheme);
+    const theme = createTheme({ scheme, width: 390, height: 844 });
+    expect(theme.mode).toBe(palette.mode);
+    expect(theme.keyboardAppearance).toBe(palette.mode);
+    expect(theme.colors).toMatchObject({ background: palette.background, surface: themeLayers(palette).surface, text: palette.text, accent: palette.accent });
+    expect(Object.values(colorsFor(scheme)).every((color) => typeof color === "string" && color.length > 0)).toBe(true);
+    expect(theme.colors.shimmer).toMatch(/^#[0-9A-F]{8}$/i);
   });
 });

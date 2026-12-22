@@ -12,35 +12,28 @@ import { pageTone, stateLabel } from "@/features/sandbox/utils/states";
 import { originOf } from "@/lib/url";
 
 import { hostKeys } from "../api/query-keys";
-import { useHostSessionStore } from "../store/host-session-store";
 import { hostDisplayPageUrl, HOST_DISPLAY_COPY } from "../utils/display";
-import { isSessionLost } from "../utils/errors";
 import { useHostClient } from "./use-host-client";
 import { useHostNavigation } from "./use-host-navigation";
 
 export function useHostDisplayScreen() {
   const nav = useHostNavigation();
-  const { host, hydrated, session, sessionClient } = useHostClient();
-  const clear = useHostSessionStore((state) => state.clear);
+  const { host, hydrated, client } = useHostClient();
 
   const target = useMemo(
     () => ({
-      key: host && session ? hostKeys.display(host.baseUrl, session.session) : hostKeys.root,
-      client: sessionClient,
+      key: host ? hostKeys.display(host) : hostKeys.root,
+      client: client,
       origin: host ? originOf(host.baseUrl) : null,
     }),
-    [host, session, sessionClient],
+    [host, client],
   );
-  const page = useWebPageSession("vnc", "host-display", hostDisplayPageUrl, sessionClient !== null, undefined, target);
+  const page = useWebPageSession("vnc", "host-display", hostDisplayPageUrl, client !== null, undefined, target);
 
+  const { pairScreen } = nav;
   useEffect(() => {
-    if (isSessionLost(page.error)) clear();
-  }, [page.error, clear]);
-
-  const { lockScreen } = nav;
-  useEffect(() => {
-    if (hydrated && !session) lockScreen();
-  }, [hydrated, session, lockScreen]);
+    if (hydrated && !client) pairScreen();
+  }, [hydrated, client, pairScreen]);
 
   const safeArea = useSafeAreaInsets();
   const { fullscreen, enter: enterFullscreen, exit: exitFullscreen } = useFullscreen();

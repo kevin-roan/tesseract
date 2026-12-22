@@ -13,6 +13,8 @@ export const SEND_ICON_SIZE = 16;
 export const SEND_SPINNER_SIZE = 14;
 export const ATTACH_BUTTON_SIZE = { standard: 28, large: 32 } as const;
 export const SLASH_HINT_LIMIT = 8;
+/** Pastes beyond either limit show as a token instead of the text. */
+export const PASTE_COLLAPSE = { maxLines: 10, maxChars: 1000 } as const;
 
 export const ATTACH_MENU: readonly { id: AttachKind; label: "files" | "images" | "paste"; icon: "files" | "images" | "paste" }[] = [
   { id: "files", label: "files", icon: "files" },

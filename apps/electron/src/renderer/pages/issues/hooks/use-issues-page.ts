@@ -9,7 +9,7 @@ import { useIssueEvents } from "../../projects/tabs/issues/hooks/use-issue-event
 import { useIssueList } from "../../projects/tabs/issues/hooks/use-issue-list";
 import { useBoardDrag } from "../../projects/tabs/issues/hooks/use-board-drag";
 import { useIssuesCache } from "../../projects/tabs/issues/hooks/use-issues-cache";
-import { issueColumns, issuesView, knownLabels } from "../../projects/tabs/issues/model";
+import { isClosed, issueColumns, issuesView, knownLabels } from "../../projects/tabs/issues/model";
 import { useWorkspaceProjects } from "../../../features/projects/hooks/use-workspace";
 import { ALL_PROJECTS_CHOICE } from "../../../features/issues/constants";
 import { countOpen, filterIssues, filtersActive, knownPeople, projectFromChoice, projectRefs, retryableIssues } from "../../../features/issues/model";
@@ -90,6 +90,16 @@ export function useIssuesPage() {
     await Promise.all(retryable.map((issue) => actions.dispatch(issue.id)));
   }, [retryable, actions]);
 
+  const closed = useMemo(() => visible.filter((issue) => isClosed(issue.status)), [visible]);
+  const archiveClosed = useCallback(async () => {
+    if (closed.length === 0) {
+      void showToast(L.nothingToArchive);
+      return;
+    }
+    await actions.archive(closed.map((issue) => issue.id));
+    void showToast(L.archivedClosed(closed.length));
+  }, [closed, actions]);
+
   const viewRun = useCallback((runId: string) => navigate("agents", { runId }), [navigate]);
 
   return {
@@ -125,6 +135,8 @@ export function useIssuesPage() {
     viewRun,
     retryCount: retryable.length,
     retryFailed,
+    closedCount: closed.length,
+    archiveClosed,
   };
 }
 

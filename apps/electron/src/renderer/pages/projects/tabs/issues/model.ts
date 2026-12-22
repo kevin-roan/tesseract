@@ -21,8 +21,8 @@ export function isAdditive(event?: { ctrlKey: boolean; metaKey: boolean }): bool
 
 export type IssuesView = "loading" | "error" | "empty" | "content";
 
-export function inScope(issue: Pick<Issue, "projectId">, projectId: string | null): boolean {
-  return projectId === null || issue.projectId === projectId;
+export function inScope(issue: Pick<Issue, "projectId"> & { archivedAt?: string | null }, projectId: string | null): boolean {
+  return !issue.archivedAt && (projectId === null || issue.projectId === projectId);
 }
 
 export function isClosed(status: IssueStatus): boolean {

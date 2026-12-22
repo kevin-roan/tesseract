@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, useSyncExternalStore, type RefObject } fro
 import { runtime } from "../../app/runtime";
 
 const REDUCED_MOTION_QUERY = "(prefers-reduced-motion: reduce)";
-const OBSERVED_ATTRIBUTES = ["data-scheme", "data-reduced-motion", "style", "class"];
+const OBSERVED_ATTRIBUTES = ["data-scheme", "data-interface-font", "data-reduced-motion", "style", "class"];
 
 export interface CanvasSize {
   width: number;
@@ -10,19 +10,28 @@ export interface CanvasSize {
   dpr: number;
 }
 
+let lastFontLoad = 0;
+
 function subscribeRoot(callback: () => void): () => void {
   const root = globalThis.document?.documentElement;
   const media = globalThis.matchMedia?.(REDUCED_MOTION_QUERY);
   media?.addEventListener?.("change", callback);
   const fonts = globalThis.document?.fonts;
-  fonts?.addEventListener?.("loadingdone", callback);
-  if (!root || typeof MutationObserver === "undefined") return () => media?.removeEventListener?.("change", callback);
+  const onFontsLoaded = (event: Event) => {
+    lastFontLoad = event.timeStamp;
+    callback();
+  };
+  fonts?.addEventListener?.("loadingdone", onFontsLoaded);
+  const unsubscribe = () => {
+    media?.removeEventListener?.("change", callback);
+    fonts?.removeEventListener?.("loadingdone", onFontsLoaded);
+  };
+  if (!root || typeof MutationObserver === "undefined") return unsubscribe;
   const observer = new MutationObserver(callback);
   observer.observe(root, { attributes: true, attributeFilter: OBSERVED_ATTRIBUTES });
   return () => {
     observer.disconnect();
-    media?.removeEventListener?.("change", callback);
-    fonts?.removeEventListener?.("loadingdone", callback);
+    unsubscribe();
   };
 }
 
@@ -30,7 +39,8 @@ function rootSignature(): string {
   const root = globalThis.document?.documentElement;
   if (!root) return "";
   const fontsReady = globalThis.document?.fonts?.status ?? "loaded";
-  return `${root.dataset.scheme ?? ""}|${root.dataset.reducedMotion ?? ""}|${reducedMotion()}|${fontsReady}`;
+  const { scheme = "", interfaceFont = "", reducedMotion: motion = "" } = root.dataset;
+  return [scheme, interfaceFont, motion, reducedMotion(), fontsReady, lastFontLoad].join("|");
 }
 
 export function useThemeSignature(): string {

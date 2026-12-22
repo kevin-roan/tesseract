@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { ActionMenu } from "./ActionMenu";
@@ -48,6 +49,30 @@ describe("ActionMenu", () => {
       fireEvent.keyDown(document, { key: "Escape" });
     });
     await vi.waitFor(() => expect(screen.queryByRole("menu")).toBeNull());
+  });
+
+  it("stays open in multi-select and toggles each entry", () => {
+    const onClose = vi.fn();
+    function MultiHarness() {
+      const [picked, setPicked] = useState<string[]>([]);
+      const toggle = (id: string) => setPicked((ids) => (ids.includes(id) ? ids.filter((entry) => entry !== id) : [...ids, id]));
+      return (
+        <ActionMenu
+          multiSelect
+          anchor={pointAnchor(10, 10)}
+          sections={[["One", "Two"].map((id) => ({ id, label: id, checked: picked.includes(id), onSelect: () => toggle(id) }))]}
+          onClose={onClose}
+        />
+      );
+    }
+    render(<MultiHarness />);
+    const checked = (name: string) => screen.getByRole("menuitemcheckbox", { name }).getAttribute("aria-checked");
+    fireEvent.click(screen.getByRole("menuitemcheckbox", { name: "One" }));
+    fireEvent.click(screen.getByRole("menuitemcheckbox", { name: "Two" }));
+    expect([checked("One"), checked("Two")]).toEqual(["true", "true"]);
+    fireEvent.click(screen.getByRole("menuitemcheckbox", { name: "One" }));
+    expect([checked("One"), checked("Two")]).toEqual(["false", "true"]);
+    expect(onClose).not.toHaveBeenCalled();
   });
 
   it("stays closed when every section is empty", () => {

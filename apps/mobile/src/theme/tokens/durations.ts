@@ -46,6 +46,8 @@ export const Timings = {
   voiceMeter: 100,
   /** Toast / snackbar visible time before auto-dismiss. */
   toast: 4000,
+  /** A banner sliding in or out, with the screen making room for it. */
+  bannerSlide: 280,
   /** Debounce before firing a search request. */
   searchDebounce: 300,
   /** Long-press to open a message action menu. */

@@ -58,8 +58,8 @@ container- or VM-based sits behind the **`sandbox`** feature, default off. Nothi
 |---|---|
 | Ids, defaults, parsing, what each feature hides (pages, Settings sections, wizard steps, IPC services) | `src/shared/features.ts` (`resolveFeatures`, `pageEnabled`, `preferencesSectionEnabled`, `onboardingStepEnabled`, `serviceEnabled`) |
 | Sources | `TESSERACT_FEATURES` (comma list, `all`) or the `features` key of `config.json` (`AppSettings.features`; Settings › About › Advanced › Sandbox and containers; `tesseract config set features sandbox`). Either turns a feature on, neither turns it off |
-| Main | `src/main/services/features.ts`: `initFeatures()` right after `loadSettings()`, fixed for the process (a change needs a relaunch, which Settings offers). `registerIpc` skips `lifecycle.start` of `docker`, `sandbox`, `containers`, `android`, `syncback`, `masterHost`; `index.ts` skips the sandbox autostart; first-run and background Docker discovery are off; the onboarding controller reads no Docker/Android state and skips hidden steps; `runLaunchAction`/`dispatchCommand` turn a deep link, tray or menu command into a hidden feature into "show the app" (`gatedAction`, `featureAllowed` in `app/deep-link.ts`); the macOS menu has no **Rediscover Sandbox** |
-| Renderer | `RuntimeInfo.features` (runtime argument, `app:runtime`; `?features=sandbox` in fixtures and the gallery). The page, Settings and wizard registries filter with it (`featurePages`, `featurePreferencesSections`, `featureOnboardingSteps`); `featureEnabled(id)` in `app/runtime.ts` gates the sidebar containers, the overview (`HostOverview` vs `SandboxOverview`), the Pair dialog's master host tab, the project sync tab and display/emulator/host-repo buttons, the welcome step's sandbox and remote options |
+| Main | `src/main/services/features.ts`: `initFeatures()` right after `loadSettings()`, fixed for the process (a change needs a relaunch, which Settings offers). `registerIpc` skips `lifecycle.start` of `docker`, `sandbox`, `containers`, `syncback`, `masterHost` (`containers` and `masterHost` start on their first call instead: `ON_DEMAND_SERVICES`); `index.ts` skips the sandbox autostart; first-run and background Docker discovery are off; the onboarding controller reads no Docker/Android state and skips hidden steps; `runLaunchAction`/`dispatchCommand` turn a deep link, tray or menu command into a hidden feature into "show the app" (`gatedAction`, `featureAllowed` in `app/deep-link.ts`); the macOS menu has no **Rediscover Sandbox** |
+| Renderer | `RuntimeInfo.features` (runtime argument, `app:runtime`; `?features=sandbox` in fixtures and the gallery). The page, Settings and wizard registries filter with it (`featurePages`, `featurePreferencesSections`, `featureOnboardingSteps`); `featureEnabled(id)` in `app/runtime.ts` with `useSandboxUi()` (`app/connection`: the feature, **or** a sandbox as the active machine, also while it is down) gates the `containers`, `domains` and `display` pages, Settings › Containers and Sandbox, the sidebar containers, the overview (`HostOverview` vs `SandboxOverview`), the Pair dialog's master host tab, the project sync tab and display/emulator/host-repo buttons, the welcome step's sandbox and remote options |
 | CLI | `cli/features.ts`: help hides commands with `feature: "sandbox"` (`sandbox`, `containers`, `vm`, `domains`, `android`, `sync`, `--pull`, `--revert`, `--sync-status`, `--get`), `status` skips Docker/stack/Android, `doctor` defaults to `tailnet`; `add`/`--sync` still link and say projects are automatic |
 | Tests | Vitest runs with the feature off; a test file that needs it starts with `// @vitest-environment-options {"url":"http://localhost/?features=sandbox"}` (renderer) or mocks `src/main/services/features.ts` (main); the CLI test sandbox sets `TESSERACT_FEATURES=sandbox` unless a test overrides it. Playwright and `scripts/snapshot.ts` launch with `TESSERACT_FEATURES=sandbox` unless the variable is already set, so the baselines are the sandbox UI |
 
@@ -170,6 +170,8 @@ sequenceDiagram
 | `main` | 1240×800 (360×480), position and maximised state restored from `window-state.json` | `#/<pageId>[/<sub>]`, settings as `?preferences=<section>` |
 | `onboarding` | 880×620 (760×560), centred, modal over a visible main window | `#/onboarding/<step>` |
 | `snapshot` | exact requested content size, hidden | any route, captured with `capturePage()` |
+| `capture` | hidden; exists only while a phone views this computer | `#/remote-desktop/capture` |
+| `approval` | 440×270, always on top, shown without focus | `#/remote-desktop/approval` |
 
 All windows are frameless. macOS uses `hiddenInset` traffic lights at (14, 14);
 Linux and Windows draw `WindowControls` in the renderer. The background colour
@@ -241,15 +243,16 @@ flowchart LR
 | `syncback` | state, submit, links, snapshots, hostChanges, diff | `state` |
 | `attachments` | pick, read (only paths returned by the last `pick`), clipboardHasImage, clipboardHasText, pasteImage | — |
 | `files` | download(id, req), saveBytes(name, base64), cancel(id), readClipboard, writeClipboard | `progress` |
-| `hostShell` | state, start, stop, refresh, setPin, rotateToken, setAutostart, unlock, lock, androidStatus, startEmulator, stopEmulator(signal? `SIGTERM`\|`SIGKILL`), linkSandbox, iosStatus, bootSimulator(udid), shutdownSimulator(signal? `SIGTERM`\|`SIGKILL`), linkIosSandbox, openEmulatorViewer, openTerminal, request(id, req) / abort(id) (session-authenticated proxy to the host daemon; every call goes to the active machine's host, see [page-host.md](../electron/spec/page-host.md)) | `state` |
+| `hostShell` | state, start, stop, refresh, rotateToken, setAutostart, localState, androidStatus, startEmulator, stopEmulator(signal? `SIGTERM`\|`SIGKILL`), linkSandbox, iosStatus, bootSimulator(udid), shutdownSimulator(signal? `SIGTERM`\|`SIGKILL`), linkIosSandbox, openEmulatorViewer, openTerminal, request(id, req) / abort(id) (proxy to the host daemon that adds the host token; every call goes to the active machine's host, see [page-host.md](../electron/spec/page-host.md)) | `state` |
 | `claude` | hostAccounts, ensureConfigDir | — |
 | `stt` | microphone, requestMicrophone | — |
 | `metrics` | load, save | — |
+| `remoteDesktop` | state, answer(approvalId, `view`\|`control`\|`deny`), revokeControl, stopSharing, openPermission (macOS); capture window only: captureReady, captureStarted, captureEnded, captureFrame (a `Uint8Array`, not base64) — see [remote-desktop.md](remote-desktop.md#desktop-app-publisher) | `state`, `capture` (sent to the capture window only) |
 
 The contract files are the source of truth; this table is a summary. The
 `onboarding` service composes the same core modules that the standalone `docker`,
 `sandbox` and `android` services expose to Settings, the projects page and the CLI.
-`hostShell` talks to the **host daemon** (PIN session); `android` drives a local
+`hostShell` talks to the **host daemon** (host token); `android` drives a local
 emulator directly, without the daemon.
 
 ## 3. Data flow
@@ -406,7 +409,7 @@ variables from the app's environment are scrubbed before Docker runs.
 - The host shell service (`src/core/host`, `src/main/ipc/hostShell.ts`) spawns
   `tesseract-controller host serve` (bundled binary in packaged builds, the repo's
   controller in development; `TESSERACT_CONTROLLER_COMMAND` overrides it), reads its
-  pairing info, manages the PIN, token rotation and autostart, and proxies the host
+  pairing info, manages token rotation and autostart, and proxies the host
   Android API (status, start/stop/force-kill the emulator, link the sandbox, open the viewer) and
   iOS Simulator API (status, boot, shut down/force-kill, link the sandbox). On
   Linux the child gets `setpriv --pdeathsig TERM` so it dies with the app.
@@ -415,17 +418,17 @@ variables from the app's environment are scrubbed before Docker runs.
   `main/ipc/hostShell.ts` (from `activeHostRoute()` on every connection change), so `target()` is the
   local daemon for the local machine, a `RemoteHostShell` for a remote machine with a linked host, and a
   pairing-less `RemoteHostShell` (renderer gate `noHost`) for a remote machine without one.
-- Host pages (**Shell**, **Emulator**) never see the host token or the PIN session. The
+- Host pages (**Shell**, **Emulator**) never see the host token. The
   renderer builds a `TesseractClient` for `pairing.url` (`features/host-shell/client.ts`)
   whose fetch is `hostShell.request`: main checks the origin against the active pairing
   and the path against `HOST_PROXY.paths` (`/v1/terminals`, `/v1/auth/ticket`,
-  `/v1/android`, `/v1/ios`), swaps the placeholder bearer for the session token, and
-  forgets the session on a 401. Without a live session it answers 401 itself. WebSockets
+  `/v1/android`, `/v1/ios`), swaps the placeholder bearer for the host token, and
+  reads the pairing again on a 401. WebSockets
   (terminal streams, `/v1/android/screen`, `/v1/ios/screen`) go straight from the renderer to the daemon
   with a one-time ticket fetched through that proxy, like the sandbox Display page.
   `useHostAccess()` (`features/host-shell/hooks`) is the one place the pages resolve the
   host: it maps `hostShell:state` to `loading | stopped | starting | failed | noHost |
-  noPin | locked | ready`; everything but `ready` renders a gate (start, unlock, settings).
+  ready`; everything but `ready` renders a gate (start, settings).
 - The Shell page reuses the Terminals page through a `TerminalsScope` context
   (`features/terminals/scope.ts`: sessions, UI store, client hook); the host scope is
   `features/shell/scope.ts`. The Emulator page draws the screen stream itself
@@ -477,6 +480,22 @@ actions and old scripts that call the app with `--sync` keep working.
 - **Components** live in `components/<Name>/` (component file, CSS module, `labels.ts` /
   `constants.ts`, `index.ts`, gallery entry). Page logic is in `features/<page>/`
   (labels, constants, model, hooks); `pages/<page>/` holds only the page and its views.
+- **Keyboard shortcuts** (`app/shortcuts/`): every command, its title, group and default
+  keys live in `constants.ts`. Keys are strokes separated by spaces; `Prefix` is
+  `keyPrefix` (`Ctrl+N`, tmux-style) and `Leader` is `keyLeader` (`Space`, in Vim normal
+  mode). `when` is an expression over the contexts of `when.ts` (`!terminalFocus &&
+  chatOpen`). `keybindings` in the settings replaces the defaults per command (`[]` =
+  unassigned) and is edited in Settings → Keybindings. A screen handles a command with
+  `useKeyCommands`; without a handler the action in `use-shortcut-actions.ts` runs.
+  Sequences, and any shortcut allowed in a terminal, are taken before the terminal gets
+  the key; keys sent to a remote screen (accel guard) are not.
+- **Terminal panes** (`features/terminals/`): splits are stored per project, and per page for Shell and
+  Terminals (`@shell`, `@terminals`), with optional pane sizes. `use-pane-commands.ts` holds the tmux-like
+  commands shared by the panel docked in a chat or project (`use-terminal-panel-commands.ts`) and the pages
+  (`use-workspace-commands.ts`). Zoom is not stored. The panel hides when its last terminal ends.
+- **Vim mode** (`features/vim/`, `vimMode`, off by default) works in every text field of
+  every window. The focused field carries `data-vim-mode` and `data-vim-pending`, which
+  the shortcuts, dialogs and voice hotkeys read.
 - **Command palette** (`app/palette/`) and global shortcuts (`app/shortcuts/`) replace
   the GTK accelerators. The palette has a second mode, the floating conversation search
   (`openConversationSearch()`, mode `conversations`): the sidebar and Agents search buttons and
@@ -486,7 +505,7 @@ actions and old scripts that call the app with `--sync` keep working.
   sidebar composers records the default microphone (MediaRecorder, mp4/ogg/webm, whichever Chromium
   supports first), uploads it (`POST /v1/uploads`) and transcribes it (`POST /v1/transcriptions`,
   provider `gemini`, which falls back to the native engine like on mobile). The text is appended to the
-  draft to edit before sending. Holding Space in an empty composer, or Alt+Space anywhere in the window: hold to talk and release to transcribe,
+  draft to edit before sending. Holding Space in an empty composer, or the `voiceDictate` keys (Alt+Space) anywhere in the window: hold to talk and release to transcribe,
   or a quick press to keep recording until the next Alt+Space; Escape cancels. The recording bar
   (live dash waveform, elapsed time, finish/retry) replaces the composer of the last focused or opened
   one; with none on screen a new chat opens. One session per window, shared by all its composers.
@@ -495,9 +514,19 @@ actions and old scripts that call the app with `--sync` keep working.
 - **`/new <prompt>`** in any Agents composer (also the sidebar one) starts a chat with that prompt in
   the same project and opens it in a chat window (`window.openChat(runId)`, route `/chat/<runId>`,
   window kind `chat`, one per run, closing it does not touch the chat). `/clear` and `/new` are
-  listed among Claude's slash commands with the `app` tag.
+  listed among Claude's slash commands with the `app` tag. The follow-up composer's Clear chat button
+  (Alt+C) does the same as `/clear` and keeps the draft. Clearing while the agent works hides the
+  earlier turns but keeps the working turn on screen; a notice's Show chat undoes a clear.
+- **Composer hints** (`components/Composer/use-composer-hints.ts`): `/` at the start lists commands; `$` lists
+  skills and `@` searches the project's files (`GET /v1/projects/:id/files/search`), both anywhere in the text.
+  A skill is inserted as `/name`, a file as `@path` (quoted when it has spaces).
+- **Chat preview** (`main/windows/preview-window.ts`, `pages/chat-preview/`, route `/preview/<runId>`): hovering a card in the
+  floating chat calls `window.previewChat(runId)`, which shows that chat read-only in a second window in the largest free
+  space beside, above or below the floating chat (`preview-placement.ts`), never over it. It closes shortly after the
+  pointer leaves both (`previewChat(null)`, `holdPreview`). On Hyprland a window rule set before it shows makes it float
+  there without taking the focus (needs 0.57). The hidden page stays loaded without a chat, so nothing counts as read.
 - **Incognito** (`app/incognito.ts`, setting `incognito`, the hat-and-glasses button at the end of every page
-  header): hides what you work on from people looking at the screen. Not privacy: data, requests, ids and
+  header and in the quick chat titlebar, which stays open while device windows hide): hides what you work on from people looking at the screen. Not privacy: data, requests, ids and
   chats are unchanged and the text stays in the DOM. The setting sets `data-incognito` on `<html>`, so it
   toggles without re-rendering, and `theme/base.css` then draws `[data-private]` as a blank bar and hides
   `[data-private-section]`. Components opt in with `redact` (`Text`, `ChoiceDropdown`, `MenuItem`/menu entries,
@@ -590,7 +619,7 @@ terminal output), which is untrusted. The design keeps it away from Node and the
 - Electron fuses: `runAsNode`, `NODE_OPTIONS` and `--inspect` off,
   `onlyLoadAppFromAsar` on.
 - Secrets: the sandbox token reaches the renderer (the client needs it, as on the
-  phone). The host daemon token, PIN, PIN session and `TS_AUTHKEY` stay in main and are
+  phone). The host daemon token and `TS_AUTHKEY` stay in main and are
   redacted from logs (`redact()`, `LogRing`). On macOS and Windows the sandbox token in
   the default `config.json` is sealed with `safeStorage`; on Linux it stays in the
   0600 file for compatibility with the GTK app and the CLI. In `tailscale` mode `TS_AUTHKEY` is

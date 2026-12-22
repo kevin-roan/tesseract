@@ -1,6 +1,8 @@
-import { PAGE_MESSAGES, type InputMode } from "@tesseract/protocol/bridge";
+import { PAGE_MESSAGES, type DesktopPointerMode, type InputMode, type PageState } from "@tesseract/protocol/bridge";
 import { LIMITS } from "@tesseract/protocol/constants";
+import type { DesktopViewState } from "@tesseract/protocol/desktop";
 import type { ITheme } from "@xterm/xterm";
+import type { DesktopGestureOptions } from "./desktop-gestures";
 import type { MouseButton, TrackpadOptions } from "./gestures";
 
 export type KeyDefinition<K extends string = KeyId> = {
@@ -27,6 +29,7 @@ export const API_PATHS = {
   vnc: "/v1/display/vnc",
   androidScreen: "/v1/android/screen",
   iosScreen: "/v1/ios/screen",
+  desktopView: "/v1/desktop/view",
 } as const;
 
 export const FRAGMENT_KEYS = {
@@ -38,9 +41,15 @@ export const FRAGMENT_KEYS = {
   maxSize: "maxSize",
   serial: "serial",
   udid: "udid",
+  source: "source",
+  codec: "codec",
+  maxFps: "maxFps",
+  view: "view",
 } as const;
 
 export const ANDROID_QUERY = { maxSize: "maxSize", serial: "serial", codec: "codec" } as const;
+
+export const DESKTOP_QUERY = { source: "source", codec: "codec", maxSize: "maxSize", maxFps: "maxFps", control: "control" } as const;
 
 export const DEFAULT_INPUT_MODE: InputMode = "trackpad";
 
@@ -187,6 +196,78 @@ export const TRACKPAD_OPTIONS: TrackpadOptions = {
   maxBoost: 2.5,
   scrollScale: 2,
 };
+
+export const DEFAULT_DESKTOP_POINTER_MODE: DesktopPointerMode = "touch";
+
+export const DESKTOP_GESTURE_OPTIONS: DesktopGestureOptions = {
+  tapMs: 250,
+  doubleTapMs: 300,
+  tapSlop: 10,
+  longPressMs: 500,
+  dragDelayMs: 120,
+  pinchSlop: 24,
+  scrollSlop: 12,
+};
+
+export const DESKTOP_TRACKPAD_OPTIONS: TrackpadOptions = { ...TRACKPAD_OPTIONS, screenFraction: 1 };
+
+export const DESKTOP_VIEW = {
+  maxZoom: 8,
+  /** The trackpad cursor pans a zoomed page when it gets this close (client px) to an edge. */
+  followMargin: 24,
+  wheelZoomPerPixel: 0.01,
+  ringMs: 500,
+} as const;
+
+export const DESKTOP_INPUT = {
+  /** A scroll started on the black bars lands this far (share of the frame) inside the nearest edge, off window borders. */
+  scrollEdgeInset: 0.02,
+  /** Finger travel (client px) per wheel notch. */
+  scrollPixelsPerNotch: 28,
+  wheelPixelsPerNotch: 100,
+  wheelLinesPerNotch: 3,
+  moveIntervalMs: 16,
+  keyFrameIntervalMs: 1_000,
+} as const;
+
+/** Waits before each automatic reconnect; after the last one the page reports an error. */
+export const DESKTOP_RECONNECT_DELAYS_MS: readonly number[] = [0, 1_000, 2_000, 5_000, 10_000, 10_000];
+export const DESKTOP_STATS_INTERVAL_MS = 1_000;
+
+/** The daemon ends the connection on purpose in these states: no automatic retry. */
+export const DESKTOP_FINAL_STATES: ReadonlySet<DesktopViewState> = new Set<DesktopViewState>(["denied", "source-gone", "ended", "error"]);
+
+export const DESKTOP_BADGE_STATES: Record<DesktopViewState, PageState> = {
+  connecting: "connecting",
+  waiting: "connecting",
+  streaming: "connected",
+  denied: "error",
+  "source-gone": "disconnected",
+  offline: "disconnected",
+  reconnecting: "connecting",
+  ended: "exited",
+  error: "error",
+};
+
+export const DESKTOP_STATE_LABELS: Record<DesktopViewState, string> = {
+  connecting: "Connecting…",
+  waiting: "Waiting for the desktop to allow this device…",
+  streaming: "Connected",
+  denied: "The desktop did not allow this device",
+  "source-gone": "This screen or window is no longer available",
+  offline: "The desktop app is not connected",
+  reconnecting: "Reconnecting…",
+  ended: "The session ended",
+  error: "Something went wrong",
+};
+
+export const DESKTOP_MODE_LABELS: Record<DesktopPointerMode, string> = { touch: "Touch", trackpad: "Trackpad", scroll: "Scroll" };
+
+export const DESKTOP_LABELS = {
+  title: "Remote desktop",
+  missingSource: "No screen or window in the link.",
+  connectionLost: "The connection was lost",
+} as const;
 
 export const MOUSE_BUTTONS: Record<MouseButton, { button: number; mask: number }> = {
   left: { button: 0, mask: 1 },

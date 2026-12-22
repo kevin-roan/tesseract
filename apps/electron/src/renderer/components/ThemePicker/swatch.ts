@@ -1,6 +1,5 @@
 import type { CSSProperties } from "react";
-import { alpha } from "../../../shared/themes/color";
-import { themeLayers, type ThemePalette } from "../../../shared/themes";
+import { alpha, themeLayers, type ThemePalette } from "../../../shared/themes";
 
 export function swatchStyle(theme: ThemePalette): CSSProperties {
   const layers = themeLayers(theme);

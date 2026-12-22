@@ -3,12 +3,13 @@ import { Unicode11Addon } from "@xterm/addon-unicode11";
 import { WebLinksAddon } from "@xterm/addon-web-links";
 import { WebglAddon } from "@xterm/addon-webgl";
 import { Terminal } from "@xterm/xterm";
+import { codeFont, type CodeFontId } from "../../../shared/fonts";
 import type { ThemeId } from "../../../shared/themes";
 import { FONT_SIZE, HIDE_CURSOR_SEQUENCE, SHIFT_ENTER_SEQUENCE } from "./constants";
 import { LINK_LABELS } from "./labels";
 import { clampFontSize, isLinkActivation, keyCommand } from "./model";
 import type { Grid, TerminalCommand } from "./types";
-import { TERMINAL_FONT_PROBE, xtermOptions, xtermTheme } from "./xterm-options";
+import { loadTerminalFont, xtermOptions, xtermTheme } from "./xterm-options";
 
 export interface TerminalHostCallbacks {
   onInput(data: string): void;
@@ -31,13 +32,14 @@ export interface TerminalHost {
   reset(): void;
   setInputEnabled(enabled: boolean): void;
   setScheme(scheme: ThemeId): void;
+  setCodeFont(font: CodeFontId): void;
   run(command: TerminalCommand): void;
   hasSelection(): boolean;
   mouseTracking(): boolean;
   dispose(): void;
 }
 
-export type TerminalHostFactory = (scheme: ThemeId, callbacks: TerminalHostCallbacks) => TerminalHost;
+export type TerminalHostFactory = (scheme: ThemeId, font: CodeFontId, callbacks: TerminalHostCallbacks) => TerminalHost;
 
 class XtermHost implements TerminalHost {
   readonly element: HTMLDivElement;
@@ -51,11 +53,12 @@ class XtermHost implements TerminalHost {
 
   constructor(
     scheme: ThemeId,
+    private font: CodeFontId,
     private readonly callbacks: TerminalHostCallbacks,
   ) {
     this.element = document.createElement("div");
     this.term = new Terminal({
-      ...xtermOptions(scheme),
+      ...xtermOptions(scheme, font),
       linkHandler: {
         activate: (event, uri) => this.activateLink(event, uri),
         hover: () => this.showLinkHint(true),
@@ -96,23 +99,7 @@ class XtermHost implements TerminalHost {
       this.term.refresh(0, this.term.rows - 1);
       return;
     }
-    const open = () => {
-      if (this.opened || this.disposed || !this.element.isConnected) return;
-      this.opened = true;
-      this.term.open(this.element);
-      this.attachWebgl();
-      this.refit();
-      if (this.pendingFocus) {
-        this.pendingFocus = false;
-        this.term.focus();
-      }
-    };
-    const fonts = document.fonts;
-    if (fonts && typeof fonts.load === "function") {
-      fonts.load(TERMINAL_FONT_PROBE(this.fontSize)).then(open, open);
-    } else {
-      open();
-    }
+    void this.applyFont();
   }
 
   unmount(): void {
@@ -151,6 +138,12 @@ class XtermHost implements TerminalHost {
 
   setScheme(scheme: ThemeId): void {
     this.term.options.theme = xtermTheme(scheme);
+  }
+
+  setCodeFont(font: CodeFontId): void {
+    if (this.disposed || font === this.font) return;
+    this.font = font;
+    void this.applyFont();
   }
 
   hasSelection(): boolean {
@@ -221,6 +214,27 @@ class XtermHost implements TerminalHost {
     this.term.dispose();
   }
 
+  private async applyFont(): Promise<void> {
+    const { font } = this;
+    await loadTerminalFont(font, this.fontSize);
+    if (this.disposed || font !== this.font) return;
+    this.term.options.fontFamily = codeFont(font).stack;
+    if (this.opened) this.refit();
+    else this.open();
+  }
+
+  private open(): void {
+    if (!this.element.isConnected) return;
+    this.opened = true;
+    this.term.open(this.element);
+    this.attachWebgl();
+    this.refit();
+    if (this.pendingFocus) {
+      this.pendingFocus = false;
+      this.term.focus();
+    }
+  }
+
   private activateLink(event: MouseEvent, uri: string): void {
     if (isLinkActivation(event)) this.callbacks.openLink(uri);
   }
@@ -250,4 +264,4 @@ class XtermHost implements TerminalHost {
   }
 }
 
-export const createXtermHost: TerminalHostFactory = (scheme, callbacks) => new XtermHost(scheme, callbacks);
+export const createXtermHost: TerminalHostFactory = (scheme, font, callbacks) => new XtermHost(scheme, font, callbacks);

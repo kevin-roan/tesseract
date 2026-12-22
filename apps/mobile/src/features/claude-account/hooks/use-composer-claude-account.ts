@@ -14,8 +14,7 @@ import {
 import { useClaudeAccounts, useSetDefaultClaudeAccount, useSetProjectClaudeAccount } from "./use-claude-accounts";
 
 /**
- * The Claude account picker of a chat composer: in a project it pins the project's account (a resumed session moves
- * to it), without one it changes the machine's default. Hidden until the machine has more than one account.
+ * The Claude account picker of a chat composer: in a project it pins the project's account, without one it changes the machine's default. Hidden until the machine has more than one account.
  */
 export function useComposerClaudeAccount(projectId: string | null) {
   const accounts = useClaudeAccounts();
@@ -55,6 +54,9 @@ export function useComposerClaudeAccount(projectId: string | null) {
   return {
     visible,
     id,
+    list,
+    /** False until the project's own pick is known, while `id` may still be only the default. */
+    resolved: list !== undefined && (projectId === null || projects.data !== undefined),
     label: id ? composerAccountLabel(id) : "",
     saving: setProject.isPending || setDefault.isPending,
     options,

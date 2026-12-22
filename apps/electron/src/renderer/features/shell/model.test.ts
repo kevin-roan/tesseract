@@ -19,7 +19,7 @@ describe("host shell model", () => {
   it("turns the host gate into the terminals empty state", () => {
     expect(gateEmpty(null)).toBeNull();
     expect(
-      gateEmpty({ icon: "host", title: "t", message: null, loading: false, action: "unlock", actionLabel: "Unlock", secondary: null, secondaryLabel: null }),
-    ).toEqual({ title: "t", message: null, loading: false, icon: "host", actionLabel: "Unlock", secondaryLabel: null });
+      gateEmpty({ icon: "host", title: "t", message: null, loading: false, action: "start", actionLabel: "Start", secondary: null, secondaryLabel: null }),
+    ).toEqual({ title: "t", message: null, loading: false, icon: "host", actionLabel: "Start", secondaryLabel: null });
   });
 });

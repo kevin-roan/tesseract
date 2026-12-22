@@ -1,6 +1,7 @@
 import { sampleHostAndroidStatus } from "@tesseract/protocol/fixtures";
 import { fireEvent, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
+import type { HostShellState } from "../../../shared/contracts/hostShell";
 import { hostFixtureState } from "../../fixtures/host/data";
 import { overrideIpcFixtures } from "../../fixtures/registry";
 import { renderRoutes } from "../../test/render";
@@ -12,10 +13,10 @@ describe("DeviceWindow", () => {
   let restore = () => undefined as void;
   afterEach(() => restore());
 
-  function setup(sessionExpiresAt?: number | null) {
+  function setup(state: Partial<HostShellState> = {}) {
     const calls = { closed: 0, minimized: 0, fits: [] as { width: number; height: number }[] };
     restore = overrideIpcFixtures({
-      hostShell: { state: () => hostFixtureState(sessionExpiresAt === undefined ? {} : { sessionExpiresAt }), androidStatus: () => android },
+      hostShell: { state: () => hostFixtureState(state), androidStatus: () => android },
       window: {
         close: () => void (calls.closed += 1),
         minimize: () => void (calls.minimized += 1),
@@ -41,8 +42,8 @@ describe("DeviceWindow", () => {
     expect(screen.queryByRole("button", { name: "Volume up" })).toBeNull();
   });
 
-  it("gates on the host shell lock", async () => {
-    setup(null);
-    expect(await screen.findByText("The host shell is locked")).toBeTruthy();
+  it("gates on the host shell being off", async () => {
+    setup({ status: "stopped" });
+    expect(await screen.findByText("The host shell is off")).toBeTruthy();
   });
 });

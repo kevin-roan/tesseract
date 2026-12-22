@@ -1,0 +1,11 @@
+export const VIM_SHIFT_WIDTH = 2;
+export const VIM_UNDO_LIMIT = 500;
+export const VIM_ESCAPE_WINDOW_MS = 300;
+export const VIM_CLIPBOARD_TIMEOUT_MS = 200;
+export const VIM_FIELD_TYPES = ["text", "search", "url", "tel"];
+export const VIM_MODE_ATTRIBUTE = "data-vim-mode";
+export const VIM_PENDING_ATTRIBUTE = "data-vim-pending";
+export const VIM_TYPING_INPUTS = ["insertText", "insertLineBreak", "insertParagraph"];
+export const VIM_MODIFIER_KEYS = ["Shift", "Control", "Alt", "AltGraph", "Meta", "CapsLock", "Fn"];
+export const VIM_EDITING_KEYS = ["Escape", "Backspace", "Delete", "ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown", "Home", "End"];
+export const VIM_CONTROL_KEYS = ["r", "a"];

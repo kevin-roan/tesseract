@@ -10,7 +10,6 @@ export const SETTINGS_SCENARIOS = {
   hostStopped: "settings-host-stopped",
   hostRunning: "settings-host-running",
   hostFailed: "settings-host-failed",
-  hostNoPin: "settings-host-no-pin",
   sandboxStopped: "settings-sandbox-stopped",
   sandboxUnconfigured: "settings-sandbox-unconfigured",
   sandboxBuilding: "settings-sandbox-building",
@@ -37,7 +36,7 @@ export const HOST_LOG: readonly string[] = [
   "host shell: tailscale serve https:8443 -> http://127.0.0.1:7701",
   "host shell listening on 127.0.0.1:7701",
   "GET /v1/health 200 0.4ms",
-  "POST /v1/session 201 12.1ms (pin ok)",
+  "POST /v1/auth/ticket 200 0.6ms",
   "WS /v1/terminal opened (cols 120, rows 36)",
 ];
 
@@ -46,9 +45,8 @@ export function hostShellState(scenario: string | null): HostShellState {
     link: `tesseract://host?url=${encodeURIComponent(HOST_URL)}&token=fixture-host-token&name=workstation`,
     url: HOST_URL,
     name: "workstation",
-    pinSet: scenario !== SETTINGS_SCENARIOS.hostNoPin,
   };
-  const base: HostShellState = { status: "external", pairing, error: null, log: [], autostart: false, sessionExpiresAt: null };
+  const base: HostShellState = { status: "external", pairing, error: null, log: [], autostart: false };
   switch (scenario) {
     case SETTINGS_SCENARIOS.hostStopped:
       return { ...base, status: "stopped", pairing: { ...pairing } };

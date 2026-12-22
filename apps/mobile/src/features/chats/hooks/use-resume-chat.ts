@@ -30,6 +30,7 @@ export function useResumeChat(sessionId: string) {
   const composer = useChatComposer({
     defaultProjectId: session?.projectId ?? null,
     resumeSessionId: cleared ? null : sessionId || null,
+    resumeAccountId: session?.claudeAccountId ?? null,
     onStarted,
     onClear,
   });

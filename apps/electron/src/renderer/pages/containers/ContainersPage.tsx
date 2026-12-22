@@ -6,7 +6,6 @@ import { useContainersHost } from "../../features/containers/hooks/use-container
 import { useContainersRouting } from "../../features/containers/hooks/use-containers-routing";
 import { CONTAINERS_LABELS } from "../../features/containers/labels";
 import { usePageHeader } from "../../shell/header-store";
-import { HostUnlock } from "../shell/HostUnlock";
 import { fade, pageEnter } from "../../theme/motion";
 import { ContainerDetail } from "./detail/ContainerDetail";
 import { CreateContainerDialog } from "./dialogs/CreateContainerDialog";
@@ -32,7 +31,6 @@ export default function ContainersPage() {
           secondaryLabel={gate.secondaryLabel ?? undefined}
           onSecondary={gate.secondary ? host.onSecondary : undefined}
         />
-        <HostUnlock dialog={host.unlockDialog} />
       </div>
     );
   }

@@ -10,6 +10,7 @@ import { HOST_OVERVIEW_LABELS as L, OVERVIEW_LABELS, SECTION_LABELS } from "../.
 import { reveal } from "../../theme/motion";
 import { ChatsSection } from "./chats/ChatsSection";
 import { OverviewHeader } from "./OverviewHeader";
+import { PlanLimits } from "./PlanLimits";
 import { ResourceGrid } from "./ResourceGrid";
 import styles from "./Overview.module.css";
 
@@ -28,11 +29,6 @@ export function HostOverview() {
           </motion.div>
         ) : null}
       </AnimatePresence>
-      {overview.resources ? (
-        <Section title={SECTION_LABELS.resources} variant="overview" className={styles.section}>
-          <ResourceGrid items={overview.resources} />
-        </Section>
-      ) : null}
       <ChatsSection model={chats} />
       <Section title={L.controller} variant="overview" className={styles.section} trailing={<ActionButton size="sm" icon="smartphone" label={L.pair} onClick={overview.pair} />}>
         <KeyValueList rows={overview.controller} flat />
@@ -61,6 +57,12 @@ export function HostOverview() {
           <KeyValueList rows={overview.claude ?? []} flat redactLabels />
         </Section>
       </div>
+      {overview.resources ? (
+        <Section title={SECTION_LABELS.resources} variant="overview" className={styles.section}>
+          <ResourceGrid items={overview.resources} />
+        </Section>
+      ) : null}
+      <PlanLimits accounts={overview.planLimits} />
     </PageBody>
   );
 }

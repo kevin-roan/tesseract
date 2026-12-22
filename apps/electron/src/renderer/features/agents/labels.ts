@@ -98,7 +98,7 @@ export const DETAIL_LABELS = {
 
 export const NEW_LABELS = {
   title: "New conversation",
-  placeholder: "What should Claude do?",
+  placeholder: "Ask anything. @ files, $ skills, / commands",
   send: "Start conversation",
   close: "Close",
   project: "Project",
@@ -115,12 +115,30 @@ export const ACCOUNT_PICKER_LABELS = {
   failed: (error: string) => `Couldn't switch the Claude account: ${error}`,
 } as const;
 
+export const ACCOUNT_CARRY_LABELS = {
+  title: (to: string) => `Copy this chat to ${to}?`,
+  body: (from: string, to: string) =>
+    `This chat is in the ${from} account. The copy is made on this computer and the original stays in ${from}. If you continue in ${to}, Claude receives this chat's history, including any code in it, under that account.`,
+  copy: "Copy chat",
+  keep: (from: string) => `Keep on ${from}`,
+  copied: (to: string) => `Chat copied to ${to}`,
+  kept: (from: string) => `This chat stays on ${from}; new chats use the selected account`,
+  failed: (error: string) => `Couldn't copy the chat: ${error}`,
+} as const;
+
 export const MODEL_LABELS = {
   model: "Model",
   default: "Default model",
   opus: "Opus",
   sonnet: "Sonnet",
   haiku: "Haiku",
+} as const;
+
+export const AGENT_MODEL_PICKER_LABELS = {
+  picker: "Agent and model",
+  agents: "Agents",
+  search: "Search models...",
+  empty: "No models match",
 } as const;
 
 export const AGENT_LABELS = {
@@ -146,7 +164,19 @@ export const SUGGESTIONS: readonly { label: string; prompt: string }[] = [
   { label: "Build & report", prompt: "Build the project and report any errors with suggested fixes." },
 ];
 
+export const QUESTION_LABELS = {
+  title: "Claude has a question",
+  tabs: "Questions",
+  other: "Type something else",
+  otherPlaceholder: "Your answer",
+  skip: "Skip",
+  next: "Next",
+  submit: "Submit",
+  failed: "Couldn't send the answer: {error}",
+} as const;
+
 export const CONVERSATION_LABELS = {
+  openInMain: "Open in Tesseract",
   back: "Back",
   session: "Session {id}",
   you: "You",
@@ -172,7 +202,7 @@ export const CONVERSATION_LABELS = {
   waiting: "Claude is thinking…",
   jump: "Jump to latest",
   continues: "Continues “{title}”",
-  followUpPlaceholder: "Reply to Claude…",
+  followUpPlaceholder: "Ask anything. @ files, $ skills, / commands",
   followUpRunning: "Claude is still working. You can reply when this run ends.",
   followUpNoSession: "This run has no Claude session to continue. Start a new conversation instead.",
   stoppedNotice: "This run was stopped.",
@@ -253,7 +283,16 @@ export const NEW_WINDOW_LABELS = {
 } as const;
 
 export const CLEAR_LABELS = {
+  button: "Clear chat",
+  notice: "Chat cleared. Your next message starts a fresh session.",
+  restore: "Show chat",
   description: "Clear this chat's screen and start fresh; the chat stays in the list",
+} as const;
+
+export const FILE_MENTION_LABELS = {
+  noProject: "No project selected, so there are no files to mention.",
+  empty: "This project has no files yet.",
+  failed: "Couldn't search this project's files.",
 } as const;
 
 export const SLASH_TAG_LABELS = {

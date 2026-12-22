@@ -1,0 +1,64 @@
+.capsule {
+  display: flex;
+  height: 100vh;
+  overflow: hidden;
+  background: var(--to-surface);
+  color: var(--to-text-secondary);
+  user-select: none;
+}
+
+:global(html[data-platform="linux"]) .capsule {
+  border-radius: var(--to-radius-pill);
+  box-shadow: inset 0 0 0 1px var(--to-border-strong);
+}
+
+.grip {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 34px;
+  padding-left: 8px;
+  color: var(--to-text-tertiary);
+}
+
+.open {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-width: 0;
+  padding: 0 18px 0 4px;
+  border: none;
+  border-radius: 0 var(--to-radius-pill) var(--to-radius-pill) 0;
+  background: transparent;
+  color: inherit;
+  transition: var(--to-state-transition);
+}
+
+.open:hover {
+  background: var(--to-background-element);
+}
+
+.open:focus-visible {
+  outline: 1px solid var(--to-focus-ring);
+  outline-offset: -2px;
+}
+
+.capsule[data-tone="working"] svg {
+  color: var(--to-accent);
+}
+
+.capsule[data-tone="waiting"] .open svg {
+  color: var(--to-warning);
+}
+
+.capsule[data-tone="working"] .grip svg {
+  color: inherit;
+}
+
+.value {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}

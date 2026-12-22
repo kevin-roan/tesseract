@@ -17,7 +17,7 @@ import { ATTENTION_LABELS, CONVERSATION_LABELS, formatLabel, NEW_LABELS } from "
 import { useMarkSeen } from "../../../features/agents/seen-store";
 import { useTerminalsCache } from "../../../features/terminals/hooks/use-terminals-list";
 import { estimateGrid } from "../../../features/terminals/model";
-import { chatTitle, earlierRuns, isRunning, projectName, type NameLookup } from "../timeline/run-info";
+import { chatTitle, earlierRuns, runTitle, isRunning, projectName, type NameLookup } from "../timeline/run-info";
 import { HEADER_TICK_MS, IDLE_TICK_MS } from "./constants";
 import {
   buildNotices,
@@ -32,7 +32,9 @@ import {
   type SyncReport,
 } from "./model";
 import type { ConversationViewProps } from "./types";
+import { useAccountCarry } from "./use-account-carry";
 import { useRunFeed } from "./use-run-feed";
+import { useRunQuestion } from "./use-run-question";
 
 const NO_ITEMS: readonly never[] = [];
 
@@ -65,6 +67,7 @@ export function useConversation(props: ConversationViewProps) {
   const feed = useRunFeed(runId, knownRun, active, onRunChanged);
   const run = feed.run;
   const running = isRunning(run);
+  const question = useRunQuestion(run, feed.updateRun);
   const seenIds = useMemo(
     () => (run ? [...earlierRuns(run, allRuns).map((turn) => turn.id), ...(running ? [] : [run.id])] : NO_ITEMS),
     [run, allRuns, running],
@@ -89,9 +92,10 @@ export function useConversation(props: ConversationViewProps) {
   const [confirmStop, setConfirmStop] = useState(false);
   const [stopping, setStopping] = useState(false);
   const [openingCli, setOpeningCli] = useState(false);
-  /** `/clear`: this run stays in the history; the screen shows it empty and the next message starts a fresh session. */
-  const [clearedRunId, setClearedRunId] = useState<string | null>(null);
-  const cleared = run !== null && clearedRunId === run.id;
+  /** `/clear`: the run stays in the history and the next message starts a fresh session. A turn cleared while it works stays on screen. */
+  const [clearedChat, setClearedChat] = useState<{ runId: string; keepsTurn: boolean } | null>(null);
+  const cleared = run !== null && clearedChat?.runId === run.id;
+  const blank = cleared && !clearedChat.keepsTurn;
   const agent = run?.agent ?? DEFAULT_AGENT_KIND;
   const [chosenModel, setChosenModel] = useState<string | null>(null);
   const model = chosenModel ?? agentModelKey(agent, run?.model);
@@ -99,6 +103,8 @@ export function useConversation(props: ConversationViewProps) {
   const mode = chosenMode ?? run?.mode ?? DEFAULT_MODE;
   const terminals = useTerminalsCache();
   const followUp = followUpState(run);
+  const carry = useAccountCarry(run, running);
+  const { guard: guardAccount, holding: carryHolding } = carry;
   /** While Claude works, replies are queued instead of blocked; they go out once the run ends. */
   const queueing = run !== null && running;
   const attachments = useAgentAttachments(followUp === "ready" || queueing);
@@ -211,8 +217,8 @@ export function useConversation(props: ConversationViewProps) {
   }, [run]);
   const notices = useMemo(() => {
     const base = buildNotices(
-      { link: feed.link, error: errorNotice, syncReport, items },
-      { dismissError: () => setErrorNotice(null), dismissSync: () => setSyncReport(null), openItem, markRead },
+      { link: feed.link, error: errorNotice, syncReport, items, cleared },
+      { dismissError: () => setErrorNotice(null), dismissSync: () => setSyncReport(null), openItem, markRead, restoreChat: () => setClearedChat(null) },
     );
     if (!retryable) return base;
     const message = rerunning
@@ -229,7 +235,7 @@ export function useConversation(props: ConversationViewProps) {
         ...(rerunning ? {} : { actionLabel: CONVERSATION_LABELS.editRerun, onAction: startRerun }),
       },
     ];
-  }, [feed.link, errorNotice, syncReport, items, openItem, markRead, retryable, rerunning, run?.state, startRerun]);
+  }, [feed.link, errorNotice, syncReport, items, cleared, openItem, markRead, retryable, rerunning, run?.state, startRerun]);
 
   const sections = useMemo(
     () => menuSections(run, { copySession, reload: feed.reload, discard, remove: () => manage("delete") }),
@@ -255,7 +261,7 @@ export function useConversation(props: ConversationViewProps) {
 
   const startFollowUp = useCallback(
     (prompt: string, attachmentIds: string[], fromQueue: boolean) => {
-      const fresh = clearedRunId === run?.id || rerunOfId === run?.id;
+      const fresh = cleared || rerunOfId === run?.id;
       if (!run || !client || (!fresh && !run.sessionId)) return Promise.reject(new Error("No Claude session to continue"));
       setSending(true);
       return client
@@ -264,6 +270,7 @@ export function useConversation(props: ConversationViewProps) {
           projectId: run.projectId ?? undefined,
           ...(fresh || !run.sessionId ? {} : { resumeSessionId: run.sessionId }),
           ...(agent !== "claude" ? { agent } : {}),
+          ...(fresh && claudeChatTitles ? { autoTitle: true } : {}),
           model: runAgentModel(agent, model),
           mode,
           attachmentIds: attachmentIds.length > 0 ? attachmentIds : undefined,
@@ -291,15 +298,19 @@ export function useConversation(props: ConversationViewProps) {
           },
         );
     },
-    [agent, attachments, client, clearedRunId, rerunOfId, model, mode, moveQueued, onFollowUpStarted, onRunChanged, onSelectRun, run],
+    [agent, attachments, claudeChatTitles, client, cleared, rerunOfId, model, mode, moveQueued, onFollowUpStarted, onRunChanged, onSelectRun, run],
   );
+
+  const clearScreen = useCallback(() => {
+    if (run) setClearedChat({ runId: run.id, keepsTurn: running });
+  }, [run, running]);
 
   const submit = useCallback(
     (text: string) => {
       if (!run) return;
       if (isClearCommand(text) && !attachments.hasItems) {
         setDraft("");
-        setClearedRunId(run.id);
+        clearScreen();
         return;
       }
       const windowPrompt = newWindowPrompt(text);
@@ -320,13 +331,19 @@ export function useConversation(props: ConversationViewProps) {
         return;
       }
       if (followUpState(run) !== "ready" && !cleared && !rerunning) return;
-      startFollowUp(attachments.prompt(text), attachments.uploadIds, false).catch((error: unknown) => {
-        const message = formatLabel(NEW_LABELS.failed, { error: describeError(error) });
-        setErrorNotice(message);
-        showToast(message, { tone: "danger" });
-      });
+      const prompt = attachments.prompt(text);
+      const uploadIds = attachments.uploadIds;
+      const send = () =>
+        startFollowUp(prompt, uploadIds, false).catch((error: unknown) => {
+          const message = formatLabel(NEW_LABELS.failed, { error: describeError(error) });
+          setErrorNotice(message);
+          showToast(message, { tone: "danger" });
+        });
+      // A fresh session (after /clear or edit and rerun) starts on the selected account: nothing to carry over.
+      if (cleared || rerunning) void send();
+      else guardAccount(() => void send());
     },
-    [agent, attachments, cleared, rerunning, enqueue, model, queueing, run, sending, startFollowUp, startInWindow],
+    [agent, attachments, clearScreen, cleared, rerunning, enqueue, guardAccount, model, queueing, run, sending, startFollowUp, startInWindow],
   );
 
   /**
@@ -347,6 +364,8 @@ export function useConversation(props: ConversationViewProps) {
       restore(takeQueued(queuedRunId));
       return;
     }
+    // An account switch made while Claude worked is asked about first; the queue goes out after the answer.
+    if (carryHolding) return;
     const next = shiftQueued(queuedRunId);
     if (!next) return;
     startFollowUp(next.prompt, next.attachmentIds, true).catch((error: unknown) => {
@@ -355,8 +374,16 @@ export function useConversation(props: ConversationViewProps) {
       setErrorNotice(message);
       showToast(message, { tone: "danger" });
     });
-    // startFollowUp changes with every run update; only the run ending should send the queue.
-  }, [finalState, queuedRunId, resumable, shiftQueued, takeQueued]);
+    // startFollowUp changes with every run update; only the run ending (or the account question being answered) should send the queue.
+  }, [finalState, queuedRunId, resumable, shiftQueued, takeQueued, carryHolding]);
+
+  /** Closing the account question without an answer hands queued replies back as a draft. */
+  const dismissCarry = useCallback(() => {
+    if (carry.busy) return;
+    const messages = queuedRunId && !running ? takeQueued(queuedRunId) : [];
+    if (messages.length > 0) setDraft((current) => mergeDraft(current, combineQueued(messages).prompt));
+    carry.dismiss();
+  }, [carry, queuedRunId, running, takeQueued]);
 
   const body: ConversationBodyState = run ? "timeline" : feed.error ? "error" : "loading";
 
@@ -369,8 +396,9 @@ export function useConversation(props: ConversationViewProps) {
     now,
     names,
     running,
+    question,
     header: {
-      title: run ? chatTitle(run, claudeChatTitles) : "",
+      title: run ? (blank ? runTitle("") : chatTitle(run, claudeChatTitles)) : "",
       project: run ? projectName(run.projectId, names) : "",
       actions: headerActions(run, sessions),
       sections,
@@ -383,7 +411,9 @@ export function useConversation(props: ConversationViewProps) {
       requestStop: () => setConfirmStop(true),
     },
     stopDialog: { open: confirmStop, close: () => setConfirmStop(false), confirm: stop },
+    carry: { ...carry, dismiss: dismissCarry },
     cleared,
+    blank,
     notices,
     syncReport: setSyncReport,
     composer: {
@@ -403,6 +433,8 @@ export function useConversation(props: ConversationViewProps) {
       onModelChange: setChosenModel,
       mode,
       onModeChange: setChosenMode,
+      onClear: clearScreen,
+      canClear: run !== null && !blank && !(cleared && running) && !sending,
       onStop: running ? () => setConfirmStop(true) : undefined,
     },
   };

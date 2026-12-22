@@ -47,6 +47,15 @@ export const PANEL_SIZE = {
   right: { default: 560, min: 280, minContent: 320 },
 } as const;
 
+export const MIN_PANE_SHARE = 0.1;
+export const PANE_RESIZE_STEP_PX = 40;
+export const PANE_RESIZE_FALLBACK_SHARE = 0.05;
+
+/** Where the keyboard goes in the part of the screen beside the terminal panel, best first. */
+export const MAIN_FOCUS_SELECTORS = ["[data-pane-focus]", "[data-composer] textarea"] as const;
+export const TERMINAL_PANE_SELECTOR = "[data-terminal-pane]";
+export const MAIN_PANE_ID = "main";
+
 export const LIST_REFRESH_MS = { visible: 10_000, hidden: 60_000 } as const;
 export const WORKSPACE_ICON: IconName = "sandbox";
 export const PROJECT_ICON: IconName = "project";

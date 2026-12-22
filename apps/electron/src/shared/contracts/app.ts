@@ -1,13 +1,18 @@
+import type { DesktopPolicy } from "@tesseract/protocol";
 import type { DefineContract } from "../ipc-types";
 import type { HostTailnetMode } from "./tailnet";
+import type { KeybindingOverrides } from "../keybindings";
 import type { PageId, PreferencesSectionId } from "../routes";
 import type { Appearance, RuntimeInfo } from "../runtime";
+import type { CodeFontId, InterfaceFontId } from "../fonts";
 import type { ThemeId } from "../themes";
 
 export interface AppSettings {
   appearance: Appearance;
   darkTheme: ThemeId;
   lightTheme: ThemeId;
+  interfaceFont: InterfaceFontId;
+  codeFont: CodeFontId;
   zoom: number;
   sidebarWidth: number;
   sidebarHidden: boolean;
@@ -22,6 +27,20 @@ export interface AppSettings {
   incognito: boolean;
   /** Chats are named by a short title Claude writes (one small Haiku call per new chat) instead of the first line of the prompt. */
   claudeChatTitles: boolean;
+  /** What a paired phone may do with this computer's screens without asking each time (docs/architecture/remote-desktop.md). */
+  remoteDesktopPolicy: DesktopPolicy;
+  /** Path of the APNs key (`AuthKey_<Key ID>.p8`) that updates the iPhone's Dynamic Island; empty turns the pushes off. */
+  apnsKeyFile: string;
+  apnsTeamId: string;
+  /** Vim keys in every text field. */
+  vimMode: boolean;
+  /** Typed quickly in insert mode, returns to normal mode; empty turns it off. */
+  vimEscape: string;
+  /** The tmux-style prefix, written `Prefix` in bindings; empty turns prefix bindings off. */
+  keyPrefix: string;
+  /** Written `Leader` in bindings. */
+  keyLeader: string;
+  keybindings: KeybindingOverrides;
 }
 
 export interface AppPaths {

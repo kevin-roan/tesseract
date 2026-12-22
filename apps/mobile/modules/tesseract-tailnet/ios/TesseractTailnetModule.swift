@@ -1,5 +1,6 @@
 import ExpoModulesCore
 import Foundation
+import UIKit
 
 struct StartOptions: Record {
   @Field
@@ -24,6 +25,10 @@ public class TesseractTailnetModule: Module {
   private var started = false
   private var foreground = true
   private var lastStatus: String?
+  /// Main thread only. iOS grants about 30 s after the app leaves the screen before it suspends it.
+  private var backgroundTask: UIBackgroundTaskIdentifier = .invalid
+  private let survivalLock = NSLock()
+  private var survived = false
 
   public func definition() -> ModuleDefinition {
     Name("TesseractTailnet")
@@ -31,6 +36,7 @@ public class TesseractTailnetModule: Module {
     Events(Self.statusEvent)
 
     OnAppEntersForeground {
+      self.endBackgroundTime()
       self.pollQueue.async {
         self.foreground = true
         self.updatePolling()
@@ -38,6 +44,7 @@ public class TesseractTailnetModule: Module {
     }
 
     OnAppEntersBackground {
+      self.requestBackgroundTime()
       self.pollQueue.async {
         self.foreground = false
         self.updatePolling()
@@ -49,6 +56,10 @@ public class TesseractTailnetModule: Module {
         self.started = false
         self.updatePolling()
       }
+    }
+
+    Function("survivedBackground") { () -> Bool in
+      self.survivalLock.withLock { self.survived }
     }
 
     Function("isLinked") { () -> Bool in
@@ -140,6 +151,40 @@ public class TesseractTailnetModule: Module {
         try TailnetLibrary.deleteWaitingFile(name: name)
         return nil
       }
+    }
+  }
+
+  /// Keeps the node and its connections running through a short visit to another app.
+  private func requestBackgroundTime() {
+    onMain {
+      self.releaseBackgroundTask()
+      self.backgroundTask = UIApplication.shared.beginBackgroundTask(withName: "tailnet") { [weak self] in
+        self?.setSurvived(false)
+        self?.releaseBackgroundTask()
+      }
+      self.setSurvived(self.backgroundTask != .invalid)
+    }
+  }
+
+  private func endBackgroundTime() {
+    onMain { self.releaseBackgroundTask() }
+  }
+
+  private func releaseBackgroundTask() {
+    guard backgroundTask != .invalid else { return }
+    UIApplication.shared.endBackgroundTask(backgroundTask)
+    backgroundTask = .invalid
+  }
+
+  private func setSurvived(_ value: Bool) {
+    survivalLock.withLock { survived = value }
+  }
+
+  private func onMain(_ body: @escaping () -> Void) {
+    if Thread.isMainThread {
+      body()
+    } else {
+      DispatchQueue.main.async(execute: body)
     }
   }
 

@@ -27,7 +27,7 @@ export function useSidebarContainers() {
   return {
     items,
     selected,
-    state: ready ? containersSidebarState({ containers, failed, sysbox: empty ? (report?.sysbox ?? null) : null, requests: requests.length }) : ("locked" as const),
+    state: ready ? containersSidebarState({ containers, failed, sysbox: empty ? (report?.sysbox ?? null) : null, requests: requests.length }) : ("hostDown" as const),
     start: actions.start,
     stop: actions.stop,
   };

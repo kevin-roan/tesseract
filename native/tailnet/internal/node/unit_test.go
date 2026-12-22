@@ -36,7 +36,7 @@ func TestBuildStatusIdentity(t *testing.T) {
 		Self:           peerStatus("nSelf", "me", 1),
 		MagicDNSSuffix: "tail.ts.net",
 		User: map[tailcfg.UserID]tailcfg.UserProfile{
-			1: {ID: 1, LoginName: "me@example.com", DisplayName: "Me"},
+			1: {ID: 1, LoginName: "me@example.com", DisplayName: "Me", ProfilePicURL: "https://pics.example/me.png"},
 			2: {ID: 2, LoginName: "tagged-devices"},
 			3: {ID: 3, LoginName: "other@example.com"},
 		},
@@ -54,7 +54,7 @@ func TestBuildStatusIdentity(t *testing.T) {
 	if *out.LoginServer != ipn.DefaultControlURL {
 		t.Fatalf("loginServer = %s", *out.LoginServer)
 	}
-	if out.SelfUser == nil || *out.SelfUser != (User{LoginName: "me@example.com", DisplayName: "Me"}) {
+	if out.SelfUser == nil || *out.SelfUser != (User{LoginName: "me@example.com", DisplayName: "Me", ProfilePicURL: "https://pics.example/me.png"}) {
 		t.Fatalf("selfUser = %+v", out.SelfUser)
 	}
 	if *out.NodeID != "nSelf" || *out.KeyExpiry != "2027-05-01T12:00:00Z" || *out.HostName != "me" {

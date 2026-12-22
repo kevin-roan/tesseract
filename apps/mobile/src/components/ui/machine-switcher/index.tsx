@@ -41,7 +41,7 @@ const MachineSwitcher = ({ name, tone, statusLabel, live, badge, onPress, testID
       testID={testID}
     >
       <LinkIcon size={IconSize.sm} weight="bold" color={online ? theme.colors.accent : theme.colors.textTertiary} />
-      <Text variant="h2" numberOfLines={1} maxFontSizeMultiplier={MaxFontSizeMultiplier.heading} style={styles.name}>
+      <Text variant="h4" numberOfLines={1} maxFontSizeMultiplier={MaxFontSizeMultiplier.heading} style={styles.name}>
         {name}
       </Text>
       {badge ? <Badge label={badge} inline /> : null}

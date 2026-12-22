@@ -17,7 +17,7 @@ export interface AccountPicker {
 }
 
 /**
- * The composer's Claude account: in a project it pins the project's account (a resumed session moves to it),
+ * The composer's Claude account: in a project it pins the project's account (an open chat asks whether to copy itself over),
  * without one it changes the default. The list is fetched again every 30 s, so new `claude-<name>` logins appear.
  */
 export function useAccountPicker(projectId: string | null): AccountPicker {

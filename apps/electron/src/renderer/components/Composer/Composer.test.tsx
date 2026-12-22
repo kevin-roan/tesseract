@@ -35,6 +35,15 @@ describe("Composer", () => {
     expect((textbox() as HTMLTextAreaElement).value).toBe("  fix it  ");
   });
 
+  it("keeps the caret in the input after the send button is clicked", () => {
+    const onSubmit = vi.fn();
+    render(<Harness initial="go" onSubmit={onSubmit} />);
+    sendButton().focus();
+    fireEvent.click(sendButton());
+    expect(onSubmit).toHaveBeenCalledWith("go");
+    expect(document.activeElement).toBe(textbox());
+  });
+
   it("does not submit on Shift+Enter and consumes Enter when submit is not allowed", () => {
     const onSubmit = vi.fn();
     render(<Harness initial="" onSubmit={onSubmit} />);
@@ -121,6 +130,39 @@ describe("Composer", () => {
     await waitFor(() => expect(screen.queryByRole("listbox")).toBeNull());
   });
 
+  it("completes a file mention inside the text and restores the caret", async () => {
+    const search = vi.fn();
+    const onSubmit = vi.fn();
+    render(<Harness onSubmit={onSubmit} fileMentions={{ paths: ["src/index.ts"], message: null, search }} />);
+    const input = textbox() as HTMLTextAreaElement;
+    expect(screen.queryByRole("option")).toBeNull();
+    fireEvent.change(input, { target: { value: "fix @ind now", selectionStart: 8, selectionEnd: 8 } });
+    expect(search).toHaveBeenLastCalledWith("ind");
+    fireEvent.keyDown(input, { key: "Enter" });
+    expect(input.value).toBe("fix @src/index.ts now");
+    expect(input.selectionStart).toBe("fix @src/index.ts ".length);
+    expect(onSubmit).not.toHaveBeenCalled();
+    expect(search).toHaveBeenLastCalledWith(null);
+    await waitFor(() => expect(screen.queryByRole("option")).toBeNull());
+  });
+
+  it("completes a skill typed with $ to its command", () => {
+    render(<Harness slashCommands={[{ command: "/deploy", skill: true }, { command: "/init" }]} />);
+    fireEvent.change(textbox(), { target: { value: "now $" } });
+    expect(screen.getAllByRole("option")).toHaveLength(1);
+    fireEvent.keyDown(textbox(), { key: "Tab" });
+    expect((textbox() as HTMLTextAreaElement).value).toBe("now /deploy ");
+  });
+
+  it("explains why there are no files without blocking Enter", () => {
+    const onSubmit = vi.fn();
+    render(<Harness onSubmit={onSubmit} fileMentions={{ paths: [], message: "No project", search: vi.fn() }} />);
+    fireEvent.change(textbox(), { target: { value: "@bob" } });
+    expect(screen.getByRole("status").textContent).toBe("No project");
+    fireEvent.keyDown(textbox(), { key: "Enter" });
+    expect(onSubmit).toHaveBeenCalledWith("@bob");
+  });
+
   it("opens the attach menu and reports the kind", async () => {
     const onAttach = vi.fn();
     render(<Harness onAttach={onAttach} />);
@@ -145,6 +187,20 @@ describe("Composer", () => {
     });
     expect(root.getAttribute("data-drop-target")).toBeNull();
     expect(onDropFiles).toHaveBeenCalledWith([file]);
+  });
+
+  it("shows a long paste as a token and submits the full text", () => {
+    const onSubmit = vi.fn();
+    render(<Harness initial="run " onSubmit={onSubmit} onDropFiles={vi.fn()} />);
+    const input = textbox() as HTMLTextAreaElement;
+    const pasted = Array.from({ length: 130 }, (_, index) => `line ${index}`).join("\n");
+    input.setSelectionRange(4, 4);
+    fireEvent.paste(input, { clipboardData: { files: [], getData: () => pasted } });
+    expect(input.value).toBe("run [Pasted 130 lines]");
+    fireEvent.keyDown(input, { key: "Enter" });
+    expect(onSubmit).toHaveBeenCalledWith(`run ${pasted}`);
+    fireEvent.keyDown(input, { key: "Backspace" });
+    expect(input.value).toBe("run ");
   });
 
   it("forwards the textarea ref", () => {

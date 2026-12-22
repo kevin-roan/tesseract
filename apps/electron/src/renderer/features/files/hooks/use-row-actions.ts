@@ -1,8 +1,10 @@
 import type { Artifact, BuildOutput } from "@tesseract/protocol";
 import { useMemo } from "react";
+import type { ReceivedFile } from "../../../../shared/contracts/tailnet";
 import type { RowAction } from "../../../components/RecordRow";
-import { ARTIFACT_LABELS } from "../labels";
+import { ARTIFACT_LABELS, RECEIVED_LABELS } from "../labels";
 import type { FileActions } from "./use-file-actions";
+import type { ReceivedFiles } from "./use-received-files";
 
 export function useArtifactRowActions(artifact: Artifact, actions: FileActions, downloading: boolean): RowAction[] {
   const { save, openLink, requestSend, requestDelete, canSend } = actions;
@@ -25,5 +27,15 @@ export function useOutputRowActions(output: BuildOutput, actions: FileActions, d
       { id: "open", icon: "external", label: ARTIFACT_LABELS.open, onActivate: () => openOutputLink(output) },
     ],
     [output, downloading, saveOutput, openOutputLink],
+  );
+}
+
+export function useReceivedRowActions(file: ReceivedFile, { open, reveal }: ReceivedFiles): RowAction[] {
+  return useMemo(
+    () => [
+      { id: "open", icon: "external", label: RECEIVED_LABELS.open, onActivate: () => open(file) },
+      { id: "reveal", icon: "folder", label: RECEIVED_LABELS.reveal, onActivate: () => reveal(file) },
+    ],
+    [file, open, reveal],
   );
 }

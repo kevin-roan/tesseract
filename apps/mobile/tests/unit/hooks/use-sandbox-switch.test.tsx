@@ -1,6 +1,6 @@
 import { act, renderHook } from "@testing-library/react-native";
 
-import { useIslandStore } from "@/features/island/store/island-store";
+import { useFloatingChatStore } from "@/features/floating-chat/store/floating-chat-store";
 import { useSandboxStore } from "@/features/sandbox/store/sandbox-store";
 import { useSandboxSwitch } from "@/hooks/use-sandbox-switch";
 
@@ -26,21 +26,21 @@ const seedTwo = () => {
 
 beforeEach(() => {
   resetSandboxState();
-  useIslandStore.getState().reset();
+  useFloatingChatStore.getState().reset();
   Object.values(mockRouter).forEach((fn) => fn.mockClear());
   mockRouter.canDismiss.mockReturnValue(true);
 });
 
 describe("useSandboxSwitch", () => {
-  it("closes stacked screens and folds the island when the active sandbox changes", async () => {
+  it("closes stacked screens and the chat in the floating window when the active sandbox changes", async () => {
     seedTwo();
-    useIslandStore.setState({ expanded: true, focusedId: "run_1" });
+    useFloatingChatStore.setState({ open: true, runId: "run_1" });
     const { unmount } = await renderHook(() => useSandboxSwitch());
 
     await act(async () => useSandboxStore.getState().setActive(OTHER.id));
 
     expect(mockRouter.dismissAll).toHaveBeenCalledTimes(1);
-    expect(useIslandStore.getState()).toMatchObject({ expanded: false, focusedId: null });
+    expect(useFloatingChatStore.getState()).toMatchObject({ open: true, runId: null });
 
     await unmount();
     await act(async () => useSandboxStore.getState().setActive(TEST_SANDBOX.id));

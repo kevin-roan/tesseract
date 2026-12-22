@@ -2,7 +2,11 @@ import { ApiError, NetworkError, ProtocolError, ProtocolVersionError, TimeoutErr
 
 import type { HostIssue } from "../types";
 
+/** Hosts from before the PIN was removed refuse the host token on every route but the unlock one. */
+const isOutdatedHost = (error: unknown): boolean => isApiError(error, "unauthorized") && /\bPIN\b/.test(error.message);
+
 export function describeHostError(error: unknown): string {
+  if (isOutdatedHost(error)) return "Tesseract on this computer is out of date and still asks for a PIN. Update it there, then try again.";
   if (isApiError(error, "unauthorized")) return "The host rejected this device. Pair again with `bun run host pair`.";
   if (error instanceof ApiError) return error.message;
   if (error instanceof TimeoutError) return "The host took too long to answer.";
@@ -15,19 +19,8 @@ export function describeHostError(error: unknown): string {
   return "Something went wrong.";
 }
 
-export function isSessionLost(error: unknown): boolean {
-  return isApiError(error, "unauthorized");
-}
-
-export function isPinRejected(error: unknown): boolean {
-  return isApiError(error, "forbidden");
-}
-
-export function isPinMissing(error: unknown): boolean {
-  return isApiError(error, "unavailable");
-}
-
 export function hostIssueFor(error: unknown): HostIssue | null {
+  if (isOutdatedHost(error)) return "outdated";
   if (isApiError(error, "unauthorized")) return "unauthorized";
   if (error instanceof ProtocolVersionError) return "incompatible";
   return null;

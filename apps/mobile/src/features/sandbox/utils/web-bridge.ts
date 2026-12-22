@@ -1,17 +1,19 @@
-import { PAGE_MESSAGES, VNC_ACTIONS, type InputMode, type VncAction } from "@tesseract/protocol";
+import { PAGE_MESSAGES, VNC_ACTIONS, type DesktopPageCommand, type InputMode, type VncAction } from "@tesseract/protocol";
 
 import type { PageConnection, PageInsets, PageKind, PageMessage } from "../types";
 
-const TYPE_PATTERN = /^(vnc|terminal|android|ios)[-:.](state|need-ticket|exit|action)$/;
+const TYPE_PATTERN = /^(vnc|terminal|android|ios|desktop)[-:.](state|need-ticket|exit|action)$/;
 
 const DROPPED_STATES: ReadonlySet<string> = new Set(["disconnected", "closed"]);
 
 const PAGE_STATES: Record<string, PageConnection> = {
   connected: "connected",
+  streaming: "connected",
   open: "connected",
   ready: "connected",
   connecting: "connecting",
   reconnecting: "connecting",
+  waiting: "connecting",
   loading: "connecting",
   exited: "exited",
 };
@@ -97,4 +99,12 @@ export function pasteScript(text: string): string {
 
 export function pasteMessage(text: string): { type: string; text: string } {
   return { type: PAGE_MESSAGES.paste, text };
+}
+
+export function desktopCommandScript(command: DesktopPageCommand): string {
+  return pageCallScript("desktop", command);
+}
+
+export function desktopCommandMessage(command: DesktopPageCommand): { type: string; command: DesktopPageCommand } {
+  return { type: PAGE_MESSAGES.desktopCommand, command };
 }

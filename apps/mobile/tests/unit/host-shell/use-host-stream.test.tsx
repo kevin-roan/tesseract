@@ -3,7 +3,6 @@ import { HostShellClient } from "@tesseract/client";
 import { DEFAULT_ANDROID_STREAM, DEFAULT_IOS_STREAM } from "@tesseract/protocol";
 
 import { useHostStream } from "@/features/host-shell/hooks/use-host-stream";
-import { useHostSessionStore } from "@/features/host-shell/store/host-session-store";
 import { useHostStore } from "@/features/host-shell/store/host-store";
 import { STREAM_COPY } from "@/features/host-shell/utils/content";
 import type { HostDeviceKind } from "@/features/host-shell/types";
@@ -33,13 +32,11 @@ describe("useHostStream", () => {
 
   beforeEach(() => {
     for (const fn of Object.values(session)) fn.mockReset();
-    MockClient.mockReset().mockImplementation(() => ({ sessionClient: () => session }));
+    MockClient.mockReset().mockImplementation(() => session);
     useSandboxStore.setState({ activeId: "sbx_a", hydrated: true });
     useHostStore.setState({ hosts: { sbx_a: HOST }, tokens: { sbx_a: `token-${Math.random()}` }, hydrated: true });
-    useHostSessionStore.setState({ current: { session: `hss_${Math.random()}`, expiresAt: new Date(Date.now() + 600_000).toISOString() } });
   });
 
-  afterEach(() => useHostSessionStore.getState().clear());
 
   const mount = (kind: HostDeviceKind) => renderHook(() => useHostStream(kind), { wrapper: createWrapper(createTestQueryClient()) });
 

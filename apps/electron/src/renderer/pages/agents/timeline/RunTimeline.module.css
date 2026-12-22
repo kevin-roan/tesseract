@@ -193,3 +193,55 @@
   padding: 2px 0 8px 26px;
   min-width: 0;
 }
+
+/* Live work list: new steps ease in, the open list grows from the summary, the title shimmers. */
+@keyframes stepIn {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes railIn {
+  from {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes titleShimmer {
+  from {
+    background-position: 200% 0;
+  }
+  to {
+    background-position: -100% 0;
+  }
+}
+
+.rail {
+  animation: railIn var(--to-duration-slow) var(--to-ease-standard);
+}
+
+.rail > * {
+  animation: stepIn var(--to-duration-slow) var(--to-ease-standard) both;
+}
+
+.thoughtBody {
+  animation: railIn var(--to-duration-normal) var(--to-ease-standard);
+}
+
+.activity[data-active] .activitySummary > :first-child {
+  background: linear-gradient(90deg, var(--to-text-tertiary) 35%, var(--to-text) 50%, var(--to-text-tertiary) 65%) 200% 0 / 300% 100% no-repeat;
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+  animation: titleShimmer 2s linear infinite;
+}

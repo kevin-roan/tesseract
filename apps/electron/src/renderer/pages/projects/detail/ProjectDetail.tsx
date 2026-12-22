@@ -1,5 +1,5 @@
 import { featureEnabled } from "../../../app/runtime";
-import { AnimatePresence, motion } from "motion/react";
+import { AnimatePresence, motion, useIsPresent } from "motion/react";
 import { useMemo, useRef } from "react";
 import { useProjectTerminalPanel } from "../../../features/terminals/hooks/use-project-terminal-panel";
 import { PROJECT_TERMINALS } from "../../../features/terminals/project-scope";
@@ -9,7 +9,7 @@ import { EmptyState } from "../../../components/EmptyState";
 import { Notice } from "../../../components/Notice";
 import { OverlayScrollbar } from "../../../components/OverlayScrollbar";
 import { Crossfade } from "../../../components/Presence";
-import { describeError, useHostRuntime, useWindowVisible } from "../../../app/connection";
+import { describeError, useHostRuntime, useSandboxUi, useWindowVisible } from "../../../app/connection";
 import { PROJECTS_ICONS } from "../../../features/projects/constants";
 import { useDetailPage } from "../../../features/projects/hooks/use-detail-page";
 import { useTabHost } from "../../../features/projects/hooks/use-tab-host";
@@ -46,13 +46,14 @@ export function ProjectDetail(props: ProjectDetailProps) {
 }
 
 function ProjectDetailView({ projectId, initialTab, tabAt, onBack, onRemoved }: ProjectDetailProps) {
-  const terminalPanel = useProjectTerminalPanel(projectId);
+  const present = useIsPresent();
   const syncCount = useSyncCount(useHostRuntime() || !featureEnabled("sandbox") ? null : projectId);
   const refreshSync = useSyncRefresh();
   const page = useDetailPage({ projectId, initialTab, tabAt, syncCount, refreshSync, onRemoved });
-  const sandboxUi = !page.hostRuntime && featureEnabled("sandbox");
+  const sandboxUi = useSandboxUi() && !page.hostRuntime;
   const devicesUi = sandboxUi || page.hostRuntime;
   const { detail, project } = page;
+  const terminalPanel = useProjectTerminalPanel(projectId, present && project !== null);
   const visible = useWindowVisible();
   const host = useTabHost(projectId, detail, visible);
   const scrollerRef = useRef<HTMLDivElement>(null);

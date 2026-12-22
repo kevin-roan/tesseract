@@ -35,8 +35,8 @@ const RULE = /^\s{0,3}([-*_])(\s*\1){2,}\s*$/u;
 const LIST_ITEM = /^(\s*)([-*+]|\p{Nd}{1,9}[.)])\s+(.*)$/u;
 const TASK = /^\[([ xX])\]\s+(.*)$/u;
 const QUOTE = /^\s{0,3}>\s?(.*)$/u;
-const TABLE_ROW = /^\s*\|.*\|\s*$/u;
-const TABLE_DIVIDER = /^\s*\|?\s*:?-{2,}:?\s*(\|\s*:?-{2,}:?\s*)*\|?\s*$/u;
+const TABLE_DIVIDER = /^\s*\|?\s*:?-+:?\s*(\|\s*:?-+:?\s*)*\|?\s*$/u;
+const CELL_BREAK = /(?<!\\)\|/u;
 
 const PRIVATE_CHARS = /[]/gu;
 const CODE_SPAN = /(`+)([\s\S]+?)\1/gu;
@@ -151,8 +151,16 @@ function toNodes(markup: string, atoms: InlineNode[]): InlineNode[] {
 function tableCells(line: string): string[] {
   let inner = line.trim();
   if (inner.startsWith("|")) inner = inner.slice(1);
-  if (inner.endsWith("|")) inner = inner.slice(0, -1);
-  return inner.split("|").map((cell) => cell.trim());
+  if (inner.endsWith("|") && !inner.endsWith("\\|")) inner = inner.slice(0, -1);
+  return inner.split(CELL_BREAK).map((cell) => cell.trim().replaceAll("\\|", "|"));
+}
+
+/** A header row over a divider with as many columns; the outer pipes are optional. */
+function startsTable(lines: readonly string[], index: number): boolean {
+  const header = lines[index] ?? "";
+  const divider = lines[index + 1] ?? "";
+  if (!CELL_BREAK.test(header) || !divider.includes("|") || !TABLE_DIVIDER.test(divider)) return false;
+  return tableCells(header).length === tableCells(divider).length;
 }
 
 function listItem(indent: string, marker: string, raw: string): ListItem {
@@ -239,11 +247,11 @@ export function parseBlocks(input: string): Block[] {
       index += 1;
       continue;
     }
-    if (TABLE_ROW.test(line) && index + 1 < lines.length && TABLE_DIVIDER.test(lines[index + 1] ?? "")) {
+    if (startsTable(lines, index)) {
       flush();
       const rows = [tableCells(line)];
       index += 2;
-      while (index < lines.length && TABLE_ROW.test(lines[index] ?? "")) {
+      while (index < lines.length && CELL_BREAK.test(lines[index] ?? "")) {
         rows.push(tableCells(lines[index] ?? ""));
         index += 1;
       }
@@ -266,6 +274,7 @@ export function parseBlocks(input: string): Block[] {
       flush();
       const items: ListItem[] = [];
       while (index < lines.length) {
+        if (startsTable(lines, index)) break;
         const current = lines[index] ?? "";
         const match = LIST_ITEM.exec(current);
         const last = items[items.length - 1];

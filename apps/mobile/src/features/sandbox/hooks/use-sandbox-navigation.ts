@@ -19,6 +19,7 @@ export function useSandboxNavigation() {
         router.push({ pathname: "/sandbox/preview", params: { sandbox: sandboxId, run: runId, title } }),
       claudeAccount: () => router.push("/sandbox/claude"),
       activity: () => router.push("/sandbox/activity"),
+      appearance: () => router.push("/settings/appearance" as Href),
       voice: () => router.push("/settings/voice"),
       about: () => router.push("/settings/about"),
       files: (downloadId?: string) =>

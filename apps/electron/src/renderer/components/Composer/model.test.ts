@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { canSubmitComposer, clampHeight, completeSlashCommand, isSubmitKey, matchSlashCommands, middleEllipsis, slashQuery, wrapIndex } from "./model";
+import { canSubmitComposer, clampHeight, commandHint, fileHint, hintToken, insertHint, isSubmitKey, matchSkills, matchSlashCommands, middleEllipsis, slashQuery, wrapIndex } from "./model";
 
 describe("canSubmitComposer", () => {
   it("needs text or attachments", () => {
@@ -40,9 +40,38 @@ describe("slash commands", () => {
     expect(matchSlashCommands("r", commands, 8)).toEqual([]);
   });
 
-  it("completes with a trailing space", () => {
-    expect(completeSlashCommand({ command: "/run" })).toBe("/run ");
-    expect(completeSlashCommand({ command: "test" })).toBe("/test ");
+  it("inserts with one leading slash", () => {
+    expect(commandHint({ command: "/run" }).insert).toBe("/run");
+    expect(commandHint({ command: "test" }).insert).toBe("/test");
+  });
+});
+
+describe("hint tokens", () => {
+  it("finds the token before the caret anywhere in the text", () => {
+    expect(hintToken("@", 1)).toEqual({ kind: "file", query: "", start: 0, end: 1 });
+    expect(hintToken("fix @src/a now", 10)).toEqual({ kind: "file", query: "src/a", start: 4, end: 10 });
+    expect(hintToken("then $dep", 9)).toEqual({ kind: "skill", query: "dep", start: 5, end: 9 });
+  });
+
+  it("ignores emails, prices, finished tokens and a caret inside a word", () => {
+    expect(hintToken("me@host", 7)).toBeNull();
+    expect(hintToken("costs $5", 8)).toBeNull();
+    expect(hintToken("@a.ts ", 6)).toBeNull();
+    expect(hintToken("@abc", 2)).toBeNull();
+  });
+
+  it("offers only skills, prefix matches first", () => {
+    const commands = [{ command: "/my-deploy", skill: true }, { command: "/deploy", skill: true }, { command: "/deps" }];
+    expect(matchSkills("dep", commands, 8).map((entry) => entry.command)).toEqual(["/deploy", "/my-deploy"]);
+  });
+
+  it("quotes paths with spaces", () => {
+    expect(fileHint("docs/a b.md")).toMatchObject({ label: "a b.md", description: "docs", insert: '@"docs/a b.md"' });
+    expect(fileHint("a.ts").insert).toBe("@a.ts");
+  });
+
+  it("replaces the token and keeps the rest of the text", () => {
+    expect(insertHint("fix @a now", { start: 4, end: 6 }, "@src/a.ts")).toEqual({ text: "fix @src/a.ts now", caret: 14 });
   });
 });
 

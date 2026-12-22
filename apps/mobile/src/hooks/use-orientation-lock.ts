@@ -20,15 +20,16 @@ export function usePortraitLock(): void {
  * per-screen `orientation` rather than `lockAsync`: on iOS the root controller
  * defers to react-native-screens once a screen sets one, and a lock from
  * both sides leaves the window stuck mid-rotation. Popping the screen hands
- * orientation back to the stack. Unsupported (and hidden) on web.
+ * orientation back to the stack. Unsupported (and hidden) on web. `free` lets the screen follow the device
+ * (portrait or landscape) until the toggle pins it to landscape.
  */
-export function useRotationToggle() {
+export function useRotationToggle(free = false) {
   const navigation = useNavigation();
   const [landscape, setLandscape] = useState(false);
 
   useLayoutEffect(() => {
-    navigation.setOptions({ orientation: landscape ? "landscape" : "portrait_up" });
-  }, [navigation, landscape]);
+    navigation.setOptions({ orientation: landscape ? "landscape" : free ? "all" : "portrait_up" });
+  }, [navigation, landscape, free]);
 
   const toggle = useCallback(() => setLandscape((previous) => !previous), []);
 

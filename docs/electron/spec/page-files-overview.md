@@ -351,7 +351,7 @@ Column:
 
 #### 2.4.1 Pill tabs (aria-label "Files view")
 
-Options: `shared` **"Shared files"** (default), `builds` **"Project builds"**. Gap 4 between tabs. Tab: height 28, padding `0 10px`, pill radius, 1px `border`, transparent, color textSecondary; content gap 6: label (label 13/500) + count (caption 12/16, textTertiary; hidden when 0/null). Hover: bg backgroundElement, color text. Selected: bg backgroundSelected, border borderStrong, color text. Counts: Shared = total artifacts (unfiltered), Builds = total outputs (unfiltered).
+Options: `shared` **"Shared files"** (default), `builds` **"Project builds"**. Gap 4 between tabs. Tab: height 28, padding `0 10px`, pill radius, 1px `border`, transparent, color textSecondary; content gap 6: label (label 13/500) + count (caption 12/16, textTertiary; hidden when 0/null). Hover: bg backgroundElement, color text. Selected: bg backgroundSelected, border borderStrong, color text. Counts: Shared = total artifacts + received files (unfiltered), Builds = total outputs (unfiltered).
 
 Navigation params: `open({view: "shared"|"builds"})` selects that tab.
 
@@ -364,7 +364,7 @@ Toolbar dropdown button: height 28, padding `0 8px 0 10px`, pill radius, 1px `bo
 
 Project options: first **"All projects"** (id `""`), then the union of projectIds present in the data and all known projects, sorted case-insensitively by display name (`name` or id). If the selected project disappears, selection falls back to the first option (All projects).
 
-Source options: **"All sources"** (`""`), **"Build"** (`build`), **"Shared by Claude"** (`agent`).
+Source options: **"All sources"** (`""`), **"Build"** (`build`), **"Shared by Claude"** (`agent`), **"Received"** (`received`: files sent to this computer with Taildrop).
 
 Filter state is per view and persists while the page lives.
 
@@ -377,11 +377,13 @@ Notice, tone **danger**, margin **0 12px 8px 12px**, message = error text, no ti
 Rows = `filter_artifacts(artifacts, project, source)`: newest first by `createdAt` (unparsable → oldest), then project/source filters (`source` not in {build, agent} counts as `build`).
 
 States:
-- No artifacts at all → EmptyState title **"No files yet"**, message **"Build outputs and files Claude shares with tesseract-controller share show up here."**, icon `files`.
+- No artifacts at all → EmptyState title **"No files yet"**, message **"Build outputs, files Claude shares and files sent to this computer from your phone show up here."**, icon `files`.
 - Artifacts exist but none match → EmptyState title **"No files match these filters."**, no message, icon `files`.
 - (Inner loading state, spinner, exists but the outer page state covers first load.)
 
 Grouping (GroupedList): artifacts grouped by `projectId`, group order = first appearance in the sorted list (so the group with the newest file is first); row order = sorted order. Group title = project name, else the id, else **"No project"** (empty projectId). Groups separated by **8px**.
+
+**Received files**: files in `<Downloads>/Tesseract` (IPC `tailnet.received`; top-level files only, without hidden files and `.partial`/`.deleted` leftovers) come first in a group **"Received on this computer"**, newest first. Shown with "All projects" and source "All sources" or "Received"; reloaded every 30s, on Refresh and on `tailnet:state`. Meta = `join_meta(format_bytes(sizeBytes), relative(receivedAt))`; actions **"Open"** (`tailnet.openReceived`) and **"Show in folder"**.
 
 **Group band** (`to-group-header`): height **36px**, padding `0 4px 0 12px`, radius **6px**, bg **surfaceElevated** (`#1A1A1B` dark); row gap 8: 16px Lucide `box` icon textSecondary · title (label 13/500, text) · count (body 13/20, textSecondary). Rows follow the band with a 2px gap.
 
@@ -473,7 +475,6 @@ Not captured (needs state the snapshot tool can't produce without mutating the s
 ### 2.9 GTK quirks — do NOT copy
 
 - In light scheme the group band background equals the page surface (`#FFFFFF`), so bands disappear. Use backgroundElement-ish `#F5F5F6`/`#EEEEF0`-level contrast in light, or confirm with the design owner; dark `#1A1A1B` is correct.
-- The empty-state copy "…files Claude shares with tesseract-controller share show up here." contains a doubled "share" — this is a copy bug. Quote it verbatim for parity tests only if required; preferred fix: "Build outputs and files Claude shares show up here." (flag to the product owner).
 - Hover actions are toggled with `visible` (no fade) — add the 120ms fade.
 - Row progress fraction updates repaint immediately; in Electron animate the bar width (120ms ease-out) and throttle IPC to the same 2% steps.
 - Errors from the background refresh and from actions share one notice and overwrite each other; acceptable, but keep exactly one notice.

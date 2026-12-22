@@ -1,16 +1,20 @@
+import type { PairedHost } from "../types";
+
+/** `addedAt` changes when the host is paired again, so results of an old token are not reused. */
+const scope = ({ baseUrl, addedAt }: PairedHost) => ["host", baseUrl, addedAt] as const;
+
 export const hostKeys = {
   root: ["host"] as const,
-  lock: (baseUrl: string) => ["host", baseUrl, "lock"] as const,
-  terminals: (baseUrl: string, session: string) => ["host", baseUrl, "terminals", session] as const,
-  android: (baseUrl: string, session: string) => ["host", baseUrl, "android", session] as const,
-  ios: (baseUrl: string, session: string) => ["host", baseUrl, "ios", session] as const,
-  stream: (baseUrl: string, session: string) => ["host", baseUrl, "stream", session] as const,
-  iosStream: (baseUrl: string, session: string) => ["host", baseUrl, "ios-stream", session] as const,
-  devices: (baseUrl: string, session: string) => ["host", baseUrl, "devices", session] as const,
-  workspace: (baseUrl: string, session: string) => ["host", baseUrl, "workspace", session] as const,
+  terminals: (host: PairedHost) => [...scope(host), "terminals"] as const,
+  android: (host: PairedHost) => [...scope(host), "android"] as const,
+  ios: (host: PairedHost) => [...scope(host), "ios"] as const,
+  stream: (host: PairedHost) => [...scope(host), "stream"] as const,
+  iosStream: (host: PairedHost) => [...scope(host), "ios-stream"] as const,
+  devices: (host: PairedHost) => [...scope(host), "devices"] as const,
+  workspace: (host: PairedHost) => [...scope(host), "workspace"] as const,
   workspaceProject: (workspaceId: string, projectId: string) => ["host-workspace", workspaceId, "project", projectId] as const,
-  run: (baseUrl: string, session: string, id: string) => ["host", baseUrl, "run", session, id] as const,
-  runLogs: (baseUrl: string, session: string, id: string) => ["host", baseUrl, "run-logs", session, id] as const,
-  display: (baseUrl: string, session: string) => ["host", baseUrl, "display", session] as const,
-  page: (baseUrl: string, session: string, id: string) => ["host", baseUrl, "page", session, id] as const,
+  run: (host: PairedHost, id: string) => [...scope(host), "run", id] as const,
+  runLogs: (host: PairedHost, id: string) => [...scope(host), "run-logs", id] as const,
+  display: (host: PairedHost) => [...scope(host), "display"] as const,
+  page: (host: PairedHost, id: string) => [...scope(host), "page", id] as const,
 };

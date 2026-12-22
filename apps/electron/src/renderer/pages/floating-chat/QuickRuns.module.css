@@ -1,0 +1,101 @@
+.list {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 8px;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  list-style: none;
+  isolation: isolate;
+}
+
+.card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+  padding: 10px 12px;
+  border-radius: var(--to-radius-card);
+  background: color-mix(in srgb, var(--to-text) 6%, var(--to-surface));
+  transition: var(--to-state-transition);
+}
+
+.card:hover {
+  background: color-mix(in srgb, var(--to-text) 10%, var(--to-surface));
+}
+
+.line {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.muted {
+  flex: none;
+  color: var(--to-text-secondary);
+}
+
+.grow,
+.title {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.grow {
+  flex: 1;
+}
+
+.open {
+  display: flex;
+  min-width: 0;
+  padding: 0;
+  border: none;
+  background: none;
+  color: var(--to-text);
+  text-align: left;
+}
+
+.open::after {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  content: "";
+}
+
+.open:focus-visible {
+  outline: none;
+}
+
+.open:focus-visible::after {
+  border-radius: var(--to-radius-card);
+  outline: 1px solid var(--to-focus-ring);
+  outline-offset: -1px;
+}
+
+.settle {
+  position: relative;
+  z-index: 1;
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 4px;
+  height: 22px;
+  padding: 0 6px;
+  border: none;
+  border-radius: var(--to-radius-sm);
+  background: transparent;
+  color: var(--to-text-secondary);
+  font-size: 12px;
+  transition: var(--to-state-transition);
+}
+
+.settle:hover {
+  background: var(--to-surface);
+  color: var(--to-text);
+}

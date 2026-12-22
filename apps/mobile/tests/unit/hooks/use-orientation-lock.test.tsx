@@ -41,4 +41,16 @@ describe("useRotationToggle", () => {
     expect(mockSetOptions).toHaveBeenLastCalledWith({ orientation: "portrait_up" });
     expect(lockAsync).not.toHaveBeenCalled();
   });
+
+  it("follows the device while free, and pins landscape when toggled", async () => {
+    const { result } = await renderHook(() => useRotationToggle(true));
+    expect(mockSetOptions).toHaveBeenLastCalledWith({ orientation: "all" });
+
+    await act(async () => result.current.toggle());
+    expect(mockSetOptions).toHaveBeenLastCalledWith({ orientation: "landscape" });
+
+    await act(async () => result.current.toggle());
+    expect(mockSetOptions).toHaveBeenLastCalledWith({ orientation: "all" });
+    expect(lockAsync).not.toHaveBeenCalled();
+  });
 });

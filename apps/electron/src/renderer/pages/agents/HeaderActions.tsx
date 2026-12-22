@@ -1,6 +1,7 @@
 import { useMemo, useRef } from "react";
 import { ActionMenu, useActionMenu, type MenuSections } from "../../components/ActionMenu";
 import { openConversationSearch } from "../../app/palette";
+import { useShortcutKeys } from "../../app/shortcuts";
 import { IconButton } from "../../components/IconButton";
 import { ALL_PROJECTS_KEY, NO_PROJECT_KEY } from "../../features/agents/constants";
 import { useAgentRuns, useArchivedRuns } from "../../features/agents/hooks/use-agent-runs";
@@ -12,6 +13,7 @@ import styles from "./AgentsPage.module.css";
 
 export function HeaderActions() {
   const ui = useAgentsUi();
+  const shortcut = useShortcutKeys();
   const archivedView = ui.filter === "archived";
   const { runs } = useAgentRuns();
   const archived = useArchivedRuns(archivedView);
@@ -39,7 +41,7 @@ export function HeaderActions() {
 
   return (
     <div className={styles.headerActions}>
-      <IconButton icon="search" label={LIST_LABELS.searchToggle} onClick={() => openConversationSearch()} />
+      <IconButton icon="search" label={LIST_LABELS.searchToggle} shortcut={shortcut("conversationSearch")} onClick={() => openConversationSearch()} />
       <span ref={manageRef} className={styles.anchor}>
         <IconButton
           icon="more"
@@ -52,7 +54,7 @@ export function HeaderActions() {
         />
       </span>
       <ActionMenu anchor={manageMenu.anchor} sections={sections} onClose={manageMenu.close} ariaLabel={MANAGE_LABELS.more} ignoreRef={manageRef} />
-      <IconButton icon="compose" label={LIST_LABELS.new} onClick={openNew} />
+      <IconButton icon="compose" label={LIST_LABELS.new} shortcut={shortcut("newConversation")} onClick={openNew} />
     </div>
   );
 }

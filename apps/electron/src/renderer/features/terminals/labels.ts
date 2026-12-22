@@ -84,7 +84,9 @@ export const BANNER_LABELS = {
 
 export const CONFIRM_LABELS = {
   heading: "Delete this session?",
+  headingMany: "Delete the other sessions?",
   body: (title: string) => `${title} and everything running in it will be terminated.`,
+  bodyMany: (count: number) => (count === 1 ? "The other terminal and everything running in it will be terminated." : `The other ${count} terminals and everything running in them will be terminated.`),
   cancel: "Cancel",
   confirm: "Terminate & Delete",
 } as const;
@@ -94,10 +96,18 @@ export const PANEL_LABELS = {
   tabs: "Terminal sessions",
   resize: "Resize terminal panel",
   newShell: "New shell",
+  splitRight: "Split side by side",
+  splitDown: "Split stacked",
+  kill: "Kill terminal",
+  list: "Terminals",
+  split: "Split",
+  stacked: "Stacked",
   closeTab: (label: string) => `Close ${label}`,
   dockRight: "Move panel to the right",
   dockBottom: "Move panel to the bottom",
   hide: "Hide panel",
+  zoomed: "Zoomed",
+  unzoom: "Show the other panes",
   emptyTitle: "No terminals in this project",
   emptyMessage: "Start a shell or a Claude Code session in this project.",
 } as const;

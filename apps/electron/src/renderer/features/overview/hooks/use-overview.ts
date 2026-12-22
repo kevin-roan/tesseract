@@ -4,6 +4,7 @@ import { useNavigateTo, usePreferencesRoute } from "../../../app/navigation";
 import { openMachineDialog } from "../../machines";
 import { INBOX_TARGET, type CountTarget, type EmptyAction } from "../constants";
 import { attentionNotice, countItems, displayRows, emptyModel, overviewMeta, overviewTitle, resourceItems, toolRows } from "../model";
+import { usePlanLimits } from "./use-plan-limits";
 
 export function useOverview() {
   const state = useConnection();
@@ -11,6 +12,7 @@ export function useOverview() {
   const actions = useConnectionActions();
   const navigate = useNavigateTo();
   const { openPreferences } = usePreferencesRoute();
+  const limits = usePlanLimits();
   const status = state.sandbox;
 
   const content = useMemo(
@@ -32,7 +34,7 @@ export function useOverview() {
     (action: EmptyAction) => {
       if (action === "retry") actions.refresh();
       else if (action === "rediscover") void actions.rediscover().catch(() => undefined);
-      else openPreferences();
+      else openPreferences("connection");
     },
     [actions, openPreferences],
   );
@@ -44,7 +46,11 @@ export function useOverview() {
     empty: status ? null : emptyModel(state),
     notice: attentionNotice(state.inbox),
     content,
-    refresh: actions.refresh,
+    planLimits: limits.accounts,
+    refresh: () => {
+      actions.refresh();
+      void limits.refetch();
+    },
     rename: useCallback(() => {
       if (state.config) openMachineDialog({ kind: "rename", id: state.config.apiUrl });
     }, [state.config]),

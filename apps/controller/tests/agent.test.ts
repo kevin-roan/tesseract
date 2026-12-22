@@ -2,8 +2,11 @@ import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { join } from "node:path";
 import { AgentRunDetailSchema, AgentRunSchema, AgentStreamMessageSchema, UploadSchema, type AgentRun, type AgentRunEvent, type AgentStreamMessage } from "@tesseract/protocol";
 import { AgentStreamParser, summarizeToolInput } from "../src/services/agent-stream";
-import { claudeArgs } from "../src/services/agent-runs";
+import { claudeArgs, gatedArgv } from "../src/services/agent-runs";
 import { installFakeClaude, labelledPid, makeTempDir, processGone, removeTempDirs, startTestController, waitFor, writeFiles, type TestController } from "./helpers";
+
+const STREAM_ARGS = ["--input-format", "stream-json", "--permission-prompt-tool", "stdio", "--disallowedTools=EnterPlanMode,ExitPlanMode"];
+const userMessage = (content: string) => `${JSON.stringify({ type: "user", message: { role: "user", content } })}\n`;
 
 let t: TestController;
 
@@ -44,7 +47,7 @@ describe("headless runs", () => {
     expect(events.map((event) => event.seq)).toEqual(events.map((_, index) => index + 1));
     expect(events[0]).toMatchObject({ kind: "system", text: expect.stringContaining("model claude-test") });
     const args = events.find((event): event is Extract<AgentRunEvent, { kind: "text" }> => event.kind === "text" && event.text.startsWith("args:"));
-    expect(args?.text).toBe("args: -p --output-format stream-json --verbose --permission-mode acceptEdits");
+    expect(args?.text).toBe("args: -p --output-format stream-json --input-format stream-json --permission-prompt-tool stdio --disallowedTools=EnterPlanMode,ExitPlanMode --verbose --permission-mode acceptEdits");
     expect(events).toContainEqual(expect.objectContaining({ kind: "text", text: "prompt length 11" }));
     expect(events).toContainEqual(expect.objectContaining({ kind: "tool_use", tool: "Bash", summary: "ls -la" }));
     expect(events).toContainEqual(expect.objectContaining({ kind: "tool_result", tool: "Bash", isError: false, summary: "file-a file-b" }));
@@ -134,6 +137,67 @@ describe("headless runs", () => {
     }
   });
 
+  describe("questions", () => {
+    const load = async (id: string) => AgentRunDetailSchema.parse((await t.json("GET", `/v1/agent/runs/${id}`)).body);
+    const asked = (id: string) => waitFor(async () => (await load(id)).pendingQuestion ?? null, 10_000);
+    const ended = (id: string) =>
+      waitFor(async () => {
+        const detail = await load(id);
+        return detail.state === "running" ? null : detail;
+      }, 10_000);
+    const reply = (detail: { events: AgentRunEvent[] }) => detail.events.flatMap((event) => (event.kind === "text" && event.text.startsWith("reply:") ? [event.text] : []))[0];
+    const answer = (id: string, body: unknown) => t.json("POST", `/v1/agent/runs/${id}/answer`, body);
+
+    test("wait for the user, reach the inbox and pass the answers to Claude", async () => {
+      const run = await startRun({ prompt: "ask me" });
+      const question = await asked(run.id);
+      expect(question.questions.map((item) => item.header)).toEqual(["Project", "Languages"]);
+      expect(question.questions[0]!.options[1]).toEqual({ label: "Systems", description: "" });
+      const attention = () => t.controller.services.inbox.list({ unread: "1" }).items.filter((item) => item.agentRunId === run.id && item.kind === "needs_input");
+      expect(attention()).toMatchObject([{ title: "Claude has a question", body: "Which project? Which languages?" }]);
+
+      expect((await answer(run.id, { questionId: question.id, answers: [["Web apps"]] })).status).toBe(400);
+      expect((await answer(run.id, { questionId: question.id, answers: [["Web apps", "Systems"], ["Go"]] })).status).toBe(400);
+      expect((await answer(run.id, { questionId: "other", answers: null })).status).toBe(409);
+
+      const accepted = await answer(run.id, { questionId: question.id, answers: [["Games"], ["Go", "Rust"]] });
+      expect(accepted.status).toBe(200);
+      expect(AgentRunSchema.parse(accepted.body).pendingQuestion).toBeNull();
+      expect(attention()).toEqual([]);
+      expect((await answer(run.id, { questionId: question.id, answers: null })).status).toBe(409);
+
+      const done = await ended(run.id);
+      expect(done).toMatchObject({ state: "succeeded", result: "Thanks", pendingQuestion: null });
+      expect(reply(done)).toContain("'answers':{'Which project?':'Games','Which languages?':'Go, Rust'}");
+    });
+
+    test("can be skipped", async () => {
+      const run = await startRun({ prompt: "ask me" });
+      const question = await asked(run.id);
+      expect((await answer(run.id, { questionId: question.id, answers: null })).status).toBe(200);
+      const done = await ended(run.id);
+      expect(done.state).toBe("succeeded");
+      expect(reply(done)).toContain("The user skipped the question");
+    });
+
+    test("go away when the run is cancelled", async () => {
+      const run = await startRun({ prompt: "ask me" });
+      await asked(run.id);
+      const { body } = await t.json("DELETE", `/v1/agent/runs/${run.id}`);
+      expect(AgentRunSchema.parse(body)).toMatchObject({ state: "cancelled", pendingQuestion: null });
+    });
+
+    test("other tools that need permission are refused instead of waiting", async () => {
+      const done = await ended((await startRun({ prompt: "write it" })).id);
+      expect(done.pendingQuestion).toBeNull();
+      expect(reply(done)).toContain("Claude requested permissions to use Write");
+    });
+
+    test("unattended runs cannot ask", () => {
+      expect(claudeArgs("x", "plan", { unattended: true }).argv).toContain("--disallowedTools=EnterPlanMode,ExitPlanMode,AskUserQuestion");
+    });
+  });
+
   test("cancel kills the run", async () => {
     const run = await startRun({ projectId: "app", prompt: "slow please" });
     await waitFor(async () => AgentRunSchema.parse((await t.json("GET", `/v1/agent/runs/${run.id}`)).body).sessionId);
@@ -183,6 +247,17 @@ describe("headless runs", () => {
     expect((await t.json("GET", `/v1/agent/runs/${run.id}/shells/bgserver1/log`)).status).toBe(200);
   });
 
+  test("a run waits for its background agents and the turn they start", async () => {
+    const run = await startRun({ prompt: "agents build it" });
+    const done = await waitFor(async () => {
+      const current = AgentRunDetailSchema.parse((await t.json("GET", `/v1/agent/runs/${run.id}`)).body);
+      return current.state === "running" ? null : current;
+    }, 10_000);
+    expect(done).toMatchObject({ state: "succeeded", result: "The build is done" });
+    expect(done.events).toContainEqual(expect.objectContaining({ kind: "system", text: "Background agent finished: Build the app" }));
+    expect(done.events).toContainEqual(expect.objectContaining({ kind: "text", text: "the build is done" }));
+  });
+
   test("a result followed by a new turn is not the run's answer", async () => {
     const run = await startRun({ prompt: "notice then answer" });
     const done = await waitFor(async () => {
@@ -208,7 +283,7 @@ describe("headless runs", () => {
     expect(done).toMatchObject({ state: "succeeded", mode: "plan", model: "sonnet", attachments: [image, voice] });
     const texts = done.events.flatMap((event) => (event.kind === "text" ? [event.text] : []));
     const uploadsDir = join(t.workspace, ".tesseract", "uploads");
-    expect(texts.find((text) => text.startsWith("args:"))).toBe(`args: -p --output-format stream-json --verbose --permission-mode plan --model sonnet --add-dir ${uploadsDir}`);
+    expect(texts.find((text) => text.startsWith("args:"))).toBe(`args: -p --output-format stream-json --input-format stream-json --permission-prompt-tool stdio --disallowedTools=EnterPlanMode,ExitPlanMode --verbose --permission-mode plan --model sonnet --add-dir ${uploadsDir}`);
     const stdin = `${prompt}\n\nAttached files (read them with the Read tool):\n- ${image.path} (image/png)`;
     expect(texts).toContain(`prompt length ${stdin.length}`);
 
@@ -219,7 +294,7 @@ describe("headless runs", () => {
       return detail.state === "running" ? null : detail;
     }, 10_000);
     const voiceTexts = voiceDone.events.flatMap((event) => (event.kind === "text" ? [event.text] : []));
-    expect(voiceTexts.find((text) => text.startsWith("args:"))).toBe("args: -p --output-format stream-json --verbose --permission-mode acceptEdits");
+    expect(voiceTexts.find((text) => text.startsWith("args:"))).toBe("args: -p --output-format stream-json --input-format stream-json --permission-prompt-tool stdio --disallowedTools=EnterPlanMode,ExitPlanMode --verbose --permission-mode acceptEdits");
     expect(voiceTexts).toContain(`prompt length ${prompt.length}`);
   });
 
@@ -266,6 +341,18 @@ describe("stream-json parser", () => {
     });
   });
 
+  test("counts background agents but not background shells", () => {
+    const parser = new AgentStreamParser();
+    const started = parser.parseLine(JSON.stringify({ type: "system", subtype: "task_started", task_id: "a1", description: "Build", task_type: "local_agent", is_backgrounded: true }));
+    expect(started?.events).toEqual([]);
+    const tasks = [{ task_id: "a1", task_type: "local_agent" }, { task_id: "b1", task_type: "local_bash" }];
+    expect(parser.parseLine(JSON.stringify({ type: "system", subtype: "background_tasks_changed", tasks }))?.backgroundAgents).toBe(1);
+    // A shell the agent ran is not reported as the agent.
+    expect(parser.parseLine(JSON.stringify({ type: "system", subtype: "task_notification", task_id: "b2", status: "completed" }))?.events).toEqual([]);
+    expect(parser.parseLine(JSON.stringify({ type: "system", subtype: "task_notification", task_id: "a1", status: "failed" }))?.events).toEqual([{ kind: "system", text: "Background agent failed: Build" }]);
+    expect(parser.parseLine(JSON.stringify({ type: "system", subtype: "background_tasks_changed", tasks: [] }))?.backgroundAgents).toBe(0);
+  });
+
   test("summarizes tool input", () => {
     expect(summarizeToolInput("Read", { file_path: "/workspace/a.ts" })).toBe("/workspace/a.ts");
     expect(summarizeToolInput("TodoWrite", { todos: [1, 2, 3] })).toBe("3 todos");
@@ -275,14 +362,25 @@ describe("stream-json parser", () => {
 
   test("builds the claude command line with the prompt on stdin only", () => {
     expect(claudeArgs("--version", "bypassPermissions")).toEqual({
-      argv: ["-p", "--output-format", "stream-json", "--verbose", "--permission-mode", "bypassPermissions"],
-      stdin: "--version",
+      argv: ["-p", "--output-format", "stream-json", ...STREAM_ARGS, "--verbose", "--permission-mode", "bypassPermissions"],
+      stdin: userMessage("--version"),
     });
     const long = claudeArgs("z".repeat(200_000), "plan", { resumeSessionId: "abc" });
-    expect(long.argv).toEqual(["-p", "--output-format", "stream-json", "--verbose", "--permission-mode", "plan", "--resume", "abc"]);
-    expect(long.stdin.length).toBe(200_000);
+    expect(long.argv).toEqual(["-p", "--output-format", "stream-json", ...STREAM_ARGS, "--verbose", "--permission-mode", "plan", "--resume", "abc"]);
+    expect(long.stdin).toBe(userMessage("z".repeat(200_000)));
     expect(claudeArgs("hi", "plan", { model: "opus", resumeSessionId: "abc" }).argv).toEqual([
-      "-p", "--output-format", "stream-json", "--verbose", "--permission-mode", "plan", "--model", "opus", "--resume", "abc",
+      "-p", "--output-format", "stream-json", ...STREAM_ARGS, "--verbose", "--permission-mode", "plan", "--model", "opus", "--resume", "abc",
     ]);
+  });
+});
+
+describe("gated start", () => {
+  // Claude Code drops stdin it has not seen within 3s: the agent must not start before its prompt is ready.
+  test("the agent starts on the first line, keeps its pid and reads the rest as its prompt", async () => {
+    const proc = Bun.spawn(gatedArgv(["/bin/sh", "-c", 'echo "$$"; cat']), { stdin: "pipe", stdout: "pipe" });
+    await Bun.sleep(100);
+    proc.stdin.write("\n--not-an-option\n  second line");
+    void proc.stdin.end();
+    expect(await new Response(proc.stdout).text()).toBe(`${proc.pid}\n--not-an-option\n  second line`);
   });
 });

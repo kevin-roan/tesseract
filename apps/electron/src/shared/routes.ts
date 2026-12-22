@@ -7,7 +7,7 @@ export const DEFAULT_PAGE: PageId = "overview";
 export const PAGE_SECTIONS = ["sandbox", "host", "app"] as const;
 export type PageSection = (typeof PAGE_SECTIONS)[number];
 
-export const PREFERENCES_SECTION_IDS = ["connection", "account", "appearance", "claude", "host-shell", "containers", "stt", "sandbox", "android", "about"] as const;
+export const PREFERENCES_SECTION_IDS = ["appearance", "keybindings", "claude", "stt", "about", "connection", "account", "host-shell", "remote-desktop", "android", "dynamic-island", "containers", "sandbox"] as const;
 export type PreferencesSectionId = (typeof PREFERENCES_SECTION_IDS)[number];
 
 export const ONBOARDING_STEP_IDS = ["welcome", "account", "docker", "claude", "sandbox", "build", "android", "pair", "finish"] as const;
@@ -22,8 +22,11 @@ export const ROUTE = {
   onboarding: (step: OnboardingStepId) => `/onboarding/${step}`,
   device: (kind: DeviceWindowKind) => `/device/${kind}`,
   float: (runId?: string) => (runId ? `/float/${encodeURIComponent(runId)}` : "/float"),
+  preview: (runId?: string) => (runId ? `/preview/${encodeURIComponent(runId)}` : "/preview"),
   chat: (runId: string) => `/chat/${encodeURIComponent(runId)}`,
   gallery: (entry?: string) => (entry ? `/gallery/${entry}` : "/gallery"),
+  desktopCapture: () => "/remote-desktop/capture",
+  desktopApproval: () => "/remote-desktop/approval",
 } as const;
 
 export const SEARCH_PARAM = {

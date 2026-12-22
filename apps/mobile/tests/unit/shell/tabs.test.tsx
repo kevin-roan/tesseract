@@ -82,7 +82,7 @@ describe("project tints", () => {
   });
 
   it("washes rows only for projects", () => {
-    expect(tintWash(0, "dark")).toBe("#5E6AD20d");
-    expect(tintWash(undefined, "dark")).toBeUndefined();
+    expect(tintWash(0, "graphite")).toBe("#74AFEA0d");
+    expect(tintWash(undefined, "graphite")).toBeUndefined();
   });
 });

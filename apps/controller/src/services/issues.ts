@@ -111,6 +111,7 @@ export class IssueService {
       createdAt: now,
       updatedAt: now,
       completedAt: isClosed(status) ? now : null,
+      archivedAt: null,
     };
     this.save(issue);
     return wantsClaude(issue) ? this.tryStart(issue, { prompt: issuePrompt(issue, []) }) : issue;
@@ -127,6 +128,7 @@ export class IssueService {
       ...(input.labels !== undefined ? { labels: input.labels } : {}),
       ...(input.sortOrder !== undefined ? { sortOrder: input.sortOrder } : {}),
     };
+    if (input.archived !== undefined && input.archived !== (before.archivedAt !== null)) next.archivedAt = input.archived ? nowIso() : null;
     next.assigneeName = personName(next.assignee, input.assigneeName !== undefined ? input.assigneeName : before.assigneeName);
     if (input.projectId !== undefined && input.projectId !== before.projectId) {
       const project = input.projectId === null ? null : this.projects.require(input.projectId).id;
@@ -140,7 +142,7 @@ export class IssueService {
     }
     next.updatedAt = nowIso();
     this.save(next);
-    if (isRunning(before) && (next.assignee !== "claude" || isClosed(next.status))) {
+    if (isRunning(before) && (next.assignee !== "claude" || isClosed(next.status) || next.archivedAt !== null)) {
       this.cancelRun(before.agentRunId!);
     } else if (!isRunning(before) && wantsClaude(next) && !wantsClaude(before)) {
       return this.tryStart(next, { prompt: issuePrompt(next, this.repos.issueCommentList(id, LIMITS.maxIssueComments)) });

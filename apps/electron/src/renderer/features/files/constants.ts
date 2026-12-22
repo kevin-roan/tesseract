@@ -9,6 +9,8 @@ export const DEFAULT_VIEW: FileView = "shared";
 
 export const REFRESH_INTERVAL_MS = 30_000;
 export const TAILDROP_TIMEOUT_MS = 120_000;
+export const RECEIVED_SOURCE = "received";
+export const RECEIVED_GROUP_KEY = "received-files";
 export const ROW_STAGGER_LIMIT = 20;
 export const BAND_ICON: IconName = "project";
 export const SHARED_EMPTY_ICON: IconName = "files";

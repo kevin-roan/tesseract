@@ -70,6 +70,10 @@ export function useIssuesTab({ projectId, host }: IssuesTabInput) {
   }, []);
   const askDeleteMarked = useCallback(() => setConfirmingDelete(true), []);
   const cancelDeleteMarked = useCallback(() => setConfirmingDelete(false), []);
+  const archiveMarked = useCallback(async () => {
+    await actions.archive(markedIds);
+    setMarked(new Set());
+  }, [actions, markedIds]);
   const deleteMarked = useCallback(async () => {
     setConfirmingDelete(false);
     await Promise.all(markedIds.map((id) => actions.remove(id)));
@@ -110,6 +114,7 @@ export function useIssuesTab({ projectId, host }: IssuesTabInput) {
     confirmingDelete,
     askDeleteMarked,
     cancelDeleteMarked,
+    archiveMarked,
     deleteMarked,
     closeSheet,
     createOpen,

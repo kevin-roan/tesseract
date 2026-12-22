@@ -4,7 +4,7 @@ export const VOICE = {
   minRecordingMs: 500,
   maxRecordingMs: 5 * 60_000,
   pollMs: 80,
-  /** A shorter Alt+Space press latches recording on; a longer one is push-to-talk. */
+  /** A shorter press of the hotkey latches recording on; a longer one is push-to-talk. */
   holdMs: 350,
   /** How long Space is held in an empty composer before voice mode opens. */
   spaceHoldMs: 400,
@@ -21,4 +21,4 @@ export const VOICE = {
   extensions: { "audio/mp4": "m4a", "audio/ogg": "ogg", "audio/webm": "webm" } as Record<string, string>,
 } as const;
 
-export const VOICE_HOTKEY = { code: "Space", label: "Alt+Space" } as const;
+export const SPACE_CODE = "Space";

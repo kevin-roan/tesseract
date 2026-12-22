@@ -27,6 +27,7 @@ function fakeHost(): TerminalHost {
     reset: () => output.splice(0),
     setInputEnabled: vi.fn(),
     setScheme: vi.fn(),
+    setCodeFont: vi.fn(),
     run: vi.fn(),
     hasSelection: () => false,
     mouseTracking: () => false,

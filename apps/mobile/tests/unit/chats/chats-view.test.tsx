@@ -57,6 +57,22 @@ describe("<ChatsView />", () => {
     expect(mockRouter.push).toHaveBeenCalledWith({ pathname: "/sandbox/agent/[id]", params: { id: "run_live" } });
   });
 
+  it("puts the project picked in the rail on the composer, and takes it off again", async () => {
+    await show();
+    await waitFor(() => expect(screen.getByTestId(`chats-project-${sampleProject.id}`)).toBeOnTheScreen());
+    await waitFor(() => expect(screen.getByRole("button", { name: "No project" })).toBeOnTheScreen());
+    await fireEvent.press(screen.getByTestId(`chats-project-${sampleProject.id}`));
+    expect(screen.queryByRole("button", { name: "No project" })).toBeNull();
+    await fireEvent.press(screen.getByTestId(`chats-project-${sampleProject.id}`));
+    expect(screen.getByRole("button", { name: "No project" })).toBeOnTheScreen();
+  });
+
+  it("shows the agent's own logo on the composer", async () => {
+    await show();
+    await waitFor(() => expect(screen.getByTestId("composer-agent-chip")).toBeOnTheScreen());
+    expect(screen.getByTestId("image-icon-claude")).toBeOnTheScreen();
+  });
+
   it("searches and clears a search without matches", async () => {
     await show();
     await waitFor(() => expect(screen.getByTestId("chats-search-toggle")).toBeOnTheScreen());

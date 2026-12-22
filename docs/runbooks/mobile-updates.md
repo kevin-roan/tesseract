@@ -1,7 +1,8 @@
 # Mobile builds and over-the-air updates
 
-How Tesseract's own app (`apps/mobile`) ships: native **builds** through EAS
-Build, JS-only changes as **updates** through EAS Update. Read this before
+How Tesseract's own app (`apps/mobile`) ships: iOS **builds**
+with Xcode on the remote Mac, Android builds through EAS Build, and
+JS-only changes as **updates** through EAS Update. Read this before
 `eas update`, and whenever a published update does not reach the phone.
 
 ## Channels and variants
@@ -57,11 +58,43 @@ If the local fingerprint differs from the build installed on the phone, an
 update will not reach it. Build instead:
 
 ```bash
-eas build --profile preview --platform ios      # or android / all
+scripts/ios-build.sh preview                    # iOS, from the repo root
+eas build --profile preview --platform android  # Android, from apps/mobile
 ```
 
 Install the new build. Updates published after it, with no further native
 changes, reach it.
+
+## iOS builds on the Mac
+
+EAS limits how many builds we get, so iOS builds run
+with `xcodebuild` on the remote Mac, started from this machine:
+
+```bash
+scripts/ios-build.sh preview              # dist/ios/tesseract-preview.ipa
+scripts/ios-build.sh development          # dist/ios/tesseract-development.ipa
+scripts/ios-build.sh preview --install    # also installs on the iPhone paired with the Mac
+scripts/ios-build.sh production           # uploads to TestFlight, no .ipa here
+```
+
+It builds the working tree, including uncommitted changes. The channel and env
+come from the profile in `apps/mobile/eas.json`, so `eas update` reaches these
+builds like it reaches EAS ones. The build prints its runtime
+version; it must match the one `eas update` prints for iOS.
+
+- **Settings** (Mac host, team, App Store Connect key, keychain password) are
+  read from `~/.appstoreconnect/config.env`; `scripts/ios-build.sh --help`
+  lists them.
+- **Signing** is ad hoc (App Store for `production`) with the `TEAM_ID` team, which overrides
+  `appleTeamId` in `app.json`. Ad hoc builds only
+  install on devices registered with that team.
+- **On the Mac** everything is in `~/tesseract-build`: `repo/` (the synced
+  copy), `logs/` (one log per step), `out/<profile>/` (the archive with its
+  dSYMs, and the `.ipa`) and `DerivedData/`. The whole directory can be
+  deleted; the next build recreates it.
+- **Build number**: a timestamp, or for `production` the latest TestFlight
+  build + 1.
+- Builds share that directory, so a second one waits for the first.
 
 ## Is the phone on the update?
 

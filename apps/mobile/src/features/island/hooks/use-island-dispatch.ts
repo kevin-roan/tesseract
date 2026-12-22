@@ -4,9 +4,11 @@ import { BuildIdSchema, ProcessIdSchema } from "@tesseract/protocol";
 import { useCancelAgentRun, useCancelBuild, useStopProcess } from "@/features/sandbox/hooks/use-sandbox-mutations";
 import { useSandboxNavigation } from "@/features/sandbox/hooks/use-sandbox-navigation";
 
+import { useIslandChat } from "@/features/floating-chat/hooks/use-island-chat";
 import { takeSharedItems, type IslandAction, type SharedItem } from "@/modules/tesseract-island";
 
 import { useIslandStore } from "../store/island-store";
+import { claimAction } from "../utils/actions";
 import { seedFromSharedItems } from "../utils/shared";
 
 export function useIslandDispatch() {
@@ -15,6 +17,7 @@ export function useIslandDispatch() {
   const { mutate: cancel } = cancelRun;
   const { mutate: cancelBuild } = useCancelBuild();
   const { mutate: stopProcess } = useStopProcess();
+  const { openChat, ask, answer } = useIslandChat();
   const openCapture = useIslandStore((state) => state.openCapture);
   const openAttach = useIslandStore((state) => state.openAttach);
   const queueSharedItems = useIslandStore((state) => state.queueSharedItems);
@@ -40,6 +43,7 @@ export function useIslandDispatch() {
 
   const dispatch = useCallback(
     async (action: IslandAction) => {
+      if (!claimAction(action)) return;
       switch (action.action) {
         case "stop":
           if (!action.runId) return;
@@ -58,9 +62,19 @@ export function useIslandDispatch() {
           await collectShared();
           attachQueuedShared();
           return;
+        case "chat":
+          openChat(action);
+          return;
+        // These wait for the computer, which must not hold up the actions behind them.
+        case "ask":
+          void ask(action);
+          return;
+        case "answer":
+          void answer(action);
+          return;
       }
     },
-    [cancel, cancelBuild, stopProcess, nav, openCapture, collectShared, attachQueuedShared],
+    [cancel, cancelBuild, stopProcess, nav, openCapture, collectShared, attachQueuedShared, openChat, ask, answer],
   );
 
   return { dispatch, collectShared, attachQueuedShared };

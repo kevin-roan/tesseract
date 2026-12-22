@@ -3,7 +3,6 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { HOST_DOCKER_SPEC_HEADER, type HostDockerMessage } from "@tesseract/protocol";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { isSessionRequired } from "../host/model";
 import type { DockerDeps } from "./docker";
 import { remoteDocker, type RemoteDockerHost, type RemoteFetch } from "./remote";
 import { ContainersService, remoteStateFileIn, type ContainersTarget } from "./service";
@@ -81,10 +80,9 @@ describe("remote docker", () => {
     expect(sent[0]?.body).toBe("BUNDLE");
   });
 
-  it("drops a refused session and asks for the PIN again", async () => {
+  it("reports a refused token", async () => {
     const { docker, rejected } = fakeHost(async () => new Response(JSON.stringify({ code: "unauthorized", message: "no" }), { status: 401 }));
-    const error = await docker.run("docker", ["ps"]).catch((caught: unknown) => caught);
-    expect(isSessionRequired(error)).toBe(true);
+    await expect(docker.run("docker", ["ps"])).rejects.toMatchObject({ code: "forbidden", message: expect.stringContaining("refused") });
     expect(rejected).toHaveBeenCalled();
   });
 

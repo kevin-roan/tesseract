@@ -49,7 +49,6 @@ export interface PairActions {
   openPreferences(): void;
   startHost(): void;
   retryHost(): void;
-  setPin?: () => void;
 }
 
 export interface MasterActions {
@@ -128,17 +127,9 @@ function statusNotice(state: HostPairingState, actions: PairActions): PairNotice
   }
 }
 
-function pairingNotice(state: HostPairingState, actions: PairActions): PairNotice | null {
-  if (state.pairing === null) {
-    return state.status === "failed" ? null : { id: "loading", message: PAIR_LABELS.hostLoading, tone: "neutral" };
-  }
-  if (state.pairing.pinSet) return null;
-  return {
-    id: "no-pin",
-    message: PAIR_LABELS.hostNoPin,
-    tone: "warning",
-    ...(actions.setPin ? { actionLabel: PAIR_LABELS.setPin, onAction: actions.setPin } : {}),
-  };
+function pairingNotice(state: HostPairingState): PairNotice | null {
+  if (state.pairing !== null || state.status === "failed") return null;
+  return { id: "loading", message: PAIR_LABELS.hostLoading, tone: "neutral" };
 }
 
 export const HOST_STEPS: PairStep[] = [
@@ -169,7 +160,7 @@ export function hostPanel(state: HostPairingState | null, actions: PairActions, 
   const notices = [
     ...(pairing ? accountNotices(account, pairing.publicUrl ?? pairing.url) : []),
     statusNotice(state, actions),
-    pairingNotice(state, actions),
+    pairingNotice(state),
   ].filter((notice): notice is PairNotice => notice !== null);
   const down = state.status === "stopped" || state.status === "failed";
   return panel(

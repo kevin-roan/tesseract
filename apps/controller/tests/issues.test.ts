@@ -55,7 +55,7 @@ function capture(): Output & { stdout: string[]; stderr: string[] } {
 
 beforeAll(async () => {
   const workspace = makeTempDir("issues");
-  writeFiles(workspace, { "projects/app/.keep": "", "projects/web/.keep": "", "projects/doomed/.keep": "", "projects/cli/.keep": "" });
+  writeFiles(workspace, { "projects/app/.keep": "", "projects/web/.keep": "", "projects/doomed/.keep": "", "projects/cli/.keep": "", "projects/kept/.keep": "" });
   const claude = installFixture(makeTempDir("issues-bin"), "fake-claude-issue.sh", "claude");
   t = await startTestController({ workspace, env: { TESSERACT_CLAUDE_BIN: claude } });
   events = await t.socket("/v1/events");
@@ -105,6 +105,21 @@ describe("issues", () => {
     expect(IssueSchema.parse(deleted.body).id).toBe(second.id);
     expect((await t.json("GET", `/v1/issues/${second.id}`)).status).toBe(404);
     expect((await create("app", { title: "Third" })).number).toBe(3);
+  });
+
+  test("archiving hides an issue from the list but keeps it with its comments, and restoring brings it back", async () => {
+    const issue = await create("kept", { title: "Old work" });
+    await t.json("POST", `/v1/issues/${issue.id}/comments`, { body: "history" });
+    const archived = await patch(issue.id, { archived: true });
+    expect(archived.archivedAt).not.toBeNull();
+    const active = IssueListSchema.parse((await t.json("GET", "/v1/issues?projectId=kept")).body);
+    expect(active.map((i) => i.id)).not.toContain(issue.id);
+    const only = IssueListSchema.parse((await t.json("GET", "/v1/issues?projectId=kept&archived=true")).body);
+    expect(only.map((i) => i.id)).toEqual([issue.id]);
+    expect((await detail(issue.id)).comments).toHaveLength(1);
+    expect((await patch(issue.id, { archived: false })).archivedAt).toBeNull();
+    const back = IssueListSchema.parse((await t.json("GET", "/v1/issues?projectId=kept")).body);
+    expect(back.map((i) => i.id)).toContain(issue.id);
   });
 
   test("lists in board order, top of the column first, and filters", async () => {

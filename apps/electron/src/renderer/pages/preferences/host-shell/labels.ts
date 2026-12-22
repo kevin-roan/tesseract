@@ -26,16 +26,9 @@ export const HOST_SHELL_LABELS = {
     subtitle: "Start serving whenever Tesseract opens",
   },
   security: { title: "Security" },
-  pin: {
-    title: "PIN",
-    set: "Set · phones unlock with it",
-    unset: "Not set · phones can't unlock the shell",
-    change: "Change…",
-    setPin: "Set PIN…",
-  },
   token: {
     title: "Host token",
-    subtitle: "Paired phones use it to reach this computer",
+    subtitle: "Paired phones use it to open a shell on this computer",
     rotate: "Rotate…",
   },
   rotate: {

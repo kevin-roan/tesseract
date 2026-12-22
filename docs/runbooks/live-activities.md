@@ -12,7 +12,8 @@ stores them and logs `live activity pushes disabled` at `debug`.
 2. Download `AuthKey_<KEYID>.p8` once (Apple never shows it again) and note the **Key ID**
    (10 characters) and your **Team ID** (Membership details).
 3. Copy the file into the sandbox volume, readable only by the controller user
-   (`chmod 600`). One key works for every app of the team and for both APNs environments.
+   (`chmod 600`). Pick **Sandbox & Production** as the key's environment when it is created: a key limited to
+   Sandbox is refused for TestFlight, App Store and EAS internal builds with `403 BadEnvironmentKeyInToken`.
 
 ## 2. Configure the controller
 
@@ -29,13 +30,16 @@ Set, in `infra/compose/.env` (or the controller's environment):
 All three of key file, key id and team id are required together; setting only some of them
 stops the controller with a `ConfigError`. Restart the controller afterwards.
 
+On a computer that runs Tesseract Desktop, set the key file and team id in Preferences › Dynamic Island instead.
+The key id is read from the file name.
+
 ### Sandbox vs production
 
 APNs has two environments and a token is only valid in the one the app was built for:
 
 - **`sandbox`** (`api.sandbox.push.apple.com`): development builds — `npx expo run:ios`, Xcode
   runs, any build whose `aps-environment` entitlement is `development`.
-- **`production`** (`api.push.apple.com`): TestFlight and App Store builds.
+- **`production`** (`api.push.apple.com`): TestFlight, App Store and EAS internal (ad hoc) builds.
 
 Sending to the wrong environment returns `400 BadDeviceToken`; the controller then deletes the
 token and the app has to register again after you fix `TESSERACT_APNS_ENV`.

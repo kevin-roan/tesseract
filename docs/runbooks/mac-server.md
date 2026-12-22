@@ -63,8 +63,7 @@ the command and waits for you to run it in another terminal. In order, it:
    - `CLAUDE_CODE_OAUTH_TOKEN`, made with `claude setup-token`; see step 5 below. Press Enter to
      skip it.
    Saved values are reused on later runs.
-5. Asks for the host shell PIN if none is set yet.
-6. Runs `tesseract server install --mode tailscale --hostname tesseract --with <components>`.
+5. Runs `tesseract server install --mode tailscale --hostname tesseract --with <components>`.
    It adds `--build` on the first run, and again whenever the sandbox files changed since the
    last build. Components default to `flutter,whisper` on Apple silicon and `all` on Intel.
    Install starts the sandbox, installs the `dev.tesseract.host-shell` LaunchAgent, runs
@@ -154,7 +153,6 @@ LaunchAgent and the `tailscale serve` HTTPS front for it, and prints both pairin
 Then, once:
 
 ```bash
-ssh -t mac-mini ~/.tesseract/bin/tesseract-controller host pin     # 6-12 digit PIN for the host shell
 ssh -t mac-mini ~/.tesseract/bin/tesseract server pair
 ```
 
@@ -186,12 +184,12 @@ Android SDK, `adb` and `scrcpy` (`brew install scrcpy`) on the Mac.
 
 Run the same deploy again: `bun run deploy:mac mac-mini` (no auth key needed after the first
 start; the sidecar keeps its tailnet identity in the `tesseract-tailscale` volume). The stack is
-recreated with the new image; volumes, the controller token and the host shell token and PIN
+recreated with the new image; volumes, the controller token and the host shell token
 stay, so nothing has to be paired again.
 
 Upgrading a server installed before the rename to Tesseract: deploy the same way.
 `tesseract server install` renames the legacy env keys, stops the old `theone` stack and copies
-its volumes first, so pairing and the host shell PIN stay; see
+its volumes first, so pairing stays; see
 [rebrand-migration.md](rebrand-migration.md) for what to check afterwards.
 
 ## Uninstall
@@ -276,8 +274,8 @@ proxies to the Mac's own tailnet IP, which the app cannot reach (the request han
 - One bearer token per sandbox; there are no per-device tokens. A lost phone means rotating
   the token, a restart and re-pairing every device ([operations.md](operations.md)); for the
   host shell, `tesseract-controller host token --rotate`.
-- The host shell is a real shell on the Mac as the deploy user: host token **and** PIN,
-  15-minute sessions, exponential lockout after 5 wrong PINs. Use a long PIN.
+- The host shell is a real shell on the Mac as the deploy user: its token (or a
+  paired phone) is all it takes. Keep the pairing link to yourself and tag the sandbox node.
 - Claude inside the sandbox runs with `bypassPermissions` by default
   (`TESSERACT_CLAUDE_PERMISSION_MODE`): the container is the trust boundary. Don't mount more of the
   Mac into it than `~/.claude`, and keep `--dind` and `--tailscale-api` off unless you need them.

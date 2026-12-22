@@ -43,6 +43,7 @@ export const sandboxKeys = {
   agentRuns: (sandboxId: string, filter?: ProjectFilter) =>
     ["sandbox", sandboxId, "agent-runs", "list", filterKey(filter)] as const,
   agentRun: (sandboxId: string, runId: string) => ["sandbox", sandboxId, "agent-runs", "detail", runId] as const,
+  agentRunChanges: (sandboxId: string, runId: string) => ["sandbox", sandboxId, "agent-runs", "detail", runId, "changes"] as const,
   agentShells: (sandboxId: string, runId: string) => ["sandbox", sandboxId, "agent-runs", "detail", runId, "shells"] as const,
   agentShellLog: (sandboxId: string, runId: string, shellId: string) =>
     ["sandbox", sandboxId, "agent-runs", "detail", runId, "shells", shellId, "log"] as const,

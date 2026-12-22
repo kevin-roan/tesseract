@@ -7,7 +7,7 @@ import { confirm } from "@/lib/confirm";
 import { resetSettled } from "@/lib/mutations";
 
 import { isLocalLink } from "../utils/android";
-import { HOST_LOCKED, SIMULATOR_KILL_CONFIRM } from "../utils/content";
+import { HOST_UNPAIRED, SIMULATOR_KILL_CONFIRM } from "../utils/content";
 import { describeHostError } from "../utils/errors";
 import { canBootSim, canKillSim, canShutdownSim, iosUnavailableNotice, otherBootedReason, pickSimDevice, simOptionMeta, withDevice } from "../utils/ios";
 import { useHostClient } from "./use-host-client";
@@ -18,7 +18,7 @@ export function useHostIos(enabled: boolean) {
   const nav = useHostNavigation();
   const queryClient = useQueryClient();
   const { host } = useHostClient();
-  const { status, key, sessionClient, dropOnLost, supported } = useHostIosStatus(enabled);
+  const { status, key, client, supported } = useHostIosStatus(enabled);
   const [selected, setSelected] = useState<string | null>(null);
   const [pickerOpen, setPickerOpen] = useState(false);
 
@@ -29,20 +29,18 @@ export function useHostIos(enabled: boolean) {
 
   const boot = useMutation({
     mutationFn: (udid: string) => {
-      if (!sessionClient) throw new Error(HOST_LOCKED);
-      return sessionClient.bootSimulator({ udid });
+      if (!client) throw new Error(HOST_UNPAIRED);
+      return client.bootSimulator({ udid });
     },
     onSuccess: merge,
-    onError: dropOnLost,
   });
 
   const shutdown = useMutation({
     mutationFn: (signal?: StopSignal) => {
-      if (!sessionClient) throw new Error(HOST_LOCKED);
-      return sessionClient.shutdownSimulator(signal ? { signal } : undefined);
+      if (!client) throw new Error(HOST_UNPAIRED);
+      return client.shutdownSimulator(signal ? { signal } : undefined);
     },
     onSuccess: merge,
-    onError: dropOnLost,
   });
 
   const hostUrl = host?.baseUrl ?? null;

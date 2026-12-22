@@ -11,7 +11,6 @@ import { useDeviceWindow } from "../../features/emulator/hooks/use-device-window
 import { DEVICE_WINDOW_LABELS, EMULATOR_PAGE_LABELS } from "../../features/emulator/labels";
 import { cx } from "../../lib/cx";
 import { ScreenViewport } from "../emulator/ScreenViewport";
-import { HostUnlock } from "../shell/HostUnlock";
 import styles from "./DeviceWindow.module.css";
 
 const chrome = { "--device-toolbar": `${DEVICE_WINDOW_CHROME.toolbar}px`, "--device-bezel": `${DEVICE_WINDOW_CHROME.bezel}px` } as CSSProperties;
@@ -57,7 +56,6 @@ export default function DeviceWindow() {
           <ScreenViewport screen={view.screen} overlay={view.overlay} />
         )}
       </div>
-      <HostUnlock dialog={host.unlockDialog} />
       <ToastHost />
     </div>
   );

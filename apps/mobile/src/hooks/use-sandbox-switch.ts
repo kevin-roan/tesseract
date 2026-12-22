@@ -1,7 +1,7 @@
 import { useEffect } from "react";
 import { router } from "expo-router";
 
-import { useIslandStore } from "@/features/island/store/island-store";
+import { useFloatingChatStore } from "@/features/floating-chat/store/floating-chat-store";
 import { useSandboxStore, type SandboxStore } from "@/features/sandbox/store/sandbox-store";
 
 export function isSandboxSwitch(state: SandboxStore, previous: SandboxStore): boolean {
@@ -16,9 +16,7 @@ export function isSandboxSwitch(state: SandboxStore, previous: SandboxStore): bo
 
 /** Screens stacked over the tabs hold ids from the sandbox that was active, so they are closed rather than refetched against the new one. */
 export function leaveSandbox(): void {
-  const island = useIslandStore.getState();
-  island.setExpanded(false);
-  island.setFocusedId(null);
+  useFloatingChatStore.getState().select(null);
   if (router.canDismiss()) router.dismissAll();
 }
 

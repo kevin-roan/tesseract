@@ -1,6 +1,6 @@
 import { z } from "zod";
-import { HOST_PIN_PATTERN, HOST_SHELL_SERVICE, PROTOCOL_VERSION } from "../constants";
-import { ProjectIdSchema, TimestampSchema } from "./primitives";
+import { HOST_SHELL_SERVICE, PROTOCOL_VERSION } from "../constants";
+import { ProjectIdSchema } from "./primitives";
 import { DeployContainerNameSchema } from "./deploys";
 import { CreateTerminalSchema } from "./processes";
 import { AbsoluteHostPathSchema } from "./projects";
@@ -17,29 +17,6 @@ export const HostHealthSchema = z.object({
 });
 export type HostHealth = z.infer<typeof HostHealthSchema>;
 
-export const HostPinSchema = z.string().regex(HOST_PIN_PATTERN, "The PIN must be 6 to 12 digits");
-
-/** `GET /v1/host/lock`: whether a PIN is set and how many wrong PINs are left before a lockout. */
-export const HostLockStatusSchema = z.object({
-  pinSet: z.boolean(),
-  attemptsLeft: z.int().nonnegative(),
-  lockedUntil: TimestampSchema.nullable(),
-});
-export type HostLockStatus = z.infer<typeof HostLockStatusSchema>;
-
-export const HostUnlockSchema = z.object({ pin: HostPinSchema });
-export type HostUnlock = z.infer<typeof HostUnlockSchema>;
-
-/** Bearer token for the host's terminal routes; held in memory by the phone only. */
-export const HostSessionSchema = z.object({
-  session: z.string().min(1),
-  expiresAt: TimestampSchema,
-});
-export type HostSession = z.infer<typeof HostSessionSchema>;
-
-export const HostLockSchema = z.object({ session: z.string().min(1) });
-export type HostLock = z.infer<typeof HostLockSchema>;
-
 /**
  * `POST /v1/terminals` on the host shell; `cwd` is an absolute host folder (a project's host copy) and defaults to the home folder.
  * `container` opens a root login shell in the server container `tesseract-ct-<container>` on this host instead (kind `shell`, no `cwd`).
@@ -52,7 +29,7 @@ export const CreateHostTerminalSchema = CreateTerminalSchema.omit({ resumeSessio
 });
 export type CreateHostTerminal = z.infer<typeof CreateHostTerminalSchema>;
 
-/** `GET /v1/host/workspace` on the host shell (needs a session): the host workspace controller and the repositories linked into it. */
+/** `GET /v1/host/workspace` on the host shell (needs the host token): the host workspace controller and the repositories linked into it. */
 export const HostWorkspaceAccessSchema = z.object({
   url: z.string().min(1),
   token: z.string().min(1),
@@ -91,7 +68,7 @@ export const HOST_DOCKER_SPEC_HEADER = "x-tesseract-docker";
 export const HOST_DOCKER_ENV_PATTERN = /^[A-Z][A-Z0-9_]{0,63}$/;
 
 /**
- * `POST /v1/host/docker` on the host shell (needs a session): runs `docker <args>` on the host, so the desktop app can
+ * `POST /v1/host/docker` on the host shell (needs the host token): runs `docker <args>` on the host, so the desktop app can
  * manage the host's server containers. The response is NDJSON `HostDockerMessage`s ending with one `exit`.
  */
 export const HostDockerSpecSchema = z.object({

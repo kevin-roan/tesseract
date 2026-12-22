@@ -13,7 +13,7 @@ let settings: AppSettings = DEFAULT_SETTINGS;
 const listeners = new Set<SettingsListener>();
 
 export function sameSettings(a: AppSettings, b: AppSettings): boolean {
-  return (Object.keys(a) as (keyof AppSettings)[]).every((key) => a[key] === b[key]);
+  return (Object.keys(a) as (keyof AppSettings)[]).every((key) => a[key] === b[key] || JSON.stringify(a[key]) === JSON.stringify(b[key]));
 }
 
 function applyNativeTheme(value: AppSettings): void {

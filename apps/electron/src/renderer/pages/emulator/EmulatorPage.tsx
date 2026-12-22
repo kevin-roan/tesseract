@@ -3,15 +3,14 @@ import { SegmentedControl } from "../../components/SegmentedControl";
 import { useDeviceKind } from "../../features/emulator/hooks/use-device-kind";
 import { EMULATOR_PAGE_LABELS } from "../../features/emulator/labels";
 import { useHostGate } from "../../features/host-shell/hooks/use-host-gate";
-import { useHostLockHeader } from "../shell/HostLockAction";
-import { HostUnlock } from "../shell/HostUnlock";
+import { usePageHeader } from "../../shell/header-store";
 import { DevicePanel } from "./DevicePanel";
 import styles from "./EmulatorPage.module.css";
 
 export default function EmulatorPage() {
   const host = useHostGate();
   const kinds = useDeviceKind();
-  useHostLockHeader({ title: EMULATOR_PAGE_LABELS.title, visible: host.access === "ready", onLock: host.lock });
+  usePageHeader({ title: EMULATOR_PAGE_LABELS.title });
   const { gate } = host;
   return (
     <div className={styles.page}>
@@ -38,7 +37,6 @@ export default function EmulatorPage() {
           ))}
         </>
       )}
-      <HostUnlock dialog={host.unlockDialog} />
     </div>
   );
 }

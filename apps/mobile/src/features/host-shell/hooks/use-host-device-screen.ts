@@ -15,12 +15,10 @@ import { useRotationToggle } from "@/hooks/use-orientation-lock";
 import { originOf } from "@/lib/url";
 
 import { hostKeys } from "../api/query-keys";
-import { useHostSessionStore } from "../store/host-session-store";
 import type { HostDeviceKind } from "../types";
 import { androidScreenName } from "../utils/android";
 import { HOST_DEVICE_COPY, HOST_SCREEN } from "../utils/content";
 import { HOST_DEVICES } from "../utils/devices";
-import { isSessionLost } from "../utils/errors";
 import { iosScreenName } from "../utils/ios";
 import { useHostAndroidStatus } from "./use-host-android-status";
 import { useHostClient } from "./use-host-client";
@@ -32,36 +30,31 @@ const UNSUPPORTED = new Error(HOST_DEVICE_COPY.unsupported);
 export function useHostDeviceScreen(kind: HostDeviceKind) {
   const nav = useHostNavigation();
   const spec = HOST_DEVICES[kind];
-  const { host, hydrated, session, sessionClient } = useHostClient();
-  const clear = useHostSessionStore((state) => state.clear);
-  const { status: android } = useHostAndroidStatus(sessionClient !== null && kind === "android");
-  const { status: ios } = useHostIosStatus(sessionClient !== null && kind === "ios");
+  const { host, hydrated, client } = useHostClient();
+  const { status: android } = useHostAndroidStatus(client !== null && kind === "android");
+  const { status: ios } = useHostIosStatus(client !== null && kind === "ios");
   const window = useWindowDimensions();
   const [maxSize] = useState(() => spec?.maxSize(window.width, window.height, window.scale) ?? 0);
   const { serial } = useLocalSearchParams<{ serial?: string }>();
 
   const target = useMemo(
     () => ({
-      key: host && session ? [...hostKeys.page(host.baseUrl, session.session, kind), serial ?? null] : hostKeys.root,
-      client: sessionClient,
+      key: host ? [...hostKeys.page(host, kind), serial ?? null] : hostKeys.root,
+      client: client,
       origin: host ? originOf(host.baseUrl) : null,
     }),
-    [host, session, sessionClient, kind, serial],
+    [host, client, kind, serial],
   );
   const build = useCallback(
     (client: TesseractClient) => (spec ? spec.pageUrl(client, maxSize, serial) : Promise.reject(UNSUPPORTED)),
     [spec, maxSize, serial],
   );
-  const page = useWebPageSession(kind, kind, build, sessionClient !== null && spec !== null, undefined, target);
+  const page = useWebPageSession(kind, kind, build, client !== null && spec !== null, undefined, target);
 
+  const { pairForScreen } = nav;
   useEffect(() => {
-    if (isSessionLost(page.error)) clear();
-  }, [page.error, clear]);
-
-  const { unlockForScreen } = nav;
-  useEffect(() => {
-    if (hydrated && !session) unlockForScreen({ kind, serial });
-  }, [hydrated, session, unlockForScreen, kind, serial]);
+    if (hydrated && !client) pairForScreen({ kind, serial });
+  }, [hydrated, client, pairForScreen, kind, serial]);
 
   const safeArea = useSafeAreaInsets();
   const rotation = useRotationToggle();

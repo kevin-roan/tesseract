@@ -20,7 +20,7 @@ export default function ChatWindow() {
         }
         divider
       />
-      <main className={styles.body}>{chat.runId ? <ConversationPane runId={chat.runId} compact={false} onClose={chat.close} /> : null}</main>
+      <main className={styles.body}>{chat.runId ? <ConversationPane runId={chat.runId} compact={false} autoFocus onClose={chat.close} /> : null}</main>
       <DeleteConfirmHost />
       <GlobalLayer />
       <ToastHost />

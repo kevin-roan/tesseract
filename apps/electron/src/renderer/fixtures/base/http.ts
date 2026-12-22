@@ -39,6 +39,11 @@ export default defineHttpFixtures([
   get(rest.ports, () => samplePorts),
   get(rest.usage, () => sampleUsageReport),
   get(rest.sessions, () => [sampleClaudeSession]),
+  {
+    method: "POST",
+    path: rest.sessionCopy,
+    respond: ({ params, body }) => ({ sessionId: params[0], fromAccountId: "claude-work", accountId: (body as { accountId: string }).accountId, copied: true }),
+  },
   get(rest.inbox, () => sampleInbox),
   get(rest.projects, () => fixtureProjects),
   {

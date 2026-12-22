@@ -5,15 +5,24 @@ import { CONVERSATION_RUNS, conversationDoneRun, conversationRunningRun } from "
 import { useLocation } from "react-router";
 import { useToastStore } from "../../../components/Toast";
 import { renderRoutes } from "../../../test/render";
+import { useGlobalShortcuts, useResolvedBindings } from "../../../app/shortcuts";
 import { ConversationView } from "./ConversationView";
 import type { ConversationViewProps } from "./types";
 
+function Shortcuts() {
+  useGlobalShortcuts(useResolvedBindings(), {});
+  return null;
+}
+
 function renderView(props: Partial<ConversationViewProps> & { runId: string }) {
   const onSelectRun = vi.fn();
-  const view = renderRoutes(
-    [{ path: "/", element: <ConversationView runs={CONVERSATION_RUNS} names={{ tesseract: "tesseract" }} onSelectRun={onSelectRun} {...props} /> }],
-    "/",
+  const element = (
+    <>
+      <Shortcuts />
+      <ConversationView runs={CONVERSATION_RUNS} names={{ tesseract: "tesseract" }} onSelectRun={onSelectRun} {...props} />
+    </>
   );
+  const view = renderRoutes([{ path: "/", element }], "/");
   return { ...view, onSelectRun };
 }
 
@@ -34,7 +43,7 @@ function renderWithAgents(props: Partial<ConversationViewProps> & { runId: strin
 
 async function typeClear() {
   await screen.findByText(/^Done in/);
-  const input = screen.getByRole("textbox", { name: "Reply to Claude…" });
+  const input = screen.getByRole("textbox", { name: "Ask anything. @ files, $ skills, / commands" });
   fireEvent.change(input, { target: { value: "/cl" } });
   expect(await screen.findByRole("option", { name: /\/clear/ })).toBeTruthy();
   fireEvent.keyDown(input, { key: "Enter" });
@@ -72,14 +81,14 @@ describe("ConversationView", () => {
     expect(screen.getByRole("button", { name: "Stop this run" })).toBeTruthy();
     expect(screen.queryByText("Replies send when Claude finishes.")).toBeNull();
     expect(screen.getByRole("button", { name: "Stop" })).toBeTruthy();
-    const input = screen.getByRole("textbox", { name: "Reply to Claude…" }) as HTMLTextAreaElement;
+    const input = screen.getByRole("textbox", { name: "Ask anything. @ files, $ skills, / commands" }) as HTMLTextAreaElement;
     expect(input.readOnly).toBe(false);
   });
 
   it("queues replies while the run works and removes one on request", async () => {
     const { onSelectRun } = renderView({ runId: conversationRunningRun.id, run: conversationRunningRun });
     await screen.findByText("Working");
-    const input = screen.getByRole("textbox", { name: "Reply to Claude…" }) as HTMLTextAreaElement;
+    const input = screen.getByRole("textbox", { name: "Ask anything. @ files, $ skills, / commands" }) as HTMLTextAreaElement;
     fireEvent.change(input, { target: { value: "Also add tests" } });
     expect(screen.getByRole("button", { name: "Queue reply" })).toBeTruthy();
     fireEvent.keyDown(input, { key: "Enter" });
@@ -94,7 +103,7 @@ describe("ConversationView", () => {
   it("hands queued replies back as a draft when the run is stopped", async () => {
     renderView({ runId: conversationRunningRun.id, run: conversationRunningRun });
     await screen.findByText("Working");
-    const input = screen.getByRole("textbox", { name: "Reply to Claude…" }) as HTMLTextAreaElement;
+    const input = screen.getByRole("textbox", { name: "Ask anything. @ files, $ skills, / commands" }) as HTMLTextAreaElement;
     fireEvent.change(input, { target: { value: "Then deploy it" } });
     fireEvent.keyDown(input, { key: "Enter" });
     fireEvent.click(await screen.findByRole("button", { name: "Stop" }));
@@ -106,16 +115,32 @@ describe("ConversationView", () => {
   it("starts a follow-up and selects the new run", async () => {
     const { onSelectRun } = renderView({ runId: conversationDoneRun.id });
     await screen.findByText(/^Done in/);
-    const input = screen.getByRole("textbox", { name: "Reply to Claude…" });
+    const input = screen.getByRole("textbox", { name: "Ask anything. @ files, $ skills, / commands" });
     fireEvent.change(input, { target: { value: "Now commit it" } });
     fireEvent.keyDown(input, { key: "Enter" });
+    // The chat lives on claude-work while the selected account differs: keeping it there sends right away.
+    fireEvent.click(await screen.findByRole("button", { name: "Keep on claude-work" }));
     await waitFor(() => expect(onSelectRun).toHaveBeenCalledWith(expect.stringMatching(/^run_/)));
+  });
+
+  it("asks before continuing a chat of another Claude account and copies it over", async () => {
+    const { onSelectRun } = renderView({ runId: conversationDoneRun.id });
+    await screen.findByText(/^Done in/);
+    const input = screen.getByRole("textbox", { name: "Ask anything. @ files, $ skills, / commands" });
+    fireEvent.change(input, { target: { value: "Carry on" } });
+    fireEvent.keyDown(input, { key: "Enter" });
+    expect(await screen.findByText(/^Copy this chat to /)).toBeTruthy();
+    expect(screen.getByText(/Claude receives this chat's history/)).toBeTruthy();
+    expect(onSelectRun).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: "Copy chat" }));
+    await waitFor(() => expect(onSelectRun).toHaveBeenCalledWith(expect.stringMatching(/^run_/)));
+    expect(useToastStore.getState().queue.some((toast) => toast.message.startsWith("Chat copied to "))).toBe(true);
   });
 
   it("hints the sandbox's slash commands in the follow-up composer", async () => {
     renderView({ runId: conversationDoneRun.id });
     await screen.findByText(/^Done in/);
-    const input = screen.getByRole("textbox", { name: "Reply to Claude…" });
+    const input = screen.getByRole("textbox", { name: "Ask anything. @ files, $ skills, / commands" });
     fireEvent.change(input, { target: { value: "/de" } });
     const option = await screen.findByRole("option", { name: /\/deploy/ });
     expect(option.textContent).toContain("Deploy an app from this sandbox to a Tesseract server container");
@@ -134,6 +159,61 @@ describe("ConversationView", () => {
     expect(screen.queryByText(/^new chat/)).toBeNull();
     expect(onSelectRun).not.toHaveBeenCalled();
     expect(useToastStore.getState().queue.some((toast) => toast.message.startsWith("Deleted "))).toBe(false);
+  });
+
+  it("clears the chat with the button and keeps the draft", async () => {
+    renderView({ runId: conversationDoneRun.id });
+    await screen.findByText(/^Done in/);
+    const input = screen.getByRole("textbox") as HTMLTextAreaElement;
+    fireEvent.change(input, { target: { value: "Next topic" } });
+    fireEvent.click(screen.getByRole("button", { name: "Clear chat" }));
+    await waitFor(() => expect(screen.queryByText(/^Done in/)).toBeNull());
+    expect(input.value).toBe("Next topic");
+    expect(document.activeElement).toBe(input);
+    expect((screen.getByRole("button", { name: "Clear chat" }) as HTMLButtonElement).disabled).toBe(true);
+  });
+
+  it("clears the chat with Alt+C, but not behind a dialog", async () => {
+    renderView({ runId: conversationRunningRun.id, run: conversationRunningRun });
+    await screen.findByText("Working");
+    const press = () => fireEvent.keyDown(screen.getByRole("textbox", { hidden: true }), { key: "c", code: "KeyC", altKey: true });
+    fireEvent.click(screen.getByRole("button", { name: "Stop" }));
+    await screen.findByRole("button", { name: "Stop run" });
+    press();
+    expect(screen.getByText("Working")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Keep running" }));
+    await waitFor(() => expect(screen.queryByRole("button", { name: "Stop run" })).toBeNull());
+    press();
+    expect(await screen.findByText(/^Chat cleared\./)).toBeTruthy();
+  });
+
+  it("keeps the working turn on screen when a running chat is cleared", async () => {
+    const earlier = {
+      ...conversationDoneRun,
+      id: "run_conv_earlier",
+      prompt: "An earlier question",
+      projectId: conversationRunningRun.projectId,
+      sessionId: conversationRunningRun.sessionId,
+    };
+    const run = { ...conversationRunningRun, resumeSessionId: earlier.sessionId };
+    renderView({ runId: run.id, run, runs: [run, earlier] });
+    await screen.findByText("Working");
+    expect(screen.getAllByText("An earlier question").length).toBeGreaterThan(0);
+    fireEvent.click(screen.getByRole("button", { name: "Clear chat" }));
+    await waitFor(() => expect(screen.queryByText("An earlier question")).toBeNull());
+    expect(screen.getByText("Working")).toBeTruthy();
+    expect((screen.getByRole("button", { name: "Clear chat" }) as HTMLButtonElement).disabled).toBe(true);
+    fireEvent.click(screen.getByRole("button", { name: "Show chat" }));
+    expect((await screen.findAllByText("An earlier question")).length).toBeGreaterThan(0);
+  });
+
+  it("brings a cleared chat back", async () => {
+    renderView({ runId: conversationDoneRun.id });
+    await screen.findByText(/^Done in/);
+    fireEvent.click(screen.getByRole("button", { name: "Clear chat" }));
+    await waitFor(() => expect(screen.queryByText(/^Done in/)).toBeNull());
+    fireEvent.click(await screen.findByRole("button", { name: "Show chat" }));
+    expect(await screen.findByText(/^Done in/)).toBeTruthy();
   });
 
   it("stops a running run after confirmation", async () => {

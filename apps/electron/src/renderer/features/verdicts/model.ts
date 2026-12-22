@@ -11,7 +11,8 @@ import {
   type VerdictChat,
 } from "@tesseract/protocol";
 import { runTitle } from "../../components/Sidebar";
-import { DEFAULT_MODE, modelKey, runModel } from "../agents/model";
+import { ALL_PROJECTS_KEY } from "../agents/constants";
+import { DEFAULT_MODE, matchesProjectFilter, modelKey, projectFilterOptions, projectName, runModel, type ProjectNames } from "../agents/model";
 import { profileLabel, targetLabel } from "../projects/model";
 import {
   ACTIVE_VERDICT_STATES,
@@ -20,8 +21,8 @@ import {
   FALLBACK_PACKAGE_MANAGER,
   FINISHED_CHAT_STATUSES,
 } from "./constants";
-import { VERDICT_ACTION_LABELS, VERDICT_FORM_LABELS } from "./labels";
-import type { ActionDraft, ActionPreset, ChatChoice, ChatSelection, FormErrors, VerdictForm, VerdictProgress } from "./types";
+import { CHAT_PICKER_LABELS, VERDICT_ACTION_LABELS, VERDICT_FORM_LABELS } from "./labels";
+import type { ActionDraft, ActionPreset, ChatChoice, ChatPickerFilters, ChatPickerStatus, ChatSelection, FormErrors, VerdictForm, VerdictProgress } from "./types";
 
 export const EMPTY_SELECTION: ChatSelection = { ids: [], anchor: null };
 
@@ -53,11 +54,45 @@ export function chatChoices(runs: readonly AgentRun[], fallbackTitle: string = V
       title: runTitle(run.title || run.prompt, fallbackTitle),
       projectId: run.projectId,
       running: run.state === "running",
+      activeAt: run.endedAt ?? run.startedAt,
     }));
 }
 
 export function verdictChatChoices(chats: readonly VerdictChat[]): ChatChoice[] {
-  return chats.map((chat) => ({ id: chat.agentRunId, title: chat.title, projectId: chat.projectId, running: chat.status === "running" }));
+  return chats.map((chat) => ({
+    id: chat.agentRunId,
+    title: chat.title,
+    projectId: chat.projectId,
+    running: chat.status === "running",
+    activeAt: chat.updatedAt,
+  }));
+}
+
+function matchesPickerStatus(chat: ChatChoice, status: ChatPickerStatus): boolean {
+  return status === "all" || chat.running === (status === "running");
+}
+
+/** The chats matching the filters, and how many each status would show under the same project and search. */
+export function filterChatChoices(
+  choices: readonly ChatChoice[],
+  { status, project, query }: ChatPickerFilters,
+  names: ProjectNames,
+): { chats: ChatChoice[]; counts: Record<ChatPickerStatus, number> } {
+  const needle = query.trim().toLowerCase();
+  const pool = choices.filter(
+    (chat) =>
+      matchesProjectFilter(chat.projectId, project) &&
+      (!needle || chat.title.toLowerCase().includes(needle) || projectName(chat.projectId, names).toLowerCase().includes(needle)),
+  );
+  const running = pool.filter((chat) => chat.running).length;
+  return {
+    chats: pool.filter((chat) => matchesPickerStatus(chat, status)),
+    counts: { all: pool.length, running, completed: pool.length - running },
+  };
+}
+
+export function chatProjectChoices(choices: readonly ChatChoice[], selected: string, names: ProjectNames): Choice[] {
+  return [{ id: ALL_PROJECTS_KEY, label: CHAT_PICKER_LABELS.allProjects }, ...projectFilterOptions(choices, selected, names)];
 }
 
 export function runningChatIds(runs: readonly Pick<AgentRun, "id" | "projectId" | "state" | "archivedAt">[], projectId: string): string[] {

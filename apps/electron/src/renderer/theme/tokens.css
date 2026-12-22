@@ -1,7 +1,8 @@
 :root {
-  --to-font-sans: Inter, "Inter Variable", sans-serif;
-  --to-font-display: "Inter Display", Inter, "Inter Variable", sans-serif;
-  --to-font-mono: "Geist Mono", "JetBrains Mono", "Source Code Pro", "DejaVu Sans Mono", monospace;
+  --to-font-brand: Sansation, "Google Sans Flex", system-ui, sans-serif;
+  --to-font-sans: "Google Sans Flex", system-ui, sans-serif;
+  --to-font-display: "Google Sans Flex", system-ui, sans-serif;
+  --to-font-mono: "Geist Mono", "Adwaita Mono", "Source Code Pro", "DejaVu Sans Mono", monospace;
   --to-font-size-base: 13px;
 
   --to-space-none: 0px;

@@ -77,6 +77,13 @@
           "microphonePermission": "Allow $(PRODUCT_NAME) to use the microphone to record voice messages for Claude."
         }
       ],
+      [
+        "expo-speech-recognition",
+        {
+          "microphonePermission": "Allow $(PRODUCT_NAME) to use the microphone to record voice messages for Claude.",
+          "speechRecognitionPermission": "Allow $(PRODUCT_NAME) to turn your speech into text as you dictate messages for Claude."
+        }
+      ],
       "expo-font",
       "expo-image",
       "expo-status-bar",
@@ -122,6 +129,7 @@
       "./plugins/with-island",
       "./plugins/with-tailnet",
       "./plugins/with-release-signing",
+      "./plugins/with-compact-apk",
       "expo-apple-authentication",
       "@bacons/apple-targets"
     ],

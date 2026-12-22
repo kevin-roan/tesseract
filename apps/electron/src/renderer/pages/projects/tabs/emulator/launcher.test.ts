@@ -160,18 +160,17 @@ describe("prepareEmulator on direct access", () => {
 });
 
 describe("hostAndroid", () => {
-  it("wraps host failures and flags auth errors", async () => {
+  it("wraps host failures", async () => {
     const host = hostAndroid({
-      status: () => Promise.reject(new IpcError("forbidden", "Unlock the host shell with its PIN first", "pin-session")),
+      status: () => Promise.reject(new IpcError("forbidden", "refused")),
       startEmulator: () => Promise.reject(new Error("down")),
       stopEmulator: async () => undefined,
       linkSandbox: async () => undefined,
     });
     const auth = await host.status().catch((error: unknown) => error);
     expect(auth).toBeInstanceOf(HostRequestError);
-    expect((auth as HostRequestError).auth).toBe(true);
+    expect((auth as HostRequestError).message).toBe("refused");
     const other = await host.startEmulator("A").catch((error: unknown) => error);
-    expect((other as HostRequestError).auth).toBe(false);
     expect((other as HostRequestError).message).toBe("down");
   });
 });

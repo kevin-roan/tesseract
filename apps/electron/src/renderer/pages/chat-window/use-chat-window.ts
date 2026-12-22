@@ -5,6 +5,7 @@ import { ipc } from "../../lib/ipc";
 import { useAgentEvents } from "../../features/agents/hooks/use-agent-events";
 import { useAgentsUi } from "../../features/agents/store";
 import { useVoiceHost } from "../../features/voice";
+import { useChatSwitching } from "../../shell/hooks/use-chat-switching";
 
 /** The conversation shown in a `/new` chat window; follow-ups move it to their newest turn. */
 export function useChatWindow() {
@@ -12,6 +13,7 @@ export function useChatWindow() {
   useAgentEvents();
   useIncognitoRoot();
   useVoiceHost();
+  useChatSwitching(useAgentsUi((state) => state.select));
   useEffect(() => {
     if (runId) useAgentsUi.getState().select(runId);
   }, [runId]);

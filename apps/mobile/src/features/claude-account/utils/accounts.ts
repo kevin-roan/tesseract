@@ -37,7 +37,7 @@ export const CLAUDE_ACCOUNTS_COPY = {
   profileTitle: "Claude accounts",
   profileSwitch: "Switch accounts",
   composerSheet: "Claude account",
-  composerProjectFootnote: "This project's chats use this account from now on, including this one.",
+  composerProjectFootnote: "This project's chats use this account from now on. An open chat asks before it is copied over.",
   composerDefaultFootnote: "Chats without a project of their own use this account from now on. New logins on the computer (claude-<name>) show up here.",
 } as const;
 

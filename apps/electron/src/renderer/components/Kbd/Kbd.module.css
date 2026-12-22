@@ -9,6 +9,13 @@
   white-space: nowrap;
 }
 
+.sequence {
+  display: inline-flex;
+  align-items: center;
+  flex: none;
+  gap: 6px;
+}
+
 .cap {
   display: inline-flex;
   align-items: center;

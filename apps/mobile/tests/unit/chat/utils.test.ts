@@ -153,7 +153,7 @@ describe("chat utils", () => {
 describe("voice utils", () => {
   it("normalises metering into a bar level", () => {
     expect(normalizeMetering(0)).toBe(1);
-    expect(normalizeMetering(-30)).toBeCloseTo(0.5);
+    expect(normalizeMetering(-30)).toBeCloseTo(0.325);
     expect(normalizeMetering(-120)).toBe(MIN_LEVEL);
     expect(normalizeMetering(undefined)).toBe(MIN_LEVEL);
   });

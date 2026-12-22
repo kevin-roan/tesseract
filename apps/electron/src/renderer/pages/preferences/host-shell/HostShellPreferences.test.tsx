@@ -37,8 +37,7 @@ describe("HostShellPreferences", () => {
     const serve = switchFor("Serve host shell");
     expect(serve.getAttribute("aria-checked")).toBe("true");
     expect((serve as HTMLButtonElement).disabled || serve.getAttribute("aria-disabled") === "true").toBe(true);
-    expect(screen.getByText("Set · phones unlock with it")).toBeTruthy();
-    expect(screen.getByRole("button", { name: "Change…" })).toBeTruthy();
+    expect(screen.queryByText("PIN")).toBeNull();
   });
 
   it("saves the autostart switch", async () => {
@@ -78,11 +77,5 @@ describe("HostShellPreferences", () => {
     expect(await screen.findByText("Rotate the host token?")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Rotate" }));
     await waitFor(() => expect(rotateToken).toHaveBeenCalledTimes(1));
-  });
-
-  it("opens the PIN dialog", async () => {
-    render();
-    fireEvent.click(await screen.findByRole("button", { name: "Change…" }));
-    expect(await screen.findByText("Host shell PIN")).toBeTruthy();
   });
 });

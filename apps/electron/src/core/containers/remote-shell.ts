@@ -6,9 +6,9 @@ import { CONTAINERS_MESSAGES } from "./labels";
 import { clampGrid, type ShellGrid, type ShellSink } from "./shell";
 import { validName } from "./validate";
 
-/** The linked host shell of the active Tesseract server (`HostShellService.withSession`). */
+/** The linked host shell of the active Tesseract server (`HostShellService.withClient`). */
 export interface RemoteShellHost {
-  withSession<T>(call: (client: TesseractClient) => Promise<T>): Promise<T>;
+  withClient<T>(call: (client: TesseractClient) => Promise<T>): Promise<T>;
 }
 
 interface RemoteShell {
@@ -26,7 +26,7 @@ export class RemoteContainerShells {
   async open(id: string, name: string, grid: ShellGrid, sink: ShellSink): Promise<void> {
     if (!SHELL.idPattern.test(id) || this.sessions.has(id)) throw new IpcError("invalid_argument", CONTAINERS_MESSAGES.invalidShell);
     const request: CreateHostTerminal = { kind: "shell", container: validName(name), ...clampGrid(grid) };
-    const { client, terminalId } = await this.host().withSession(async (client) => ({ client, terminalId: (await client.createTerminal(request)).id }));
+    const { client, terminalId } = await this.host().withClient(async (client) => ({ client, terminalId: (await client.createTerminal(request)).id }));
     let done = false;
     const finish = (code: number | null) => {
       if (done) return;

@@ -1,6 +1,6 @@
 # Host shell
 
-A PIN-protected terminal on the **host** machine (not the sandbox), reachable from the
+A terminal on the **host** machine (not the sandbox), reachable from the
 phone over Tailscale. It is opt-in: nothing runs until you start it. Contract:
 [blueprint §4.3 and §5.7](../architecture/00-blueprint.md); threat model:
 [security model → Host shell](../architecture/security-model.md#host-shell-opt-in).
@@ -19,16 +19,13 @@ service instead (LaunchAgent / systemd user unit): see [mac-server.md](mac-serve
 ## Set up
 
 ```bash
-bun run host pin       # asks for a 6-12 digit PIN twice, without echo
 bun run host serve     # listens on <tailscale ip -4>:7701 until Ctrl-C
 bun run host pair      # in another terminal: QR code + tesseract://host link
 ```
 
-In the app open **Host shell**, scan the QR code (or open the link on the phone), then
-enter the PIN. The app keeps the host token in the secure store; the PIN is asked again
-whenever the 15-minute session has expired or you tapped **Lock**.
-
-Non-interactive PIN (e.g. from a password manager): `printf '%s' "$PIN" | bun run host pin --stdin`.
+In the app open **Host shell** and scan the QR code (or open the link on the phone). The app
+keeps the host token in the secure store and uses it for every call. The token alone opens a full
+shell as your user, so treat the link like an SSH key.
 
 Options: `--bind <ipv4>` / `TESSERACT_HOST_SHELL_BIND` (loopback or a `100.64.0.0/10`
 address only), `--port <n>` / `TESSERACT_HOST_SHELL_PORT` (default `7701`),
@@ -124,8 +121,8 @@ H.264 needs the `tesseract-simcap` helper next to the daemon, on `PATH`, in `~/.
 
 **Link sandbox** in the app stores the sandbox URL and token in `state.json` (`androidLink`)
 and the daemon dials the sandbox's `/v1/android/link`, so builds in the sandbox can use the
-emulator through `adb` (serial `127.0.0.1:15555` there). The host token + PIN therefore also
-give control of the linked sandbox.
+emulator through `adb` (serial `127.0.0.1:15555` there). The host token therefore also
+gives control of the linked sandbox.
 
 ## Flutter Linux apps on the host display
 
@@ -140,7 +137,7 @@ The daemon starts a private virtual display (`:77`, or the next free number) on 
 listens on **127.0.0.1 only**, with a random per-run password; the daemon's WebSocket bridge is the only
 way in, and the display stops with the daemon.
 
-| Route (host token or unlocked session) | |
+| Route (host token or device token) | |
 |---|---|
 | `GET /v1/host/display` | `{ available, width, height, vnc: { available }, reason, password, webPath: "/ui/vnc" }`; `reason` says what to install |
 | `POST /v1/host/app-runs` | `{ target: "flutter-linux", cwd?, projectId?, dir?, dartDefines?, args? }` → `201` run. `cwd` must be inside a linked project (symlinks resolved); or give `projectId` (+ `dir` for a monorepo package). `409` when that app already runs, `503` without Flutter or a display |
@@ -185,7 +182,7 @@ WantedBy=default.target
 ```bash
 systemctl --user daemon-reload
 systemctl --user enable --now tesseract-host-shell
-journalctl --user -u tesseract-host-shell -f    # wrong PINs and lockouts are logged with the peer address
+journalctl --user -u tesseract-host-shell -f
 loginctl enable-linger "$USER"               # optional: keep it running while logged out
 ```
 
@@ -196,20 +193,19 @@ loginctl enable-linger "$USER"               # optional: keep it running while l
 
 | Task | Command |
 |---|---|
-| Change the PIN (ends every session) | `bun run host pin` |
-| Locked out after wrong PINs | wait until the time shown in the app, or reset with `bun run host pin` |
-| Lost phone | `bun run host token --rotate`, then `bun run host pin` if the PIN may be known; pair the other phones again |
+| Lost phone | `bun run host token --rotate`, forget its device token if it paired by account, then pair the other phones again |
 | Print the token | `bun run host token` |
 | Stop exposing the host | stop `host serve` (`systemctl --user stop tesseract-host-shell`) |
 
-Token rotation and PIN changes apply to the running daemon at once; no restart needed.
+Token rotation applies to the running daemon at once; no restart needed.
 
 ## Troubleshooting
 
 - `Could not read the host's Tailscale IPv4`: run `tailscale up`, or pass `--bind`.
 - `Refusing to bind …`: only loopback and Tailscale (`100.64.0.0/10`) addresses are allowed.
-- App shows "Wrong PIN (n attempts left)": after 5 wrong PINs unlocking is locked for
-  5 min, doubling with every further lockout (max 24 h).
+- App shows "Tesseract on this computer is out of date and still asks for a PIN": the daemon is
+  older than the app. Update the desktop app or `tesseract-controller` there and restart it. An app
+  older than the daemon can't open the host shell either; update the app.
 - App cannot connect: check `curl http://<tailscale ip>:7701/v1/health` from another
   tailnet device and your Tailscale ACLs.
 - Android: "Emulator network isolation could not create a user and network namespace":
@@ -227,7 +223,7 @@ Token rotation and PIN changes apply to the running daemon at once; no restart n
 ## Direct access
 
 The host workspace controller (`host workspace serve`, port 7702) is the default machine
-([ADR 0015](../adr/0015-direct-access-by-default.md)); it needs no PIN, so treat its pairing link like an SSH key. It
+([ADR 0015](../adr/0015-direct-access-by-default.md)); treat its pairing link like an SSH key. It
 listens on the Tailscale IPv4, or on `127.0.0.1` when Tailscale is missing or down; restart it once Tailscale is up
 so phones can reach it. Projects are added with `host workspace add <path>` or from any client; new ones are
 created in `TESSERACT_PROJECTS_ROOT`.

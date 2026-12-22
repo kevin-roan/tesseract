@@ -22,5 +22,4 @@ export { useAddMachine } from "./hooks/use-add-machine";
 export { useHostLinkMachine } from "./hooks/use-host-link-machine";
 export { useRemoveMachine } from "./hooks/use-remove-machine";
 export { useMachineToast } from "./hooks/use-machine-toast";
-export { useMachineScopeRefresh } from "./hooks/use-machine-scope-refresh";
-export { MACHINE_DIALOG_WIDTH, MACHINE_HOST_ICON, MACHINE_ICON, MACHINE_LOCAL_ICON, MACHINE_STATUS_TONES } from "./constants";
+export { MACHINE_DIALOG_WIDTH, MACHINE_HOST_ICON, MACHINE_ICON, MACHINE_LOCAL_ICON, MACHINE_SCOPED_QUERY_KEYS, MACHINE_STATUS_TONES } from "./constants";

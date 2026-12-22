@@ -3,13 +3,12 @@ import { formatTokens } from "@/features/home/utils/tokens";
 
 import type { IslandState } from "@/modules/tesseract-island";
 
-import { ISLAND_PAGER_DOTS_HEIGHT, ISLAND_PANEL_HEIGHT } from "./constants";
+import { ISLAND_COPY } from "./constants";
 import { liveCount } from "./state";
 
 export type IslandSummary = {
   /** The one short value the capsule shows. */
   value: string;
-  /** Big figure in the middle of the panel. */
   headline: string;
   /** One line under the headline. */
   caption: string;
@@ -31,18 +30,19 @@ export function clockLabel(startedAt: string, now: number): string {
   return hours > 0 ? `${hours}:${pad(minutes)}:${pad(rest)}` : `${pad(minutes)}:${pad(rest)}`;
 }
 
-/** One live task the panel can be swiped to: runs first, newest first, then commands. */
+/** One live task listed in the floating chat: runs first, newest first, then commands. */
 export type IslandItem = {
   id: string;
   kind: "run" | "command";
   title: string;
   caption: string;
   startedAt: string | null;
+  waiting?: boolean;
 };
 
 export function islandItems(state: Pick<IslandState, "runs" | "commands">): IslandItem[] {
   return [
-    ...state.runs.map((run) => ({ id: run.id, kind: "run" as const, title: run.title, caption: run.title, startedAt: run.startedAt })),
+    ...state.runs.map((run) => ({ id: run.id, kind: "run" as const, title: run.title, caption: run.title, startedAt: run.startedAt, ...(run.waiting ? { waiting: true } : {}) })),
     ...state.commands.map((command) => ({
       id: command.id,
       kind: "command" as const,
@@ -53,17 +53,9 @@ export function islandItems(state: Pick<IslandState, "runs" | "commands">): Isla
   ];
 }
 
-/** The task the panel's buttons act on: the one swiped to, or the newest when that one is gone. */
-export function focusedItem(items: IslandItem[], focusedId: string | null): IslandItem | null {
-  return items.find((item) => item.id === focusedId) ?? items[0] ?? null;
-}
-
 export function itemHeadline(item: IslandItem, now: number): string {
+  if (item.waiting) return ISLAND_COPY.waiting;
   return item.startedAt ? clockLabel(item.startedAt, now) : item.title;
-}
-
-export function islandPanelHeight(pages: number): number {
-  return ISLAND_PANEL_HEIGHT + (pages > 1 ? ISLAND_PAGER_DOTS_HEIGHT : 0);
 }
 
 export function tokensTodayLabel(tokens: number): string {
@@ -79,7 +71,7 @@ export function capsuleTitle(runs: number, commands: number, sharedItems: number
   if (commands > 0) return commands === 1 ? "Command running" : `${commands} commands running`;
   if (sharedItems > 0) return pluralize(sharedItems, "shared item");
   if (hasDraft) return "Draft ready";
-  return "Idle";
+  return ISLAND_COPY.openFloating;
 }
 
 export function islandSummary(
@@ -93,8 +85,8 @@ export function islandSummary(
   const [run] = state.runs;
   const [command] = state.commands;
   if (run) {
-    const clock = clockLabel(run.startedAt, now);
-    return { value: count > 1 ? liveCountLabel(count) : clock, headline: clock, caption: run.title, more, primary: run.title, live: true };
+    const clock = run.waiting ? ISLAND_COPY.waiting : clockLabel(run.startedAt, now);
+    return { value: count > 1 && !run.waiting ? liveCountLabel(count) : clock, headline: clock, caption: run.title, more, primary: run.title, live: true };
   }
   if (command) {
     return {
@@ -110,5 +102,5 @@ export function islandSummary(
     return { value: `${sharedItems} shared`, headline: String(sharedItems), caption: sharedItems === 1 ? "Shared item" : "Shared items", more, primary: null, live: false };
   }
   if (hasDraft) return { value: "Draft", headline: "Draft", caption: "Ready to attach", more, primary: null, live: false };
-  return { value: "Idle", headline: "Idle", caption: "Nothing running", more, primary: null, live: false };
+  return { value: ISLAND_COPY.chat, headline: "Idle", caption: "Nothing running", more, primary: null, live: false };
 }

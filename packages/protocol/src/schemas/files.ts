@@ -34,6 +34,20 @@ export const ProjectFileQuerySchema = z.object({
 });
 export type ProjectFileQuery = z.infer<typeof ProjectFileQuerySchema>;
 
+export const PROJECT_FILE_SEARCH_LIMITS = { default: 20, max: 100, queryLength: 256 } as const;
+
+export const ProjectFileSearchQuerySchema = z.object({
+  q: z.string().max(PROJECT_FILE_SEARCH_LIMITS.queryLength).default(""),
+  limit: z.coerce.number<string | number | undefined>().int().min(1).max(PROJECT_FILE_SEARCH_LIMITS.max).default(PROJECT_FILE_SEARCH_LIMITS.default),
+});
+
+/** `GET /v1/projects/:id/files/search`: project-relative file paths, best match first. */
+export const ProjectFileSearchSchema = z.object({
+  projectId: ProjectIdSchema,
+  paths: z.array(z.string().min(1)),
+});
+export type ProjectFileSearch = z.infer<typeof ProjectFileSearchSchema>;
+
 export const SendProjectFileSchema = z.object({
   path: z.string().min(1).max(4096),
   targetId: z.string().min(1).max(256),

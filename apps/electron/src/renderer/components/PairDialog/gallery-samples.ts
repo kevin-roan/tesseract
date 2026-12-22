@@ -22,14 +22,13 @@ export const PAIR_SAMPLES = {
     online: false,
   },
   unconfigured: { kind: "unconfigured" },
-  hostNoPin: {
+  host: {
     status: "running",
     error: null,
     pairing: {
       link: `tesseract://host?url=${encodeURIComponent(HOST_URL)}&token=fixture-host-token-7d21&name=workstation`,
       url: HOST_URL,
       name: "workstation",
-      pinSet: false,
     },
   },
   hostStopped: { status: "stopped", error: null, pairing: null },

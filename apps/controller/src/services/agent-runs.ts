@@ -1,14 +1,17 @@
 import {
   AGENT_SESSION_ID_PATTERN,
+  AgentQuestionSchema,
   createId,
   DEFAULT_STOP_SIGNAL,
   LIMITS,
+  type AgentQuestion,
   type AgentRun,
   type AgentRunBatchResult,
   type AgentRunDetail,
   type AgentRunEvent,
   type AgentShell,
   type AgentShellLog,
+  type AnswerAgentQuestion,
   type ArchiveAgentRuns,
   type DeleteAgentRuns,
   type GitDiff,
@@ -16,7 +19,7 @@ import {
   type StopSignal,
   type Upload,
 } from "@tesseract/protocol";
-import { badRequest, notFound, unavailable } from "../core/errors";
+import { badRequest, conflict, notFound, unavailable } from "../core/errors";
 import { childEnv, resolveExecutable, type Env } from "../core/exec";
 import { LineSplitter } from "../core/line-splitter";
 import { locateConfiguredProject } from "../core/paths";
@@ -32,7 +35,7 @@ import { claudeHookArgs } from "./claude-hook-settings";
 import { resumeLocation } from "./claude-sessions";
 import { CONFIDENTIAL_CLAUDE_ENV, confidentialClaudeArgs, redactSecrets, type ConfidentialProjects } from "./confidential";
 import { discoverShells, readShellLog } from "./agent-shells";
-import { AgentStreamParser, toEvent, type AgentEventBody, type AgentStreamResult, type AgentStreamUpdate } from "./agent-stream";
+import { AgentStreamParser, ASK_TOOL, toEvent, type AgentEventBody, type AgentStreamResult, type AgentStreamUpdate, type ToolRequest } from "./agent-stream";
 import { OpencodeStreamParser } from "./opencode-stream";
 import { opencodeArgs, resolveOpencode } from "./opencode";
 import { generateRunTitle } from "./run-titles";
@@ -57,13 +60,20 @@ type ShellHost = {
 /** A finished run whose claude process stays alive only for background shells it started, e.g. a dev server. */
 type LingeringRun = ShellHost & { runId: string; sessionId: string | null };
 
+type PendingQuestion = { question: AgentQuestion; input: ToolRequest["input"] };
+
 type LiveRun = ShellHost & {
   run: AgentRun;
   events: AgentRunEvent[];
   listeners: Set<AgentEventListener>;
   stderr: RingBuffer<string>;
   result: AgentStreamResult | null;
+  /** Background agents still at work: a result before they report back is not the run's answer. */
+  backgroundAgents: number;
   cancelRequested: boolean;
+  /** Asked and not yet answered, oldest first; the run shows the first one. */
+  questions: PendingQuestion[];
+  stdinTimer: ReturnType<typeof setTimeout> | null;
   finished: Promise<AgentRun>;
 };
 
@@ -77,6 +87,11 @@ const MAX_TRACKED_SHELLS = 32;
  * chat as "running" and queue every follow-up behind a dev server.
  */
 const RESULT_EXIT_GRACE_MS = 3_000;
+/** How long stdin stays open after a result without turns, in case the prompt's own turn follows it. */
+const REPLAY_GRACE_MS = 1_000;
+/** Come with the stdio permission prompt; without a way to approve plans they would only fail. */
+const PLAN_TOOLS = ["EnterPlanMode", "ExitPlanMode"];
+const SKIPPED_MESSAGE = "The user skipped the question. Continue with your best judgement, or say what you still need to know.";
 
 export type ClaudeArgsOptions = {
   resumeSessionId?: string;
@@ -85,6 +100,8 @@ export type ClaudeArgsOptions = {
   uploadsDir?: string;
   /** The pseudonym of a confidential project: adds `confidentialClaudeArgs`. */
   confidential?: string;
+  /** Nobody is there to answer: Claude cannot ask questions. */
+  unattended?: boolean;
 };
 
 /** Audio is left out: its transcript already is the prompt, the recording is only kept for replay. */
@@ -101,6 +118,7 @@ export function attachmentBlock(attachments: readonly Upload[]): string {
 /**
  * The prompt always goes to stdin: as an argument, a prompt such as "--mcp-config=…"
  * or "install" would be parsed by the claude CLI as an option or a subcommand.
+ * It is a stream-json message, so stdin can stay open for answers to Claude's questions.
  */
 export function claudeArgs(prompt: string, permissionMode: string, options: ClaudeArgsOptions = {}): { argv: string[]; stdin: string } {
   const readable = readableAttachments(options.attachments ?? []);
@@ -108,6 +126,11 @@ export function claudeArgs(prompt: string, permissionMode: string, options: Clau
     "-p",
     "--output-format",
     "stream-json",
+    "--input-format",
+    "stream-json",
+    "--permission-prompt-tool",
+    "stdio",
+    `--disallowedTools=${[...PLAN_TOOLS, ...(options.unattended ? [ASK_TOOL] : [])].join(",")}`,
     "--verbose",
     "--permission-mode",
     permissionMode,
@@ -116,14 +139,25 @@ export function claudeArgs(prompt: string, permissionMode: string, options: Clau
     ...(options.confidential ? confidentialClaudeArgs(options.confidential) : []),
     ...(options.resumeSessionId ? ["--resume", options.resumeSessionId] : []),
   ];
-  return { argv, stdin: `${prompt}${attachmentBlock(readable)}` };
+  const message = { type: "user", message: { role: "user", content: `${prompt}${attachmentBlock(readable)}` } };
+  return { argv, stdin: `${JSON.stringify(message)}\n` };
+}
+
+/**
+ * Starts `argv` only once a line arrives on stdin: `launch` sends it with the prompt after the baseline snapshot.
+ * Claude Code gives up on stdin after 3s and resumes a chat without the prompt, and a snapshot of a large project
+ * can take longer. `exec` keeps the pid, process group and stdin pipe, and `read` takes nothing past the newline.
+ */
+export function gatedArgv(argv: readonly string[]): string[] {
+  return ["/bin/sh", "-c", 'IFS= read -r _ || exit 1; exec "$@"', "sh", ...argv];
 }
 
 /** Internal start options, not part of the HTTP `StartAgentRun` body. */
-export type AgentRunStartOptions = { env?: Record<string, string> };
+export type AgentRunStartOptions = { env?: Record<string, string>; unattended?: boolean };
 
 export class AgentRunService {
   private readonly live = new Map<string, LiveRun>();
+  private readonly replyListeners = new Set<() => void>();
   private readonly lingering = new Map<string, LingeringRun>();
 
   constructor(
@@ -211,6 +245,7 @@ export class AgentRunService {
       usage: null,
       result: null,
       error: null,
+      pendingQuestion: null,
       archivedAt: null,
     };
     const ready = this.baseline(run.id, cwd, input.resumeSessionId !== undefined);
@@ -220,11 +255,12 @@ export class AgentRunService {
       attachments,
       uploadsDir: this.uploads.root,
       confidential: confidential ?? undefined,
+      unattended: options.unattended,
     });
     const { CLAUDECODE: _nested, ...env } = childEnv();
     let proc: LiveRun["proc"];
     try {
-      proc = Bun.spawn([claude, ...claudeHookArgs(this.config, undefined, confidential), ...argv], {
+      proc = Bun.spawn(gatedArgv([claude, ...claudeHookArgs(this.config, undefined, confidential), ...argv]), {
         cwd,
         env: { ...claudeAccountEnv(account, env), ...options.env, ...(confidential ? CONFIDENTIAL_CLAUDE_ENV : {}), TESSERACT_AGENT_RUN_ID: run.id },
         stdin: "pipe",
@@ -276,6 +312,7 @@ export class AgentRunService {
       usage: null,
       result: null,
       error: null,
+      pendingQuestion: null,
       archivedAt: null,
     };
     const ready = this.baseline(run.id, cwd, input.resumeSessionId !== undefined);
@@ -283,7 +320,7 @@ export class AgentRunService {
     const { CLAUDECODE: _nested, ...env } = childEnv();
     let proc: LiveRun["proc"];
     try {
-      proc = Bun.spawn([opencode, ...argv], {
+      proc = Bun.spawn(gatedArgv([opencode, ...argv]), {
         cwd,
         env: { ...env, ...options.env, PWD: cwd, TESSERACT_AGENT_RUN_ID: run.id },
         stdin: "pipe",
@@ -298,11 +335,14 @@ export class AgentRunService {
     return { ...run };
   }
 
-  /** `ready` holds the prompt back until the baseline snapshot is taken, so the agent cannot change files before it. */
+  /**
+   * `ready` holds the agent back until the baseline snapshot is taken, so it cannot change files before it.
+   * `proc` runs `gatedArgv`: the leading newline starts the agent, the rest is its prompt.
+   */
   private launch(run: AgentRun, proc: LiveRun["proc"], stdin: string, parser: StreamParser, ready: Promise<void> = Promise.resolve()): LiveRun {
     void ready.then(() => {
-      proc.stdin.write(stdin);
-      void proc.stdin.end();
+      this.writeStdin(proc, run.id, `\n${stdin}`);
+      if (run.agent !== "claude") void proc.stdin.end();
     });
 
     const entry: LiveRun = {
@@ -313,7 +353,10 @@ export class AgentRunService {
       listeners: new Set(),
       stderr: new RingBuffer<string>(STDERR_LINES),
       result: null,
+      backgroundAgents: 0,
       cancelRequested: false,
+      questions: [],
+      stdinTimer: null,
       finished: Promise.resolve(run),
     };
     this.live.set(run.id, entry);
@@ -341,9 +384,15 @@ export class AgentRunService {
   private async watch(entry: LiveRun, parser: StreamParser): Promise<AgentRun> {
     // A resumed chat can replay queued input (e.g. a notice about a background shell of the previous
     // process) as its own turn before the prompt: that turn's result is followed by another init.
-    let reported: () => void = () => {};
+    // Background agents wake Claude for another turn when they finish, so a result given while any
+    // is still at work is held until they are done and the turn they start has its own result.
+    let report: (() => void) | null = null;
     let resulted = Promise.resolve();
-    const armResult = () => (resulted = new Promise<void>((resolve) => (reported = resolve)));
+    const armResult = () => (resulted = new Promise<void>((resolve) => (report = resolve)));
+    const reported = () => {
+      report?.();
+      report = null;
+    };
     armResult();
     const stdout = this.readLines(entry.proc.stdout, new LineSplitter({ maxLineChars: MAX_NDJSON_LINE_CHARS, collapseCarriageReturns: false }), (line) => {
       const update = parser.parseLine(line);
@@ -352,15 +401,24 @@ export class AgentRunService {
         entry.run.sessionId = update.sessionId;
         this.commit(entry.run);
       }
+      if (update.turnStarted) this.keepStdin(entry);
       if (update.turnStarted && entry.result) {
         entry.result = null;
-        armResult();
+        if (!report) armResult();
       }
       for (const body of update.events) this.emit(entry, body);
+      if (update.backgroundAgents !== undefined) {
+        entry.backgroundAgents = update.backgroundAgents;
+        if (entry.backgroundAgents === 0 && entry.result) reported();
+      }
       if (update.result) {
         entry.result = update.result;
-        reported();
+        this.closeStdin(entry, update.result.turns === 0 ? REPLAY_GRACE_MS : 0);
+        if (entry.backgroundAgents === 0) reported();
+        else this.logger.info("agent run answered; waiting on background agents", { id: entry.run.id, agents: entry.backgroundAgents });
       }
+      if (update.toolRequest) this.toolRequested(entry, update.toolRequest);
+      if (update.withdrawnRequest) this.removeQuestion(entry, update.withdrawnRequest);
     });
     const stderr = this.readLines(entry.proc.stderr, new LineSplitter(), (line) => {
       if (line.trim()) entry.stderr.push(line);
@@ -410,6 +468,9 @@ export class AgentRunService {
 
   private settle(entry: LiveRun): AgentRun {
     const { run, result, proc } = entry;
+    this.closeStdin(entry, 0);
+    entry.questions = [];
+    run.pendingQuestion = null;
     run.endedAt = nowIso();
     if (entry.cancelRequested) {
       run.state = "cancelled";
@@ -432,6 +493,85 @@ export class AgentRunService {
     return { ...run };
   }
 
+  /** Claude waits for more input until stdin closes, so it has to close once the prompt is answered. */
+  private closeStdin(entry: LiveRun, delayMs: number): void {
+    if (entry.run.agent !== "claude") return;
+    this.keepStdin(entry);
+    const close = () => {
+      try {
+        void Promise.resolve(entry.proc.stdin.end()).catch(() => undefined);
+      } catch (error) {
+        this.logger.debug("closing claude's stdin failed", { id: entry.run.id, error });
+      }
+    };
+    if (delayMs === 0) close();
+    else entry.stdinTimer = setTimeout(close, delayMs);
+  }
+
+  private keepStdin(entry: LiveRun): void {
+    if (entry.stdinTimer) clearTimeout(entry.stdinTimer);
+    entry.stdinTimer = null;
+  }
+
+  private reply(entry: LiveRun, requestId: string, response: Record<string, unknown>): void {
+    const message = { type: "control_response", response: { subtype: "success", request_id: requestId, response } };
+    this.writeStdin(entry.proc, entry.run.id, `${JSON.stringify(message)}\n`);
+  }
+
+  /** The agent may be gone already (cancelled, crashed); its exit settles the run, so a broken pipe is only logged. */
+  private writeStdin(proc: LiveRun["proc"], id: string, text: string): void {
+    const failed = (error: unknown) => this.logger.debug("writing to the agent failed", { id, error });
+    try {
+      void Promise.resolve(proc.stdin.write(text)).catch(failed);
+      void Promise.resolve(proc.stdin.flush()).catch(failed);
+    } catch (error) {
+      failed(error);
+    }
+  }
+
+  /** Questions wait for the user; any other tool that needs permission is refused, as runs have no permission prompt. */
+  private toolRequested(entry: LiveRun, { id, tool, input }: ToolRequest): void {
+    const parsed = tool === ASK_TOOL ? AgentQuestionSchema.safeParse({ id, questions: input.questions }) : null;
+    if (!parsed?.success) {
+      const message = parsed ? "The questions could not be shown to the user." : `Claude requested permissions to use ${tool}, but you haven't granted it yet.`;
+      this.reply(entry, id, { behavior: "deny", message });
+      return;
+    }
+    entry.questions.push({ question: parsed.data, input });
+    this.showQuestion(entry);
+  }
+
+  private removeQuestion(entry: LiveRun, questionId: string): void {
+    entry.questions = entry.questions.filter(({ question }) => question.id !== questionId);
+    this.showQuestion(entry);
+  }
+
+  private showQuestion(entry: LiveRun): void {
+    const next = entry.questions[0]?.question ?? null;
+    if ((entry.run.pendingQuestion?.id ?? null) === (next?.id ?? null)) return;
+    entry.run.pendingQuestion = next;
+    this.commit(entry.run);
+  }
+
+  /** Hands the user's answers to the waiting run; `answers: null` skips the questions and lets Claude go on. */
+  answer(id: string, { questionId, answers }: AnswerAgentQuestion): AgentRun {
+    const entry = this.live.get(id);
+    if (!entry && !this.repos.agentRuns.get(id)) throw notFound(`Agent run ${id} not found`);
+    const pending = entry?.questions.find(({ question }) => question.id === questionId);
+    if (!entry || !pending || entry.cancelRequested) throw conflict("This question is no longer waiting for an answer");
+    if (answers === null) {
+      this.reply(entry, questionId, { behavior: "deny", message: SKIPPED_MESSAGE });
+    } else {
+      const { questions } = pending.question;
+      if (answers.length !== questions.length) throw badRequest("Answer every question");
+      if (questions.some((item, index) => !item.multiSelect && answers[index]!.length !== 1)) throw badRequest("Pick one answer for a single-choice question");
+      const byQuestion = Object.fromEntries(questions.map((item, index) => [item.question, answers[index]!.join(", ")]));
+      this.reply(entry, questionId, { behavior: "allow", updatedInput: { ...pending.input, answers: byQuestion } });
+    }
+    this.removeQuestion(entry, questionId);
+    return { ...entry.run };
+  }
+
   private async readLines(stream: ReadableStream<Uint8Array>, splitter: LineSplitter, onLine: (line: string) => void): Promise<void> {
     const reader = stream.getReader();
     try {
@@ -446,6 +586,18 @@ export class AgentRunService {
     for (const line of splitter.flush()) onLine(line);
   }
 
+  /** Calls back when a running agent writes text. Returns the unsubscribe function. */
+  onReply(listener: () => void): () => void {
+    this.replyListeners.add(listener);
+    return () => this.replyListeners.delete(listener);
+  }
+
+  /** Latest text of a running agent. */
+  lastReply(id: string): string | null {
+    const event = this.live.get(id)?.events.findLast((candidate) => candidate.kind === "text");
+    return event?.kind === "text" ? event.text : null;
+  }
+
   private emit(entry: LiveRun, body: AgentEventBody): void {
     const event = toEvent(body, entry.events.length + 1, nowIso());
     entry.events.push(event);
@@ -457,6 +609,7 @@ export class AgentRunService {
         this.logger.warn("agent event listener failed", { id: entry.run.id, error });
       }
     }
+    if (event.kind === "text") for (const listener of this.replyListeners) listener();
   }
 
   get(id: string): AgentRunDetail {

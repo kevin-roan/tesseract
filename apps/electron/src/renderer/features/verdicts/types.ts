@@ -24,6 +24,16 @@ export interface ChatChoice {
   title: string;
   projectId: string | null;
   running: boolean;
+  activeAt: string | null;
+}
+
+export type ChatPickerStatus = "all" | "running" | "completed";
+
+export interface ChatPickerFilters {
+  status: ChatPickerStatus;
+  /** `ALL_PROJECTS_KEY`, `NO_PROJECT_KEY` or a project id. */
+  project: string;
+  query: string;
 }
 
 export interface VerdictProgress {

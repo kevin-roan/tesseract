@@ -53,6 +53,8 @@ export const RegisterLiveActivitySchema = z.object({
   token: LiveActivityPushTokenSchema,
   /** ActivityKit id of the running activity; null for push-to-start tokens. */
   activityId: z.string().max(128).nullable().default(null),
+  /** Keeps the activity up with nothing running: it gets updates but never an `end`. */
+  pinned: z.boolean().optional(),
 });
 export type RegisterLiveActivity = z.infer<typeof RegisterLiveActivitySchema>;
 

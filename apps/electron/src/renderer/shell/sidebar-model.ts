@@ -65,6 +65,12 @@ export function sidebarChats(runs: readonly AgentRun[]): Chat[] {
   return chats;
 }
 
+/** The run that stands for the chat `runId` belongs to; an earlier turn maps to the newest one. */
+export function chatRunId(runs: readonly AgentRun[], runId: string): string {
+  const session = runs.find((run) => run.id === runId)?.sessionId;
+  return (session && sidebarChats(runs).find(({ run }) => run.sessionId === session)?.run.id) || runId;
+}
+
 /** The latest chats across every project, running first, for the sidebar Chats section. */
 export function sidebarRecentChats(
   runs: readonly AgentRun[],

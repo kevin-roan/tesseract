@@ -1,12 +1,13 @@
 import { useMemo, useRef } from "react";
 import { useLocation } from "react-router";
 import { ROUTE } from "../../shared/routes";
-import { useConnectionView, useHostRuntime } from "../app/connection";
-import { featureEnabled } from "../app/runtime";
+import { useConnectionView, useHostRuntime, useSandboxUi } from "../app/connection";
+import { useShortcutKeys } from "../app/shortcuts/use-keymap";
 import { useNavigateTo, usePreferencesRoute } from "../app/navigation";
 import { pagesBySection } from "../app/registry/pages";
 import { openConversationSearch } from "../app/palette";
 import { ActionMenu, useActionMenu } from "../components/ActionMenu";
+import { BrandWordmark } from "../components/BrandWordmark";
 import { IconButton } from "../components/IconButton";
 import {
   Sidebar,
@@ -42,6 +43,7 @@ import { openShellDialog } from "./hooks/use-shell-dialogs";
 import { SHELL_LABELS } from "./labels";
 import { openMachineDialog, useMachines } from "../features/machines";
 import { useComposerVoice } from "../features/voice";
+import { useFileMentions } from "../features/agents/hooks/use-file-mentions";
 import { useSlashCommands } from "../features/agents/hooks/use-slash-commands";
 import { withAppCommands } from "../features/agents/slash-commands";
 import { useProcessesCount } from "../features/processes/hooks/use-processes-count";
@@ -55,6 +57,7 @@ export interface ShellSidebarProps {
 function SidebarHeader({ collapsed }: ShellSidebarProps) {
   const navigateTo = useNavigateTo();
   const menu = useMainMenu();
+  const shortcut = useShortcutKeys();
   const history = useHistoryNav();
   const visibility = useSidebarVisibility();
   const recentMenu = useActionMenu();
@@ -67,21 +70,24 @@ function SidebarHeader({ collapsed }: ShellSidebarProps) {
         divider={collapsed}
         controls={collapsed}
         start={
-          <div className={styles.historyNav}>
-            <IconButton icon="back" label={SHELL_LABELS.history.back} size={24} disabled={!history.canGoBack} onClick={history.back} />
-            <IconButton icon="forward" label={SHELL_LABELS.history.forward} size={24} disabled={!history.canGoForward} onClick={history.forward} />
-            <IconButton
-              ref={recentButton}
-              icon="history"
-              label={SHELL_LABELS.history.recent}
-              size={24}
-              checked={recentMenu.open}
-              disabled={!history.hasRecent}
-              onClick={(event) => (recentMenu.open ? recentMenu.close() : recentMenu.openBelow(event.currentTarget))}
-            />
+          <div className={styles.headerStart}>
+            <BrandWordmark name={SHELL_LABELS.appName} className={styles.headerBrand} />
+            <div className={styles.historyNav}>
+              <IconButton icon="back" label={SHELL_LABELS.history.back} shortcut={shortcut("back")} size={24} disabled={!history.canGoBack} onClick={history.back} />
+              <IconButton icon="forward" label={SHELL_LABELS.history.forward} shortcut={shortcut("forward")} size={24} disabled={!history.canGoForward} onClick={history.forward} />
+              <IconButton
+                ref={recentButton}
+                icon="history"
+                label={SHELL_LABELS.history.recent}
+                size={24}
+                checked={recentMenu.open}
+                disabled={!history.hasRecent}
+                onClick={(event) => (recentMenu.open ? recentMenu.close() : recentMenu.openBelow(event.currentTarget))}
+              />
+            </div>
           </div>
         }
-        end={collapsed ? undefined : <IconButton icon="sidebar" label={SHELL_LABELS.hideSidebar} size={24} onClick={visibility.hide} />}
+        end={collapsed ? undefined : <IconButton icon="sidebar" label={SHELL_LABELS.hideSidebar} shortcut={shortcut("toggleSidebar")} size={24} onClick={visibility.hide} />}
       />
       <div className={styles.workspaceRow}>
         <WorkspaceSwitcher
@@ -92,8 +98,8 @@ function SidebarHeader({ collapsed }: ShellSidebarProps) {
           onClick={(event) => menu.toggle(event.currentTarget)}
         />
         <div className={styles.workspaceActions}>
-          <IconButton icon="search" label={SHELL_LABELS.search} onClick={() => openConversationSearch()} />
-          <IconButton icon="compose" label={SHELL_LABELS.compose} variant="filled" onClick={() => navigateTo("agents", { new: true })} />
+          <IconButton icon="search" label={SHELL_LABELS.search} shortcut={shortcut("conversationSearch")} onClick={() => openConversationSearch()} />
+          <IconButton icon="compose" label={SHELL_LABELS.compose} shortcut={shortcut("newConversation")} variant="filled" onClick={() => navigateTo("agents", { new: true })} />
         </div>
       </div>
       <ActionMenu
@@ -118,9 +124,11 @@ function SidebarHeader({ collapsed }: ShellSidebarProps) {
 }
 
 function SidebarFooter({ collapsed }: ShellSidebarProps) {
+  const shortcut = useShortcutKeys();
   const composer = useSidebarComposer();
   const visibility = useSidebarVisibility();
   const voice = useComposerVoice(composer.value, composer.setValue, { visible: !collapsed && !visibility.hidden });
+  const fileMentions = useFileMentions(composer.projectId);
   const claudeCommands = useSlashCommands(composer.projectId);
   const slashCommands = useMemo(() => withAppCommands(claudeCommands), [claudeCommands]);
   const view = useConnectionView();
@@ -142,6 +150,7 @@ function SidebarFooter({ collapsed }: ShellSidebarProps) {
         hasAttachments={composer.attachments.items.length > 0}
         attachmentsBlocked={composer.attachments.blocked}
         slashCommands={slashCommands}
+        fileMentions={fileMentions}
         onDropFiles={composer.attachments.dropFiles}
         tray={<AttachmentDrafts attachments={composer.attachments} />}
       />
@@ -150,8 +159,8 @@ function SidebarFooter({ collapsed }: ShellSidebarProps) {
         <IconButton icon="connection" label={SHELL_LABELS.footer.manage} onClick={() => openPreferences("connection")} />
         <IconButton icon="add" label={SHELL_LABELS.footer.add} onClick={openAdd} />
         <span className={styles.footerSpacer} />
-        <IconButton icon="external" label={SHELL_LABELS.footer.floating} onClick={() => void ipc.window.openFloating().catch(() => undefined)} />
-        <IconButton icon="settings" label={SHELL_LABELS.footer.settings} onClick={() => openPreferences()} />
+        <IconButton icon="external" label={SHELL_LABELS.footer.floating} shortcut={shortcut("floatingChat")} onClick={() => void ipc.window.openFloating().catch(() => undefined)} />
+        <IconButton icon="settings" label={SHELL_LABELS.footer.settings} shortcut={shortcut("preferences")} onClick={() => openPreferences()} />
       </div>
     </>
   );
@@ -175,7 +184,7 @@ function ContainersSection() {
         onStop={containers.stop}
         onCreate={createContainer}
         onSetUp={() => openPreferences("containers")}
-        onUnlock={() => navigateTo("containers")}
+        onOpenHost={() => navigateTo("containers")}
       />
     </SidebarSection>
   );
@@ -183,7 +192,9 @@ function ContainersSection() {
 
 export function ShellSidebar({ collapsed }: ShellSidebarProps) {
   const navigateTo = useNavigateTo();
+  const shortcut = useShortcutKeys();
   const host = useHostRuntime();
+  const sandboxUi = useSandboxUi();
   const machineTitle = useMachineTitle();
   const current = pageKeyOf(useLocation().pathname);
   const sidebar = useSidebarProjects();
@@ -211,7 +222,7 @@ export function ShellSidebar({ collapsed }: ShellSidebarProps) {
   return (
     <Sidebar header={<SidebarHeader collapsed={collapsed} />} footer={<SidebarFooter collapsed={collapsed} />}>
       <SidebarNav>
-        {pagesBySection(host).map((group) => (
+        {pagesBySection(host, sandboxUi).map((group) => (
           <SidebarSection key={group.section} title={group.section === "sandbox" ? machineTitle : SHELL_LABELS.sections[group.section]}>
             {group.pages.map((page) => (
               <SidebarNavRow
@@ -237,8 +248,8 @@ export function ShellSidebar({ collapsed }: ShellSidebarProps) {
         redact
         actions={
           <>
-            <IconButton icon="list" label={SHELL_LABELS.allChats} size={22} onClick={() => navigateTo("chats")} />
-            <IconButton icon="compose" label={SHELL_LABELS.newChat} size={22} disabled={!sidebar.online} onClick={() => newConversation(null)} />
+            <IconButton icon="list" label={SHELL_LABELS.allChats} shortcut={shortcut("goChats")} size={22} onClick={() => navigateTo("chats")} />
+            <IconButton icon="compose" label={SHELL_LABELS.newChat} shortcut={shortcut("newConversation")} size={22} disabled={!sidebar.online} onClick={() => newConversation(null)} />
           </>
         }
       >
@@ -281,7 +292,7 @@ export function ShellSidebar({ collapsed }: ShellSidebarProps) {
           onClose={projectMenu.removal.cancel}
         />
       </SidebarSection>
-      {featureEnabled("sandbox") ? <ContainersSection /> : null}
+      {sandboxUi ? <ContainersSection /> : null}
       <SidebarSelectionBar
         summary={verdicts.selection.summary}
         label={SELECTION_LABELS.label}

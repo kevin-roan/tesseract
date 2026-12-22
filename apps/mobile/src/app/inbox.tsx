@@ -48,7 +48,7 @@ export default function InboxScreen() {
           ) : null}
           {inbox.markError ? <Notice tone="danger" message={inbox.markError} /> : null}
           {inbox.sections.map((section) => (
-            <ListSection key={section.id} title={section.title} testID={`inbox-section-${section.id}`}>
+            <ListSection key={section.id} variant="plain" title={section.title} testID={`inbox-section-${section.id}`}>
               {section.items.map((item) => (
                 <InboxRow key={item.id} item={item} project={inbox.projectName(item.projectId)} onPress={inbox.open} onLongPress={inbox.markOne} />
               ))}

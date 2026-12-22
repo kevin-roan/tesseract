@@ -1,4 +1,4 @@
-import type { Artifact, BuildOutput } from "@tesseract/protocol";
+import type { BuildOutput } from "@tesseract/protocol";
 import { useCallback, useEffect, useMemo, useRef } from "react";
 import { useLocation, useNavigate, useParams } from "react-router";
 import { useShallow } from "zustand/react/shallow";
@@ -12,20 +12,24 @@ import {
   byProject,
   filterArtifacts,
   filterOutputs,
+  filterReceived,
   isFileView,
   projectNames,
   projectOptions,
   resolveOption,
   sharedEmptyCopy,
+  sharedGroups,
   sourceOptions,
   viewTabs,
   type EmptyCopy,
   type FileGroup,
+  type SharedItem,
 } from "../model";
 import { filesStore, useFilesStore } from "../store";
 import { useFileActions, type FileActions } from "./use-file-actions";
 import { useFilesData } from "./use-files-data";
 import { useFilesNotice, type FilesNotice } from "./use-files-notice";
+import { useReceivedFiles, type ReceivedFiles } from "./use-received-files";
 
 export interface FilesParams {
   view?: unknown;
@@ -48,10 +52,11 @@ export interface FilesPageModel {
   projectFilter: FilterState;
   sourceFilter: FilterState;
   outputFilter: FilterState;
-  shared: { groups: FileGroup<Artifact>[]; empty: EmptyCopy };
+  shared: { groups: FileGroup<SharedItem>[]; empty: EmptyCopy };
   builds: { status: "loading" | "error" | "content"; error: string | null; groups: FileGroup<BuildOutput>[]; empty: EmptyCopy };
   notice: FilesNotice;
   actions: FileActions;
+  received: ReceivedFiles;
   refresh(): void;
 }
 
@@ -59,6 +64,7 @@ export function useFilesPage(): FilesPageModel {
   const notice = useFilesNotice();
   const data = useFilesData(notice.report);
   const actions = useFileActions(notice.report, data.removeArtifact);
+  const received = useReceivedFiles(notice.report);
   const { projects } = useWorkspaceProjects();
   const sub = useParams()["*"] ?? "";
   const navigate = useNavigate();
@@ -79,9 +85,9 @@ export function useFilesPage(): FilesPageModel {
   const projectValue = resolveOption(sharedOptions, project);
   const outputValue = resolveOption(outputOptions, outputProject);
 
-  const sharedGroups = useMemo(
-    () => byProject(filterArtifacts(data.artifacts, projectValue, source), names),
-    [data.artifacts, projectValue, source, names],
+  const groups = useMemo(
+    () => sharedGroups(filterReceived(received.files, projectValue, source), filterArtifacts(data.artifacts, projectValue, source), names),
+    [received.files, data.artifacts, projectValue, source, names],
   );
   const outputGroups = useMemo(() => byProject(filterOutputs(data.outputs, outputValue), names), [data.outputs, outputValue, names]);
 
@@ -91,7 +97,11 @@ export function useFilesPage(): FilesPageModel {
     filesStore.setFilters({ view: next });
   }, []);
 
-  const refresh = useCallback(() => data.refresh(view === "builds"), [data, view]);
+  const { refresh: refreshReceived } = received;
+  const refresh = useCallback(() => {
+    data.refresh(view === "builds");
+    refreshReceived();
+  }, [data, view, refreshReceived]);
 
   useEffect(() => {
     if (isFileView(sub)) setView(sub);
@@ -116,19 +126,22 @@ export function useFilesPage(): FilesPageModel {
   const status = data.artifacts ? "content" : data.artifactsError ? "error" : "loading";
   const buildsStatus = data.outputs ? "content" : data.outputsError ? "error" : "loading";
 
+  const sharedTotal = (data.artifacts?.length ?? 0) + (received.files?.length ?? 0);
+
   return {
     status,
     error: data.artifactsError,
     view,
     setView,
-    tabs: viewTabs(data.artifacts, data.outputs),
+    tabs: viewTabs(sharedTotal, data.outputs),
     projectFilter: { options: sharedOptions, value: projectValue, onChange: setProject },
     sourceFilter: { options: sources, value: source, onChange: setSource },
     outputFilter: { options: outputOptions, value: outputValue, onChange: setOutputProject },
-    shared: { groups: sharedGroups, empty: sharedEmptyCopy(data.artifacts?.length ?? 0) },
+    shared: { groups, empty: sharedEmptyCopy(sharedTotal) },
     builds: { status: buildsStatus, error: data.outputsError, groups: outputGroups, empty: buildsEmptyCopy(data.outputs?.length ?? 0) },
     notice,
     actions,
+    received,
     refresh,
   };
 }

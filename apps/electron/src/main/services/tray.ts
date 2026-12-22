@@ -20,6 +20,7 @@ let tray: Tray | null = null;
 let status = "";
 let updateReady: string | null = null;
 let installUpdate: () => void = () => undefined;
+let sharing: { summary: string; stop: () => void } | null = null;
 let hostAvailable = false;
 let stopHostWatch: (() => void) | null = null;
 
@@ -67,19 +68,24 @@ function rebuildMenu(): void {
           stopController: () => report(stopController(), "stopping the controller"),
           stopSandboxes: () => report(stopSandboxes(), "stopping the sandboxes"),
           installUpdate: () => installUpdate(),
+          stopSharing: () => sharing?.stop(),
           quit: () => {
             markQuitting();
             app.quit();
           },
         },
-        { updateReady },
+        { updateReady, sharing: sharing !== null },
       ),
     ),
   );
 }
 
+function tooltip(): string {
+  return TRAY_LABELS.tooltip(sharing?.summary ?? status);
+}
+
 export function trayState(): TrayState {
-  return { attached: tray !== null && hostAvailable, tooltip: TRAY_LABELS.tooltip(status) };
+  return { attached: tray !== null && hostAvailable, tooltip: tooltip() };
 }
 
 function publish(): TrayState {
@@ -90,7 +96,7 @@ function publish(): TrayState {
 
 export function setTrayStatus(label: string): TrayState {
   status = label.trim();
-  tray?.setToolTip(TRAY_LABELS.tooltip(status));
+  tray?.setToolTip(tooltip());
   return publish();
 }
 
@@ -98,6 +104,16 @@ export function setTrayUpdate(version: string | null, install: () => void): void
   updateReady = version;
   installUpdate = install;
   rebuildMenu();
+}
+
+/** While a phone views this computer: who is watching in the tooltip, and "Stop Sharing" on top of the menu. */
+export function setTraySharing(next: { summary: string; stop: () => void } | null): void {
+  if (next?.summary === sharing?.summary) return;
+  sharing = next;
+  tray?.setToolTip(tooltip());
+  if (platform() === "darwin") tray?.setTitle(next ? TRAY_LABELS.sharingTitle : "");
+  rebuildMenu();
+  publish();
 }
 
 function headless(): boolean {
@@ -139,7 +155,7 @@ export async function attachTray(): Promise<TrayState> {
     tray = null;
     return trayState();
   }
-  tray.setToolTip(TRAY_LABELS.tooltip(status));
+  tray.setToolTip(tooltip());
   if (togglesOnClick(platform())) {
     tray.on("click", () => void toggleWindow());
     tray.on("middle-click", () => void toggleWindow());

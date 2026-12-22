@@ -19,6 +19,17 @@ export interface LaunchRequest {
   projectId: string | null;
 }
 
+/** Navigation params of a terminals page: focus a shell (starting one if there is none), or start a new one. */
+export interface OpenShellParams {
+  openShell: "open" | "new";
+}
+
+/** Terminals about to be closed; without a title it is about several. */
+export interface CloseTarget {
+  ids: readonly string[];
+  title: string | null;
+}
+
 export type OpenRequest = { type: "attach"; terminalId: string } | ({ type: "launch" } & LaunchRequest);
 
 export interface SessionRowModel {

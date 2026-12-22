@@ -28,6 +28,21 @@
   margin-top: 6px;
 }
 
+.headerStart {
+  container: sidebar-header / inline-size;
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+@container sidebar-header (max-width: 153px) {
+  .headerBrand {
+    display: none;
+  }
+}
+
 .historyNav {
   display: flex;
   align-items: center;

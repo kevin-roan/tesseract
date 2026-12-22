@@ -1,7 +1,6 @@
 export const SHELL_LABELS = {
   title: "Shell",
   home: "Home",
-  lock: "Lock host shell",
 } as const;
 
 export const HOST_LAUNCH_LABELS = {

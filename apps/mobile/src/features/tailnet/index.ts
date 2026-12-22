@@ -16,6 +16,7 @@ export {
   resolveTailnetUrl,
   resumeTailnet,
   startTailscale,
+  survivedBackground,
   waitForLoginStep,
   type LoginStep,
 } from "./services/tailnet";

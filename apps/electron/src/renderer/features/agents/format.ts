@@ -96,6 +96,15 @@ export function formatDuration(seconds: number): string {
   return formatUptime(total);
 }
 
+/** Stopwatch reading: "04:05" under an hour, "1:02:03" past it. */
+export function formatClock(seconds: number): string {
+  const total = Math.max(0, Math.floor(seconds));
+  const pad = (value: number) => String(value).padStart(2, "0");
+  const hours = Math.floor(total / HOUR);
+  const rest = `${pad(Math.floor((total % HOUR) / MINUTE))}:${pad(total % MINUTE)}`;
+  return hours > 0 ? `${hours}:${rest}` : rest;
+}
+
 export function elapsedSeconds(start: string | null | undefined, end: string | null | undefined, now: number = nowSeconds()): number | null {
   const from = parseIso(start);
   if (from === null) return null;

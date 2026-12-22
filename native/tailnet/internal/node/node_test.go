@@ -194,6 +194,14 @@ func TestTwoNodes(t *testing.T) {
 		t.Fatalf("GET via name forward = %q", got)
 	}
 
+	// Wake replaces the sockets under the node; the same forward keeps working.
+	if err := a.Wake(); err != nil {
+		t.Fatalf("Wake: %v", err)
+	}
+	if got := get(t, ctx, fmt.Sprintf("http://127.0.0.1:%d/awake", port)); got != "hello from b /awake" {
+		t.Fatalf("GET after Wake = %q", got)
+	}
+
 	// CloseForward releases the listener; a new Forward opens a fresh one.
 	a.CloseForward(bIP, 8080)
 	c := &http.Client{Timeout: 2 * time.Second}

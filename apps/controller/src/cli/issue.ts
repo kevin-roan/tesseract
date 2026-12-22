@@ -21,7 +21,7 @@ import { callLocalApi, CliError } from "./local-api";
 import type { Output } from "./output";
 import { formatAgo, formatLocalTime } from "./tesseract";
 
-export const ISSUE_USAGE = `tesseract-controller issue list [--project <id>|none] [--status <status>] [--assignee me|claude|person] [--json]
+export const ISSUE_USAGE = `tesseract-controller issue list [--project <id>|none] [--status <status>] [--assignee me|claude|person] [--archived] [--json]
   tesseract-controller issue show [<id>] [--json]
   tesseract-controller issue create --title <title> [--project <id>|none] [--description <text>] [--status <status>]
                                      [--priority <priority>] [--assignee me|claude|person] [--assignee-name <name>]
@@ -97,10 +97,10 @@ async function fetchIssue(config: Config, id: string): Promise<IssueDetail> {
 async function list(config: Config, args: string[], output: Output): Promise<number> {
   const { values } = parseArgs({
     args,
-    options: { project: { type: "string" }, status: { type: "string" }, assignee: { type: "string" }, json: { type: "boolean", default: false } },
+    options: { project: { type: "string" }, status: { type: "string" }, assignee: { type: "string" }, archived: { type: "boolean", default: false }, json: { type: "boolean", default: false } },
     strict: true,
   });
-  const filter = checked(IssueQuerySchema, { projectId: values.project, status: values.status, assignee: values.assignee }, "filter");
+  const filter = checked(IssueQuerySchema, { projectId: values.project, status: values.status, assignee: values.assignee, archived: values.archived ? "true" : undefined }, "filter");
   const issues = (await callLocalApi<Issue[]>(config, "GET", restPaths.issues(filter))) ?? [];
   output.out(values.json ? JSON.stringify(issues, null, 2) : formatIssueList(issues).join("\n"));
   return 0;

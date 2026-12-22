@@ -11,6 +11,7 @@ import {
   fixtureArchivedRuns,
   fixtureAttentionItems,
   fixtureClaudeCommands,
+  fixtureProjectFiles,
   fixtureRunningRun,
   fixtureTerminalSession,
   minutesAgo,
@@ -146,6 +147,14 @@ export default defineHttpFixtures([
       if (scenario === SCENARIOS.attention) return [fixtureTerminalSession];
       return OWN_SCENARIOS.includes(scenario ?? "") ? [] : [sampleClaudeSession];
     },
+  },
+  {
+    method: "GET",
+    path: rest.projectFileSearch,
+    respond: ({ params, query }) => ({
+      projectId: params[0],
+      paths: fixtureProjectFiles.filter((path) => path.toLowerCase().includes((query.get("q") ?? "").toLowerCase())),
+    }),
   },
   {
     method: "GET",

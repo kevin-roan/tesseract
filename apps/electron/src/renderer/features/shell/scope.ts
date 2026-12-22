@@ -10,6 +10,7 @@ const useHostOnline = () => useHostAccess().access === "ready";
 const noUpdates = () => undefined;
 
 export const HOST_TERMINALS: TerminalsScope = {
+  groupsKey: "@shell",
   sessions: hostTerminalSessions,
   ui: useHostTerminalsUi,
   useClient: useHostClient,

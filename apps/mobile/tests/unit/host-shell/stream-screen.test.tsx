@@ -1,9 +1,8 @@
-import { act, render, screen, waitFor } from "@testing-library/react-native";
+import { render, screen, waitFor } from "@testing-library/react-native";
 import { HostShellClient } from "@tesseract/client";
 import { DEFAULT_ANDROID_STREAM, DEFAULT_IOS_STREAM } from "@tesseract/protocol";
 
 import HostStreamScreen from "@/app/host/stream";
-import { useHostSessionStore } from "@/features/host-shell/store/host-session-store";
 import { useHostStore } from "@/features/host-shell/store/host-store";
 import { STREAM_COPY } from "@/features/host-shell/utils/content";
 import { useSandboxStore } from "@/features/sandbox/store/sandbox-store";
@@ -37,13 +36,11 @@ describe("HostStreamScreen", () => {
     session.iosStreamSettings.mockResolvedValue({ ...DEFAULT_IOS_STREAM });
     session.androidStreamSettings.mockResolvedValue({ ...DEFAULT_ANDROID_STREAM });
     session.androidDevices.mockResolvedValue([]);
-    MockClient.mockReset().mockImplementation(() => ({ sessionClient: () => session }));
+    MockClient.mockReset().mockImplementation(() => session);
     useSandboxStore.setState({ activeId: "sbx_a", hydrated: true });
     useHostStore.setState({ hosts: { sbx_a: HOST }, tokens: { sbx_a: `token-${Math.random()}` }, hydrated: true });
-    useHostSessionStore.setState({ current: { session: `hss_${Math.random()}`, expiresAt: new Date(Date.now() + 600_000).toISOString() } });
   });
 
-  afterEach(() => act(() => useHostSessionStore.getState().clear()));
 
   const mount = (params: Record<string, string | string[] | undefined>) => {
     mockParams = params;

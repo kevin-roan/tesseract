@@ -15,6 +15,9 @@ export const ISSUES_PAGE_LABELS = {
   emptyMessage: "Track work across your projects here. Assign an issue to Claude and it starts on its own.",
   noMatches: "No issues match these filters.",
   clearFilters: "Clear filters",
+  archiveClosed: "Archive done and canceled issues",
+  archivedClosed: (count: number) => `Archived ${count} ${count === 1 ? "issue" : "issues"}. They are kept, just hidden.`,
+  nothingToArchive: "No done or canceled issues to archive",
   count: (shown: number, open: number) => `${open} open · ${shown} shown`,
 } as const;
 

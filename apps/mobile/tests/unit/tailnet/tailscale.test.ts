@@ -10,6 +10,7 @@ import {
   waitForLoginStep,
 } from "@/features/tailnet";
 import { useTailnetStore } from "@/features/tailnet/store/tailnet-store";
+import { TAILNET_STOP_TIMEOUT_MS } from "@/features/tailnet/utils/constants";
 import { isTailscaleConfig, ownPeers, peerForHost, peerHost } from "@/features/tailnet/utils/mode";
 
 import { __reset as resetSecure } from "../../mocks/expo-secure-store";
@@ -171,6 +172,44 @@ describe("recoverTailnet", () => {
     expect(mockStart).not.toHaveBeenCalled();
     await resolveTailnetUrl("http://desk.tail1.ts.net:7700/v1/health");
     expect(mockForward).toHaveBeenCalledTimes(2);
+  });
+
+  it("starts a node that claims to be running again, so it replaces dead sockets", async () => {
+    mockStatus.mockResolvedValue(status("running"));
+    await startTailscale("phone");
+    mockStart.mockClear();
+    mockStop.mockClear();
+    await recoverTailnet();
+    expect(mockStart).toHaveBeenCalledTimes(1);
+    expect(mockStop).not.toHaveBeenCalled();
+  });
+
+  it("shares one recovery between callers at the same time", async () => {
+    await startTailscale("phone");
+    mockStart.mockClear();
+    await Promise.all([recoverTailnet(), recoverTailnet()]);
+    expect(mockStart).toHaveBeenCalledTimes(1);
+  });
+
+  it("still starts the node when stopping it never answers", async () => {
+    await startTailscale("phone");
+    mockStart.mockClear();
+    mockStop.mockImplementationOnce(() => new Promise<void>(() => undefined));
+    jest.useFakeTimers();
+    try {
+      const recovery = recoverTailnet({ restart: true });
+      await jest.advanceTimersByTimeAsync(TAILNET_STOP_TIMEOUT_MS);
+      await recovery;
+      expect(mockStart).toHaveBeenCalledTimes(1);
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
+  it("reads the status again instead of trusting a stale one", async () => {
+    useTailnetStore.getState().setStatus(status("starting"));
+    mockStatus.mockResolvedValue(status("running"));
+    await expect(resolveTailnetUrl("http://desk.tail1.ts.net:7700/v1/health")).resolves.toContain("127.0.0.1");
   });
 
   it("restarts the node when asked", async () => {

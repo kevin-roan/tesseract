@@ -16,9 +16,11 @@ export interface StageMeasure {
 
 export interface TerminalActions {
   select(id: string): void;
-  launch(request: LaunchRequest): Promise<void>;
+  launch(request: LaunchRequest): Promise<string | null>;
   requestClose(id: string): void;
-  remove(id: string): Promise<void>;
+  /** `next` is selected instead of the neighbour in the list. */
+  remove(id: string, next?: string | null): Promise<void>;
+  hasEnded(id: string): boolean;
   restart(id: string): void;
   reconnect(id: string): void;
 }
@@ -40,12 +42,12 @@ export function useTerminalActions(sessions: readonly TerminalInfo[] | null, mea
   }, [terminalSessions, useTerminalsUi]);
 
   const launch = useCallback(
-    async ({ kind, projectId }: LaunchRequest) => {
-      if (busy.current) return;
+    async ({ kind, projectId }: LaunchRequest): Promise<string | null> => {
+      if (busy.current) return null;
       const ui = useTerminalsUi.getState();
       if (!client) {
         showToast(ERROR_LABELS.create(ERROR_LABELS.notConnected));
-        return;
+        return null;
       }
       busy.current = true;
       ui.setCreating(true);
@@ -56,8 +58,10 @@ export function useTerminalActions(sessions: readonly TerminalInfo[] | null, mea
         const info = await client.createTerminal({ kind, cols: grid.cols, rows: grid.rows, ...(projectId ? { projectId } : {}) });
         cache.upsertTerminal(info);
         select(info.id);
+        return info.id;
       } catch (error) {
         showToast(ERROR_LABELS.create(message(error)));
+        return null;
       } finally {
         busy.current = false;
         useTerminalsUi.getState().setCreating(false);
@@ -67,7 +71,7 @@ export function useTerminalActions(sessions: readonly TerminalInfo[] | null, mea
   );
 
   const remove = useCallback(
-    async (id: string) => {
+    async (id: string, preferred: string | null = null) => {
       if (!client) return;
       try {
         await client.closeTerminal(id);
@@ -78,7 +82,7 @@ export function useTerminalActions(sessions: readonly TerminalInfo[] | null, mea
       const ui = useTerminalsUi.getState();
       const order = (latest.current.sessions ?? []).map((session) => session.id);
       const wasCurrent = ui.selectedId === id;
-      const next = wasCurrent ? nextSelection(order, ui.attached, id) : ui.selectedId;
+      const next = wasCurrent ? preferred ?? nextSelection(order, ui.attached, id) : ui.selectedId;
       ui.hide(id);
       terminalSessions.detach(id);
       cache.removeTerminal(id);
@@ -90,16 +94,20 @@ export function useTerminalActions(sessions: readonly TerminalInfo[] | null, mea
     [client, cache, terminalSessions, useTerminalsUi],
   );
 
+  const hasEnded = useCallback(
+    (id: string) => {
+      const state = useTerminalsUi.getState().live[id]?.state ?? latest.current.sessions?.find((session) => session.id === id)?.state;
+      return state === "exited";
+    },
+    [useTerminalsUi],
+  );
+
   const requestClose = useCallback(
     (id: string) => {
-      const ui = useTerminalsUi.getState();
-      const info = latest.current.sessions?.find((session) => session.id === id);
-      const live = ui.live[id];
-      const ended = live ? live.state === "exited" : info?.state === "exited";
-      if (ended) void remove(id);
-      else ui.setConfirmId(id);
+      if (hasEnded(id)) void remove(id);
+      else useTerminalsUi.getState().setConfirmId(id);
     },
-    [remove, useTerminalsUi],
+    [hasEnded, remove, useTerminalsUi],
   );
 
   const restart = useCallback(
@@ -112,5 +120,5 @@ export function useTerminalActions(sessions: readonly TerminalInfo[] | null, mea
 
   const reconnect = useCallback((id: string) => terminalSessions.get(id)?.link.reconnect(), [terminalSessions]);
 
-  return useMemo(() => ({ select, launch, requestClose, remove, restart, reconnect }), [select, launch, requestClose, remove, restart, reconnect]);
+  return useMemo(() => ({ select, launch, requestClose, remove, hasEnded, restart, reconnect }), [select, launch, requestClose, remove, hasEnded, restart, reconnect]);
 }

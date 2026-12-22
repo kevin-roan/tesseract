@@ -1,5 +1,5 @@
-import { useMemo } from "react";
-import { View } from "react-native";
+import { useMemo, useRef } from "react";
+import { View, type TextInput } from "react-native";
 import { PlusIcon } from "phosphor-react-native";
 import { LIMITS } from "@tesseract/protocol";
 
@@ -26,9 +26,29 @@ export type CreateIssueSheetProps = {
 const CreateIssueSheet = ({ state, testID = "create-issue" }: CreateIssueSheetProps) => {
   const theme = useAppTheme();
   const styles = useMemo(() => createStyles(theme), [theme]);
+  const description = useRef<TextInput>(null);
 
   return (
-    <Sheet visible={state.visible} onClose={state.close} title={ISSUE_FORM_COPY.title} avoidKeyboard testID={`${testID}-sheet`}>
+    <Sheet
+      visible={state.visible}
+      onClose={state.close}
+      title={ISSUE_FORM_COPY.title}
+      avoidKeyboard
+      testID={`${testID}-sheet`}
+      footer={
+        <>
+          {state.error ? <Notice tone="danger" message={state.error} /> : null}
+          <Button
+            label={ISSUE_FORM_COPY.create}
+            icon={PlusIcon}
+            onPress={state.submit}
+            loading={state.saving}
+            stretch
+            testID={`${testID}-submit`}
+          />
+        </>
+      }
+    >
       <View style={styles.content}>
         {state.projects.length > 0 ? (
           <View style={styles.field} testID={`${testID}-project`}>
@@ -53,10 +73,13 @@ const CreateIssueSheet = ({ state, testID = "create-issue" }: CreateIssueSheetPr
           autoCorrect
           autoFocus
           returnKeyType="next"
+          submitBehavior="submit"
+          onSubmitEditing={() => description.current?.focus()}
           editable={!state.saving}
           testID={`${testID}-title`}
         />
         <TextField
+          ref={description}
           label={ISSUE_FORM_COPY.descriptionLabel}
           placeholder={ISSUE_FORM_COPY.descriptionPlaceholder}
           value={state.description}
@@ -103,15 +126,6 @@ const CreateIssueSheet = ({ state, testID = "create-issue" }: CreateIssueSheetPr
             <PillTabs options={HUMAN_ASSIGNEE_SEGMENTS} value={state.human} onChange={state.setHuman} />
           </View>
         )}
-        {state.error ? <Notice tone="danger" message={state.error} /> : null}
-        <Button
-          label={ISSUE_FORM_COPY.create}
-          icon={PlusIcon}
-          onPress={state.submit}
-          loading={state.saving}
-          stretch
-          testID={`${testID}-submit`}
-        />
       </View>
     </Sheet>
   );

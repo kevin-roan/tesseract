@@ -4,18 +4,24 @@ import { LIMITS, projectIdFromName, type AgentKind, type AgentModel, type AgentR
 
 import { useAttachments } from "@/features/attachments/hooks/use-attachments";
 import { useClipboardImage } from "@/features/attachments/hooks/use-clipboard-image";
-import type { DraftAttachment, PickerSource } from "@/features/attachments/types";
+import type { AttachSource, DraftAttachment, PickedFile, PickerSource } from "@/features/attachments/types";
 import { fileNameOf, mimeTypeForName, pastedImageName } from "@/features/attachments/utils/files";
 import { defaultPromptFor } from "@/features/attachments/utils/files";
-import { ATTACH_OPTIONS, isPickerSource } from "@/features/attachments/utils/sources";
+import { ATTACH_OPTIONS, CAPTURE_OPTION, isPickerSource } from "@/features/attachments/utils/sources";
+import { useChatCarry } from "@/features/claude-account/hooks/use-chat-carry";
 import { useComposerClaudeAccount } from "@/features/claude-account/hooks/use-composer-claude-account";
+import { useFloatingHost } from "@/features/floating-chat/hooks/use-floating-host";
 import { useDraftInjection } from "@/features/island/hooks/use-draft-injection";
-import { mergeDraftText } from "@/features/island/utils/shared";
+import { useIslandStore } from "@/features/island/store/island-store";
+import { mergeDraftText, splitSharedItems } from "@/features/island/utils/shared";
 import { useCreateProject, useStartAgentRun } from "@/features/sandbox/hooks/use-sandbox-mutations";
 import { useSandboxRuntime } from "@/features/sandbox/hooks/use-sandbox-runtime";
 import { describeError } from "@/features/sandbox/utils/errors";
 import { projectLocationHint } from "@/features/sandbox/utils/new-project";
-import { useVoiceMessage, type VoiceNote } from "@/features/voice/hooks/use-voice-message";
+import { useVoiceInput } from "@/features/voice/hooks/use-voice-input";
+import type { VoiceNote } from "@/features/voice/hooks/use-voice-message";
+import { appendDictation } from "@/features/voice/utils/dictation";
+import type { SharedItem } from "@/modules/tesseract-island";
 
 import { AGENT_MODE_DETAILS, AGENT_MODE_OPTIONS, AGENT_MODE_SHEET, DEFAULT_AGENT_MODE, isAgentMode } from "../utils/modes";
 import type { ComposerOption } from "../utils/options";
@@ -32,11 +38,15 @@ type ChatComposerOptions = {
   defaultProjectId?: string | null;
   projectOptions?: ComposerOption[];
   resumeSessionId?: string | null;
+  /** The Claude account the resumed chat last ran on. */
+  resumeAccountId?: string | null;
   defaultMode?: AgentRunMode | null;
   defaultAgent?: AgentKind | null;
   defaultModel?: AgentModel | null;
   /** The user can draft but not send, e.g. while the run being continued is still working. */
   locked?: boolean;
+  /** A new chat with no project picked asks for one; off, it runs in the workspace root. */
+  askForProject?: boolean;
   /** While locked, Send hands the message here to go out later instead of refusing it. */
   onQueue?: (prompt: string, attachmentIds: string[], attachments: DraftAttachment[]) => void;
   onStarted: (run: AgentRun) => void;
@@ -50,10 +60,12 @@ export function useChatComposer({
   defaultProjectId = null,
   projectOptions,
   resumeSessionId = null,
+  resumeAccountId = null,
   defaultMode = null,
   defaultAgent = null,
   defaultModel = null,
   locked = false,
+  askForProject = true,
   onQueue,
   onStarted,
   onClear,
@@ -65,7 +77,10 @@ export function useChatComposer({
   const [pendingChat, setPendingChat] = useState<PendingChat | null>(null);
   const [projectName, setProjectName] = useState("");
   const [projectNameIssue, setProjectNameIssue] = useState<string | null>(null);
-  const queuedSourceRef = useRef<PickerSource | null>(null);
+  const queuedSourceRef = useRef<PickerSource | "capture" | null>(null);
+  /** The capture sheet lives in the app, so the floating window over other apps cannot offer it. */
+  const capturable = useFloatingHost() !== "window";
+  const openCapture = useIslandStore((state) => state.openCapture);
   /** Set synchronously so taps that land before the pending state re-renders cannot start a second run. */
   const inFlightRef = useRef(false);
   const attachments = useAttachments();
@@ -87,9 +102,20 @@ export function useChatComposer({
   const isClaude = agent === "claude";
   const slash = useSlashCommands({ text, setText, projectId, enabled: isClaude });
   const claudeAccount = useComposerClaudeAccount(projectId);
+  const {
+    ensure: ensureCarried,
+    askAfterSwitch,
+    copying,
+  } = useChatCarry({
+    sessionId: isClaude ? resumeSessionId : null,
+    from: resumeAccountId,
+    to: claudeAccount.resolved ? claudeAccount.id : null,
+    list: claudeAccount.list,
+    waiting: claudeAccount.saving || locked,
+  });
 
   /** A new chat with no project picked asks first; one where the user cleared the project runs in the workspace root. */
-  const asksForProject = projectId === null && chosenProjectId === undefined && !resumeSessionId;
+  const asksForProject = askForProject && projectId === null && chosenProjectId === undefined && !resumeSessionId;
 
   const startRun = useCallback(
     async (prompt: string, attachmentIds: string[], targetProjectId: string | null, clearDraft = true) => {
@@ -97,6 +123,7 @@ export function useChatComposer({
       inFlightRef.current = true;
       let run: AgentRun;
       try {
+        if (!(await ensureCarried())) return null;
         run = await mutateAsync({
           prompt,
           agent,
@@ -116,7 +143,7 @@ export function useChatComposer({
       onStarted(run);
       return run;
     },
-    [mutateAsync, agent, mode, model, resumeSessionId, clearAttachments, onStarted],
+    [ensureCarried, mutateAsync, agent, mode, model, resumeSessionId, clearAttachments, onStarted],
   );
 
   const existingProjectIds = useMemo(() => (projectOptions ?? []).map((option) => option.id), [projectOptions]);
@@ -188,7 +215,8 @@ export function useChatComposer({
     },
     [addUploaded],
   );
-  const voice = useVoiceMessage({ onReady: onVoiceReady });
+  const onDictated = useCallback((spoken: string) => setText((current) => appendDictation(current, spoken)), []);
+  const voice = useVoiceInput({ onNote: onVoiceReady, onDictated });
 
   /** Locked with a queue still takes messages; only a lock without one blocks sending. */
   const queueing = locked && onQueue !== undefined;
@@ -203,6 +231,8 @@ export function useChatComposer({
     !attachments.hasFailed &&
     !start.isPending &&
     !createProject.isPending &&
+    !copying &&
+    !(resumeSessionId && claudeAccount.saving) &&
     !voice.active;
 
   const send = useCallback(() => {
@@ -229,7 +259,7 @@ export function useChatComposer({
   );
 
   const { start: startRecording, clearError: clearVoiceError } = voice;
-  const sending = start.isPending || createProject.isPending;
+  const sending = start.isPending || createProject.isPending || copying;
   const startVoice = useCallback(() => {
     if (sending || blocked) return;
     clearVoiceError();
@@ -274,9 +304,10 @@ export function useChatComposer({
   const selectAccount = useCallback(
     (id: string) => {
       selectClaudeAccount(id);
+      if (resumeSessionId) askAfterSwitch(id);
       setSheet(null);
     },
-    [selectClaudeAccount],
+    [selectClaudeAccount, askAfterSwitch, resumeSessionId],
   );
 
   const selectProject = useCallback(
@@ -287,8 +318,14 @@ export function useChatComposer({
     [defaultProjectId],
   );
 
+  /** Follows a project picked elsewhere on the screen; anything that is not a project goes back to the default. */
+  const followProject = useCallback(
+    (id: string | null) => setChosenProjectId(id !== null && existingProjectIds.includes(id) ? id : undefined),
+    [existingProjectIds],
+  );
+
   const selectAttachSource = useCallback((id: string) => {
-    queuedSourceRef.current = isPickerSource(id) ? id : null;
+    queuedSourceRef.current = isPickerSource(id) || id === "capture" ? id : null;
     setSheet(null);
   }, []);
 
@@ -304,8 +341,9 @@ export function useChatComposer({
   const onSheetDismissed = useCallback(() => {
     const source = queuedSourceRef.current;
     queuedSourceRef.current = null;
-    if (source) pickSource(source);
-  }, [pickSource]);
+    if (source === "capture") openCapture();
+    else if (source) pickSource(source);
+  }, [pickSource, openCapture]);
 
   const { add: addFiles } = attachments;
   const pasteImages = useCallback(
@@ -322,12 +360,27 @@ export function useChatComposer({
     [addFiles, consumeClipboard],
   );
 
+  const insert = useCallback(
+    (draft: { text: string | null; files: PickedFile[] }, source: AttachSource) => {
+      if (draft.text) setText((current) => mergeDraftText(current, draft.text));
+      if (draft.files.length > 0) addFiles(draft.files, source);
+    },
+    [addFiles],
+  );
+  const drop = useCallback(
+    (items: readonly SharedItem[]) => {
+      const { text: dropped, images, files } = splitSharedItems(items);
+      insert({ text: dropped, files: [...images, ...files] }, "share");
+    },
+    [insert],
+  );
+
   const pasteImage = useCallback(() => pickSource("clipboard"), [pickSource]);
 
-  const attachOptions = useMemo(
-    () => (clipboard.present ? ATTACH_OPTIONS : ATTACH_OPTIONS.filter((option) => option.id !== "clipboard")),
-    [clipboard.present],
-  );
+  const attachOptions = useMemo(() => {
+    const options = clipboard.present ? ATTACH_OPTIONS : ATTACH_OPTIONS.filter((option) => option.id !== "clipboard");
+    return capturable ? [...options, CAPTURE_OPTION] : options;
+  }, [clipboard.present, capturable]);
 
   const projectMenu = useMemo<ComposerOption[] | null>(
     () => (projectOptions && projectOptions.length > 0 ? projectOptions : null),
@@ -357,6 +410,7 @@ export function useChatComposer({
     text,
     setText,
     projectId,
+    followProject,
     slash,
     mode: { id: mode, ...AGENT_MODE_DETAILS[mode], options: AGENT_MODE_OPTIONS, sheet: AGENT_MODE_SHEET, select: selectMode },
     agent: { ...choice.agent, select: selectAgent },
@@ -396,6 +450,9 @@ export function useChatComposer({
     closeSheet,
     onSheetDismissed,
     attachments,
+    pickSource,
+    /** Takes files, text and links dragged in from any app. */
+    drop,
     voice,
     primary: hasDraft ? ("send" as const) : ("mic" as const),
     canSend,

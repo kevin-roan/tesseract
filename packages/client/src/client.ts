@@ -15,6 +15,9 @@ import {
   HostAppRunSchema,
   HostAppRunLogsSchema,
   HostDisplayStatusSchema,
+  DesktopStatusSchema,
+  type DesktopPageParams,
+  type DesktopStatus,
   HostFoldersSchema,
   HostWorkspaceAccessSchema,
   RunTargetListSchema,
@@ -68,6 +71,7 @@ import {
   appendQuery,
   ArtifactListSchema,
   ProjectDirectorySchema,
+  ProjectFileSearchSchema,
   ProjectFileSchema,
   ProjectStorageSchema,
   BuildOutputListSchema,
@@ -84,6 +88,7 @@ import {
   ClaudeImportResultSchema,
   ClaudeSessionListSchema,
   SessionMessagesSchema,
+  CopiedClaudeSessionSchema,
   CreateProjectResponseSchema,
   DeployListSchema,
   DeploySchema,
@@ -101,8 +106,6 @@ import {
   ProjectGitResultSchema,
   HealthSchema,
   HostHealthSchema,
-  HostLockStatusSchema,
-  HostSessionSchema,
   IdentitySchema,
   InboxCountsSchema,
   SyncChangesSchema,
@@ -161,11 +164,14 @@ import {
   type AgentRunDetail,
   type AgentRunEvent,
   type AgentRunFilter,
+  type AnswerAgentQuestion,
   type ArchiveAgentRuns,
   type AgentStreamMessage,
   type Artifact,
   type ClearProjectStorage,
   type ProjectDirectory,
+  type ProjectFileSearch,
+  type ProjectFileSearchParams,
   type ProjectFile,
   type ProjectStorage,
   type SendProjectFile,
@@ -175,6 +181,8 @@ import {
   type TaildropTargets,
   type ClaudeSession,
   type SessionMessages,
+  type CopiedClaudeSession,
+  type CopyClaudeSession,
   type BrowserStatus,
   type CloseDisplayWindow,
   type DisplayWindowList,
@@ -210,8 +218,6 @@ import {
   type RunProjectGit,
   type Health,
   type HostHealth,
-  type HostLockStatus,
-  type HostSession,
   type ClaudeAccountList,
   type ClaudeLimits,
   type ClaudeCommand,
@@ -525,6 +531,11 @@ export class TesseractClient {
     return this.request("GET", restPaths.sessionMessages(sessionId), { read: json(SessionMessagesSchema), options });
   }
 
+  /** Copies a chat into another Claude account's config dir on the controller's machine, so it continues there. */
+  copyClaudeSession(sessionId: string, body: CopyClaudeSession, options?: RequestOptions): Promise<CopiedClaudeSession> {
+    return this.request("POST", restPaths.sessionCopy(sessionId), { read: json(CopiedClaudeSessionSchema), body, options });
+  }
+
   inbox(query?: InboxFilter, options?: RequestOptions): Promise<Inbox> {
     return this.request("GET", restPaths.inbox(query), { read: json(InboxSchema), options });
   }
@@ -583,6 +594,10 @@ export class TesseractClient {
   /** One directory of the project; `path` is relative to the project root ("" for the root). */
   listProjectFiles(id: string, path = "", options?: RequestOptions): Promise<ProjectDirectory> {
     return this.request("GET", restPaths.projectFiles(id, path ? { path } : undefined), { read: json(ProjectDirectorySchema), options });
+  }
+
+  searchProjectFiles(id: string, query?: ProjectFileSearchParams, options?: RequestOptions): Promise<ProjectFileSearch> {
+    return this.request("GET", restPaths.projectFileSearch(id, query), { read: json(ProjectFileSearchSchema), options });
   }
 
   sendProjectFileToTaildrop(id: string, body: SendProjectFile, options?: RequestOptions): Promise<ProjectFile> {
@@ -905,6 +920,11 @@ export class TesseractClient {
     return this.request("GET", restPaths.agentRunChanges(id), { read: json(GitDiffSchema), options });
   }
 
+  /** Answers (or skips, with `answers: null`) the run's `pendingQuestion`; 409 when it was already answered. */
+  answerAgentQuestion(id: string, body: AnswerAgentQuestion, options?: RequestOptions): Promise<AgentRun> {
+    return this.request("POST", restPaths.agentRunAnswer(id), { read: json(AgentRunSchema), body, options });
+  }
+
   listAgentShells(id: string, options?: RequestOptions): Promise<AgentShell[]> {
     return this.request("GET", restPaths.agentRunShells(id), { read: json(AgentShellListSchema), options });
   }
@@ -1002,6 +1022,11 @@ export class TesseractClient {
   /** Host daemon (session client): the host screen stream (VNC over `wsPaths.hostDisplayVnc`). */
   hostDisplay(options?: RequestOptions): Promise<HostDisplayStatus> {
     return this.request("GET", restPaths.hostDisplay(), { read: json(HostDisplayStatusSchema), options });
+  }
+
+  /** Host daemon (session client): the desktop app's screens and windows the phone may view (`/ui/desktop`). */
+  desktopStatus(options?: RequestOptions): Promise<DesktopStatus> {
+    return this.request("GET", restPaths.desktop(), { read: json(DesktopStatusSchema), options });
   }
 
   /** Host daemon (session client): emulator, AVDs and the sandbox link. */
@@ -1137,6 +1162,12 @@ export class TesseractClient {
   async iosScreenPageUrl(maxSize?: number, udid?: string, options?: RequestOptions): Promise<string> {
     const { ticket } = await this.createTicket(options);
     return this.httpUrl(uiPaths.ios({ ticket, maxSize, udid }));
+  }
+
+  /** Host daemon `/ui/desktop` with a fresh ticket (session client) for one screen or window. */
+  async desktopPageUrl(params: Omit<DesktopPageParams, "ticket">, options?: RequestOptions): Promise<string> {
+    const { ticket } = await this.createTicket(options);
+    return this.httpUrl(uiPaths.desktop({ ticket, ...params }));
   }
 
   /** `WS /v1/ios/screen` with a fresh ticket, for viewers other than the page (same messages as the Android screen). */
@@ -1330,28 +1361,10 @@ export class TesseractClient {
 
 /**
  * Client of the host shell daemon (`tesseract-controller host serve`). `token` is the host token from
- * `tesseract-controller host pair`; it only reads the lock state and trades the PIN for a session.
- * Terminals, tickets and the `/ui/terminal` page go through `sessionClient(session)`.
+ * `tesseract-controller host pair`, or a device token from a claim; either opens every host route.
  */
 export class HostShellClient extends TesseractClient {
   hostHealth(options?: RequestOptions): Promise<HostHealth> {
     return this.request("GET", restPaths.health(), { read: json(HostHealthSchema, true), auth: false, options });
-  }
-
-  lockStatus(options?: RequestOptions): Promise<HostLockStatus> {
-    return this.request("GET", restPaths.hostLock(), { read: json(HostLockStatusSchema), options });
-  }
-
-  /** 403 for a wrong PIN or while locked out (see `lockStatus`), 503 when no PIN is set on the host. */
-  unlock(pin: string, options?: RequestOptions): Promise<HostSession> {
-    return this.request("POST", restPaths.hostUnlock(), { read: json(HostSessionSchema), body: { pin }, options });
-  }
-
-  lock(session: string, options?: RequestOptions): Promise<void> {
-    return this.request("POST", restPaths.hostLock(), { read: ignoreBody, body: { session }, options });
-  }
-
-  sessionClient(session: string): TesseractClient {
-    return new TesseractClient({ ...this.options, token: session });
   }
 }

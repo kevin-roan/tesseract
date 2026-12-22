@@ -4,11 +4,9 @@ import { createJSONStorage, persist } from "zustand/middleware";
 import { useSandboxStore } from "@/features/sandbox/store/sandbox-store";
 import { listStorage } from "@/features/sandbox/store/list-storage";
 
-import { getHostClient } from "../api/client";
 import type { PairedHost } from "../types";
 import { HOST_STORE_NAME, HOST_STORE_VERSION } from "../utils/constants";
 import { HOST_NO_SANDBOX } from "../utils/content";
-import { useHostSessionStore } from "./host-session-store";
 import { hostTokenStorage } from "./host-token-storage";
 
 /** `workspaces[sandboxId]`: the paired sandbox entry of that host's workspace controller (projects on the host, without a sandbox). */
@@ -66,9 +64,6 @@ export const useHostStore = create<HostStore>()(
           await useSandboxStore.getState().hydrate();
           await api.persist.rehydrate();
           const tokens = await readTokens(Object.keys(get().hosts));
-          const { activeId } = useSandboxStore.getState();
-          const owner = selectHostOwner(get(), activeId);
-          if (activeId && owner && tokens[owner]) await useHostSessionStore.getState().restore(activeId);
           set({ tokens, hydrated: true });
         })().finally(() => {
           hydration = null;
@@ -81,14 +76,12 @@ export const useHostStore = create<HostStore>()(
         const sandboxId = target ?? activeSandboxId();
         const host: PairedHost = { name, baseUrl, addedAt: new Date().toISOString() };
         await hostTokenStorage.write(sandboxId, token);
-        if (sandboxId === useSandboxStore.getState().activeId) useHostSessionStore.getState().clear();
         set((state) => ({ hosts: { ...state.hosts, [sandboxId]: host }, tokens: { ...state.tokens, [sandboxId]: token } }));
         return host;
       },
 
       unpair: async () => {
         const { activeId } = useSandboxStore.getState();
-        useHostSessionStore.getState().clear();
         const owner = selectHostOwner(get(), activeId) ?? activeId;
         if (owner) await get().forget(owner);
       },
@@ -149,16 +142,3 @@ export const selectHostToken = (state: HostStore, sandboxId: string | null): str
   const owner = selectHostOwner(state, sandboxId);
   return (owner ? state.tokens[owner] : undefined) ?? null;
 };
-
-useSandboxStore.subscribe((state, previous) => {
-  if (state.activeId === previous.activeId) return;
-  const { current, clear } = useHostSessionStore.getState();
-  if (!current) return;
-  const hosts = useHostStore.getState();
-  const owner = selectHostOwner(hosts, previous.activeId);
-  if (owner !== null && owner === selectHostOwner(hosts, state.activeId)) return;
-  clear();
-  const host = selectHost(hosts, previous.activeId);
-  const token = selectHostToken(hosts, previous.activeId);
-  if (host && token) getHostClient(host.baseUrl, token).lock(current.session).catch(() => undefined);
-});

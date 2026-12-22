@@ -1,6 +1,6 @@
 import { useCallback, useMemo } from "react";
 import { router, type Href } from "expo-router";
-import { MagnifyingGlassIcon, PencilSimpleLineIcon, TrayIcon, XIcon } from "phosphor-react-native";
+import { MagnifyingGlassIcon, PlusIcon, TrayIcon, XIcon } from "phosphor-react-native";
 import type { AgentRun } from "@tesseract/protocol";
 
 import type { HeaderAction } from "@/components/ui/header";
@@ -24,14 +24,14 @@ import { useConversations } from "./use-conversations";
 export function useChatsTab() {
   const nav = useSandboxNavigation();
   const { openTarget } = useChatNavigation();
-  const list = useConversations();
-  const problems = useSandboxProblems(list.error);
   const status = useChatsStatus();
   const { refreshing, refresh } = useSandboxRefresh();
   const unread = (useInbox().data?.unreadCount ?? 0) > 0;
   const onStarted = useCallback((run: AgentRun) => nav.agentRun(run.id), [nav]);
   const projectOptions = useProjectOptions();
   const composer = useChatComposer({ projectOptions, onStarted });
+  const list = useConversations({ onProjectChange: composer.followProject });
+  const problems = useSandboxProblems(list.error);
   const removal = useChatRemoval();
   const { removeAll } = removal;
   const clearAll = useCallback(() => removeAll(list.visible), [removeAll, list.visible]);
@@ -48,7 +48,7 @@ export function useChatsTab() {
   const actions = useMemo<HeaderAction[]>(
     () => [
       { id: "inbox", icon: TrayIcon, label: unread ? CHATS_TAB_COPY.inboxUnread : CHATS_TAB_COPY.inbox, badge: unread, onPress: () => router.push(INBOX_ROUTE as Href) },
-      { id: "compose", icon: PencilSimpleLineIcon, label: CHATS_TAB_COPY.newChat, onPress: () => nav.newAgentRun() },
+      { id: "compose", icon: PlusIcon, label: CHATS_TAB_COPY.newChat, onPress: () => nav.newAgentRun() },
     ],
     [unread, nav],
   );

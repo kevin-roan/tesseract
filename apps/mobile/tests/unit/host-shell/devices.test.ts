@@ -46,14 +46,14 @@ describe("host device kinds", () => {
     expect(deviceKindFor(null, undefined, sampleHostIosStatus)).toBe("android");
   });
 
-  it("builds the android page from the session client", async () => {
+  it("builds the android page from the host client", async () => {
     const androidScreenPageUrl = jest.fn(async () => "http://host/ui/android");
     const client = { androidScreenPageUrl } as unknown as TesseractClient;
     await expect(HOST_DEVICES.android?.pageUrl(client, 1280, "emulator-5554")).resolves.toBe("http://host/ui/android");
     expect(androidScreenPageUrl).toHaveBeenCalledWith(1280, "emulator-5554");
   });
 
-  it("builds the ios page from the session client with the picked UDID", async () => {
+  it("builds the ios page from the host client with the picked UDID", async () => {
     const iosScreenPageUrl = jest.fn(async () => "http://host/ui/ios");
     const client = { iosScreenPageUrl } as unknown as TesseractClient;
     await expect(HOST_DEVICES.ios?.pageUrl(client, 1600, sampleSimDevice.udid)).resolves.toBe("http://host/ui/ios");
@@ -102,15 +102,15 @@ describe("useHostNavigation screens", () => {
     expect(mockRouter.push).toHaveBeenLastCalledWith("/host/ios");
     result.current.screen({ kind: "ios", serial: sampleSimDevice.udid });
     expect(mockRouter.push).toHaveBeenLastCalledWith({ pathname: "/host/ios", params: { serial: sampleSimDevice.udid } });
-    result.current.unlockForScreen({ kind: "ios", serial: sampleSimDevice.udid });
+    result.current.pairForScreen({ kind: "ios", serial: sampleSimDevice.udid });
     expect(mockRouter.replace).toHaveBeenLastCalledWith({ pathname: "/host", params: { next: "ios", serial: sampleSimDevice.udid } });
   });
 
-  it("keeps the device and serial across the unlock screen", async () => {
+  it("keeps the device and serial across the pairing screen", async () => {
     const { result } = await renderHook(() => useHostNavigation());
-    result.current.unlockForScreen({ kind: "android", serial: "emulator-5556" });
+    result.current.pairForScreen({ kind: "android", serial: "emulator-5556" });
     expect(mockRouter.replace).toHaveBeenLastCalledWith({ pathname: "/host", params: { next: "android", serial: "emulator-5556" } });
-    result.current.unlockForScreen({ kind: "android" });
+    result.current.pairForScreen({ kind: "android" });
     expect(mockRouter.replace).toHaveBeenLastCalledWith({ pathname: "/host", params: { next: "android" } });
   });
 });

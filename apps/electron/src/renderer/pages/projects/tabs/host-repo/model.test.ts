@@ -5,11 +5,10 @@ import { gitSummary, gitTrigger, hostFolder, hostPathFor, hostRepoButton, hostSh
 
 const state = (patch: Partial<HostShellState> = {}): HostShellState => ({
   status: "running",
-  pairing: { link: "tesseract://host", url: "http://127.0.0.1:7799", name: "box", pinSet: true },
+  pairing: { link: "tesseract://host", url: "http://127.0.0.1:7799", name: "box" },
   error: null,
   log: [],
   autostart: true,
-  sessionExpiresAt: null,
   ...patch,
 });
 
@@ -71,7 +70,6 @@ describe("host repo model", () => {
   it("explains why the host shell can't open", () => {
     expect(hostShellBlocker(null)).toBe(L.hostLoading);
     expect(hostShellBlocker(state({ status: "stopped" }))).toBe(L.hostStopped);
-    expect(hostShellBlocker(state({ pairing: { link: "", url: "", name: "", pinSet: false } }))).toBe(L.hostNoPin);
     expect(hostShellBlocker(state())).toBeNull();
     expect(hostShellBlocker(state({ status: "external" }))).toBeNull();
   });

@@ -2,7 +2,6 @@ import { useMemo } from "react";
 import { router } from "expo-router";
 
 import { useInbox } from "@/features/inbox/hooks/use-inbox";
-import { useProjectFrameworks } from "@/features/sandbox/hooks/use-project-frameworks";
 import { useSandboxNavigation } from "@/features/sandbox/hooks/use-sandbox-navigation";
 import { useAgentRuns } from "@/features/sandbox/hooks/use-sandbox-queries";
 import { describeError } from "@/features/sandbox/utils/errors";
@@ -24,7 +23,6 @@ export function useProjectChats(projectId: string) {
   const sessions = useSessions({ projectId, limit: CHAT_LIST_LIMIT });
   const runs = useAgentRuns(filter);
   const inbox = useInbox();
-  const frameworks = useProjectFrameworks();
   const now = useNow(true, AGE_REFRESH_MS);
 
   const items = useMemo(
@@ -42,7 +40,6 @@ export function useProjectChats(projectId: string) {
     running,
     recent,
     now,
-    framework: frameworks.get(projectId),
     loading: sessions.isLoading || runs.isLoading,
     error: error ? describeError(error) : null,
     retry: () => {

@@ -1,4 +1,6 @@
 import type { AppSettings } from "./contracts/app";
+import { DEFAULT_KEY_LEADER, DEFAULT_KEY_PREFIX, DEFAULT_VIM_ESCAPE } from "./keybindings";
+import { DEFAULT_CODE_FONT, DEFAULT_INTERFACE_FONT } from "./fonts";
 import type { Appearance } from "./runtime";
 import { DEFAULT_THEME } from "./themes";
 
@@ -14,6 +16,8 @@ export const DEFAULT_SETTINGS: AppSettings = {
   appearance: "dark",
   darkTheme: DEFAULT_THEME.dark,
   lightTheme: DEFAULT_THEME.light,
+  interfaceFont: DEFAULT_INTERFACE_FONT,
+  codeFont: DEFAULT_CODE_FONT,
   zoom: 1,
   sidebarWidth: SIDEBAR_WIDTH_DEFAULT,
   sidebarHidden: false,
@@ -24,4 +28,12 @@ export const DEFAULT_SETTINGS: AppSettings = {
   features: "",
   incognito: false,
   claudeChatTitles: true,
+  remoteDesktopPolicy: "ask",
+  apnsKeyFile: "",
+  apnsTeamId: "",
+  vimMode: false,
+  vimEscape: DEFAULT_VIM_ESCAPE,
+  keyPrefix: DEFAULT_KEY_PREFIX,
+  keyLeader: DEFAULT_KEY_LEADER,
+  keybindings: {},
 };

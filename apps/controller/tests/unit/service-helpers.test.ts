@@ -24,6 +24,9 @@ import { makeTempDir, removeTempDirs, writeFiles } from "../helpers";
 
 afterEach(removeTempDirs);
 
+const STREAM_ARGS = ["--input-format", "stream-json", "--permission-prompt-tool", "stdio", "--disallowedTools=EnterPlanMode,ExitPlanMode"];
+const userMessage = (content: string) => `${JSON.stringify({ type: "user", message: { role: "user", content } })}\n`;
+
 describe("agent stream parser", () => {
   test("ignores non-JSON, arrays and unknown types without a session", () => {
     const parser = new AgentStreamParser();
@@ -99,6 +102,7 @@ describe("agent stream parser", () => {
         result: "done",
         usage: { inputTokens: 10, outputTokens: 2000, cacheReadTokens: 10000, cacheWriteTokens: 335, totalTokens: 12345 },
         subtype: "success",
+        turns: 3,
       },
     });
     expect(parser.parseMessage({ type: "result", subtype: "error_max_turns" })?.result).toEqual({
@@ -124,8 +128,8 @@ describe("agent stream parser", () => {
 
   test("claudeArgs keeps the prompt out of argv", () => {
     expect(claudeArgs("--help", "plan")).toEqual({
-      argv: ["-p", "--output-format", "stream-json", "--verbose", "--permission-mode", "plan"],
-      stdin: "--help",
+      argv: ["-p", "--output-format", "stream-json", ...STREAM_ARGS, "--verbose", "--permission-mode", "plan"],
+      stdin: userMessage("--help"),
     });
     expect(claudeArgs("x", "plan", { resumeSessionId: "abc-123" }).argv.slice(-2)).toEqual(["--resume", "abc-123"]);
   });
@@ -137,8 +141,8 @@ describe("agent stream parser", () => {
     expect(prompt).toContain("Do not create claude.ai Projects, Artifacts");
     expect(prompt).toContain("`tesseract-controller share` is disabled");
     expect(claudeArgs("x", "plan", { confidential: "morning-cat", resumeSessionId: "s1" })).toEqual({
-      argv: ["-p", "--output-format", "stream-json", "--verbose", "--permission-mode", "plan", "--append-system-prompt", prompt, "--strict-mcp-config", "--resume", "s1"],
-      stdin: "x",
+      argv: ["-p", "--output-format", "stream-json", ...STREAM_ARGS, "--verbose", "--permission-mode", "plan", "--append-system-prompt", prompt, "--strict-mcp-config", "--resume", "s1"],
+      stdin: userMessage("x"),
     });
   });
 
@@ -148,18 +152,18 @@ describe("agent stream parser", () => {
     const pdf = { ...upload, id: "upl_pdf0000000", kind: "pdf" as const, mimeType: "application/pdf", path: "/w/.tesseract/uploads/upl_pdf0000000/b.pdf" };
     const voice = { ...upload, id: "upl_voice00000", kind: "audio" as const, mimeType: "audio/mp4", path: "/w/.tesseract/uploads/upl_voice00000/c.m4a" };
     expect(claudeArgs("look", "acceptEdits", { attachments: [image, voice, pdf], uploadsDir: "/w/.tesseract/uploads", resumeSessionId: "s1" })).toEqual({
-      argv: ["-p", "--output-format", "stream-json", "--verbose", "--permission-mode", "acceptEdits", "--add-dir", "/w/.tesseract/uploads", "--resume", "s1"],
-      stdin: [
+      argv: ["-p", "--output-format", "stream-json", ...STREAM_ARGS, "--verbose", "--permission-mode", "acceptEdits", "--add-dir", "/w/.tesseract/uploads", "--resume", "s1"],
+      stdin: userMessage([
         "look",
         "",
         "Attached files (read them with the Read tool):",
         "- /w/.tesseract/uploads/upl_image00000/a.png (image/png)",
         "- /w/.tesseract/uploads/upl_pdf0000000/b.pdf (application/pdf)",
-      ].join("\n"),
+      ].join("\n")),
     });
     expect(claudeArgs("hear", "plan", { attachments: [voice], uploadsDir: "/w/.tesseract/uploads" })).toEqual({
-      argv: ["-p", "--output-format", "stream-json", "--verbose", "--permission-mode", "plan"],
-      stdin: "hear",
+      argv: ["-p", "--output-format", "stream-json", ...STREAM_ARGS, "--verbose", "--permission-mode", "plan"],
+      stdin: userMessage("hear"),
     });
   });
 });

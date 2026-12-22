@@ -29,6 +29,13 @@
   padding: 0 8px 0 12px;
 }
 
+.cardActions {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 2px;
+}
+
 .breadcrumb {
   display: flex;
   align-items: center;

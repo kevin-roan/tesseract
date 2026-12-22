@@ -2,14 +2,18 @@ import { useMemo } from "react";
 import type { Appearance } from "../../../shared/runtime";
 import { THEMES, type ThemeId } from "../../../shared/themes";
 import { ipc } from "../../lib/ipc";
-import { useConnectionActions, useHostRuntime } from "../connection";
+import { useConnectionActions, useHostRuntime, useSandboxUi } from "../connection";
 import { useNavigateTo, usePreferencesRoute } from "../navigation";
 import { pagesFor } from "../registry/pages";
 import { themePatch, useScheme } from "../scheme";
-import { PREFERENCES_SECTIONS } from "../registry/preferences";
+import { preferencesSectionsFor } from "../registry/preferences";
 import { useSettings, useUpdateSettings } from "../settings";
-import { primaryShortcut } from "../shortcuts/match";
-import { zoomWindow } from "../shortcuts/use-shortcut-actions";
+import { useShortcutKeys } from "../shortcuts/use-keymap";
+import { runKeyCommand } from "../shortcuts/command-bus";
+import { SHORTCUTS } from "../shortcuts/constants";
+import { keyContextValues } from "../shortcuts/context";
+import { useShortcutActions, zoomWindow } from "../shortcuts/use-shortcut-actions";
+import { CHAT_COMMANDS, SHELL_COMMANDS } from "./constants";
 import { PALETTE_LABELS as L } from "./labels";
 import type { PaletteCommand } from "./types";
 
@@ -21,15 +25,20 @@ export function useBuiltinCommands(): PaletteCommand[] {
   const { openPreferences } = usePreferencesRoute();
   const connection = useConnectionActions();
   const host = useHostRuntime();
+  const sandboxUi = useSandboxUi();
   const settings = useSettings();
   const updateSettings = useUpdateSettings();
   const appearance = settings.appearance;
   const scheme = useScheme();
   const { mutate } = updateSettings;
+  const shortcut = useShortcutKeys();
+
+  const fallback = useShortcutActions();
+  const { chatOpen, terminalOpen } = keyContextValues();
 
   return useMemo(() => {
     const G = L.groups;
-    const navigation: PaletteCommand[] = pagesFor(host).map((page) => ({
+    const navigation: PaletteCommand[] = pagesFor(host, sandboxUi).map((page) => ({
       id: `page:${page.id}`,
       title: L.goTo(page.title),
       group: G.navigation,
@@ -44,7 +53,7 @@ export function useBuiltinCommands(): PaletteCommand[] {
         group: G.actions,
         icon: "compose",
         keywords: L.keywords.newConversation,
-        shortcut: primaryShortcut("newConversation"),
+        shortcut: shortcut("newConversation"),
         run: () => navigateTo("agents", { new: true }),
       },
       {
@@ -53,7 +62,7 @@ export function useBuiltinCommands(): PaletteCommand[] {
         group: G.actions,
         icon: "refresh",
         keywords: L.keywords.refresh,
-        shortcut: primaryShortcut("refresh"),
+        shortcut: shortcut("refresh"),
         run: () => connection.refresh(),
       },
       {
@@ -73,6 +82,17 @@ export function useBuiltinCommands(): PaletteCommand[] {
         run: () => void ipc.window.openOnboarding().catch(ignore),
       },
     ];
+    const keyCommands: PaletteCommand[] = [...SHELL_COMMANDS, ...CHAT_COMMANDS]
+      .filter(({ needs }) => !needs || (needs === "chat" ? chatOpen : terminalOpen))
+      .map(({ id, icon }) => ({
+        id: `command:${id}`,
+        title: SHORTCUTS[id].title,
+        group: G.actions,
+        icon,
+        shortcut: shortcut(id),
+        // The closing palette gives the keyboard back first; the command may then move it.
+        run: () => void setTimeout(() => runKeyCommand(id) || fallback[id]?.()),
+      }));
     const preferences: PaletteCommand[] = [
       {
         id: "settings:open",
@@ -80,10 +100,10 @@ export function useBuiltinCommands(): PaletteCommand[] {
         group: G.settings,
         icon: "settings",
         keywords: L.keywords.settings,
-        shortcut: primaryShortcut("preferences"),
+        shortcut: shortcut("preferences"),
         run: () => openPreferences(),
       },
-      ...PREFERENCES_SECTIONS.map((section) => ({
+      ...preferencesSectionsFor(sandboxUi).map((section) => ({
         id: `settings:${section.id}`,
         title: L.settingsSection(section.title),
         group: G.settings,
@@ -109,12 +129,12 @@ export function useBuiltinCommands(): PaletteCommand[] {
       run: () => mutate(themePatch(theme.id as ThemeId, appearance)),
     }));
     const windowCommands: PaletteCommand[] = [
-      { id: "window:zoom-in", title: L.zoomIn, group: G.window, icon: "add", keywords: L.keywords.zoom, shortcut: primaryShortcut("zoomIn"), run: () => zoomWindow(1) },
-      { id: "window:zoom-out", title: L.zoomOut, group: G.window, icon: "minus", keywords: L.keywords.zoom, shortcut: primaryShortcut("zoomOut"), run: () => zoomWindow(-1) },
-      { id: "window:zoom-reset", title: L.zoomReset, group: G.window, icon: "fit", keywords: L.keywords.zoom, shortcut: primaryShortcut("zoomReset"), run: () => zoomWindow(0) },
-      { id: "window:close", title: L.closeWindow, group: G.window, icon: "close", shortcut: primaryShortcut("hide"), run: () => void ipc.window.close().catch(ignore) },
-      { id: "window:quit", title: L.quit, group: G.window, icon: "logout", keywords: L.keywords.quit, shortcut: primaryShortcut("quit"), run: () => void ipc.app.quit().catch(ignore) },
+      { id: "window:zoom-in", title: L.zoomIn, group: G.window, icon: "add", keywords: L.keywords.zoom, shortcut: shortcut("zoomIn"), run: () => zoomWindow(1) },
+      { id: "window:zoom-out", title: L.zoomOut, group: G.window, icon: "minus", keywords: L.keywords.zoom, shortcut: shortcut("zoomOut"), run: () => zoomWindow(-1) },
+      { id: "window:zoom-reset", title: L.zoomReset, group: G.window, icon: "fit", keywords: L.keywords.zoom, shortcut: shortcut("zoomReset"), run: () => zoomWindow(0) },
+      { id: "window:close", title: L.closeWindow, group: G.window, icon: "close", shortcut: shortcut("hide"), run: () => void ipc.window.close().catch(ignore) },
+      { id: "window:quit", title: L.quit, group: G.window, icon: "logout", keywords: L.keywords.quit, shortcut: shortcut("quit"), run: () => void ipc.app.quit().catch(ignore) },
     ];
-    return [...navigation, ...actions, ...preferences, ...appearanceCommands, ...themeCommands, ...windowCommands];
-  }, [host, appearance, scheme, connection, mutate, navigateTo, openPreferences]);
+    return [...navigation, ...actions, ...keyCommands, ...preferences, ...appearanceCommands, ...themeCommands, ...windowCommands];
+  }, [host, appearance, scheme, connection, mutate, navigateTo, openPreferences, shortcut, fallback, chatOpen, terminalOpen]);
 }

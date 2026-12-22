@@ -12,6 +12,8 @@ export const TRAY_LABELS = {
   stopController: "Stop Controller",
   stopSandboxes: "Stop All Sandboxes",
   restartToUpdate: (version: string) => `Restart to Update to ${version}`,
+  stopSharing: "Stop Sharing This Screen",
+  sharingTitle: "●",
   quit: "Quit Tesseract",
   tooltip: (status: string) => (status ? `${APP_NAME} · ${status}` : APP_NAME),
 } as const;
@@ -66,6 +68,8 @@ export const IPC_LABELS = {
   invalidDeviceSize: "A device window needs a screen size",
   invalidScreenshot: "A screenshot must be a PNG data URL",
   notDeviceWindow: "Only a device window can do this",
+  notFloatingWindow: "Only the floating chat can be minimized to a capsule",
+  notPreviewWindow: "Only the chat preview can do this",
   refusedProtocol: (protocol: string) => `Refusing to open ${protocol} links`,
   invalidPath: "That path is not an absolute file path",
   invalidSettings: "Settings must be an object",
@@ -82,6 +86,20 @@ export const WINDOW_LABELS = {
   device: { android: "Android Emulator", ios: "iOS Simulator" },
   chat: `Chat · ${APP_NAME}`,
   float: `Quick chat · ${APP_NAME}`,
+  preview: `Chat preview · ${APP_NAME}`,
+  approval: `Remote desktop request · ${APP_NAME}`,
+  capture: `Screen sharing · ${APP_NAME}`,
+} as const;
+
+export const REMOTE_DESKTOP_MAIN_LABELS = {
+  invalidRequest: "That is not a valid remote desktop request",
+  captureOnly: "Only the capture window can do this",
+  approvalOnly: "Only the approval window can do this",
+  requestTitle: "Remote desktop request",
+  wantsToView: (device: string, source: string) => `${device} wants to view “${source}”`,
+  wantsToControl: (device: string, source: string) => `${device} wants to control “${source}”`,
+  sharing: (viewers: readonly string[]) => `Sharing this screen with ${viewers.join(", ")}`,
+  controlling: (device: string) => `${device} (in control)`,
 } as const;
 
 export const LOCAL_COMMAND_LABELS = {

@@ -1,11 +1,12 @@
 import { StyleSheet } from "react-native";
 
-import { ControlHeight, DotSize, Opacity, type Theme } from "@/theme";
+import { ControlHeight, Opacity, type Theme } from "@/theme";
 
 export default function createStyles(theme: Theme) {
   return StyleSheet.create({
     container: {
       gap: theme.spacing.xs,
+      padding: theme.spacing.sm,
     },
     row: {
       flexDirection: "row",
@@ -26,12 +27,6 @@ export default function createStyles(theme: Theme) {
     },
     disabled: {
       opacity: Opacity.disabled,
-    },
-    dot: {
-      width: DotSize.md,
-      height: DotSize.md,
-      borderRadius: theme.radius.full,
-      backgroundColor: theme.colors.dangerSolid,
     },
     elapsed: {
       fontVariant: ["tabular-nums"],

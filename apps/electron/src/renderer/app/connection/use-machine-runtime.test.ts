@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import type { ConnectionConfig, SavedMachine } from "../../../shared/contracts/connection";
 import { pagesBySection } from "../registry/pages";
 import { INITIAL_CONNECTION_STATE } from "./constants";
-import { machineRuntime } from "./use-machine-runtime";
+import { isSandboxMachine, machineRuntime } from "./use-machine-runtime";
 import { sandboxName } from "./view";
 
 const config: ConnectionConfig = { apiUrl: "http://127.0.0.1:7702", token: "t", name: null, pairingUrl: null, source: "file" };
@@ -16,6 +16,16 @@ describe("machine runtime", () => {
     expect(machineRuntime({ ...INITIAL_CONNECTION_STATE, config, machines: [machine] })).toBe("host");
     expect(machineRuntime({ ...INITIAL_CONNECTION_STATE, config, machines: [machine], health: { ...health, runtime: "sandbox" } })).toBe("sandbox");
     expect(machineRuntime(INITIAL_CONNECTION_STATE)).toBe("sandbox");
+  });
+
+  it("knows a local sandbox while it is down, and leaves an unreached remote machine undecided", () => {
+    const sandbox = { ...machine, direct: undefined };
+    expect(isSandboxMachine({ ...INITIAL_CONNECTION_STATE, config, machines: [sandbox] })).toBe(true);
+    expect(isSandboxMachine({ ...INITIAL_CONNECTION_STATE, config, machines: [machine] })).toBe(false);
+    expect(isSandboxMachine({ ...INITIAL_CONNECTION_STATE, config, machines: [{ ...sandbox, local: false }] })).toBe(false);
+    expect(isSandboxMachine({ ...INITIAL_CONNECTION_STATE, config, machines: [{ ...sandbox, local: false }], health: { ...health, runtime: "sandbox" } })).toBe(true);
+    expect(isSandboxMachine({ ...INITIAL_CONNECTION_STATE, config, machines: [sandbox], health })).toBe(false);
+    expect(isSandboxMachine(INITIAL_CONNECTION_STATE)).toBe(false);
   });
 
   it("names direct access after this computer and hides sandbox pages", () => {

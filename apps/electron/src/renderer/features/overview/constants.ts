@@ -1,4 +1,4 @@
-import type { SandboxStatus } from "@tesseract/protocol";
+import type { ClaudeAccountLimits, SandboxStatus } from "@tesseract/protocol";
 import type { ConnectionStatus, SeriesKey } from "../../app/connection";
 import type { PageId } from "../../../shared/routes";
 import type { IconName } from "../../theme/icons";
@@ -6,6 +6,7 @@ import type { IconName } from "../../theme/icons";
 export type HistoryRange = "5m" | "15m" | "1h";
 export type SeriesId = SeriesKey;
 export type CountKey = keyof SandboxStatus["counts"];
+export type LimitKey = Exclude<keyof ClaudeAccountLimits, "accountId" | "error">;
 export type EmptyAction = "rediscover" | "retry" | "preferences";
 
 export const LOAD_WARNING = 0.85;
@@ -15,6 +16,12 @@ export const DEFAULT_RANGE: HistoryRange = "15m";
 export const CHART_HEIGHT = 200;
 export const PERCENT_SCALE = 100;
 export const LOAD_DIGITS = 2;
+
+export const LIMIT_KEYS: readonly LimitKey[] = ["session", "weekly", "weeklyOpus", "weeklySonnet"];
+export const LIMIT_WARNING = 0.7;
+export const LIMIT_DANGER = 0.9;
+export const PLAN_LIMITS_KEY = ["claude", "limits"] as const;
+export const PLAN_LIMITS_REFRESH_MS = 60_000;
 
 export const RESOURCE_ICONS = {
   cpu: "cpu",

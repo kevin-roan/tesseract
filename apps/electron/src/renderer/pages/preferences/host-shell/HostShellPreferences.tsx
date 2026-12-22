@@ -1,14 +1,12 @@
 import { ConfirmDialog } from "../../../components/ConfirmDialog";
-import { HostPinDialog } from "../../../components/HostPinDialog";
 import { IconButton } from "../../../components/IconButton";
 import { ButtonRow, ExpanderRow, SettingsGroup, SwitchRow } from "../../../components/PreferenceRows";
-import { PREFERENCES_TOAST_SCOPE } from "../constants";
 import { PairPhoneDialog } from "../shared/PairPhoneDialog";
 import { PreferencesPage } from "../shared/PreferencesPage";
 import { HostLog } from "./HostLog";
 import { TailnetGroup } from "./TailnetGroup";
 import { HOST_SHELL_LABELS as L } from "./labels";
-import { logText, pinButtonLabel, pinSubtitle, serveChecked, serveLocked, serveSubtitle } from "./model";
+import { logText, serveChecked, serveLocked, serveSubtitle } from "./model";
 import { useHostDialogs } from "./use-host-dialogs";
 import { useHostShell } from "./use-host-shell";
 
@@ -17,7 +15,6 @@ export default function HostShellPreferences() {
   const dialogs = useHostDialogs();
   const state = host.state;
   const status = state?.status ?? "stopped";
-  const pairing = state?.pairing ?? null;
 
   return (
     <PreferencesPage>
@@ -43,7 +40,6 @@ export default function HostShellPreferences() {
       </SettingsGroup>
       <TailnetGroup />
       <SettingsGroup title={L.security.title}>
-        <ButtonRow title={L.pin.title} subtitle={pinSubtitle(pairing)} label={pinButtonLabel(pairing)} onActivate={dialogs.openPin} />
         <ButtonRow title={L.token.title} subtitle={L.token.subtitle} label={L.token.rotate} onActivate={dialogs.openRotate} />
       </SettingsGroup>
       <SettingsGroup title={L.pairing.title}>
@@ -52,7 +48,6 @@ export default function HostShellPreferences() {
           <HostLog text={logText(state?.log ?? [])} />
         </ExpanderRow>
       </SettingsGroup>
-      <HostPinDialog open={dialogs.dialog === "pin"} onSave={host.savePin} onClose={dialogs.close} toastScope={PREFERENCES_TOAST_SCOPE} />
       <ConfirmDialog
         open={dialogs.dialog === "rotate"}
         heading={L.rotate.heading}

@@ -5,8 +5,8 @@ import { middleSplit } from "./middle-split";
 import { directPanel, fill, hostPanel, isTesseractNetUrl, masterPanel, pairTargets, sandboxPanel, visibleTarget } from "./model";
 import { qrMatrix } from "./qr";
 
-const actions = { openPreferences: vi.fn(), startHost: vi.fn(), retryHost: vi.fn(), setPin: vi.fn() };
-const pairing = { link: "tesseract://host?x", url: "http://h:7701", name: "box", pinSet: true };
+const actions = { openPreferences: vi.fn(), startHost: vi.fn(), retryHost: vi.fn() };
+const pairing = { link: "tesseract://host?x", url: "http://h:7701", name: "box" };
 
 describe("sandboxPanel", () => {
   it("asks to set up when unconfigured", () => {
@@ -46,16 +46,13 @@ describe("hostPanel", () => {
     expect(panel.notices[0]).toMatchObject({ message: "The host shell couldn't start: port busy", actionLabel: PAIR_LABELS.retry });
   });
 
-  it("asks for a PIN and builds the caption", () => {
-    const panel = hostPanel({ status: "running", error: null, pairing: { ...pairing, pinSet: false } }, actions);
+  it("builds the link and caption", () => {
+    const panel = hostPanel({ status: "running", error: null, pairing }, actions);
     expect(panel.link).toBe("tesseract://host?x");
     expect(panel.caption).toBe("Host box · http://h:7701");
-    expect(panel.notices[0]).toMatchObject({ id: "no-pin", actionLabel: PAIR_LABELS.setPin });
-    const withoutAction = hostPanel({ status: "running", error: null, pairing: { ...pairing, pinSet: false } }, { ...actions, setPin: undefined });
-    expect(withoutAction.notices[0]?.actionLabel).toBeUndefined();
   });
 
-  it("is quiet when running with a PIN and loading without a state", () => {
+  it("is quiet when running and loading without a state", () => {
     expect(hostPanel({ status: "running", error: null, pairing }, actions).notices).toEqual([]);
     expect(hostPanel({ status: "external", error: null, pairing }, actions).notices.map((notice) => notice.id)).toEqual(["external"]);
     expect(hostPanel(null, actions).notices.map((notice) => notice.id)).toEqual(["loading"]);

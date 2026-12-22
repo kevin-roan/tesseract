@@ -21,6 +21,7 @@ declare class TesseractTailnetNative extends NativeModule<TailnetEvents> {
   status(): Promise<string>;
   forward(host: string, port: number): Promise<number>;
   closeForward(host: string, port: number): Promise<void>;
+  survivedBackground?(): boolean;
   claim?(host: string, port: number): Promise<string>;
   fileTargets?(): Promise<string>;
   sendFile?(peerId: string, uri: string, name: string): Promise<void>;
@@ -66,6 +67,9 @@ export const parseFileTargets = (json: string): TailnetFileTarget[] => parseJson
 export const parseWaitingFiles = (json: string): TailnetWaitingFile[] => parseJson<TailnetWaitingFile[]>(json, TailnetWaitingFileListSchema) ?? [];
 
 export const isTailnetAvailable = (): boolean => linked !== null;
+
+/** Whether the app was never suspended during its last time in the background; false on builds that cannot tell. */
+export const survivedBackground = (): boolean => linked?.survivedBackground?.() === true;
 
 export const start = (options: TailnetStartOptions): Promise<void> => (linked ? linked.start(options) : unavailable());
 

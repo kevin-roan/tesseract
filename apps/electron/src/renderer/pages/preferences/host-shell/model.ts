@@ -1,4 +1,4 @@
-import type { HostPairing, HostShellState, HostShellStatus } from "../../../../shared/contracts/hostShell";
+import type { HostShellState, HostShellStatus } from "../../../../shared/contracts/hostShell";
 import { LOG_TAIL_LINES, SERVE_LOCKED_STATUSES, SERVE_ON_STATUSES } from "./constants";
 import type { HostTailnetState } from "../../../../shared/contracts/tailnet";
 import { HOST_SHELL_LABELS } from "./labels";
@@ -25,14 +25,6 @@ export function serveSubtitle(state: Pick<HostShellState, "status" | "pairing" |
     default:
       return label;
   }
-}
-
-export function pinSubtitle(pairing: HostPairing | null): string {
-  return pairing?.pinSet ? L.pin.set : L.pin.unset;
-}
-
-export function pinButtonLabel(pairing: HostPairing | null): string {
-  return pairing?.pinSet ? L.pin.change : L.pin.setPin;
 }
 
 export function logText(lines: readonly string[]): string {

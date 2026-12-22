@@ -1,0 +1,22 @@
+export const DYNAMIC_ISLAND_LABELS = {
+  title: "Dynamic Island",
+  group: "Updates while the app is closed",
+  description:
+    "iOS stops the Tesseract app soon after it leaves the screen. With an Apple push key this computer keeps the Dynamic Island up to date itself. Create one under Keys on developer.apple.com with Apple Push Notifications service, for Sandbox & Production.",
+  keyFile: "Key file",
+  keyFileHelp: "Full path of the .p8 file, with the name Apple gave it",
+  keyFilePlaceholder: "/home/me/AuthKey_ABC123DEF4.p8",
+  teamId: "Team ID",
+  teamIdHelp: "10 characters, under Membership details",
+  status: "Status",
+  on: "On",
+  onDetail: (keyId: string) => `Uses key ${keyId}`,
+  off: "Off",
+  offDetail: "The island only updates while the app is open",
+  badKeyFile: "The file must be named AuthKey_<Key ID>.p8",
+  badTeamId: "The Team ID has 10 letters and digits",
+  save: "Save",
+  turnOff: "Turn off",
+  saved: "Saved. It applies once no chats, builds or terminals are running",
+  saveFailed: (error: string) => `Couldn't save the push key: ${error}`,
+} as const;

@@ -1,23 +1,29 @@
 import type { ITerminalOptions, ITheme } from "@xterm/xterm";
+import { codeFont, type CodeFontId } from "../../../shared/fonts";
 import type { ThemeId } from "../../../shared/themes";
 import { terminalTheme } from "../../theme/palettes";
 import { FONT_SIZE } from "./constants";
 
-export const TERMINAL_FONT_FAMILY = '"Geist Mono", "JetBrains Mono", "Adwaita Mono", "Source Code Pro", "DejaVu Sans Mono", monospace';
-export const TERMINAL_FONT_PROBE = (size: number) => `${size}px "Geist Mono"`;
+const FONT_WEIGHTS = { fontWeight: "normal", fontWeightBold: "bold" } as const;
+
+export async function loadTerminalFont(id: CodeFontId, fontSize: number): Promise<void> {
+  const { family } = codeFont(id);
+  const fonts = globalThis.document?.fonts;
+  if (!family || typeof fonts?.load !== "function") return;
+  await Promise.allSettled(Object.values(FONT_WEIGHTS).map((weight) => fonts.load(`${weight} ${fontSize}px "${family}"`)));
+}
 
 export function xtermTheme(scheme: ThemeId): ITheme {
   return terminalTheme(scheme);
 }
 
-export function xtermOptions(scheme: ThemeId, fontSize: number = FONT_SIZE.default): ITerminalOptions {
+export function xtermOptions(scheme: ThemeId, font: CodeFontId, fontSize: number = FONT_SIZE.default): ITerminalOptions {
   return {
-    fontFamily: TERMINAL_FONT_FAMILY,
+    fontFamily: codeFont(font).stack,
     fontSize,
     lineHeight: 1.12,
     letterSpacing: 0,
-    fontWeight: "normal",
-    fontWeightBold: "bold",
+    ...FONT_WEIGHTS,
     drawBoldTextInBrightColors: false,
     minimumContrastRatio: 1,
     cursorStyle: "block",

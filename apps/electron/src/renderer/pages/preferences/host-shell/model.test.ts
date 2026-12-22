@@ -3,12 +3,12 @@ import type { HostShellState } from "../../../../shared/contracts/hostShell";
 import { LOG_TAIL_LINES } from "./constants";
 import { HOST_SHELL_LABELS } from "./labels";
 import { TAILNET_NEEDS_LOGIN, TAILNET_RUNNING } from "../../../fixtures/account/data";
-import { logText, pinButtonLabel, pinSubtitle, serveChecked, serveLocked, serveSubtitle, taildropSubtitle, tailnetStatusText } from "./model";
+import { logText, serveChecked, serveLocked, serveSubtitle, taildropSubtitle, tailnetStatusText } from "./model";
 
-const pairing = { link: "tesseract://host?x", url: "https://host.ts.net:8443", name: "host", pinSet: true };
+const pairing = { link: "tesseract://host?x", url: "https://host.ts.net:8443", name: "host" };
 
 function state(patch: Partial<HostShellState>): HostShellState {
-  return { status: "stopped", pairing, error: null, log: [], autostart: false, sessionExpiresAt: null, ...patch };
+  return { status: "stopped", pairing, error: null, log: [], autostart: false, ...patch };
 }
 
 describe("host shell model", () => {
@@ -28,13 +28,6 @@ describe("host shell model", () => {
     expect(serveLocked("external")).toBe(true);
     expect(serveLocked("stopping")).toBe(true);
     expect(serveLocked("running")).toBe(false);
-  });
-
-  it("labels the PIN row by whether a PIN is set", () => {
-    expect(pinSubtitle(pairing)).toBe(HOST_SHELL_LABELS.pin.set);
-    expect(pinButtonLabel(pairing)).toBe("Change…");
-    expect(pinSubtitle(null)).toBe(HOST_SHELL_LABELS.pin.unset);
-    expect(pinButtonLabel({ ...pairing, pinSet: false })).toBe("Set PIN…");
   });
 
   it("shows the last 40 log lines or a placeholder", () => {
@@ -64,7 +57,7 @@ describe("host tailnet status", () => {
   });
 
   it("shows the Tesseract Network URL as the serve address", () => {
-    const pairing = { link: "l", url: "http://127.0.0.1:7701", publicUrl: "http://pc-host.tesseract.internal:7701", name: "pc", pinSet: true };
+    const pairing = { link: "l", url: "http://127.0.0.1:7701", publicUrl: "http://pc-host.tesseract.internal:7701", name: "pc" };
     expect(serveSubtitle({ status: "running", pairing, error: null })).toBe("Running · http://pc-host.tesseract.internal:7701");
   });
 });

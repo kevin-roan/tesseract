@@ -13,18 +13,25 @@ export interface TrayActions {
   stopController(): void;
   stopSandboxes(): void;
   installUpdate(): void;
+  stopSharing(): void;
   quit(): void;
 }
 
 export interface TrayMenuOptions {
   updateReady: string | null;
+  /** Someone is viewing this computer's screen. */
+  sharing?: boolean;
 }
 
 export function trayMenuTemplate(actions: TrayActions, options: TrayMenuOptions): MenuItemConstructorOptions[] {
   const update: MenuItemConstructorOptions[] = options.updateReady
     ? [{ label: TRAY_LABELS.restartToUpdate(options.updateReady), click: () => actions.installUpdate() }]
     : [];
+  const sharing: MenuItemConstructorOptions[] = options.sharing
+    ? [{ label: TRAY_LABELS.stopSharing, click: () => actions.stopSharing() }, { type: "separator" }]
+    : [];
   return [
+    ...sharing,
     { label: TRAY_LABELS.open, click: () => actions.open() },
     { label: TRAY_LABELS.hide, click: () => actions.hide() },
     { label: TRAY_LABELS.refresh, click: () => actions.command({ type: "refresh" }) },

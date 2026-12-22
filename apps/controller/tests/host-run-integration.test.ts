@@ -1,7 +1,7 @@
 import { afterAll, afterEach, describe, expect, test } from "bun:test";
 import { existsSync, mkdirSync, readFileSync, symlinkSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { HostAppRunLogsSchema, HostAppRunSchema, HostSessionSchema, TicketSchema, type HostAppRun } from "@tesseract/protocol";
+import { HostAppRunLogsSchema, HostAppRunSchema, TicketSchema, type HostAppRun } from "@tesseract/protocol";
 import { createLogger, silentLogger, type LogLevel, type Logger } from "../src/core/logger";
 import { groupAlive } from "../src/core/process-group";
 import { HostAppRuns } from "../src/host/app-runs";
@@ -11,7 +11,6 @@ import { startHostShell, type HostShell } from "../src/host/server";
 import { HostStateStore } from "../src/host/state";
 import { makeTempDir, processGone, removeTempDirs, waitFor } from "./helpers";
 
-const PIN = "482913";
 const FAKE_FLUTTER = join(import.meta.dir, "host-run-integration-fake-flutter.sh");
 const SECRET = "s3cr3t-api-key-value";
 
@@ -296,7 +295,6 @@ describe("host daemon: app-run and display routes with real processes", () => {
     const env = { HOME: root, TESSERACT_HOST_SHELL_DIR: join(root, "state"), SHELL: "/bin/sh", PATH: "/usr/bin:/bin", FAKE_FLUTTER_OUT: out };
     const config = { ...loadHostConfig(env, { bind: "127.0.0.1", port: "0" }, true, "linux"), shell: ["/bin/sh"] };
     const store = new HostStateStore(config.stateDir, config.stateFile);
-    await store.setPin(PIN);
     shell = startHostShell(config, {
       logger: silentLogger,
       localLink: null,
@@ -317,13 +315,7 @@ describe("host daemon: app-run and display routes with real processes", () => {
     });
     const base = shell.url.href.replace(/\/$/, "");
     const token = store.ensureToken();
-    const unlocked = await fetch(`${base}/v1/host/unlock`, {
-      method: "POST",
-      headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
-      body: JSON.stringify({ pin: PIN }),
-    });
-    const session = HostSessionSchema.parse(await unlocked.json()).session;
-    const call = async (method: string, path: string, body?: unknown, auth: string | null = session) => {
+    const call = async (method: string, path: string, body?: unknown, auth: string | null = token) => {
       const response = await fetch(`${base}${path}`, {
         method,
         headers: { ...(auth ? { Authorization: `Bearer ${auth}` } : {}), "Content-Type": "application/json" },
@@ -451,7 +443,6 @@ describe("host display VNC bridge", () => {
     const env = { HOME: root, TESSERACT_HOST_SHELL_DIR: join(root, "state"), SHELL: "/bin/sh", PATH: "/usr/bin:/bin" };
     const config = { ...loadHostConfig(env, { bind: "127.0.0.1", port: "0" }, true, "linux"), shell: ["/bin/sh"] };
     const store = new HostStateStore(config.stateDir, config.stateFile);
-    await store.setPin(PIN);
     shell = startHostShell(config, {
       logger: silentLogger,
       localLink: null,
@@ -471,14 +462,9 @@ describe("host display VNC bridge", () => {
       appRuns: { projects: () => [], which: () => null },
     });
     const base = shell.url.href.replace(/\/$/, "");
-    const unlocked = await fetch(`${base}/v1/host/unlock`, {
-      method: "POST",
-      headers: { Authorization: `Bearer ${store.ensureToken()}`, "Content-Type": "application/json" },
-      body: JSON.stringify({ pin: PIN }),
-    });
-    const session = HostSessionSchema.parse(await unlocked.json()).session;
+    const token = store.ensureToken();
     const ticket = async () =>
-      TicketSchema.parse(await (await fetch(`${base}/v1/auth/ticket`, { method: "POST", headers: { Authorization: `Bearer ${session}` } })).json()).ticket;
+      TicketSchema.parse(await (await fetch(`${base}/v1/auth/ticket`, { method: "POST", headers: { Authorization: `Bearer ${token}` } })).json()).ticket;
     return { base, ticket };
   }
 

@@ -4,23 +4,9 @@ export type PairedHost = {
   addedAt: string;
 };
 
-export type HostSessionState = {
-  session: string;
-  expiresAt: string;
-};
+export type HostIssue = "unauthorized" | "incompatible" | "outdated";
 
-export type HostIssue = "unauthorized" | "incompatible";
-
-export type HostScreenMode = "loading" | "setup" | "locked" | "unlocked";
-
-export type PinState = {
-  digits: string;
-  error: boolean;
-};
-
-export type PinAction = { type: "digit"; digit: string } | { type: "delete" } | { type: "clear" } | { type: "reject" };
-
-export type LockLine = { tone: "neutral" | "warning" | "danger"; message: string };
+export type HostScreenMode = "loading" | "setup" | "paired";
 
 export type HostDeviceKind = "android" | "ios";
 

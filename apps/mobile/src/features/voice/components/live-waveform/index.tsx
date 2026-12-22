@@ -4,30 +4,25 @@ import { View, type StyleProp, type ViewStyle } from "react-native";
 import { useAppTheme } from "@/hooks/use-app-theme";
 import { ControlHeight } from "@/theme";
 
-import { dashCapacity, dashRows, dashSpan } from "../../utils/levels";
-import { useWaveSpans } from "../../hooks/use-dash-height";
-import DashColumn from "../dash-column";
+import { barHeight, barOpacity, smoothLevels } from "../../utils/levels";
+import { useWaveHeights } from "../../hooks/use-wave-heights";
+import WaveBar from "../wave-bar";
 import createStyles from "./styles";
 
 export type LiveWaveformProps = {
   levels: number[];
-  /** While live, columns glide to each new level in the active color; otherwise they rest muted. */
+  /** While live, bars glide to each new level in the accent color; otherwise they rest muted. */
   live?: boolean;
   height?: number;
   style?: StyleProp<ViewStyle>;
 };
 
-/** Microphone levels as columns of short rounded dashes that grow and shrink around the midline. */
+/** Microphone levels as a soft mirrored wave of rounded bars: the newest sound is on the right and older sound fades out to the left. */
 const LiveWaveform = ({ levels, live = true, height = ControlHeight.sm, style }: LiveWaveformProps) => {
   const theme = useAppTheme();
   const styles = useMemo(() => createStyles(theme, height), [theme, height]);
-  const dash = theme.spacing.xxs;
-  const capacity = dashCapacity(height, dash, dash);
-  const spans = useMemo(
-    () => levels.map((level) => dashSpan(dashRows(level, capacity), dash, dash)),
-    [levels, capacity, dash],
-  );
-  const wave = useWaveSpans(spans, live);
+  const heights = useMemo(() => smoothLevels(levels).map((level) => barHeight(level, height)), [levels, height]);
+  const wave = useWaveHeights(heights, live);
 
   return (
     <View
@@ -36,8 +31,8 @@ const LiveWaveform = ({ levels, live = true, height = ControlHeight.sm, style }:
       importantForAccessibility="no-hide-descendants"
       pointerEvents="none"
     >
-      {spans.map((_, index) => (
-        <DashColumn key={index} wave={wave} index={index} capacity={capacity} color={live ? "voiceActive" : "textTertiary"} />
+      {heights.map((_, index) => (
+        <WaveBar key={index} wave={wave} index={index} opacity={barOpacity(index, heights.length)} live={live} />
       ))}
     </View>
   );

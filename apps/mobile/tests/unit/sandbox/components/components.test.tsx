@@ -7,7 +7,7 @@ import { createTheme } from "@/theme";
 
 import { setStringAsync } from "../../../mocks/expo-clipboard";
 
-const theme = createTheme({ scheme: "graphiteLight", width: 390, height: 844 });
+const theme = createTheme({ scheme: "graphite-light", width: 390, height: 844 });
 const colorOf = (node: { props: { style?: unknown } }) =>
   StyleSheet.flatten(node.props.style as StyleProp<TextStyle>)?.color;
 

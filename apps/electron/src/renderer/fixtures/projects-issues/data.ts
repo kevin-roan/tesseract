@@ -27,6 +27,7 @@ export function fixtureIssue(projectId: string | null, number: number, patch: Pa
     createdAt: ago((20 - number) * HOUR, now),
     updatedAt: ago((20 - number) * MINUTE, now),
     completedAt: null,
+    archivedAt: null,
     ...patch,
   };
 }
@@ -116,7 +117,7 @@ export function listIssues(query: URLSearchParams): Issue[] {
   const status = query.get("status");
   const assignee = query.get("assignee");
   return issues.filter(
-    (issue) => (!projectId || issue.projectId === (projectId === ISSUE_NO_PROJECT ? null : projectId)) && (!status || issue.status === status) && (!assignee || issue.assignee === assignee),
+    (issue) => (!projectId || issue.projectId === (projectId === ISSUE_NO_PROJECT ? null : projectId)) && (!status || issue.status === status) && (!assignee || issue.assignee === assignee) && !issue.archivedAt,
   );
 }
 
@@ -163,9 +164,11 @@ export function createIssue(projectId: string | null, body: CreateIssue, now = D
 }
 
 export function updateIssue(issue: Issue, body: UpdateIssue, now = Date.now()): Issue {
+  const { archived, ...fields } = body;
   const next: Issue = {
     ...issue,
-    ...body,
+    ...fields,
+    ...(archived === undefined ? {} : { archivedAt: archived ? new Date(now).toISOString() : null }),
     labels: body.labels ?? issue.labels,
     assigneeName: (body.assignee ?? issue.assignee) === "person" ? (body.assigneeName ?? issue.assigneeName) : null,
     updatedAt: new Date(now).toISOString(),

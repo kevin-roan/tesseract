@@ -5,5 +5,6 @@ export const FILES_LABELS = {
   invalidUrl: "Downloads only work over http or https",
   invalidName: "The file name is missing",
   pickFolder: "Open folder",
+  receivedMissing: "That file is no longer in the received files folder",
   openFailed: (error: string) => `Couldn't open the file: ${error}`,
 } as const;

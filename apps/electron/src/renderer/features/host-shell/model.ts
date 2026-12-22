@@ -1,15 +1,10 @@
 import type { HostAndroidStatus, HostIosStatus } from "@tesseract/protocol";
 import type { HostShellState } from "../../../shared/contracts/hostShell";
-import { HOST_GATE_ICONS, HOST_SESSION_MARGIN_MS } from "./constants";
+import { HOST_GATE_ICONS } from "./constants";
 import { HOST_GATE_ACTION_LABELS, HOST_GATE_LABELS } from "./labels";
 import type { HostAccess, HostGateAction, HostGateModel } from "./types";
 
-export function sessionLive(state: HostShellState | null, now: number, margin: number = HOST_SESSION_MARGIN_MS): boolean {
-  const expiresAt = state?.sessionExpiresAt ?? null;
-  return expiresAt !== null && expiresAt - margin > now;
-}
-
-export function hostAccess(state: HostShellState | null, now: number): HostAccess {
+export function hostAccess(state: HostShellState | null): HostAccess {
   if (state === null) return "loading";
   switch (state.status) {
     case "stopped":
@@ -22,9 +17,7 @@ export function hostAccess(state: HostShellState | null, now: number): HostAcces
     default:
       break;
   }
-  if (state.pairing === null) return "noHost";
-  if (!state.pairing.pinSet) return "noPin";
-  return sessionLive(state, now) ? "ready" : "locked";
+  return state.pairing === null ? "noHost" : "ready";
 }
 
 const GATE_ACTIONS: Record<Exclude<HostAccess, "ready">, [HostGateAction | null, HostGateAction | null]> = {
@@ -33,8 +26,6 @@ const GATE_ACTIONS: Record<Exclude<HostAccess, "ready">, [HostGateAction | null,
   starting: [null, null],
   failed: ["preferences", null],
   noHost: ["preferences", null],
-  noPin: ["preferences", null],
-  locked: ["unlock", "preferences"],
 };
 
 const BUSY: readonly HostAccess[] = ["loading", "starting"];
@@ -53,12 +44,6 @@ export function hostGate(access: HostAccess, error: string | null = null): HostG
     secondary,
     secondaryLabel: secondary ? HOST_GATE_ACTION_LABELS[secondary] : null,
   };
-}
-
-export function sessionRefreshDelay(expiresAt: number | null, now: number, margin: number = HOST_SESSION_MARGIN_MS): number | null {
-  if (expiresAt === null) return null;
-  const delay = expiresAt - margin - now;
-  return delay > 0 ? delay : null;
 }
 
 export function emulatorBusy(status: HostAndroidStatus | null): boolean {

@@ -123,6 +123,19 @@ export type SetClaudeToken = z.infer<typeof SetClaudeTokenSchema>;
 export const SetProjectClaudeAccountSchema = z.object({ accountId: ClaudeAccountIdSchema.nullable() });
 export type SetProjectClaudeAccount = z.infer<typeof SetProjectClaudeAccountSchema>;
 
+/** `POST /v1/sessions/:id/copy`: copy a chat's transcript into another account's config dir on this machine. */
+export const CopyClaudeSessionSchema = z.object({ accountId: ClaudeAccountIdSchema });
+export type CopyClaudeSession = z.infer<typeof CopyClaudeSessionSchema>;
+
+/** `copied: false` when `accountId` already held the newest transcript. */
+export const CopiedClaudeSessionSchema = z.object({
+  sessionId: z.string(),
+  fromAccountId: ClaudeAccountIdSchema.nullable(),
+  accountId: ClaudeAccountIdSchema,
+  copied: z.boolean(),
+});
+export type CopiedClaudeSession = z.infer<typeof CopiedClaudeSessionSchema>;
+
 export const CLAUDE_COMMAND_SOURCES = ["builtin", "managed", "user", "project"] as const;
 
 /** A slash command Claude Code accepts in the sandbox: a skill or a custom command. */

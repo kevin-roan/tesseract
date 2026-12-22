@@ -64,7 +64,7 @@ describe("AndroidPreferences", () => {
     restores.push(
       overrideIpcFixtures({
         masterHost: { state: () => ({ kind: "linked", sandboxUrl: "http://100.64.0.9:7700", host: { link: "tesseract://host", url: "http://100.64.0.9:7701", name: "macbook", online: true } }) },
-        hostShell: { state: () => hostFixtureState({ status: "external", pairing: { link: "tesseract://host", url: "http://127.0.0.1:7701", name: "macbook", pinSet: true } }), request },
+        hostShell: { state: () => hostFixtureState({ status: "external", pairing: { link: "tesseract://host", url: "http://127.0.0.1:7701", name: "macbook" } }), request },
         android: { startEmulator },
       }),
     );

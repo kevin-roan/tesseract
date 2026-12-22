@@ -27,7 +27,7 @@ const ProjectChats = ({ chats, limit }: ProjectChatsProps) => {
   const truncated = recent.length < chats.recent.length;
   const empty = !chats.loading && chats.running.length === 0 && chats.recent.length === 0;
   const card = (item: (typeof chats.recent)[number]) => (
-    <ChatCard key={item.id} item={item} now={chats.now} framework={chats.framework} onOpen={chats.open} />
+    <ChatCard key={item.id} item={item} now={chats.now} onOpen={chats.open} />
   );
 
   if (empty) {

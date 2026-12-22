@@ -44,9 +44,9 @@ function apnsEnv(dir: string): { TESSERACT_APNS_KEY_FILE: string; TESSERACT_APNS
   return { TESSERACT_APNS_KEY_FILE: keyFile, TESSERACT_APNS_KEY_ID: "ABC123DEF4", TESSERACT_APNS_TEAM_ID: "TEAM123456" };
 }
 
-type Fakes = { runs: AgentRun[]; processes: ProcessInfo[]; builds: BuildJob[]; usageFails: boolean };
+type Fakes = { replies: Record<string, string>; runs: AgentRun[]; processes: ProcessInfo[]; builds: BuildJob[]; usageFails: boolean };
 
-function makeService(options: { apns?: boolean; transport?: ApnsTransport; fakes?: Partial<Fakes>; env?: Record<string, string> } = {}) {
+function makeService(options: { apns?: boolean; transport?: ApnsTransport; fakes?: Partial<Fakes>; env?: Record<string, string>; now?: () => number } = {}) {
   const dir = makeTempDir("island");
   const config = loadConfig({
     TESSERACT_WORKSPACE: dir,
@@ -54,10 +54,11 @@ function makeService(options: { apns?: boolean; transport?: ApnsTransport; fakes
     ...(options.apns === false ? {} : apnsEnv(dir)),
     ...options.env,
   });
-  const fakes: Fakes = { runs: [], processes: [], builds: [], usageFails: false, ...options.fakes };
+  const fakes: Fakes = { replies: {}, runs: [], processes: [], builds: [], usageFails: false, ...options.fakes };
   const repos = new Repositories(openDatabase(":memory:"));
   const sources: IslandSources = {
     runs: () => fakes.runs,
+    reply: (id) => fakes.replies[id] ?? null,
     processes: () => fakes.processes,
     builds: () => fakes.builds,
     usage: async () => {
@@ -68,7 +69,7 @@ function makeService(options: { apns?: boolean; transport?: ApnsTransport; fakes
     sandboxName: async () => "dev-box",
   };
   const transport = options.transport ?? fakeApns().transport;
-  const service = new LiveActivityService(config, repos, sources, silentLogger, { transport, debounceMs: 10, now: () => NOW });
+  const service = new LiveActivityService(config, repos, sources, silentLogger, { transport, debounceMs: 10, now: options.now ?? (() => NOW) });
   return { service, repos, fakes, config };
 }
 
@@ -212,7 +213,7 @@ describe("live activity pushes", () => {
     expect(request?.json.aps).toMatchObject({
       timestamp: Math.floor(NOW / 1000),
       event: "start",
-      "stale-date": Math.floor(NOW / 1000) + 120,
+      "stale-date": Math.floor(NOW / 1000) + 8 * 60 * 60,
       "attributes-type": "IslandAttributes",
       attributes: { sandboxId: "sbx-1", sandboxName: "dev-box" },
       alert: { title: "Tesseract", subtitle: "Electron Hello · Started", body: "Build the Windows installer" },
@@ -258,6 +259,80 @@ describe("live activity pushes", () => {
     await service.refresh();
     expect(apns.sent).toHaveLength(3);
     expect(service.list().map((record) => record.token)).toEqual([kept]);
+  });
+
+  test("a run still starts an activity when every known one turns out to be gone", async () => {
+    const apns = fakeApns((request) => (request.path.endsWith(ACTIVITY) ? { status: 410, body: JSON.stringify({ reason: "ExpiredToken" }) } : { status: 200 }));
+    const { service, repos, fakes } = makeService({ transport: apns.transport });
+    repos.saveLiveActivityToken(token("activity", ACTIVITY));
+    repos.saveLiveActivityToken(token("push-to-start", STARTER));
+    fakes.runs = [sampleAgentRun];
+    await service.refresh();
+    expect(apns.sent.map((request) => request.json.aps.event)).toEqual(["update", "start"]);
+  });
+
+  test("a run waiting for an answer comes first and says so", async () => {
+    const pendingQuestion = { id: "q1", questions: [{ question: "Which?", header: "", multiSelect: false, options: [] }] };
+    const { service } = makeService({ fakes: { runs: [sampleAgentRun, { ...sampleAgentRun, id: "run_asks", startedAt: new Date(NOW).toISOString(), pendingQuestion }] } });
+    const { runs } = IslandStateSchema.parse(await service.compute());
+    expect(runs.map((run) => [run.id, run.waiting])).toEqual([["run_asks", true], [sampleAgentRun.id, undefined]]);
+  });
+
+  test("carries the latest reply and a question one tap can answer", async () => {
+    const ask = (options: string[], multiSelect = false) => ({ id: "q1", questions: [{ question: "Ship it?", header: "", multiSelect, options: options.map((label) => ({ label, description: "" })) }] });
+    const { service, fakes } = makeService({ fakes: { runs: [{ ...sampleAgentRun, pendingQuestion: ask(["Yes", "No"]) }], replies: { [sampleAgentRun.id]: `## Done\n\n**All** tests pass ${"🚀".repeat(200)}` } } });
+    const [run] = IslandStateSchema.parse(await service.compute()).runs;
+    expect(run?.question).toEqual({ id: "q1", text: "Ship it?", options: ["Yes", "No"] });
+    expect(run?.reply?.startsWith("Done All tests pass 🚀")).toBe(true);
+    expect(Array.from(run?.reply ?? "")).toHaveLength(140);
+    for (const pendingQuestion of [ask(["Yes", "No"], true), ask([]), ask(["x".repeat(41)]), ask(["1", "2", "3", "4", "5"])]) {
+      fakes.runs = [{ ...sampleAgentRun, pendingQuestion }];
+      expect((await service.compute()).runs[0]?.question).toBeUndefined();
+    }
+  });
+
+  test("reply-only changes are throttled and sent at low priority", async () => {
+    let now = NOW;
+    const apns = fakeApns();
+    const { service, repos, fakes } = makeService({ transport: apns.transport, now: () => now });
+    repos.saveLiveActivityToken(token("activity", ACTIVITY));
+    fakes.runs = [sampleAgentRun];
+    await service.refresh();
+    fakes.replies = { [sampleAgentRun.id]: "Looking" };
+    await service.refresh();
+    expect(apns.sent).toHaveLength(1);
+    now += 15_000;
+    await service.refresh();
+    expect(apns.sent.map((request) => request.headers["apns-priority"])).toEqual(["10", "5"]);
+    fakes.processes = [sampleProcess];
+    await service.refresh();
+    expect(apns.sent[2]?.headers["apns-priority"]).toBe("10");
+    await service.stop();
+  });
+
+  test("payloads stay under the ActivityKit limit and keep the first run", async () => {
+    const apns = fakeApns();
+    const runs = Array.from({ length: 30 }, (_, index) => ({ ...sampleAgentRun, id: `run_${index}`, startedAt: new Date(NOW + index).toISOString() }));
+    const { service, repos } = makeService({ transport: apns.transport, fakes: { runs, replies: Object.fromEntries(runs.map((run) => [run.id, "é".repeat(140)])) } });
+    repos.saveLiveActivityToken(token("activity", ACTIVITY));
+    await service.refresh();
+    expect(Buffer.byteLength(apns.sent[0]!.body)).toBeLessThanOrEqual(4_000);
+    expect(IslandStateSchema.parse(apns.sent[0]!.json.aps["content-state"]).runs[0]).toMatchObject({ id: "run_0", reply: "é".repeat(140) });
+  });
+
+  test("a pinned activity is updated instead of ended until it is unpinned", async () => {
+    const apns = fakeApns();
+    const { service, repos, fakes } = makeService({ transport: apns.transport });
+    repos.saveLiveActivityToken({ ...token("activity", ACTIVITY), pinned: true });
+    fakes.runs = [sampleAgentRun];
+    await service.refresh();
+    fakes.runs = [];
+    await service.refresh();
+    expect(apns.sent.map((request) => request.json.aps.event)).toEqual(["update", "update"]);
+    expect(service.list()).toMatchObject([{ token: ACTIVITY, pinned: true }]);
+    service.register({ kind: "activity", token: ACTIVITY, activityId: "act-1" });
+    await waitFor(() => service.list().length === 0);
+    expect(apns.sent[2]?.json.aps.event).toBe("end");
   });
 
   test("a transport error leaves the tokens in place", async () => {

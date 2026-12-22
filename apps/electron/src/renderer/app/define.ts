@@ -15,11 +15,19 @@ export interface PageDefinition {
   component: ViewComponent;
 }
 
+/** Headings of the Settings sidebar, in order; `general` has none. */
+export const PREFERENCES_GROUP_IDS = ["general", "connections", "devices", "sandbox"] as const;
+export type PreferencesGroupId = (typeof PREFERENCES_GROUP_IDS)[number];
+
 export interface PreferencesSectionDefinition {
   id: PreferencesSectionId;
   title: string;
   icon: IconName;
+  group: PreferencesGroupId;
+  /** Position in the sidebar; sections of a group are next to each other. */
   order: number;
+  /** Other words the Settings search finds this section by. */
+  keywords?: readonly string[];
   component: ViewComponent;
 }
 

@@ -148,6 +148,14 @@ export function useAgentRun(runId: string) {
   );
 }
 
+/** What the run's chat changed in its project since the chat's first run, as one patch. */
+export const useAgentRunChanges = (runId: string, enabled = true) =>
+  useSandboxQuery(
+    (sandboxId) => sandboxKeys.agentRunChanges(sandboxId, runId),
+    (client, signal) => client.getAgentRunChanges(runId, { signal }),
+    { enabled: enabled && runId.length > 0 },
+  );
+
 export function useSandboxActivity(): StatusEvent[] {
   const sandbox = useActiveSandbox();
   const queryClient = useQueryClient();

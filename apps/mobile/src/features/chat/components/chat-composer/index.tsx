@@ -1,13 +1,15 @@
 import type { ReactNode } from "react";
-import { View } from "react-native";
 import { CaretDownIcon, FolderSimpleIcon, UserCircleIcon } from "phosphor-react-native";
 import { LIMITS } from "@tesseract/protocol";
 
 import Chip from "@/components/ui/chip";
 import Composer from "@/components/ui/composer";
 import Notice from "@/components/ui/notice";
+import DropZone from "@/features/attachments/components/drop-zone";
 import AttachmentTray from "@/features/attachments/components/attachment-tray";
+import { useFloatingHost } from "@/features/floating-chat/hooks/use-floating-host";
 import RecordingBar from "@/features/voice/components/recording-bar";
+import { DICTATION_COPY } from "@/features/voice/utils/constants";
 import { useThemeStyles } from "@/hooks/use-theme-styles";
 
 import type { ChatComposerState } from "../../hooks/use-chat-composer";
@@ -32,12 +34,13 @@ export type ChatComposerProps = {
 
 const ChatComposer = ({ composer, placeholder, banner, queued, onStop, testID }: ChatComposerProps) => {
   const { styles } = useThemeStyles(createStyles);
+  const droppable = useFloatingHost() === null;
   const { voice, attachments, agent, mode, model, account, project, clipboard } = composer;
   const recording = voice.phase === "recording";
   const idle = voice.phase === "idle";
 
   return (
-    <View style={styles.container}>
+    <DropZone onDrop={composer.drop} enabled={droppable && attachments.canAttach && !composer.locked} style={styles.container}>
       {idle ? banner : null}
       {composer.error ? <Notice tone="danger" message={composer.error} dismissLabel={COMPOSER_COPY.dismiss} onDismiss={composer.dismissError} /> : null}
       {composer.notice && !composer.error ? (
@@ -112,6 +115,8 @@ const ChatComposer = ({ composer, placeholder, banner, queued, onStop, testID }:
               levels={voice.levels}
               elapsedLabel={voice.elapsedLabel}
               statusLabel={COMPOSER_COPY.transcribing}
+              transcript={voice.transcript}
+              transcriptPlaceholder={DICTATION_COPY.listening}
               error={voice.error}
               onCancel={recording ? voice.cancel : voice.discard}
               onFinish={voice.stop}
@@ -180,7 +185,7 @@ const ChatComposer = ({ composer, placeholder, banner, queued, onStop, testID }:
         />
       ) : null}
       <NewProjectSheet state={composer.newProject} />
-    </View>
+    </DropZone>
   );
 };
 

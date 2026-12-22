@@ -6,11 +6,9 @@ export const HOST_SHELL = {
   healthTimeoutMs: 1_500,
   stopGraceMs: 5_000,
   shutdownWaitMs: 3_000,
-  sessionMarginMs: 30_000,
   hostTimeoutMs: 10_000,
   listeningMarker: "host shell listening",
   logLimit: 200,
-  pinPattern: /^[0-9]{6,12}$/,
 } as const;
 
 export const INITIAL_HOST_SHELL_STATE: HostShellState = {
@@ -19,7 +17,6 @@ export const INITIAL_HOST_SHELL_STATE: HostShellState = {
   error: null,
   log: [],
   autostart: false,
-  sessionExpiresAt: null,
 };
 
 export const LOG_FLUSH_MS = 100;
@@ -39,14 +36,11 @@ export const CLI_DIST_DIR = ["apps", "electron", "dist-cli"] as const;
 export const HOST_ARGS = {
   host: "host",
   serve: ["serve"],
-  pin: ["pin", "--stdin"],
   pair: ["pair", "--json"],
   rotate: ["token", "--rotate"],
 } as const;
 
 export const SETPRIV = { binary: "setpriv", args: ["--pdeathsig", "TERM", "--"] } as const;
-
-export const SESSION_REQUIRED = "pin-session";
 
 export const HOST_TERMINAL_GRID = { cols: 120, rows: 32 } as const;
 

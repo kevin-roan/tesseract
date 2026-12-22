@@ -9,45 +9,35 @@ import { HostRepoActions } from "./HostRepoActions";
 
 MotionGlobalConfig.skipAnimations = true;
 
-const locked: HostShellState = {
+const host: HostShellState = {
   status: "running",
-  pairing: { link: "tesseract://pair?fixture", url: "http://127.0.0.1:7701", name: "workstation", pinSet: true },
+  pairing: { link: "tesseract://pair?fixture", url: "http://127.0.0.1:7701", name: "workstation" },
   error: null,
   log: [],
   autostart: true,
-  sessionExpiresAt: null,
 };
 
 describe("HostRepoActions", () => {
-  it("unlocks this computer's host shell (not the routed master host) before opening a shell", async () => {
-    const local = { ...locked };
-    const routedUnlock = vi.fn(() => locked);
+  it("opens a shell on this computer's host shell, whatever the routed master host does", async () => {
     const openTerminal = vi.fn();
     const restore = overrideIpcFixtures({
       syncback: { links: () => [{ projectId: "demo", hostPath: "/home/dev/demo", pushedAt: null, gotAt: null, confidential: false, files: 1 }] },
       hostShell: {
-        // The routed host (a remote master host) stays locked; only the local one matters for terminals.
-        state: () => locked,
-        unlock: routedUnlock,
-        localState: () => local,
-        localUnlock: () => Object.assign(local, { sessionExpiresAt: Date.now() + 60 * 60_000 }),
+        state: () => ({ ...host, status: "failed" }),
+        localState: () => host,
         openTerminal,
       },
     });
     const report = vi.fn();
     renderRoutes([{ path: "*", element: <HostRepoActions projectId="demo" projectName="demo" report={report} /> }], "/projects/demo");
     fireEvent.click(await screen.findByRole("button", { name: "Shell" }));
-    const dialog = await screen.findByRole("dialog");
-    fireEvent.change(within(dialog).getByLabelText(/PIN/i), { target: { value: "123456" } });
-    fireEvent.submit(dialog.querySelector("form") as HTMLFormElement);
     await waitFor(() => expect(openTerminal).toHaveBeenCalledWith({ projectId: "demo", title: "demo", kind: "shell" }));
-    expect(routedUnlock).not.toHaveBeenCalled();
     expect(report).not.toHaveBeenCalled();
     restore();
   });
 
   it("opens Claude on the active sandbox's host machine when this computer has no copy", async () => {
-    const remote = { ...locked, status: "external" as const, pairing: { ...locked.pairing!, name: "mac" }, sessionExpiresAt: Date.now() + 60 * 60_000 };
+    const remote = { ...host, status: "external" as const, pairing: { ...host.pairing!, name: "mac" } };
     const openTerminal = vi.fn();
     const restore = overrideIpcFixtures({
       syncback: { links: () => [] },

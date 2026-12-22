@@ -114,7 +114,7 @@ The app uses `react-native-webview` (terminal and VNC pages) and `expo-camera`
 cd apps/mobile
 bun run android          # expo run:android: builds and installs the dev client on a connected device or emulator
 # or: bun run ios        (macOS + Xcode)
-# or: an EAS development build (eas build --profile development --platform ios)
+# or: a development build on the remote Mac (scripts/ios-build.sh development, from the repo root)
 #     it installs as "Tesseract Dev" (com.kevinroan.tesseract.dev) next to the production app;
 #     APP_VARIANT picks the variant (eas.json env, EAS environments, .env.development for expo start)
 #     JS-only changes ship with: bun run update:development | update:preview | update:production --message "…"

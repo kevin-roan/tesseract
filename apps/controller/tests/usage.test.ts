@@ -312,6 +312,19 @@ describe("UsageService", () => {
     expect(report.totals).toMatchObject({ messages: 2, sessions: 1 });
     expect(report.models.map((model) => model.model).sort()).toEqual(["claude-haiku-4-5", "claude-opus-4-5"]);
   });
+
+  test("a chat copied to another account counts once, from its newest copy", async () => {
+    const primary = makeTempDir("claude");
+    const home = makeTempDir("claude-home");
+    const config = loadConfig({ TESSERACT_WORKSPACE: workspace, TESSERACT_TOKEN: TEST_TOKEN, CLAUDE_CONFIG_DIR: primary, HOME: home, TESSERACT_CLAUDE_ACCOUNTS: "work" });
+    const service = new UsageService(config, { runs: () => [], terminals: () => [] }, () => NOW);
+    writeTranscript(primary, site, "shared", [user("go"), assistant("m1", "old")], NOW - 60_000);
+    writeTranscript(join(home, ".claude-work"), site, "shared", [user("go"), assistant("m1", "old"), user("more"), assistant("m2", "new")]);
+    const sessions = await service.sessions();
+    expect(sessions).toHaveLength(1);
+    expect(sessions[0]).toMatchObject({ sessionId: "shared", claudeAccountId: "claude-work", preview: "new" });
+    expect((await service.usage({ days: 1 })).totals).toMatchObject({ sessions: 1, messages: 2, totalTokens: 200 });
+  });
 });
 
 describe("GET /v1/usage and /v1/sessions", () => {

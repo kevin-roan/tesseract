@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useScheme } from "../../../app/scheme";
+import { useSettings } from "../../../app/settings";
 import { errorMessage } from "../../../components/FormDialog";
 import { ipc } from "../../../lib/ipc";
 import { terminalTheme } from "../../../theme/palettes";
@@ -20,6 +21,8 @@ const writeClipboard = (text: string) => navigator.clipboard.writeText(text);
 export function useContainerShell(name: string) {
   const scheme = useScheme();
   const schemeRef = useRef(scheme);
+  const { codeFont } = useSettings();
+  const codeFontRef = useRef(codeFont);
   const session = useRef<ShellSession | null>(null);
   const [host, setHost] = useState<TerminalHost | null>(null);
   const [status, setStatus] = useState<ContainerShellStatus>({ kind: "idle" });
@@ -40,7 +43,7 @@ export function useContainerShell(name: string) {
     close();
     const id = crypto.randomUUID();
     const isCurrent = () => session.current?.id === id;
-    const terminal = createXtermHost(schemeRef.current, {
+    const terminal = createXtermHost(schemeRef.current, codeFontRef.current, {
       onInput: (data) => {
         if (session.current?.ready && isCurrent()) void ipc.containers.writeShell(id, data).catch(() => undefined);
       },
@@ -91,6 +94,11 @@ export function useContainerShell(name: string) {
     schemeRef.current = scheme;
     session.current?.host.setScheme(scheme);
   }, [scheme]);
+
+  useEffect(() => {
+    codeFontRef.current = codeFont;
+    session.current?.host.setCodeFont(codeFont);
+  }, [codeFont]);
 
   useEffect(() => close, [close, name]);
 

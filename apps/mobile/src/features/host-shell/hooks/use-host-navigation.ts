@@ -2,7 +2,7 @@ import { useMemo } from "react";
 import { router, type Href } from "expo-router";
 
 import type { HostDeviceKind, HostScreenTarget } from "../types";
-import { HOST_DEVICES } from "../utils/devices";
+import { HOST_DESKTOP_NEXT, HOST_DEVICES } from "../utils/devices";
 
 function showScreen(navigate: typeof router.push, { kind, serial }: HostScreenTarget) {
   const spec = HOST_DEVICES[kind];
@@ -26,10 +26,15 @@ export function useHostNavigation() {
       stream: (kind?: HostDeviceKind) =>
         kind === "ios" ? router.push({ pathname: "/host/stream", params: { kind } }) : router.push("/host/stream"),
       replaceWithScreen: (target: HostScreenTarget) => showScreen(router.replace, target),
-      unlockForScreen: ({ kind, serial }: HostScreenTarget) =>
+      pairForScreen: ({ kind, serial }: HostScreenTarget) =>
         router.replace({ pathname: "/host", params: serial ? { next: kind, serial } : { next: kind } }),
+      desktop: () => router.push("/host/desktop" as Href),
+      replaceWithDesktop: () => router.replace("/host/desktop" as Href),
+      desktopView: (source: string, viewOnly: boolean) =>
+        router.push({ pathname: "/host/desktop/view", params: viewOnly ? { source, view: "1" } : { source } } as unknown as Href),
+      pairForDesktop: () => router.replace({ pathname: "/host", params: { next: HOST_DESKTOP_NEXT } }),
       back: () => (router.canGoBack() ? router.back() : router.replace("/machine" as Href)),
-      lockScreen: () => (router.canGoBack() ? router.back() : router.replace("/host")),
+      pairScreen: () => (router.canGoBack() ? router.back() : router.replace("/host")),
     }),
     [],
   );

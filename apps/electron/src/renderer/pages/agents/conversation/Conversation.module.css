@@ -179,7 +179,7 @@
   margin-top: 8px;
   border: 1px solid var(--to-border);
   border-radius: var(--to-radius-3xl);
-  background: #000;
+  background: var(--to-surface-sunken);
   overflow: hidden;
 }
 

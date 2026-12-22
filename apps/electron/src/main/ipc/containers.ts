@@ -92,7 +92,7 @@ function containersTarget(host: ActiveHost): ContainersTarget {
   const { shell, label } = host;
   const url = shell.state().pairing?.url ?? label;
   const target: ContainersTarget = {
-    docker: remoteDocker(() => ({ label, access: () => shell.sessionAccess(), rejected: () => shell.sessionRejected() }), { log: pushLog }),
+    docker: remoteDocker(() => ({ label, access: () => shell.access(), rejected: () => shell.tokenRejected() }), { log: pushLog }),
     stateFile: remoteStateFileIn(stateDir(context.paths), url),
     platform: null,
     packContext: (dir) => packFolder(dir, (file, args, options) => runCommand(file, args, options)),

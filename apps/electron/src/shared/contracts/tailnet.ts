@@ -40,6 +40,14 @@ export interface HostTailnetState {
   binary: string | null;
 }
 
+/** A file in the Taildrop folder. */
+export interface ReceivedFile {
+  name: string;
+  path: string;
+  sizeBytes: number;
+  receivedAt: string;
+}
+
 export type TailnetContract = DefineContract<{
   methods: {
     state(): HostTailnetState;
@@ -49,8 +57,14 @@ export type TailnetContract = DefineContract<{
     signIn(): HostTailnetState;
     /** Logs the node out of Tailscale and forgets it; it then waits for a new sign-in. */
     signOut(): HostTailnetState;
+    /** Photo of the signed-in user as a `data:` URL, null when there is none or it can't be loaded. */
+    avatar(): string | null;
     /** Opens the Taildrop folder in the file manager. */
     openTaildrop(): void;
+    /** Files in the Taildrop folder, newest first. */
+    received(): ReceivedFile[];
+    /** Opens a file of the Taildrop folder in its default app. */
+    openReceived(name: string): void;
   };
   events: {
     state: HostTailnetState;

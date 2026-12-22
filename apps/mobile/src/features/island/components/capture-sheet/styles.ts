@@ -2,7 +2,7 @@ import { StyleSheet } from "react-native";
 
 import { BorderWidth, type Theme } from "@/theme";
 
-import { ISLAND_PANEL_MAX_WIDTH } from "../../utils/constants";
+import { CAPTURE_CARD_MAX_WIDTH } from "../../utils/constants";
 
 export default function createStyles({ colors, spacing, radius }: Theme) {
   return StyleSheet.create({
@@ -10,7 +10,7 @@ export default function createStyles({ colors, spacing, radius }: Theme) {
     scrim: { ...StyleSheet.absoluteFill, backgroundColor: colors.overlay },
     card: {
       width: "100%",
-      maxWidth: ISLAND_PANEL_MAX_WIDTH,
+      maxWidth: CAPTURE_CARD_MAX_WIDTH,
       borderRadius: radius.sheet,
       borderWidth: BorderWidth.thin,
       borderColor: colors.border,

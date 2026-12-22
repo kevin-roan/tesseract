@@ -43,6 +43,9 @@ export const ATTACH_OPTIONS: ComposerOption[] = [
   { id: "clipboard", label: "Paste image", description: "Attach the image you copied", icon: ClipboardIcon },
 ];
 
+/** Only where the capture flow is on screen to answer it. */
+export const CAPTURE_OPTION: ComposerOption = { id: "capture", label: "Capture", description: "Crop part of this screen, or grab its text", icon: CropIcon };
+
 export const KIND_ICONS: Record<UploadKind, Icon> = {
   image: ImageIcon,
   pdf: FilePdfIcon,

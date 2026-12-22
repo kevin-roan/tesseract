@@ -21,7 +21,12 @@ import (
 // callTimeout bounds the short LocalAPI calls (whois, file lists).
 const callTimeout = 10 * time.Second
 
+// wakeTimeout bounds replacing a node's sockets, which normally takes
+// milliseconds; past it the node is restarted.
+const wakeTimeout = 3 * time.Second
+
 var (
+	opMu         sync.Mutex // serializes Start, Stop and Logout; taken before mu
 	mu           sync.Mutex
 	current      *node.Node
 	lastStateDir string
@@ -37,26 +42,67 @@ func verboseLogf() func(string, ...any) {
 	return nil
 }
 
-// Start starts the node, or returns nil when a node with the same stateDir,
-// controlURL and hostname is already starting, running or waiting for a
-// login. controlURL "" means Tailscale's hosted control plane. authKey ""
-// reuses the node in stateDir, or else logs in interactively: the status
-// turns needs_login with authUrl set, the URL to open in a browser. Start
-// returns once the node is started; poll StatusJSON for progress.
-func Start(stateDir, controlURL, authKey, hostname string) error {
+// stopTimeout bounds how long Start and Stop wait for a node to shut down. A
+// node whose sockets the OS killed (iOS does while the app is suspended) may
+// never finish; it is abandoned rather than blocking every later call.
+const stopTimeout = 8 * time.Second
+
+// take removes the current node, so status and forward calls never wait for
+// its shutdown. opMu must be held.
+func take() *node.Node {
 	mu.Lock()
 	defer mu.Unlock()
-	if current != nil {
-		cfg := current.Config()
-		st := current.Status().State
-		same := cfg.StateDir == stateDir && cfg.ControlURL == controlURL && cfg.Hostname == hostname
-		if same && (st == node.StateRunning || st == node.StateStarting || st == node.StateNeedsLogin) {
-			return nil
+	n := current
+	current = nil
+	return n
+}
+
+func within(d time.Duration, what string, f func() error) error {
+	done := make(chan error, 1)
+	go func() { done <- f() }()
+	t := time.NewTimer(d)
+	defer t.Stop()
+	select {
+	case err := <-done:
+		return err
+	case <-t.C:
+		return fmt.Errorf("tailnet: %s did not finish in %v", what, d)
+	}
+}
+
+// Start starts the node. When a node with the same stateDir, controlURL and
+// hostname is already starting or running it is kept, and only replaces its
+// network sockets: call Start again when a suspended app resumes. A node
+// waiting for a login is left alone. controlURL "" means Tailscale's hosted
+// control plane. authKey "" reuses the node in stateDir, or else logs in
+// interactively: the status turns needs_login with authUrl set, the URL to
+// open in a browser. Start returns once the node is started; poll StatusJSON
+// for progress.
+func Start(stateDir, controlURL, authKey, hostname string) error {
+	opMu.Lock()
+	defer opMu.Unlock()
+	mu.Lock()
+	n := current
+	mu.Unlock()
+	if n != nil {
+		cfg := n.Config()
+		st := n.Status().State
+		if cfg.StateDir == stateDir && cfg.ControlURL == controlURL && cfg.Hostname == hostname {
+			switch st {
+			case node.StateNeedsLogin:
+				return nil
+			case node.StateRunning, node.StateStarting:
+				if err := within(wakeTimeout, "wake", n.Wake); err == nil {
+					return nil
+				} else {
+					userLogf("%v; restarting the node", err)
+				}
+			}
 		}
-		if err := current.Stop(); err != nil {
+		take()
+		if err := within(stopTimeout, "stop", n.Stop); err != nil {
 			userLogf("stop previous node: %v", err)
 		}
-		current = nil
 	}
 	n, err := node.Start(node.Config{
 		StateDir:   stateDir,
@@ -69,41 +115,44 @@ func Start(stateDir, controlURL, authKey, hostname string) error {
 	if err != nil {
 		return err
 	}
+	mu.Lock()
 	current = n
 	lastStateDir = stateDir
+	mu.Unlock()
 	return nil
 }
 
 // Stop stops the node, closing all forwarders and served ports. It is a
 // no-op when no node is running.
 func Stop() error {
-	mu.Lock()
-	defer mu.Unlock()
-	if current == nil {
+	opMu.Lock()
+	defer opMu.Unlock()
+	n := take()
+	if n == nil {
 		return nil
 	}
-	err := current.Stop()
-	current = nil
-	return err
+	return within(stopTimeout, "stop", n.Stop)
 }
 
 // Logout logs the node out of the control server and wipes its state
 // directory. Without a running node it wipes the last used state directory.
 func Logout() error {
+	opMu.Lock()
+	defer opMu.Unlock()
+	n := take()
+	if n != nil {
+		return n.Logout()
+	}
 	mu.Lock()
-	defer mu.Unlock()
-	if current == nil {
-		if lastStateDir == "" {
-			return nil
-		}
-		if err := os.RemoveAll(lastStateDir); err != nil {
-			return fmt.Errorf("tailnet: remove state: %w", err)
-		}
+	dir := lastStateDir
+	mu.Unlock()
+	if dir == "" {
 		return nil
 	}
-	err := current.Logout()
-	current = nil
-	return err
+	if err := os.RemoveAll(dir); err != nil {
+		return fmt.Errorf("tailnet: remove state: %w", err)
+	}
+	return nil
 }
 
 // StatusJSON returns the node status as a TailnetStatus JSON object

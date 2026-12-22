@@ -39,7 +39,24 @@ const GitSheets = ({ git, title = GIT_COPY.menuTitle, testID }: GitSheetsProps) 
       onDismissed={git.onDismissed}
       testID={`${testID}-git`}
     />
-    <Sheet visible={git.commitVisible} onClose={git.closeCommit} title={GIT_COPY.commitTitle} avoidKeyboard testID={`${testID}-commit-sheet`}>
+    <Sheet
+      visible={git.commitVisible}
+      onClose={git.closeCommit}
+      title={GIT_COPY.commitTitle}
+      avoidKeyboard
+      testID={`${testID}-commit-sheet`}
+      footer={
+        <Button
+          label={GIT_COPY.commitSave}
+          icon={CheckIcon}
+          onPress={git.commit}
+          loading={git.pending === "commit"}
+          disabled={!git.message.trim()}
+          stretch
+          testID={`${testID}-commit`}
+        />
+      }
+    >
       <TextField
         label={GIT_COPY.commitLabel}
         value={git.message}
@@ -50,15 +67,6 @@ const GitSheets = ({ git, title = GIT_COPY.menuTitle, testID }: GitSheetsProps) 
         onSubmitEditing={git.commit}
         editable={git.pending === null}
         testID={`${testID}-commit-message`}
-      />
-      <Button
-        label={GIT_COPY.commitSave}
-        icon={CheckIcon}
-        onPress={git.commit}
-        loading={git.pending === "commit"}
-        disabled={!git.message.trim()}
-        stretch
-        testID={`${testID}-commit`}
       />
     </Sheet>
   </>

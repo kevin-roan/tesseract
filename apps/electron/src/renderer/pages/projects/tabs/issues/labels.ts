@@ -11,6 +11,7 @@ export const ISSUES_LABELS = {
   selection: "Selected issues",
   selectedCount: (count: number) => `${count} selected`,
   clearSelection: "Clear",
+  archiveSelected: "Archive",
   deleteSelected: "Delete",
   deleteSelectedHeading: (count: number) => `Delete ${count} ${count === 1 ? "issue" : "issues"}?`,
   deleteBody: "The issues and their activity are removed. Running Claude runs are cancelled.",

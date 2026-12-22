@@ -20,8 +20,13 @@ import {
 import { projectLabel, projectNames } from "../utils/sessions";
 import { useSessions } from "./use-sessions";
 
+type ConversationsOptions = {
+  /** Called with the picked group, or null when the list shows every project again. */
+  onProjectChange?: (projectId: string | null) => void;
+};
+
 /** The chat list of the active machine with its search, filters and grouping. */
-export function useConversations() {
+export function useConversations({ onProjectChange }: ConversationsOptions = {}) {
   const sessions = useSessions({ limit: CHAT_LIST_LIMIT });
   const runs = useAgentRuns();
   const inbox = useInbox();
@@ -29,11 +34,19 @@ export function useConversations() {
   const frameworks = useProjectFrameworks();
   const [filter, setFilter] = useState<ConversationFilter>("all");
   const [grouping, setGrouping] = useState<ConversationGrouping>("project");
-  const [projectId, setProjectId] = useState<string | null>(null);
+  const [projectId, setChosenProjectId] = useState<string | null>(null);
   const [query, setQuery] = useState("");
   const [searching, setSearching] = useState(false);
   const [optionsOpen, setOptionsOpen] = useState(false);
   const now = useNow(true, AGE_REFRESH_MS);
+
+  const setProjectId = useCallback(
+    (id: string | null) => {
+      setChosenProjectId(id);
+      onProjectChange?.(id);
+    },
+    [onProjectChange],
+  );
 
   const names = useMemo(() => projectNames(projects.data), [projects.data]);
   const projectName = useCallback((id: string | null) => projectLabel(id, names), [names]);
@@ -70,7 +83,7 @@ export function useConversations() {
         onPress: () => setProjectId(id),
       })),
     ];
-  }, [items, grouping, projectId, projectName]);
+  }, [items, grouping, projectId, projectName, setProjectId]);
 
   const projectChips = useMemo(() => {
     const groups = new Map<string, string>();
@@ -90,7 +103,7 @@ export function useConversations() {
     setFilter("all");
     setProjectId(null);
     setQuery("");
-  }, []);
+  }, [setProjectId]);
 
   return {
     sections,
@@ -104,7 +117,6 @@ export function useConversations() {
       void runs.refetch();
     },
     projectName,
-    frameworkOf,
     now,
     filter,
     filters,

@@ -19,6 +19,8 @@ export interface ConversationViewProps {
   inboxItems?: readonly InboxItem[];
   active?: boolean;
   compact?: boolean;
+  /** Opens with the caret in the reply box. */
+  autoFocus?: boolean;
   renderSync?: (context: ConversationSyncContext) => ReactNode;
   discard?: (() => void) | null;
   syncReport?: SyncReport | null;

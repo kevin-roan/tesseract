@@ -3,7 +3,7 @@ import { StyleSheet } from "react-native";
 
 import Markdown from "@/components/markdown";
 import { resolveFace } from "@/components/markdown/faces";
-import { Colors } from "@/theme";
+import { colorsFor } from "@/theme";
 
 const styleOf = (text: string) => StyleSheet.flatten(screen.getByText(text).props.style);
 
@@ -16,11 +16,11 @@ describe("<Markdown />", () => {
     );
 
     expect(styleOf("Plan").fontFamily).toBe("Inter_500Medium");
-    expect(styleOf("Plain ")).toMatchObject({ fontFamily: "Inter_400Regular", color: Colors.graphiteLight.bubbleAssistantText });
+    expect(styleOf("Plain ")).toMatchObject({ fontFamily: "Inter_400Regular", color: colorsFor("graphite-light").bubbleAssistantText });
     expect(styleOf("bold").fontFamily).toBe("Inter_600SemiBold");
     expect(styleOf("soft").fontFamily).toBe("Inter_400Regular_Italic");
-    expect(styleOf("code")).toMatchObject({ fontFamily: "GeistMono_400Regular", backgroundColor: Colors.graphiteLight.codeBackground });
-    expect(styleOf("docs")).toMatchObject({ color: Colors.graphiteLight.accentStrong, textDecorationLine: "none" });
+    expect(styleOf("code")).toMatchObject({ fontFamily: "GeistMono_400Regular", backgroundColor: colorsFor("graphite-light").codeBackground });
+    expect(styleOf("docs")).toMatchObject({ color: colorsFor("graphite-light").accentStrong, textDecorationLine: "none" });
     expect(screen.getByText("one")).toBeOnTheScreen();
     expect(screen.getByText("two")).toBeOnTheScreen();
   });

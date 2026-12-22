@@ -5,6 +5,7 @@ import Animated from "react-native-reanimated";
 import { useThemeStyles } from "@/hooks/use-theme-styles";
 import type { Theme } from "@/theme";
 
+import { useBannerSpace } from "../banner/use-banner-space";
 import { useScreenInsets } from "./use-screen-insets";
 
 export type ScreenProps = {
@@ -58,13 +59,19 @@ const Screen = ({
 }: ScreenProps) => {
   const { theme, styles } = useThemeStyles(createStyles);
   const insets = useScreenInsets(avoidKeyboard);
+  const bannerSpace = useBannerSpace();
 
   return (
     <Animated.View
       style={[styles.root, { paddingTop: insets.top, paddingLeft: insets.left, paddingRight: insets.right }, insets.bottomStyle]}
       testID={testID}
     >
-      <KeyboardAvoidingView style={styles.fill} behavior="padding" enabled={avoidKeyboard && Platform.OS !== "ios"}>
+      <KeyboardAvoidingView
+        style={styles.fill}
+        behavior="padding"
+        enabled={avoidKeyboard && Platform.OS !== "ios"}
+        keyboardVerticalOffset={bannerSpace}
+      >
         {header ? (
           <Pressable accessible={false} onPress={Keyboard.dismiss}>
             {header}

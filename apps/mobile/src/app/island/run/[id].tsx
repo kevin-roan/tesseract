@@ -5,6 +5,6 @@ import { firstParam } from "@/features/sandbox/utils/routes";
 
 export default function IslandRunScreen() {
   const params = useLocalSearchParams<{ id: string }>();
-  useIslandRoute("run", firstParam(params.id));
+  useIslandRoute("run", { runId: firstParam(params.id) });
   return null;
 }

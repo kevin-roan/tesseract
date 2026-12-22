@@ -11,12 +11,12 @@ import { TAB_ROUTES } from "@/features/shell/utils/tabs";
 import { SETTINGS_COPY } from "../utils/constants";
 import { usePreferences } from "./use-preferences";
 
-type PickerId = "appearance" | "inputMode" | "islandPlacement";
+type PickerId = "inputMode" | "islandPlacement";
 
 export function useSettingsScreen() {
   const prefs = usePreferences();
   const [picker, setPicker] = useState<PickerId | null>(null);
-  const [shown, setShown] = useState<PickerId>("appearance");
+  const [shown, setShown] = useState<PickerId>("inputMode");
   const accountEntry = useAccountEntry();
   const networkEntry = useNetworkEntry();
   const account = isAccountServiceConfigured() ? accountEntry : networkEntry;
@@ -24,7 +24,6 @@ export function useSettingsScreen() {
   const host = useHostEntry();
 
   const labels: Record<PickerId, string> = {
-    appearance: SETTINGS_COPY.appearanceLabel,
     inputMode: SETTINGS_COPY.inputModeLabel,
     islandPlacement: SETTINGS_COPY.islandPlacementLabel,
   };
@@ -45,7 +44,9 @@ export function useSettingsScreen() {
     voice: prefs.voice,
     about: prefs.about,
     liveActivity: prefs.liveActivity,
-    appearance: rowFor("appearance"),
+    shakeToChat: prefs.shakeToChat,
+    floatOverApps: prefs.floatOverApps,
+    appearance: prefs.appearance,
     inputMode: rowFor("inputMode"),
     islandPlacement: rowFor("islandPlacement"),
     picker: {

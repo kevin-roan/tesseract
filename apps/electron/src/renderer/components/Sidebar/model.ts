@@ -95,7 +95,7 @@ export function toggleExpansion(state: ExpansionState, id: string | null): Expan
   return { ...state, toggled: { ...state.toggled, [key]: !isExpanded(state, id) } };
 }
 
-export type SidebarContainersState = "loading" | "unavailable" | "locked" | "empty" | "ready";
+export type SidebarContainersState = "loading" | "unavailable" | "hostDown" | "empty" | "ready";
 
 export type SidebarContainerActivity = "running" | "busy" | "stopped" | "error" | "requested";
 

@@ -3,10 +3,13 @@ import { IpcError } from "../../shared/ipc-types";
 import { mainContext } from "../context";
 import { onAccountChanged, onAccountClaimChanged } from "../services/account";
 import {
+  hostTailnetAvatar,
   hostTailnetState,
   initHostTailnet,
   onHostClaimChanged,
+  openReceivedFile,
   openTaildropFolder,
+  receivedFiles,
   resetHostTailnet,
   restartHostTailnet,
   setHostTailnetMode,
@@ -31,7 +34,10 @@ export default defineService(
     restart: () => restartHostTailnet(),
     signIn: () => signInHostTailnet(),
     signOut: () => signOutHostTailnet(),
+    avatar: () => hostTailnetAvatar(),
     openTaildrop: () => openTaildropFolder(),
+    received: () => receivedFiles(),
+    openReceived: (_context, name) => openReceivedFile(name),
   },
   {
     start: () => {

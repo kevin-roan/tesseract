@@ -11,7 +11,6 @@ export interface HostPairing {
   /** The URL in the link when it differs from `url` (the Tesseract Network name, served from loopback). */
   publicUrl?: string;
   name: string;
-  pinSet: boolean;
 }
 
 export interface HostShellState {
@@ -20,7 +19,6 @@ export interface HostShellState {
   error: string | null;
   log: string[];
   autostart: boolean;
-  sessionExpiresAt: number | null;
 }
 
 export interface EmulatorViewerRequest {
@@ -61,14 +59,10 @@ export type HostShellContract = DefineContract<{
     start(): HostShellState;
     stop(): HostShellState;
     refresh(): HostShellState;
-    setPin(pin: string): HostShellState;
     rotateToken(): HostShellState;
     setAutostart(enabled: boolean): HostShellState;
-    unlock(pin: string): HostShellState;
-    lock(): HostShellState;
     /** This computer's host shell, even while host work routes to the active server's master host (terminals open here). */
     localState(): HostShellState;
-    localUnlock(pin: string): HostShellState;
     androidStatus(): HostAndroidStatus;
     startEmulator(avd: string): HostAndroidStatus;
     stopEmulator(signal?: EmulatorStopSignal): HostAndroidStatus;

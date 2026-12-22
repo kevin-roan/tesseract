@@ -41,3 +41,10 @@ export const EVENTS_MAX_RECONNECT_DELAY_MS = 8_000;
 /** Failed events reconnects before the tailnet forwards are rebuilt, and before the node itself is restarted. */
 export const EVENTS_DROPS_BEFORE_RECOVERY = 3;
 export const EVENTS_DROPS_BEFORE_RESTART = 6;
+/**
+ * After the app comes back to the foreground, how long the events socket gets to say hello before the tailnet node is
+ * restarted. A dead path otherwise hangs until the idle timeout.
+ */
+export const EVENTS_RESUME_CHECK_MS = 4_000;
+/** iOS suspends the app seconds after it leaves the screen and may kill its sockets; past this the tailnet is refreshed. */
+export const EVENTS_SUSPENDED_AFTER_MS = 5_000;

@@ -25,8 +25,8 @@ Related: [overview → trust boundaries](overview.md#trust-boundaries),
 | VNC password | `TESSERACT_VNC_PASSWORD` or generated once into `/home/dev/.vnc/password` (0600); hash in `/home/dev/.vnc/passwd`; controller copy in `/run/tesseract/controller.env` | view and control of the display |
 | Speech-to-text API key (optional) | `TESSERACT_STT_API_KEY` in `.env`, moved into `/run/tesseract/controller.env`; only the controller's environment | billable transcription account; voice notes are sent to `TESSERACT_STT_URL` |
 | Gemini API key (optional) | saved from the mobile or desktop app or `tesseract --gemini-key=KEY` into the controller's `state.db` (`settings` table, data dir mode 0700; never returned by the API); only the controller | billable Google account; voice notes requested with `provider: "gemini"` are sent to Google |
-| Host shell token and PIN hash (opt-in) | `~/.config/tesseract/host-shell/state.json` on the host (0600 in a 0700 dir), host token also in the phone's secure store | together they are a shell on the host as the user running `host serve` |
-| Android link (opt-in) | `androidLink` in the host's `state.json` (0600): the sandbox URL and the **sandbox controller token** | host token + PIN therefore also means full control of the linked sandbox; anyone with the sandbox's adb access is root in the host emulator's guest |
+| Host shell token (opt-in) | `~/.config/tesseract/host-shell/state.json` on the host (0600 in a 0700 dir), host token also in the phone's secure store | it is a shell on the host as the user running `host serve` |
+| Android link (opt-in) | `androidLink` in the host's `state.json` (0600): the sandbox URL and the **sandbox controller token** | the host token therefore also means full control of the linked sandbox; anyone with the sandbox's adb access is root in the host emulator's guest |
 | Phone uploads (attachments, voice notes) | `/workspace/.tesseract/uploads` (0700 dirs, 0600 files), pruned after 30 days | the user's photos, documents and recordings |
 | Server containers and their public hostnames | `tesseract-ct-<name>` on the host, routes and the per-container deploy policy (`autoDeploy`) in the host's `containers.json` (0600) | what they serve is internet-facing on the user's domain; sandbox deploys write into them ([below](#sandbox-deploys-to-server-containers)) |
 
@@ -103,7 +103,10 @@ Related: [overview → trust boundaries](overview.md#trust-boundaries),
   is not tagged and is not the controller's node. The trust root is the Tailscale identity
   provider and control plane: anyone who can sign in as the user (their Google/Apple/Microsoft/GitHub
   account) can add a node to that tailnet and pair with every Tesseract machine of the user it can
-  reach. Host terminals still need the PIN.
+  reach. That includes a full shell on the host: since the PIN was removed (December 2026) nothing
+  else is asked. Keep sandbox nodes **tagged** (`tag:tesseract`): an untagged sandbox signed in as
+  the user counts as the user's own device, so code in it could claim a host shell token. Set
+  `TESSERACT_TAILNET_AUTOPAIR=0` on the host if you can't tag it.
   Serve headers are never used for claims, since a tailnet peer reaching the port directly can
   forge them from loopback. A local process that connects to the daemon on 127.0.0.1 is unknown to
   whois and refused; behind `tesseract-tailnet --serve`, a process on the computer that could reuse
@@ -143,32 +146,25 @@ Related: [overview → trust boundaries](overview.md#trust-boundaries),
 `tesseract-controller host serve` deliberately crosses the host boundary, so it is
 built so that nothing in the sandbox can use it:
 
-- **Runs on the host, owned by the host.** The daemon, its token and the PIN hash
+- **Runs on the host, owned by the host.** The daemon and its token
   live in the host user's `~/.config/tesseract/host-shell/`. The sandbox has no route
   to that file, no copy of the token and no SSH key for the host; a compromised
   sandbox or a prompt-injected Claude gains nothing new (A3, A4).
 - **Tailnet only.** It binds one IPv4 and refuses wildcards and anything outside
   loopback and `100.64.0.0/10`, so it is never on a LAN or public interface (A1).
   Tailscale ACLs can narrow it further to your own devices (A2).
-- **Two factors.** Every call except `/v1/health` needs the host token (32 random
-  bytes, constant-time compare). A shell additionally needs a session, which only
-  `POST /v1/host/unlock` with the correct PIN issues. A leaked token alone (A6) or
-  a PIN alone opens nothing. A device token from the claim flow stands in for the host
-  token (stored as SHA-256 in `state.json`) and still needs the PIN; revoking it ends its
-  sessions. Only the host token lists or forgets device tokens.
-- **PIN brute force.** The PIN is stored as an argon2id hash. Attempts are
-  serialized; 5 wrong PINs lock unlocking for 5 min, doubling on every further
-  lockout up to 24 h. Counters persist in `state.json`, so restarting the daemon
-  does not reset them; only a correct PIN or `host pin` does. Failed attempts are
-  logged with the peer address.
-- **Short sessions.** Sessions are random, kept in daemon memory only (never on
-  disk, never persisted by the app), expire after 15 min and die when the PIN
-  changes, the token is rotated or the phone taps **Lock**. A terminal already
-  attached keeps streaming; reconnecting needs a new ticket and thus a session.
-- **Lost phone (A5).** The secure store holds only the host token; the PIN is not
-  stored. Run `tesseract-controller host token --rotate` (and `host pin` if the PIN
-  may have been seen), then pair the remaining phones again.
-- **Blast radius.** Token + PIN = a login shell as the user who runs
+- **One factor: the token.** Every call except `/v1/health` and `POST /v1/auth/claim` needs the
+  host token (32 random bytes, constant-time compare) or a device token from the claim flow
+  (stored as SHA-256 in `state.json`). Either one alone opens a shell, so a leaked token (A6) is a
+  leaked shell for anyone who can also reach the tailnet address. Only the host token lists or
+  forgets device tokens. There used to be a PIN and short sessions on top; they were removed in
+  December 2026 because the direct-access controller already gives the same user's shell for its token alone.
+- **Revoking.** Rotating the host token or forgetting a device applies to the next request. A
+  terminal already attached keeps streaming; reconnecting needs a new ticket and thus a valid token.
+- **Lost phone (A5).** The token is in its secure store and is enough for a shell: run
+  `tesseract-controller host token --rotate` at once and forget the phone's device token
+  (`DELETE /v1/auth/devices/:id`), then pair the remaining phones again.
+- **Blast radius.** The token = a login shell as the user who runs
   `host serve`, with that user's sudo rights. Run it as an unprivileged account
   if that matters, and stop the service when you don't need it.
 

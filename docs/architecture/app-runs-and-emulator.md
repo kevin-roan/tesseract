@@ -327,6 +327,13 @@ LinkSandbox { sandboxUrl: string (http/https URL, no user:password@, no #fragmen
 | GET, PUT | `/v1/android/toolchain` | `UpdateHostToolchain` | `HostToolchain`: the host's Android SDK and JDK, saved in `state.json` `toolchain`; a saved SDK overrides `TESSERACT_ANDROID_SDK_ROOT` for the emulator, and host terminals get `ANDROID_HOME`/`ANDROID_SDK_ROOT`/`JAVA_HOME`/`PATH` from it (blueprint §5.7) |
 | WS | `/v1/android/screen?ticket=&maxSize=&serial=&codec=` | §2.4 | an adb device's screen (default: the emulator) |
 | GET | `/ui/android` | — | the screen page (no secrets; fragment `#ticket=…&maxSize=…&serial=…`) |
+| GET | `/v1/desktop` | — | `DesktopStatus`: this computer's screens and windows from the desktop app ([remote-desktop.md](remote-desktop.md)) |
+| GET | `/v1/desktop/sources/:id/thumbnail` | — | `image/jpeg`; 404 when there is none |
+| POST | `/v1/desktop/publisher-ticket` | — | `Ticket` for the publisher socket; host token (not a device token), from this computer only |
+| GET | `/v1/desktop/audit` | — | `DesktopAuditEntry[]`, oldest first; host token only |
+| WS | `/v1/desktop/view?ticket=&source=&codec=&maxSize=&maxFps=&control=` | `DesktopViewerMessage` | a viewer of one screen or window: `DesktopViewServerMessage` + binary video |
+| WS | `/v1/desktop/publish?ticket=` | `DesktopPublisherMessage` + binary video | the desktop app: `DesktopDaemonMessage` |
+| GET | `/ui/desktop` | — | the remote desktop page (fragment `#ticket=…&source=…&codec=…&maxSize=…&maxFps=…&view=1`) |
 
 ### 2.3 Sandbox link (host dials the sandbox)
 
@@ -520,9 +527,9 @@ The token is the controller's full API token: give it only to machines you trust
   active `AppRun`s with state, actions, **Logs** (existing process log view of
   `processIds[0]`), **Stop**, and **Open** per viewer: `url` → in-app WebView screen;
   `deeplink` → `Linking.openURL(devClientUrl ?? expoGoUrl)`; `display` → the display
-  screen; `android` → the host emulator screen (pair/unlock the host first if needed).
+  screen; `android` → the host emulator screen (pair the host first if needed).
   Live updates from `app.updated`. An unavailable `android` target also shows
-  **Set up emulator**, which opens the host screen (pair, unlock, start, link).
+  **Set up emulator**, which opens the host screen (pair, start, link).
 - **Mobile (project detail)**: when the project offers a target with viewer `android` (or has a
   live run of one), the header gets an emulator action and script cards drop **Run on display**.
   The action is **Show emulator** while a run of an `android` target is `starting`/`ready`
@@ -539,8 +546,7 @@ The token is the controller's full API token: give it only to machines you trust
   on the host (one window; the desktop runs on the host whose adb server the daemon connected
   the emulator to). When the target is unavailable for one of the three host reasons of §1.1,
   the desktop prepares the emulator through the host daemon it runs itself (`host serve`, which
-  must be serving with a PIN set; the host token comes from `host pair --json`): it asks for the
-  PIN once (`POST /v1/host/unlock`, session kept in memory), reads `GET /v1/android`, then
+  must be serving; the host token comes from `host pair --json`): it reads `GET /v1/android`, then
   stops a non-isolated emulator (after a confirm), starts the current or first AVD
   (`POST /v1/android/emulator`), links its own sandbox URL and token (`POST /v1/android/link`,
   confirm first when the host is connected to another sandbox), waits up to 5½ min for the

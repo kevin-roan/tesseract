@@ -1,7 +1,7 @@
 import { ApiError, NetworkError, TimeoutError } from "@tesseract/client";
 import { HOST_TERMINAL_KINDS, type HostPairing, type HostShellState, type HostTerminalKind } from "../../shared/contracts/hostShell";
 import { IpcError, type IpcErrorCode } from "../../shared/ipc-types";
-import { ERROR_PREFIX, HEALTH_PATH, HOST_SERVICE_NAME, HOST_SHELL, SESSION_REQUIRED, VIEWER } from "./constants";
+import { ERROR_PREFIX, HEALTH_PATH, HOST_SERVICE_NAME, HOST_SHELL, VIEWER } from "./constants";
 import { HOST_LABELS } from "./labels";
 
 export class HostShellError extends IpcError {
@@ -11,12 +11,9 @@ export class HostShellError extends IpcError {
   }
 }
 
-export function sessionRequiredError(message: string = HOST_LABELS.locked): HostShellError {
-  return new HostShellError(message, "forbidden", SESSION_REQUIRED);
-}
-
-export function isSessionRequired(error: unknown): boolean {
-  return error instanceof IpcError && error.code === "forbidden" && error.detail === SESSION_REQUIRED;
+/** The host answered 401; hosts from before the PIN was removed say so in their message. */
+export function tokenRejectedError(message = ""): HostShellError {
+  return new HostShellError(/\bPIN\b/.test(message) ? HOST_LABELS.outdated : HOST_LABELS.tokenRejected, "forbidden");
 }
 
 export function hostTerminalKind(kind: unknown): HostTerminalKind {
@@ -35,7 +32,7 @@ export function isOwned(state: HostShellState): boolean {
 }
 
 export function isReady(state: HostShellState): boolean {
-  return isServing(state) && state.pairing !== null && state.pairing.pinSet;
+  return isServing(state) && state.pairing !== null;
 }
 
 function nonEmptyLines(text: string): string[] {
@@ -76,7 +73,6 @@ export function parsePairing(stdout: string): HostPairing {
     url: localUrl ?? record.url,
     ...(localUrl ? { publicUrl: record.url } : {}),
     name: typeof record.name === "string" ? record.name : "",
-    pinSet: record.pinSet === true,
   };
 }
 
@@ -108,16 +104,6 @@ export function hostToken(link: string): string {
   return token;
 }
 
-export function isValidPin(pin: string): boolean {
-  return HOST_SHELL.pinPattern.test(pin);
-}
-
-export function pinError(pin: string, repeat: string): "pin" | "repeat" | null {
-  if (!isValidPin(pin)) return "pin";
-  if (pin !== repeat) return "repeat";
-  return null;
-}
-
 export function healthUrl(baseUrl: string): string {
   return `${baseUrl.replace(/\/+$/, "")}${HEALTH_PATH}`;
 }
@@ -133,20 +119,12 @@ export function appendLog(log: readonly string[], lines: readonly string[], limi
   return next.length > limit ? next.slice(next.length - limit) : next;
 }
 
-export function sessionExpiry(expiresAt: string): number {
-  const parsed = Date.parse(expiresAt);
-  return Number.isFinite(parsed) ? parsed : 0;
-}
-
-export function sessionLive(expiresAt: number, now: number, margin: number = HOST_SHELL.sessionMarginMs): boolean {
-  return expiresAt - margin > now;
-}
-
 export function isAuthError(error: unknown): boolean {
-  return error instanceof ApiError && (error.status === 401 || error.status === 403);
+  return error instanceof ApiError && error.status === 401;
 }
 
 export function describeHostError(error: unknown, url: string): string {
+  if (isAuthError(error)) return tokenRejectedError((error as ApiError).message).message;
   if (error instanceof ApiError) return error.message;
   if (error instanceof NetworkError || error instanceof TimeoutError) return HOST_LABELS.notAnswering(url);
   if (error instanceof Error) return error.message;

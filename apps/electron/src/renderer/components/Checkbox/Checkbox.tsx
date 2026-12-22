@@ -1,4 +1,4 @@
-import type { ButtonHTMLAttributes, CSSProperties } from "react";
+import type { ButtonHTMLAttributes, CSSProperties, ReactNode } from "react";
 import { cx } from "../../lib/cx";
 import { CHECK_GLYPH } from "./constants";
 import styles from "./Checkbox.module.css";
@@ -10,9 +10,11 @@ export interface CheckboxProps extends Omit<ButtonHTMLAttributes<HTMLButtonEleme
   onChange?(checked: boolean): void;
   label?: string;
   ariaLabel?: string;
+  /** Shown after the label, at the end of a full-width row. */
+  trailing?: ReactNode;
 }
 
-export function Checkbox({ checked, onChange, label, ariaLabel, disabled, className, onClick, type = "button", ...rest }: CheckboxProps) {
+export function Checkbox({ checked, onChange, label, ariaLabel, trailing, disabled, className, onClick, type = "button", ...rest }: CheckboxProps) {
   const mixed = checked === "mixed";
   const on = checked === true || mixed;
   const path = mixed ? CHECK_GLYPH.mixedPath : CHECK_GLYPH.checkPath;
@@ -44,6 +46,7 @@ export function Checkbox({ checked, onChange, label, ariaLabel, disabled, classN
         </svg>
       </span>
       {label ? <span className={styles.label}>{label}</span> : null}
+      {trailing}
     </button>
   );
 }

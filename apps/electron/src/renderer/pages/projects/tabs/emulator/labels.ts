@@ -5,7 +5,6 @@ export const EMULATOR_LABELS = {
   viewerFailed: (error: string) => `Couldn't show the emulator: ${error}`,
   hostStopped: "The host shell isn't running, so Tesseract can't start the emulator. Turn on Serve host shell in Preferences.",
   hostLoading: "Tesseract is still reading the host shell settings; try again in a moment.",
-  hostNoPin: "Set a host shell PIN in Preferences so Tesseract can start the emulator.",
   hostUnavailable: "The host can't run the Android emulator",
   hostFailed: (error: string) => `The host shell couldn't prepare the emulator: ${error}`,
   preferences: "Preferences",

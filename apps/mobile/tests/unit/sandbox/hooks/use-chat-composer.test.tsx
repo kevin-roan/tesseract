@@ -1,7 +1,7 @@
 import { act, renderHook, waitFor } from "@testing-library/react-native";
 import { ApiError, TesseractClient } from "@tesseract/client";
 import { LIMITS, type AgentRun } from "@tesseract/protocol";
-import { sampleAgentRun, sampleGitDetails, sampleProject, sampleStatus, sampleTranscription, sampleUpload } from "@tesseract/protocol/fixtures";
+import { sampleAgentRun, sampleClaudeAccountList, sampleProject, sampleStatus, sampleTranscription, sampleUpload } from "@tesseract/protocol/fixtures";
 import * as ImagePicker from "expo-image-picker";
 
 import { useChatComposer } from "@/features/chat/hooks/use-chat-composer";
@@ -10,7 +10,8 @@ import { useAgentRunScreen } from "@/features/sandbox/hooks/use-agent-run-screen
 import { useNewAgentRun } from "@/features/sandbox/hooks/use-new-agent-run";
 import { useSettingsStore } from "@/features/settings/store/settings-store";
 import type { AgentRunStream } from "@/features/sandbox/hooks/use-agent-run-stream";
-import { confirm } from "@/lib/confirm";
+import { useCarryStore } from "@/features/claude-account/store/carry-store";
+import { choose, confirm } from "@/lib/confirm";
 import {
   __reset as resetAudio,
   __setRecorderStatus,
@@ -32,11 +33,19 @@ jest.mock("expo-router", () => ({
     return mockRouter;
   },
 }));
-jest.mock("@/lib/confirm", () => ({ confirm: jest.fn() }));
+jest.mock("@/lib/confirm", () => ({ confirm: jest.fn(), choose: jest.fn() }));
 jest.mock("@/features/sandbox/hooks/use-agent-run-stream", () => ({ useAgentRunStream: () => mockStream }));
+
+const mockDictation = { available: false, start: jest.fn() };
+jest.mock("@/features/voice/services/dictation", () => ({
+  isDictationAvailable: () => mockDictation.available,
+  requestDictationPermission: async () => true,
+  startDictation: (handlers: unknown) => mockDictation.start(handlers),
+}));
 
 const MockClient = TesseractClient as unknown as jest.Mock;
 const mockConfirm = confirm as jest.Mock;
+const mockChoose = choose as jest.Mock;
 const fake = {
   startAgentRun: jest.fn(),
   createProject: jest.fn(),
@@ -46,8 +55,11 @@ const fake = {
   transcribe: jest.fn(),
   listAgentRuns: jest.fn(),
   status: jest.fn(),
-  getProjectGit: jest.fn(),
+  getAgentRunChanges: jest.fn(),
   opencodeModels: jest.fn(),
+  claudeAccounts: jest.fn(),
+  copyClaudeSession: jest.fn(),
+  setProjectClaudeAccount: jest.fn(),
 };
 const mockLibrary = ImagePicker.launchImageLibraryAsync as jest.Mock;
 const started: AgentRun = { ...sampleAgentRun, id: "run_next" };
@@ -58,6 +70,8 @@ beforeEach(() => {
   resetSandboxState();
   seedActiveSandbox();
   useSettingsStore.setState({ sttProvider: "gemini" });
+  mockDictation.available = false;
+  mockDictation.start.mockReset();
   Object.values(mockRouter).forEach((fn) => fn.mockClear());
   mockConfirm.mockReset().mockResolvedValue(true);
   fake.startAgentRun.mockReset().mockResolvedValue(started);
@@ -68,8 +82,13 @@ beforeEach(() => {
   fake.transcribe.mockReset().mockResolvedValue(sampleTranscription);
   fake.listAgentRuns.mockReset().mockResolvedValue([]);
   fake.status.mockReset().mockResolvedValue(sampleStatus);
-  fake.getProjectGit.mockReset().mockResolvedValue(sampleGitDetails);
+  fake.getAgentRunChanges.mockReset().mockResolvedValue({ patch: "diff --git a/src/main.ts b/src/main.ts\n@@ -1 +1 @@\n-old\n+new\n", truncated: false });
   fake.opencodeModels.mockReset().mockResolvedValue({ available: true, models: ["anthropic/claude-sonnet-4-5", "opencode/big-pickle"] });
+  fake.claudeAccounts.mockReset().mockResolvedValue({ ...sampleClaudeAccountList, accounts: sampleClaudeAccountList.accounts.slice(0, 1) });
+  fake.copyClaudeSession.mockReset().mockResolvedValue({ sessionId: "sess-1", fromAccountId: "claude-work", accountId: "claude", copied: true });
+  fake.setProjectClaudeAccount.mockReset();
+  mockChoose.mockReset().mockResolvedValue("cancel");
+  useCarryStore.setState({ answered: {} });
   useQueueStore.setState({ queues: {} });
   mockLibrary.mockReset().mockResolvedValue({ canceled: true, assets: null });
   resetAudio();
@@ -486,6 +505,40 @@ describe("useChatComposer", () => {
     expect(result.current.text).toBe(sampleTranscription.text);
   });
 
+  it("dictates into the draft on the device with Apple dictation", async () => {
+    mockDictation.available = true;
+    useSettingsStore.setState({ sttProvider: "apple" });
+    const session = { stop: jest.fn(), cancel: jest.fn() };
+    mockDictation.start.mockResolvedValue(session);
+    const { result } = await render();
+    await act(async () => result.current.setText("Fix the login screen."));
+
+    await act(async () => result.current.startVoice());
+    await waitFor(() => expect(result.current.voice.phase).toBe("recording"));
+    expect(recorder.record).not.toHaveBeenCalled();
+    const [handlers] = mockDictation.start.mock.calls[0];
+    await act(async () => handlers.onTranscript({ settled: "", interim: "then ship" }));
+    expect(result.current.voice.transcript).toEqual({ settled: "", interim: "then ship" });
+    expect(result.current.canSend).toBe(false);
+
+    await act(async () => void result.current.voice.stop());
+    expect(session.stop).toHaveBeenCalled();
+    await act(async () => handlers.onEnd({ text: "Then ship it.", error: null }));
+    expect(result.current.text).toBe("Fix the login screen. Then ship it.");
+    expect(result.current.canSend).toBe(true);
+    expect(fake.createUpload).not.toHaveBeenCalled();
+    expect(fake.transcribe).not.toHaveBeenCalled();
+  });
+
+  it("records for the computer when a build has no Apple dictation", async () => {
+    useSettingsStore.setState({ sttProvider: "apple" });
+    const { result } = await render();
+    await act(async () => result.current.startVoice());
+    await waitFor(() => expect(result.current.voice.phase).toBe("recording"));
+    expect(recorder.record).toHaveBeenCalled();
+    expect(mockDictation.start).not.toHaveBeenCalled();
+  });
+
   it("explains a denied microphone permission", async () => {
     requestRecordingPermissionsAsync.mockResolvedValueOnce({ granted: false, status: "denied", canAskAgain: false, expires: "never" });
     const { result } = await render();
@@ -494,6 +547,78 @@ describe("useChatComposer", () => {
     await waitFor(() => expect(result.current.error).toMatch(/microphone/));
     expect(result.current.voice.phase).toBe("idle");
     expect(recorder.record).not.toHaveBeenCalled();
+  });
+});
+
+describe("a chat on another Claude account", () => {
+  const project = { ...sampleProject, claudeAccountId: "claude" };
+  const renderChat = async (resumeAccountId: string) => {
+    fake.claudeAccounts.mockResolvedValue(sampleClaudeAccountList);
+    fake.listProjects.mockResolvedValue([project]);
+    const view = await renderHook(
+      () => useChatComposer({ onStarted: jest.fn(), defaultProjectId: project.id, resumeSessionId: "sess-1", resumeAccountId }),
+      { wrapper: wrapper() },
+    );
+    await waitFor(() => expect(view.result.current.account?.id).toBe("claude"));
+    return view;
+  };
+
+  it.each([
+    ["primary", 1, 1],
+    ["secondary", 0, 1],
+    ["cancel", 0, 0],
+  ])("sending asks first: %s", async (choice, copies, runs) => {
+    mockChoose.mockResolvedValue(choice);
+    const { result } = await renderChat("claude-work");
+    await act(async () => result.current.setText("carry on"));
+    await act(async () => result.current.send());
+    await waitFor(() => expect(mockChoose).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(fake.startAgentRun).toHaveBeenCalledTimes(runs));
+    expect(fake.copyClaudeSession).toHaveBeenCalledTimes(copies);
+    if (copies) expect(fake.copyClaudeSession).toHaveBeenCalledWith("sess-1", { accountId: "claude" });
+    await waitFor(() => expect(result.current.text).toBe(runs ? "" : "carry on"));
+  });
+
+  it("does not send when the copy fails", async () => {
+    mockChoose.mockResolvedValue("primary");
+    fake.copyClaudeSession.mockRejectedValue(new ApiError(503, "unavailable", "disk full"));
+    const { result } = await renderChat("claude-work");
+    await act(async () => result.current.setText("carry on"));
+    await act(async () => result.current.send());
+    await waitFor(() => expect(fake.copyClaudeSession).toHaveBeenCalled());
+    expect(fake.startAgentRun).not.toHaveBeenCalled();
+    expect(result.current.text).toBe("carry on");
+  });
+
+  it("asks right after a switch, once the new account is saved", async () => {
+    mockChoose.mockResolvedValue("primary");
+    fake.setProjectClaudeAccount.mockImplementation(async () => {
+      const updated = { ...project, claudeAccountId: "claude-work" };
+      fake.listProjects.mockResolvedValue([updated]);
+      return updated;
+    });
+    const { result } = await renderChat("claude");
+    expect(mockChoose).not.toHaveBeenCalled();
+    await act(async () => result.current.account?.select("claude-work"));
+    await waitFor(() => expect(fake.copyClaudeSession).toHaveBeenCalledWith("sess-1", { accountId: "claude-work" }));
+    expect(mockChoose).toHaveBeenCalledTimes(1);
+    expect(fake.setProjectClaudeAccount.mock.invocationCallOrder[0]).toBeLessThan(mockChoose.mock.invocationCallOrder[0]!);
+  });
+
+  it("hands a queued message back as a draft when the question is cancelled", async () => {
+    fake.claudeAccounts.mockResolvedValue(sampleClaudeAccountList);
+    fake.listProjects.mockResolvedValue([project]);
+    const run: AgentRun = { ...sampleAgentRun, projectId: project.id, sessionId: "sess-1", claudeAccountId: "claude-work", state: "running", endedAt: null };
+    mockStream = { ...mockStream, run };
+    const { result, rerender } = await renderHook(() => useAgentRunScreen(run.id), { wrapper: wrapper() });
+    await waitFor(() => expect(result.current.composer.account?.id).toBe("claude"));
+    await act(async () => result.current.composer.setText("next step"));
+    await act(async () => result.current.composer.send());
+    mockStream = { ...mockStream, run: { ...run, state: "succeeded", endedAt: run.startedAt } };
+    await act(async () => rerender({}));
+    await waitFor(() => expect(result.current.composer.text).toBe("next step"));
+    expect(mockChoose).toHaveBeenCalledTimes(1);
+    expect(fake.startAgentRun).not.toHaveBeenCalled();
   });
 });
 
@@ -550,11 +675,12 @@ describe("useAgentRunScreen", () => {
     expect(mockConfirm).toHaveBeenLastCalledWith(expect.objectContaining({ destructive: true, confirmLabel: "Stop run" }));
   });
 
-  it("lists git's uncommitted files and offers no sync on a host machine", async () => {
+  it("lists this chat's own changes and offers no sync on a host machine", async () => {
     fake.status.mockResolvedValue({ ...sampleStatus, runtime: "host" });
     const { result } = await render();
-    await waitFor(() => expect(result.current.changes).toHaveLength(sampleGitDetails.files.length));
-    expect(result.current.changes[0]!.path).toBe(sampleGitDetails.files[0]!.path);
+    await waitFor(() => expect(result.current.changes.count).toBe(1));
+    expect(fake.getAgentRunChanges).toHaveBeenCalledWith(sampleAgentRun.id, expect.anything());
+    expect(result.current.changes.rows[0]).toMatchObject({ type: "file", file: { path: "src/main.ts" } });
     expect(result.current.headerActions.map(({ id }) => id)).toEqual(["cancel", "diff", "more"]);
   });
 

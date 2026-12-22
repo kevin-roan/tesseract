@@ -2,17 +2,20 @@ import { useEffect, useRef, useState } from "react";
 import { useLocation } from "react-router";
 import { useAppCommands } from "../app/commands";
 import { useIncognitoRoot } from "../app/incognito";
-import { ConnectionBanner, DirectAccessNotice, GlobalLayer, PageOutlet } from "../app/feedback";
+import { ConnectionBanner, DirectAccessNotice, GlobalLayer, PageOutlet, pageKeyOf } from "../app/feedback";
+import { useNavigateTo } from "../app/navigation";
 import { ResizeHandle } from "../components/ResizeHandle";
 import { SplitView } from "../components/SplitView";
 import { ToastHost } from "../components/Toast";
 import { useInboxDesktopNotifications } from "../features/agents/hooks/use-inbox-desktop-notifications";
-import { useMachineScopeRefresh } from "../features/machines";
 import { useVerdictEvents } from "../features/verdicts/hooks/use-verdict-events";
 import { useVoiceHost } from "../features/voice";
 import { PreferencesDialog } from "../pages/preferences/PreferencesDialog";
+import { SharingBanner } from "../pages/remote-desktop/SharingBanner";
 import { useBackdrop } from "./hooks/use-backdrop";
+import { useChatSwitching } from "./hooks/use-chat-switching";
 import { useCollapsed, useForcedPane } from "./hooks/use-collapsed";
+import { useMachineSwitch } from "./hooks/use-machine-switch";
 import { useShellCommands } from "./hooks/use-shell-commands";
 import { useSidebarVisibility } from "./hooks/use-sidebar-visibility";
 import { useSidebarWidth } from "./hooks/use-sidebar-width";
@@ -22,14 +25,18 @@ import { ShellPageHeader } from "./ShellPageHeader";
 import { ShellSidebar } from "./ShellSidebar";
 import styles from "./Shell.module.css";
 
+const machineHome = (pathname: string) => `/${pageKeyOf(pathname)}`;
+
 export function Shell() {
   useAppCommands();
   useShellCommands();
   useIncognitoRoot();
-  useMachineScopeRefresh();
+  const machineRevision = useMachineSwitch(machineHome);
   useInboxDesktopNotifications();
   useVerdictEvents();
   useVoiceHost();
+  const navigateTo = useNavigateTo();
+  useChatSwitching((runId) => navigateTo("agents", { runId }));
   const backdrop = useBackdrop();
   const collapsed = useCollapsed();
   const sidebar = useSidebarWidth();
@@ -47,7 +54,7 @@ export function Shell() {
   return (
     <>
       <SplitView
-        sidebar={<ShellSidebar collapsed={collapsed} />}
+        sidebar={<ShellSidebar key={machineRevision} collapsed={collapsed} />}
         sidebarWidth={sidebar.width}
         collapsed={collapsed}
         sidebarHidden={sidebarHidden}
@@ -62,9 +69,10 @@ export function Shell() {
         />
         <ConnectionBanner />
         <DirectAccessNotice />
+        <SharingBanner />
         <div className={styles.body}>
           <div className={styles.page}>
-            <PageOutlet />
+            <PageOutlet key={machineRevision} />
           </div>
           <DeviceDock />
         </div>

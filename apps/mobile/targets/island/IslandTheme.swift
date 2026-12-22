@@ -41,7 +41,10 @@ private extension Color {
 
 enum IslandLinks {
   static let open = URL(string: "tesseract://island/open")!
-  static let capture = URL(string: "tesseract://island/capture")!
+
+  static let chat = URL(string: "tesseract://island/chat")!
+  static let photos = URL(string: "tesseract://island/chat?attach=photos")!
+  static let voice = URL(string: "tesseract://island/chat?attach=voice")!
 
   static func run(_ id: String) -> URL {
     URL(string: "tesseract://island/run/\(id)") ?? open
@@ -49,27 +52,11 @@ enum IslandLinks {
 }
 
 enum IslandFormat {
-  static func compact(_ value: Int) -> String {
-    let number = Double(value)
-    if number >= 1_000_000 {
-      return trim(number / 1_000_000) + "M"
-    }
-    if number >= 1_000 {
-      return trim(number / 1_000) + "k"
-    }
-    return "\(value)"
-  }
-
   static func date(_ iso: String) -> Date {
     let withFraction = ISO8601DateFormatter()
     withFraction.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
     let plain = ISO8601DateFormatter()
     plain.formatOptions = [.withInternetDateTime]
     return withFraction.date(from: iso) ?? plain.date(from: iso) ?? Date()
-  }
-
-  private static func trim(_ value: Double) -> String {
-    let text = String(format: "%.1f", value)
-    return text.hasSuffix(".0") ? String(text.dropLast(2)) : text
   }
 }

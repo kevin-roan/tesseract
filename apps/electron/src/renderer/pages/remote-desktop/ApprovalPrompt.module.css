@@ -1,0 +1,91 @@
+.window {
+  min-height: 100vh;
+  background: var(--to-surface);
+}
+
+.prompt {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  padding: 20px 16px 16px 20px;
+}
+
+.request {
+  display: flex;
+  gap: 12px;
+}
+
+.text {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.heading {
+  display: -webkit-box;
+  margin: 0;
+  overflow: hidden;
+  font-size: 14px;
+  line-height: 20px;
+  font-weight: 600;
+  color: var(--to-text);
+  overflow-wrap: anywhere;
+  text-wrap: pretty;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+}
+
+.origin,
+.detail {
+  margin: 0;
+  font-size: 13px;
+  line-height: 18px;
+  color: var(--to-text-secondary);
+}
+
+.origin {
+  display: flex;
+  min-width: 0;
+}
+
+.source {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.address {
+  flex: none;
+}
+
+.address::before {
+  content: "\00b7";
+  margin: 0 6px;
+  color: var(--to-text-tertiary);
+}
+
+.footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.status {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  font-size: 12px;
+  line-height: 16px;
+  font-variant-numeric: tabular-nums;
+  color: var(--to-text-tertiary);
+}
+
+.actions {
+  display: flex;
+  flex: none;
+  gap: 8px;
+}

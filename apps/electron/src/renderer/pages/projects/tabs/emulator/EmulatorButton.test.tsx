@@ -1,4 +1,4 @@
-import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, screen, waitFor } from "@testing-library/react";
 import type { RunTargetInfo } from "@tesseract/protocol";
 import { MotionGlobalConfig } from "motion/react";
 import { describe, expect, it, vi } from "vitest";
@@ -36,8 +36,8 @@ describe("EmulatorButton", () => {
   it("reports a host blocker with a Preferences action", async () => {
     const restore = overrideIpcFixtures({
       hostShell: {
-        state: () => ({ status: "stopped", pairing: null, error: null, log: [], autostart: false, sessionExpiresAt: null }),
-        refresh: () => ({ status: "stopped", pairing: null, error: null, log: [], autostart: false, sessionExpiresAt: null }),
+        state: () => ({ status: "stopped", pairing: null, error: null, log: [], autostart: false }),
+        refresh: () => ({ status: "stopped", pairing: null, error: null, log: [], autostart: false }),
       },
     });
     const report = renderButton({});
@@ -49,15 +49,13 @@ describe("EmulatorButton", () => {
     restore();
   });
 
-  it("asks for the PIN, then prepares the emulator and opens its window", async () => {
+  it("prepares the emulator and opens its window", async () => {
     const openDevice = vi.fn();
     const restore = overrideIpcFixtures({ window: { openDevice } });
     const onRun = vi.fn();
     const report = renderButton({ onRun });
+    await act(() => new Promise((resolve) => setTimeout(resolve, 100)));
     fireEvent.click(screen.getByRole("button", { name: "Open on emulator" }));
-    const dialog = await screen.findByRole("dialog");
-    fireEvent.change(within(dialog).getByLabelText(/PIN/i), { target: { value: "123456" } });
-    fireEvent.submit(dialog.querySelector("form") as HTMLFormElement);
     await waitFor(() => expect(onRun).toHaveBeenCalled(), { timeout: 8000 });
     await waitFor(() => expect(openDevice).toHaveBeenCalledWith("android"));
     expect(report).not.toHaveBeenCalled();

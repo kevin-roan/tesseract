@@ -6,7 +6,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { ROUTES } from "../../app/routes";
 import { usePaletteStore } from "../../app/palette/store";
 import { COMPOSER_LABELS } from "../../components/Composer/labels";
-import { AGENT_LABELS, ATTACHMENT_LABELS, MANAGE_LABELS, MODEL_LABELS } from "../../features/agents/labels";
+import { AGENT_LABELS, AGENT_MODEL_PICKER_LABELS, ATTACHMENT_LABELS, MANAGE_LABELS } from "../../features/agents/labels";
 import { resetAgentsUi, useAgentsUi } from "../../features/agents/store";
 import { resetAgentsFixtures, SCENARIOS } from "../../fixtures/agents/http";
 import { httpFixtures, overrideIpcFixtures } from "../../fixtures/registry";
@@ -70,7 +70,7 @@ describe("AgentsPage", () => {
   it("opens the new conversation view and fills a suggestion without sending", async () => {
     renderRoutes(ROUTES, "/agents");
     fireEvent.click(await screen.findByRole("button", { name: "New conversation" }, SLOW));
-    const input = await screen.findByRole("textbox", { name: "What should Claude do?" });
+    const input = await screen.findByRole("textbox", { name: "Ask anything. @ files, $ skills, / commands" });
     fireEvent.click(screen.getByRole("button", { name: "Fix failing tests" }));
     expect((input as HTMLTextAreaElement).value).toBe("Run the test suite, find the failing tests and fix them.");
     expect(useAgentsUi.getState().view).toBe("new");
@@ -78,25 +78,29 @@ describe("AgentsPage", () => {
 
   it("starts a conversation and selects the new run", async () => {
     renderRoutes(ROUTES, "/agents/new");
-    const input = await screen.findByRole("textbox", { name: "What should Claude do?" }, SLOW);
+    const input = await screen.findByRole("textbox", { name: "Ask anything. @ files, $ skills, / commands" }, SLOW);
     fireEvent.change(input, { target: { value: "Write the release notes" } });
     fireEvent.click(screen.getByRole("button", { name: "Start conversation" }));
     await waitFor(() => expect(useAgentsUi.getState().view).toBe("conversation"));
     expect(useAgentsUi.getState().selectedRunId).toMatch(/^run_/);
     expect(useAgentsUi.getState().draft.prompt).toBe("");
+    await waitFor(() => {
+      const reply = document.querySelector("section textarea");
+      expect(reply).toBeTruthy();
+      expect(document.activeElement).toBe(reply);
+    }, SLOW);
   });
 
   it("starts a new chat with opencode and one of its models; the Claude account picker goes away", async () => {
     const starts = captureStarts();
     withRoutes({ method: "GET", path: routePatterns.rest.opencodeModels, respond: () => ({ available: true, models: ["opencode/big-pickle", "anthropic/claude-sonnet-4-5"] }) });
     renderRoutes(ROUTES, "/agents/new");
-    const input = await screen.findByRole("textbox", { name: "What should Claude do?" }, SLOW);
+    const input = await screen.findByRole("textbox", { name: "Ask anything. @ files, $ skills, / commands" }, SLOW);
     const composer = composerOf(input);
-    fireEvent.click(within(composer).getByRole("button", { name: AGENT_LABELS.agent }));
-    fireEvent.click(await screen.findByRole("option", { name: AGENT_LABELS.opencode }));
-    expect(useAgentsUi.getState().draft).toMatchObject({ agent: "opencode", model: "" });
-    fireEvent.click(within(composer).getByRole("button", { name: MODEL_LABELS.model }));
+    fireEvent.click(within(composer).getByRole("button", { name: AGENT_MODEL_PICKER_LABELS.picker }));
+    fireEvent.click(await screen.findByRole("button", { name: AGENT_LABELS.opencode }));
     fireEvent.click(await screen.findByRole("option", { name: "opencode/big-pickle" }, SLOW));
+    expect(useAgentsUi.getState().draft).toMatchObject({ agent: "opencode", model: "opencode/big-pickle" });
     fireEvent.change(input, { target: { value: "Fix the build" } });
     fireEvent.click(within(composer).getByRole("button", { name: "Start conversation" }));
     await waitFor(() => expect(starts).toHaveLength(1));
@@ -115,7 +119,7 @@ describe("AgentsPage", () => {
       }),
     );
     renderRoutes(ROUTES, "/agents/new");
-    const composer = composerOf(await screen.findByRole("textbox", { name: "What should Claude do?" }, SLOW));
+    const composer = composerOf(await screen.findByRole("textbox", { name: "Ask anything. @ files, $ skills, / commands" }, SLOW));
     fireEvent.click(within(composer).getByRole("button", { name: COMPOSER_LABELS.attach }));
     fireEvent.click(await screen.findByRole("menuitem", { name: COMPOSER_LABELS.paste }));
     expect(await within(composer).findByLabelText("shot.png")).toBeTruthy();
@@ -139,7 +143,7 @@ describe("AgentsPage", () => {
     expect(useAgentsUi.getState().draft).toEqual({ prompt: "", projectId: "", agent: "claude", model: "" });
     await waitFor(() => expect(router.state.location.state).toBeNull());
     await router.navigate("/agents/new");
-    await screen.findByRole("textbox", { name: "What should Claude do?" });
+    await screen.findByRole("textbox", { name: "Ask anything. @ files, $ skills, / commands" });
     expect(starts).toHaveLength(1);
   });
 

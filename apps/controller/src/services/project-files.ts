@@ -6,6 +6,7 @@ import {
   type ProjectDirectory,
   type ProjectFile,
   type ProjectFileKind,
+  type ProjectFileSearch,
   type ProjectStorage,
   type StorageCategory,
 } from "@tesseract/protocol";
@@ -15,7 +16,8 @@ import { run } from "../core/exec";
 import type { Logger } from "../core/logger";
 import { isInside, realpathOrNull, type ProjectLocation } from "../core/paths";
 import { nowIso } from "../core/time";
-import { repositoryEnv } from "./git";
+import { rankFiles } from "./file-search";
+import { repositoryEnv, type GitService } from "./git";
 import type { ProjectService } from "./projects";
 
 const MAX_DIRECTORY_ENTRIES = 2_000;
@@ -26,6 +28,8 @@ const DU_TIMEOUT_MS = 120_000;
 const GIT_TIMEOUT_MS = 15_000;
 const DU_BATCH = 200;
 const STORAGE_TTL_MS = 30_000;
+const SEARCH_TTL_MS = 10_000;
+const SEARCH_MAX_FILES = 50_000;
 
 /** Folder names that hold regenerable data; in a git repo a folder only counts when git ignores it. */
 const CATEGORY_DIRS: Record<StorageCategory, ReadonlySet<string>> = {
@@ -61,6 +65,11 @@ function categoryOf(name: string): StorageCategory | null {
   return STORAGE_CATEGORIES.find((category) => CATEGORY_DIRS[category].has(name)) ?? null;
 }
 
+function isSkippedFolder(name: string): boolean {
+  const category = categoryOf(name);
+  return category !== null && UNTRACKED_SAFE.has(category);
+}
+
 function kindOf(entry: Dirent | Stats): ProjectFileKind {
   if (entry.isSymbolicLink()) return "symlink";
   if (entry.isDirectory()) return "dir";
@@ -72,8 +81,11 @@ function kindOf(entry: Dirent | Stats): ProjectFileKind {
 export class ProjectFileService {
   private readonly storage = new Map<string, { at: number; value: Promise<ProjectStorage> }>();
 
+  private readonly searchable = new Map<string, { at: number; value: Promise<string[]> }>();
+
   constructor(
     private readonly projects: ProjectService,
+    private readonly git: Pick<GitService, "listFiles">,
     private readonly logger: Logger,
   ) {}
 
@@ -99,6 +111,18 @@ export class ProjectFileService {
     });
     entries.sort((a, b) => Number(b.kind === "dir") - Number(a.kind === "dir") || a.name.localeCompare(b.name));
     return { projectId: id, path: rel, entries, truncated };
+  }
+
+  /** Files whose path matches `query`, best first; in a git checkout ignored files are left out. */
+  async search(projectId: string, query: string, limit: number): Promise<ProjectFileSearch> {
+    const { id, path: root } = this.projects.require(projectId);
+    const paths: string[] = [];
+    for (const path of rankFiles(await this.searchableFiles(id, root), query)) {
+      // git also lists tracked files that were deleted from disk.
+      if (await lstat(join(root, path)).catch(() => null)) paths.push(path);
+      if (paths.length >= limit) break;
+    }
+    return { projectId: id, paths };
   }
 
   /** Resolves `path` to a regular file whose real path stays inside the project. */
@@ -153,6 +177,29 @@ export class ProjectFileService {
     const real = realpathOrNull(join(root, cleaned));
     if (!real || !isInside(root, real)) throw notFound(`${path || "/"} not found`);
     return { id, root, real, rel: toPosix(relative(root, real)) };
+  }
+
+  private searchableFiles(id: string, root: string): Promise<string[]> {
+    const cached = this.searchable.get(id);
+    if (cached && Date.now() - cached.at < SEARCH_TTL_MS) return cached.value;
+    const value = this.git.listFiles(root, GIT_TIMEOUT_MS).then((files) => (files?.length ? files : this.walkFiles(root)));
+    this.searchable.set(id, { at: Date.now(), value });
+    value.catch(() => this.searchable.delete(id));
+    return value;
+  }
+
+  private async walkFiles(root: string): Promise<string[]> {
+    const files: string[] = [];
+    const folders = [""];
+    for (let index = 0; index < folders.length && index < SCAN_MAX_DIRS && files.length < SEARCH_MAX_FILES; index += 1) {
+      const rel = folders[index]!;
+      for (const entry of await readdir(join(root, rel), { withFileTypes: true }).catch(() => [])) {
+        const path = rel ? `${rel}/${entry.name}` : entry.name;
+        if (entry.isFile()) files.push(path);
+        else if (entry.isDirectory() && entry.name !== ".git" && !isSkippedFolder(entry.name)) folders.push(path);
+      }
+    }
+    return files;
   }
 
   private async scan(id: string): Promise<ProjectStorage> {

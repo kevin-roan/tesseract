@@ -1,8 +1,13 @@
+import { join } from "node:path";
 import type { Server, ServerWebSocket } from "bun";
 import {
   AndroidScreenQuerySchema,
   BootSimulatorSchema,
   DecideIosInstallSchema,
+  DESKTOP_BINARY_HEADER_BYTES,
+  DESKTOP_LIMITS,
+  DesktopPublishQuerySchema,
+  DesktopViewQuerySchema,
   DeviceScreenClientMessageSchema,
   IosScreenQuerySchema,
   HostAppRunActionRequestSchema,
@@ -14,8 +19,6 @@ import {
   HOST_DOCKER_SPEC_HEADER,
   HOST_SHELL_SERVICE,
   HostDockerSpecSchema,
-  HostLockSchema,
-  HostUnlockSchema,
   isIdOfKind,
   LIMITS,
   LinkSandboxSchema,
@@ -42,10 +45,12 @@ import {
 } from "@tesseract/protocol";
 import { NETNS_WATCHDOG, NetnsWatchdog } from "@tesseract/protocol/netns";
 import { DeviceClaims, parseClaimBody, type DeviceClaimsOptions } from "../auth/device-claims";
+import { RateLimiter } from "../auth/rate-limit";
 import { TicketStore } from "../auth/tickets";
-import { badRequest, errorMessage, HttpError, notFound, unavailable } from "../core/errors";
+import { badRequest, errorMessage, forbidden, HttpError, notFound, unavailable } from "../core/errors";
 import { createLogger, type Logger } from "../core/logger";
 import androidPage from "../ui/android.html";
+import desktopPage from "../ui/desktop.html";
 import iosPage from "../ui/ios.html";
 import hostTerminalPage from "../ui/host-terminal.html";
 import vncPage from "../ui/vnc.html";
@@ -54,8 +59,11 @@ import { VERSION } from "../version";
 import { HostAndroid, type HostAndroidOptions } from "./android";
 import type { ScreenClient, ScreenRequest } from "./android/screen";
 import { HostAppRuns, StartHostAppRunSchema, type HostAppRunsOptions } from "./app-runs";
+import { DesktopAudit } from "./desktop/audit";
+import { HostDesktop, type DesktopConnection, type DesktopViewerIdentity, type DesktopViewRequest, type HostDesktopOptions } from "./desktop/broker";
+import { embeddedNodeWhois, publisherRefusal, type PeerAddress, type ProxiedPeerCheck } from "./desktop/locality";
 import { HostDisplay, openDisplayBridge, type HostDisplayOptions } from "./display";
-import { HostAuth, type HostAuthOptions } from "./auth";
+import { HostAuth } from "./auth";
 import { HostDocker, type HostDockerOptions } from "./docker";
 import type { HostConfig } from "./config";
 import { HostIos, type HostIosOptions } from "./ios";
@@ -67,16 +75,19 @@ import type { LocalLinkDiscovery } from "./android/link";
 import { hostWorkspaceAccess, linkedRepositories, loadHostWorkspaceConfig, localWorkspaceLink } from "./workspace";
 
 type WsData = {
-  kind: "terminal" | "screen" | "iosScreen" | "vnc";
+  kind: "terminal" | "screen" | "iosScreen" | "vnc" | "desktopView" | "desktopPublish";
   id: string;
   request: ScreenRequest;
   ios: IosScreenRequest;
   screen: ScreenClient | null;
   cleanup: (() => void) | null;
   bridge?: VncBridge;
+  viewer?: { identity: DesktopViewerIdentity; request: DesktopViewRequest };
+  desktop?: DesktopConnection;
 };
 
-export type HostShellOptions = HostAuthOptions & {
+export type HostShellOptions = {
+  now?: () => number;
   logger?: Logger;
   stopGraceMs?: number;
   /** Program the `claude` terminals run through the login shell (tests point it elsewhere). */
@@ -87,12 +98,14 @@ export type HostShellOptions = HostAuthOptions & {
   docker?: HostDockerOptions;
   /** How often to look for a sandbox left in its tailscale sidecar's old network namespace; 0 turns it off. */
   netnsIntervalMs?: number;
-  /** The host workspace controller a session may reach (tests replace it); `null` before it was set up. */
+  /** The host workspace controller a paired device may reach (tests replace it); `null` before it was set up. */
   workspace?: () => HostWorkspaceAccess | null;
   /** The direct-access controller the emulator and Simulator link to while no sandbox link is set; null turns that off. */
   localLink?: LocalLinkDiscovery | null;
   claims?: DeviceClaimsOptions;
   display?: HostDisplayOptions;
+  /** `proxied` replaces the embedded tailnet node's whois lookup (tests). */
+  desktop?: Omit<HostDesktopOptions, "now"> & { proxied?: ProxiedPeerCheck | null };
   appRuns?: Partial<HostAppRunsOptions>;
 };
 
@@ -106,6 +119,7 @@ export type HostShell = {
   ios: HostIos;
   toolchain: HostToolchainSettings;
   display: HostDisplay;
+  desktop: HostDesktop;
   appRuns: HostAppRuns;
   /** Settles once a running emulator was adopted and the stored sandbox link dialled. */
   ready: Promise<void>;
@@ -117,7 +131,13 @@ const MAX_BODY_BYTES = 64 * 1024;
 const MAX_REQUEST_BODY_BYTES = LIMITS.maxDeployBundleBytes + 64 * 1024 * 1024;
 const MAX_CLIENT_MESSAGE_BYTES = 1024 * 1024;
 const BACKPRESSURE_LIMIT_BYTES = 16 * 1024 * 1024;
+/** Bun has one limit for every socket: the publisher's frames set it, the others are held to `MAX_CLIENT_MESSAGE_BYTES`. */
+const MAX_WS_MESSAGE_BYTES = DESKTOP_LIMITS.maxFrameBytes + DESKTOP_BINARY_HEADER_BYTES;
+const PUBLISHER_TICKETS_PER_MINUTE = 30;
+const DESKTOP_AUDIT_FILE = "desktop-audit.jsonl";
+const HOST_DEVICE_ID = "host";
 const NORMAL_CLOSURE = 1000;
+const MESSAGE_TOO_BIG = 1009;
 const INTERNAL_ERROR = 1011;
 const HTTP_IDLE_TIMEOUT_SEC = 60;
 const ACTIVE_EMULATOR_STATES = new Set<string>(["starting", "running", "stopping"]);
@@ -129,6 +149,8 @@ const APP_RUN_PATH = new RegExp(`^${routePatterns.rest.hostAppRun.replace(":id",
 const APP_RUN_LOGS_PATH = new RegExp(`^${routePatterns.rest.hostAppRunLogs.replace(":id", "([^/]+)")}$`);
 const APP_RUN_ACTIONS_PATH = new RegExp(`^${routePatterns.rest.hostAppRunActions.replace(":id", "([^/]+)")}$`);
 const DEVICE_PATH = new RegExp(`^${routePatterns.rest.authDevice.replace(":id", "([^/]+)")}$`);
+
+const DESKTOP_THUMBNAIL_PATH = new RegExp(`^${routePatterns.rest.desktopSourceThumbnail.replace(":id", "([^/]+)")}$`);
 
 const CORS_HEADERS = {
   "Access-Control-Allow-Origin": "*",
@@ -185,8 +207,10 @@ export function startHostShell(config: HostConfig, options: HostShellOptions = {
   store.ensureToken();
   const claims = new DeviceClaims(config.account, "host-shell", config.hostId, new HostDeviceTokenStore(store), logger, config.tailnet, { now: options.now, ...options.claims });
   void claims.start();
-  const auth = new HostAuth(store, logger, options, claims);
+  const auth = new HostAuth(store, claims);
   const tickets = new TicketStore();
+  const publisherTickets = new TicketStore();
+  const publisherTicketLimiter = new RateLimiter(PUBLISHER_TICKETS_PER_MINUTE, 60_000, options.now);
   const workspace = options.workspace ?? (() => hostWorkspaceAccess(process.env));
   const toolchain = new HostToolchainSettings(config.android, store, logger, {
     ...options.toolchain,
@@ -210,6 +234,9 @@ export function startHostShell(config: HostConfig, options: HostShellOptions = {
   const android = new HostAndroid(config.android, store, { hostId: config.hostId, version: VERSION }, logger, { localLink, ...options.android });
   const ios = new HostIos(config.ios, store, { hostId: config.hostId, version: VERSION }, logger, { localLink, ...options.ios });
   const display = new HostDisplay(logger, options.display);
+  const { proxied, ...desktopOptions } = options.desktop ?? {};
+  const proxiedPeer = proxied !== undefined ? proxied : config.embeddedWhoisSocket ? embeddedNodeWhois(config.embeddedWhoisSocket) : null;
+  const desktop = new HostDesktop(new DesktopAudit(join(config.stateDir, DESKTOP_AUDIT_FILE), logger, { now: options.now }), logger, { ...desktopOptions, now: options.now });
   const appRuns = new HostAppRuns(display, logger, {
     projects: () => {
       try {
@@ -225,6 +252,19 @@ export function startHostShell(config: HostConfig, options: HostShellOptions = {
     ios.init().catch((error: unknown) => logger.error("ios init failed", { error: errorMessage(error) })),
   ]).then(() => undefined);
   const health: HostHealth = { ok: true, service: HOST_SHELL_SERVICE, version: VERSION, protocolVersion: PROTOCOL_VERSION, hostId: config.hostId, name: config.hostId };
+
+  async function requireLocalPublisher(request: Request, peer: PeerAddress | null): Promise<void> {
+    const refusal = await publisherRefusal(request.headers, peer, config.bind, proxiedPeer);
+    if (refusal === null) return;
+    logger.warn("refused a desktop publisher", { address: peer?.address ?? null, reason: refusal });
+    throw forbidden(refusal);
+  }
+
+  function viewerIdentity(subject: string | null, address: string | null): DesktopViewerIdentity {
+    const deviceId = subject ?? HOST_DEVICE_ID;
+    const name = claims.list().devices.find((device) => device.id === deviceId)?.name ?? deviceId;
+    return { deviceId, deviceName: name.slice(0, DESKTOP_LIMITS.maxSourceNameLength), address };
+  }
 
   async function route(request: Request, server: Server<WsData>): Promise<Response | undefined> {
     const url = new URL(request.url);
@@ -285,6 +325,50 @@ export function startHostShell(config: HostConfig, options: HostShellOptions = {
       throw badRequest("WebSocket upgrade failed");
     }
 
+    if (path === wsPaths.desktopView()) {
+      if (request.headers.get("upgrade")?.toLowerCase() !== "websocket") throw badRequest("WebSocket upgrade required");
+      const param = (name: string) => url.searchParams.get(name) ?? undefined;
+      const query = validate(DesktopViewQuerySchema, {
+        ticket: url.searchParams.get(TICKET_PARAM),
+        source: param("source"),
+        codec: param("codec"),
+        maxSize: param("maxSize"),
+        maxFps: param("maxFps"),
+        control: param("control"),
+      });
+      if (!query.ok) throw badRequest(`Invalid query: ${query.error.message}`);
+      const { ticket, source, control, ...view } = query.value;
+      const redeemed = tickets.redeem(ticket);
+      if (!redeemed) throw new HttpError("unauthorized", "Missing, expired or already used ticket");
+      const viewer = {
+        identity: viewerIdentity(redeemed.subject, server.requestIP(request)?.address ?? null),
+        request: { ...view, sourceId: source, control: control === "1" },
+      };
+      if (server.upgrade(request, { data: { kind: "desktopView", id: "desktop-view", request: {}, ios: {}, screen: null, cleanup: null, viewer } })) return undefined;
+      throw badRequest("WebSocket upgrade failed");
+    }
+
+    if (path === wsPaths.desktopPublish()) {
+      if (request.headers.get("upgrade")?.toLowerCase() !== "websocket") throw badRequest("WebSocket upgrade required");
+      const query = validate(DesktopPublishQuerySchema, { ticket: url.searchParams.get(TICKET_PARAM) });
+      if (!query.ok) throw badRequest(`Invalid query: ${query.error.message}`);
+      await requireLocalPublisher(request, server.requestIP(request));
+      if (!publisherTickets.consume(query.value.ticket)) throw new HttpError("unauthorized", "Missing, expired or already used ticket");
+      if (server.upgrade(request, { data: { kind: "desktopPublish", id: "desktop-publish", request: {}, ios: {}, screen: null, cleanup: null } })) return undefined;
+      throw badRequest("WebSocket upgrade failed");
+    }
+
+    if (path === restPaths.desktopPublisherTicket() && method === "POST") {
+      auth.requireHostToken(authorization, "publish this computer's screens");
+      await requireLocalPublisher(request, server.requestIP(request));
+      if (!publisherTicketLimiter.allow(HOST_DEVICE_ID)) throw new HttpError("rate_limited", "Too many publisher tickets; try again in a minute");
+      return respond(publisherTickets.issue());
+    }
+    if (path === restPaths.desktopAudit() && method === "GET") {
+      auth.requireHostToken(authorization, "read the desktop audit log");
+      return respond(desktop.auditLog());
+    }
+
     if (path === restPaths.authClaim() && method === "POST") {
       const peer = server.requestIP(request);
       claims.admit(peer?.address ?? null);
@@ -298,19 +382,7 @@ export function startHostShell(config: HostConfig, options: HostShellOptions = {
     if (deviceId !== null && method === "DELETE") {
       auth.requireHostToken(authorization);
       claims.revoke(deviceId);
-      return new Response(null, { status: 204, headers: CORS_HEADERS });
-    }
-
-    if (path === restPaths.hostLock() && method === "GET") return respond(auth.status(auth.requireToken(authorization)));
-    if (path === restPaths.hostUnlock() && method === "POST") {
-      auth.requireToken(authorization);
-      const body = await readBody(request, HostUnlockSchema);
-      return respond(await auth.unlock(authorization, body.pin, server.requestIP(request)?.address ?? null));
-    }
-    if (path === restPaths.hostLock() && method === "POST") {
-      auth.requireToken(authorization);
-      const body = await readBody(request, HostLockSchema);
-      auth.lock(authorization, body.session);
+      desktop.endDevice(deviceId);
       return new Response(null, { status: 204, headers: CORS_HEADERS });
     }
 
@@ -327,11 +399,18 @@ export function startHostShell(config: HostConfig, options: HostShellOptions = {
     const appRunId = decodeId(APP_RUN_PATH.exec(path));
     const appRunLogsId = decodeId(APP_RUN_LOGS_PATH.exec(path));
     const appRunActionsId = decodeId(APP_RUN_ACTIONS_PATH.exec(path));
-    const known = path === restPaths.hostAppRuns() || appRunLogsId !== null || appRunActionsId !== null || path === restPaths.hostDisplay() || appRunId !== null || path === restPaths.authTicket() || path === restPaths.hostWorkspace() || path === restPaths.hostDocker() || path === restPaths.terminals() || terminalId !== null || androidPath || iosPath;
+    const thumbnailId = decodeId(DESKTOP_THUMBNAIL_PATH.exec(path));
+    const known = path === restPaths.desktop() || thumbnailId !== null || path === restPaths.hostAppRuns() || appRunLogsId !== null || appRunActionsId !== null || path === restPaths.hostDisplay() || appRunId !== null || path === restPaths.authTicket() || path === restPaths.hostWorkspace() || path === restPaths.hostDocker() || path === restPaths.terminals() || terminalId !== null || androidPath || iosPath;
     if (!known) throw notFound(`No route for ${method} ${path}`);
-    auth.requireSession(authorization);
+    const credential = auth.requireToken(authorization);
 
-    if (path === restPaths.authTicket() && method === "POST") return respond(tickets.issue());
+    if (path === restPaths.authTicket() && method === "POST") return respond(tickets.issue(credential.kind === "device" ? credential.id : HOST_DEVICE_ID));
+    if (path === restPaths.desktop() && method === "GET") return respond(await desktop.status());
+    if (thumbnailId !== null && method === "GET") {
+      const jpeg = desktop.thumbnail(thumbnailId);
+      if (!jpeg) throw notFound("No thumbnail for this source");
+      return new Response(new Uint8Array(jpeg), { headers: { ...CORS_HEADERS, "Content-Type": "image/jpeg", "Cache-Control": "no-store" } });
+    }
     if (path === restPaths.hostWorkspace() && method === "GET") {
       let access: HostWorkspaceAccess | null;
       try {
@@ -404,13 +483,22 @@ export function startHostShell(config: HostConfig, options: HostShellOptions = {
     ws.data.cleanup = ws.data.kind === "iosScreen" ? ios.screens.attach(client, ws.data.ios) : android.screens.attach(client, ws.data.request);
   }
 
+  function openDesktop(ws: ServerWebSocket<WsData>): void {
+    const close = (code: number, reason: string) => ws.close(code, reason);
+    if (ws.data.viewer) {
+      const { identity, request } = ws.data.viewer;
+      ws.data.desktop = desktop.attachViewer({ send: (message) => ws.send(JSON.stringify(message)), sendFrame: (frame) => ws.send(frame), bufferedAmount: () => ws.getBufferedAmount(), close }, identity, request);
+    } else ws.data.desktop = desktop.attachPublisher({ send: (message) => ws.send(JSON.stringify(message)), close });
+    ws.data.cleanup = ws.data.desktop.close;
+  }
+
   const server: Server<WsData> = Bun.serve<WsData>({
     hostname: config.bind,
     port: config.port,
     development: false,
     idleTimeout: HTTP_IDLE_TIMEOUT_SEC,
     maxRequestBodySize: MAX_REQUEST_BODY_BYTES,
-    routes: { [routePatterns.ui.vnc]: vncPage, [routePatterns.ui.terminal]: hostTerminalPage, [routePatterns.ui.android]: androidPage, [routePatterns.ui.ios]: iosPage },
+    routes: { [routePatterns.ui.vnc]: vncPage, [routePatterns.ui.terminal]: hostTerminalPage, [routePatterns.ui.android]: androidPage, [routePatterns.ui.ios]: iosPage, [routePatterns.ui.desktop]: desktopPage },
     async fetch(request, bunServer) {
       try {
         return await route(request, bunServer);
@@ -421,12 +509,16 @@ export function startHostShell(config: HostConfig, options: HostShellOptions = {
       }
     },
     websocket: {
-      maxPayloadLength: MAX_CLIENT_MESSAGE_BYTES,
+      maxPayloadLength: MAX_WS_MESSAGE_BYTES,
       backpressureLimit: BACKPRESSURE_LIMIT_BYTES,
       closeOnBackpressureLimit: true,
       perMessageDeflate: false,
       sendPings: true,
       open(ws) {
+        if (ws.data.kind === "desktopView" || ws.data.kind === "desktopPublish") {
+          openDesktop(ws);
+          return;
+        }
         if (ws.data.kind === "vnc") {
           ws.data.bridge?.attach({ send: (chunk) => ws.send(chunk), close: (code, reason) => ws.close(code, reason), terminate: () => ws.terminate() });
           return;
@@ -445,6 +537,14 @@ export function startHostShell(config: HostConfig, options: HostShellOptions = {
         }
       },
       message(ws, message) {
+        if (ws.data.kind !== "desktopPublish" && message.length > MAX_CLIENT_MESSAGE_BYTES) {
+          ws.close(MESSAGE_TOO_BIG, "message too big");
+          return;
+        }
+        if (ws.data.desktop) {
+          ws.data.desktop.message(message);
+          return;
+        }
         if (ws.data.kind === "vnc") {
           ws.data.bridge?.fromClient(message);
           return;
@@ -464,6 +564,7 @@ export function startHostShell(config: HostConfig, options: HostShellOptions = {
       },
       drain(ws) {
         if (ws.data.kind === "vnc") ws.data.bridge?.clientDrained();
+        ws.data.desktop?.drained();
       },
       close(ws) {
         if (ws.data.kind === "vnc") ws.data.bridge?.clientClosed();
@@ -478,6 +579,7 @@ export function startHostShell(config: HostConfig, options: HostShellOptions = {
     stopping ??= (async () => {
       if (netnsTimer) clearInterval(netnsTimer);
       void server.stop(false);
+      desktop.shutdown();
       await appRuns.shutdown();
       await Promise.all([terminals.shutdown(), android.shutdown(), ios.shutdown(), display.shutdown()]);
       await server.stop(true);
@@ -487,5 +589,5 @@ export function startHostShell(config: HostConfig, options: HostShellOptions = {
 
   const url = new URL(server.url.href);
   logger.info("host shell listening", { url: url.href, host: config.hostId, state: config.stateFile });
-  return { server, url, auth, claims, terminals, android, ios, toolchain, display, appRuns, ready, stop };
+  return { server, url, auth, claims, terminals, android, ios, toolchain, display, desktop, appRuns, ready, stop };
 }

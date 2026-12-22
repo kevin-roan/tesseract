@@ -63,7 +63,6 @@ const fixtures = defineIpcFixtures({
     start: () => publishHost({ status: "running", error: null }),
     stop: () => publishHost({ status: "stopped" }),
     setAutostart: (autostart) => publishHost({ autostart }),
-    setPin: () => publishHost({ pairing: hostState().pairing ? { ...hostState().pairing!, pinSet: true } : null }),
     rotateToken: () => hostState(),
   },
   docker: {

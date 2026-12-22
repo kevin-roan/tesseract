@@ -141,7 +141,7 @@ describe("host bridge", () => {
     const reconnect = mock((_ticket: string) => {});
     exposeHostApi({ reconnect });
     const tesseract = (dom as unknown as globalThis.Window).tesseract;
-    expect(Object.keys(tesseract ?? {}).sort()).toEqual(["paste", "reconnect", "setImmersive", "setInputMode", "setInsets"]);
+    expect(Object.keys(tesseract ?? {}).sort()).toEqual(["desktop", "paste", "reconnect", "setImmersive", "setInputMode", "setInsets"]);
     tesseract?.setInputMode("touch");
     tesseract?.setInsets({ top: 1, bottom: 2 });
     tesseract?.reconnect("");

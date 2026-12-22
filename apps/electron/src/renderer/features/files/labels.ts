@@ -1,7 +1,7 @@
 export const FILES_LABELS = {
   title: "Files",
   refresh: "Refresh",
-  empty: "Build outputs and files Claude shares with tesseract-controller share show up here.",
+  empty: "Build outputs, files Claude shares and files sent to this computer from your phone show up here.",
   emptyTitle: "No files yet",
   noMatch: "No files match these filters.",
   loading: "Loading files…",
@@ -33,6 +33,13 @@ export const OUTPUT_LABELS = {
 export const SOURCE_LABELS = {
   build: "Build",
   agent: "Shared by Claude",
+  received: "Received",
+} as const;
+
+export const RECEIVED_LABELS = {
+  group: "Received on this computer",
+  open: "Open",
+  reveal: "Show in folder",
 } as const;
 
 export const ARTIFACT_LABELS = {

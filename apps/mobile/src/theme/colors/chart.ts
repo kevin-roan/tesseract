@@ -1,5 +1,8 @@
-import { Palette } from './palette';
-import { Colors, type ColorSchemeName } from './semantic';
+import { alpha, mix, themeById } from '@tesseract/protocol/themes';
+
+import { legible } from './legible';
+import { perScheme } from './per-scheme';
+import { colorsFor } from './semantic';
 
 /** Data-viz colors. Keep `categorical` in this order; a seventh series folds into "Other". */
 export type ChartPalette = {
@@ -16,53 +19,39 @@ export type ChartPalette = {
   barEmptyStroke: string;
 };
 
-const { graphite: g } = Palette;
+/** Hues that read on the canvas; one a theme uses twice is moved toward its ink so every series stays distinct. */
+function seriesHues(hues: readonly string[], ink: string, background: string): string[] {
+  return hues.reduce<string[]>((used, hue) => {
+    const color = legible(hue, ink, [background]);
+    return [...used, used.includes(color) ? mix(color, ink, 0.4) : color];
+  }, []);
+}
 
-const named: Record<ColorSchemeName, ChartPalette['named']> = {
-  graphite: { indigo: '#8A7BEB', teal: '#1FA595', coral: '#E36D45', blue: '#3F8FE0', rose: '#D65C8F', amber: '#B98200' },
-  graphiteLight: { indigo: '#5E6AD2', teal: '#16968A', coral: '#DA6038', blue: '#3C87F7', rose: '#D5508A', amber: '#B98200' },
-};
-
-const shared = (scheme: ColorSchemeName) => {
-  const hues = named[scheme];
-  const colors = Colors[scheme];
+export const chartFor = perScheme((scheme): ChartPalette => {
+  const theme = themeById(scheme);
+  const colors = colorsFor(scheme);
+  const dark = theme.mode === 'dark';
+  const ink = (light: number, darkAmount: number) => alpha(theme.text, dark ? darkAmount : light);
+  const ramp = (amount: number) => mix(colors.background, theme.accent, amount);
+  const [indigo, teal, coral, blue, rose, amber] = seriesHues(
+    [theme.purple, theme.cyan, theme.orange, theme.blue, theme.red, theme.yellow],
+    theme.text,
+    colors.background,
+  );
+  const named = { indigo, teal, coral, blue, rose, amber };
   return {
-    named: hues,
-    categorical: [hues.indigo, hues.teal, hues.coral, hues.blue, hues.rose, hues.amber] as const,
-    status: {
-      success: colors.successSolid,
-      warning: colors.warningSolid,
-      danger: colors.dangerSolid,
-      info: colors.infoSolid,
-    },
-    label: colors.textSecondary,
-    bar: Palette.linear[500],
+    named,
+    categorical: [indigo, teal, coral, blue, rose, amber],
+    sequential: [ramp(0.15), ramp(0.35), ramp(0.55), ramp(0.75), ramp(1)],
+    diverging: { negative: theme.red, neutral: colors.backgroundSelected, positive: theme.green },
+    status: { success: colors.success, warning: colors.warning, danger: colors.danger, info: colors.info },
+    grid: ink(0.07, 0.06),
+    axis: ink(0.1, 0.09),
+    label: theme.textSecondary,
+    bar: theme.accent,
+    barEmpty: ink(0.04, 0.06),
+    barEmptyStroke: ink(0.14, 0.16),
   };
-};
-
-export const ChartColors: Record<ColorSchemeName, ChartPalette> = {
-  graphite: {
-    ...shared('graphite'),
-    sequential: [g[800], g[700], g[500], g[300], g[100]],
-    diverging: { negative: '#FF6369', neutral: g[700], positive: '#3DD68C' },
-    grid: 'rgba(255, 255, 255, 0.06)',
-    axis: g[700],
-    barEmpty: 'rgba(255, 255, 255, 0.06)',
-    barEmptyStroke: 'rgba(255, 255, 255, 0.16)',
-  },
-  graphiteLight: {
-    ...shared('graphiteLight'),
-    sequential: [g[100], g[200], g[400], g[500], g[700]],
-    diverging: { negative: Palette.linear.red, neutral: g[200], positive: Palette.linear.green },
-    grid: 'rgba(0, 0, 0, 0.06)',
-    axis: g[200],
-    barEmpty: 'rgba(0, 0, 0, 0.04)',
-    barEmptyStroke: 'rgba(0, 0, 0, 0.14)',
-  },
-};
+});
 
 export type ChartSeriesName = keyof ChartPalette['named'];
-
-export function chartFor(scheme: ColorSchemeName): ChartPalette {
-  return ChartColors[scheme];
-}

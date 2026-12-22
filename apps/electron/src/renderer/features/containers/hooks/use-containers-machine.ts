@@ -4,7 +4,7 @@ import { useHostAccess } from "../../host-shell/hooks/use-host-access";
 import { useMasterHost } from "../../master-host/hooks/use-master-host";
 import { CONTAINERS_SCOPE } from "../constants";
 
-/** Drops one machine's containers when the active machine changes, and reloads once a server's host session is unlocked. */
+/** Drops one machine's containers when the active machine changes, and reloads once a server's host shell answers. */
 export function useContainersMachine() {
   const { state } = useMasterHost();
   const { access } = useHostAccess();

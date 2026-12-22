@@ -13,6 +13,11 @@
 - Only run an app (mobile, controller, desktop) when the user explicitly asks for it in their message.
 - To check your work, use `bun run typecheck` and `bun run test`, then tell the user to reload the app on the device.
 
+# iOS builds: Xcode on the remote Mac, not EAS
+
+- Build iOS `development` and `preview` with `scripts/ios-build.sh <development|preview> [--install]`, and upload to TestFlight with `scripts/ios-build.sh production`. Do not use `eas build` for them: it runs into the EAS build limits.
+- Only when the user asks for a build; `--install` (puts it on their iPhone) only when they ask for that too. Details: `docs/runbooks/mobile-updates.md`.
+
 # EAS (mobile OTA updates and builds)
 
 - The EAS project is owned by `northwind`. Run EAS as that account: `eas-northwind <args>` (a zsh function that sets `EXPO_TOKEN` from `~/.config/eas/northwind.token`). The default `eas` login (`kevinroan`) has no access.

@@ -43,11 +43,10 @@ export function liveAndroidRun(projectId: string): AppRun {
 
 export const hostState: HostShellState = {
   status: "running",
-  pairing: { link: "tesseract://pair?fixture", url: "http://127.0.0.1:7701", name: "workstation", pinSet: true },
+  pairing: { link: "tesseract://pair?fixture", url: "http://127.0.0.1:7701", name: "workstation" },
   error: null,
   log: [],
   autostart: true,
-  sessionExpiresAt: null,
 };
 
 export const hostAndroid: HostAndroidStatus = {

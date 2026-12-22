@@ -20,7 +20,7 @@ export default defineGalleryEntry({
           initialTarget="master"
           onClose={noop}
           sandbox={PAIR_SAMPLES.sandbox}
-          host={PAIR_SAMPLES.hostNoPin}
+          host={PAIR_SAMPLES.host}
           master={sample.master}
           onOpenPreferences={noop}
           onStartHost={noop}
@@ -28,7 +28,6 @@ export default defineGalleryEntry({
           onLinkMaster={sample.linkFails ? rejected : resolved}
           onUnlinkMaster={resolved}
           onRefreshMaster={noop}
-          onSavePin={resolved}
           onCopy={noop}
         />
       ))}

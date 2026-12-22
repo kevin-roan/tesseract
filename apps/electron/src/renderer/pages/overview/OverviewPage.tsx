@@ -1,7 +1,7 @@
-import { featureEnabled } from "../../app/runtime";
+import { useSandboxUi } from "../../app/connection";
 import { HostOverview } from "./HostOverview";
 import { SandboxOverview } from "./SandboxOverview";
 
 export default function OverviewPage() {
-  return featureEnabled("sandbox") ? <SandboxOverview /> : <HostOverview />;
+  return useSandboxUi() ? <SandboxOverview /> : <HostOverview />;
 }

@@ -1,7 +1,7 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useCallback, useEffect } from "react";
 import type { MasterHostState } from "../../../../shared/contracts/masterHost";
-import { featureEnabled } from "../../../app/runtime";
+import { useSandboxUi } from "../../../app/connection";
 import { ipc } from "../../../lib/ipc";
 import { MASTER_HOST_STATE_KEY } from "../constants";
 
@@ -15,12 +15,13 @@ export interface MasterHostActions {
 export function useMasterHost(): MasterHostActions {
   const queryClient = useQueryClient();
   useEffect(() => ipc.masterHost.on("state", (state) => queryClient.setQueryData(MASTER_HOST_STATE_KEY, state)), [queryClient]);
+  const enabled = useSandboxUi();
   const query = useQuery({
     queryKey: MASTER_HOST_STATE_KEY,
     queryFn: () => ipc.masterHost.state(),
     staleTime: Infinity,
     retry: false,
-    enabled: featureEnabled("sandbox"),
+    enabled,
   });
   const { refetch } = query;
 

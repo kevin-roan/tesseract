@@ -1,10 +1,10 @@
-import { METER_FLOOR_DB, MIN_LEVEL } from "./constants";
+import { FULL_SCALE_RMS, LIVE_WAVE, MIN_LEVEL } from "./constants";
 
 const clamp = (value: number, min: number, max: number) => Math.min(max, Math.max(min, value));
 
 export function normalizeMetering(db: number | undefined): number {
   if (db === undefined || !Number.isFinite(db)) return MIN_LEVEL;
-  return clamp((db - METER_FLOOR_DB) / -METER_FLOOR_DB, MIN_LEVEL, 1);
+  return clamp(Math.sqrt(10 ** (db / 20) / FULL_SCALE_RMS), MIN_LEVEL, 1);
 }
 
 export function pushLevel(levels: number[], level: number, max: number): number[] {
@@ -55,15 +55,22 @@ export function voiceMimeType(uri: string, types: Record<string, string>, fallba
   return types[extension] ?? fallback;
 }
 
-export function dashCapacity(height: number, dash: number, gap: number): number {
-  const fits = Math.max(1, Math.floor((height + gap) / (dash + gap)));
-  return fits % 2 === 0 ? fits - 1 : fits;
+/** Blends each level with its neighbours so the silhouette reads as one soft wave instead of separate spikes. */
+export function smoothLevels(levels: number[]): number[] {
+  return levels.map((level, index) => {
+    const before = levels[index - 1] ?? level;
+    const after = levels[index + 1] ?? level;
+    return before * 0.25 + level * 0.5 + after * 0.25;
+  });
 }
 
-export function dashRows(level: number, capacity: number): number {
-  return 1 + 2 * Math.round((clamp(level, 0, 1) * (capacity - 1)) / 2);
+export function barHeight(level: number, height: number): number {
+  return clamp(level * height, LIVE_WAVE.minBar, height);
 }
 
-export function dashSpan(rows: number, dash: number, gap: number): number {
-  return rows * (dash + gap) - gap;
+/** The newest bar, on the right, is fully opaque; older ones dim and fade out at the left edge. */
+export function barOpacity(index: number, count: number): number {
+  const age = index / Math.max(1, count - 1);
+  const edge = clamp((index + 0.5) / count / LIVE_WAVE.edgeFade, 0, 1);
+  return edge * (LIVE_WAVE.oldestOpacity + (1 - LIVE_WAVE.oldestOpacity) * age ** LIVE_WAVE.opacityCurve);
 }

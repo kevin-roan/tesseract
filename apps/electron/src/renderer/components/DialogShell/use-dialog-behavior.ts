@@ -1,7 +1,9 @@
 import { useEffect, useId, useRef, type RefObject } from "react";
 import { AUTO_FOCUS_SELECTOR, DEFAULT_SELECTOR, FOCUSABLE_SELECTOR } from "./constants";
 import { FLOATING_LAYER_ATTRIBUTE } from "../ActionMenu/constants";
+import { vimClaimsEscape } from "../../features/vim/dom/attributes";
 import { isTopDialog, pushDialog } from "./dialog-stack";
+import "../../lib/key-capture";
 
 export type InitialFocus = "auto" | "none" | { selector: string } | RefObject<HTMLElement | null>;
 
@@ -76,6 +78,7 @@ export function useDialogBehavior({ active, sheetRef, onClose, initialFocus = "a
     const onKeyDown = (event: KeyboardEvent) => {
       if (!isTopDialog(id) || floatingLayerOpen()) return;
       if (event.key === "Escape") {
+        if (vimClaimsEscape(event.target)) return;
         event.preventDefault();
         event.stopPropagation();
         latest.current.onClose();

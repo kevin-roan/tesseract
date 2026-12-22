@@ -68,7 +68,6 @@ export interface HostPairing {
   link: string;
   url: string;
   name: string;
-  pinSet: boolean;
 }
 
 function optionValue(context: CliContext, flag: string, envKey?: string): string | null {
@@ -220,14 +219,13 @@ async function hostPairing(context: CliContext, command: readonly string[], tail
   return JSON.parse(line) as HostPairing;
 }
 
-function describeHost(host: HostPairing, qr: boolean, color: boolean, controller: string): string[] {
+function describeHost(host: HostPairing, qr: boolean, color: boolean): string[] {
   return [
     `${LABELS.hostHeading}: ${host.name} · ${host.url}`,
     "",
     host.link,
     ...(qr ? ["", ...renderQr(host.link, color), ""] : [""]),
     LABELS.hostScan,
-    ...(host.pinSet ? [] : [LABELS.pinMissing(controller)]),
   ];
 }
 
@@ -456,12 +454,10 @@ async function printPairing(context: CliContext, controller: readonly string[] |
   }
   const qr = !context.flags.has("no-qr");
   const color = Boolean(context.io.color);
-  const controllerName = controller ? controller.join(" ") : "tesseract-controller";
   emit(context, { direct, sandbox, host, errors }, () => [
-    ...(host && !host.pinSet ? [LABELS.nextSteps, LABELS.setPin(controllerName), ""] : []),
     ...(direct ? [`${LABELS.directHeading}:`, ...describePairing(direct, { qr, color }), ""] : []),
     ...(sandbox ? [`${LABELS.sandboxHeading}:`, ...describePairing(sandbox, { qr, color }), ""] : []),
-    ...(host ? describeHost(host, qr, color, controllerName) : []),
+    ...(host ? describeHost(host, qr, color) : []),
     ...errors,
   ]);
   return errors.length > 0 && !direct && !sandbox && !host ? EXIT.error : EXIT.ok;

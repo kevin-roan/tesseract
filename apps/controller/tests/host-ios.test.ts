@@ -6,7 +6,6 @@ import {
   ANDROID_H264_FLAGS,
   DEFAULT_IOS_STREAM,
   HostIosStatusSchema,
-  HostSessionSchema,
   IOS_URL_REFUSALS,
   IosLinkHostMessageSchema,
   IosStreamSettingsSchema,
@@ -45,7 +44,6 @@ afterAll(removeTempDirs);
 
 const PHONE = "5A7C3E21-9B0D-4F6A-8E1C-2D3B4A5F6E7D";
 const PAD = "0F1E2D3C-4B5A-6978-8796-A5B4C3D2E1F0";
-const PIN = "482913";
 
 const config = (overrides: Partial<IosConfig> = {}): IosConfig => ({
   enabled: true,
@@ -1350,7 +1348,6 @@ describe("host iOS API", () => {
     const hostConfig: HostConfig = { ...loadHostConfig({ HOME: dir, TESSERACT_HOST_SHELL_DIR: join(dir, "state"), PATH: "" }, { bind: "127.0.0.1", port: "0" }), ios };
     const store = new HostStateStore(hostConfig.stateDir, hostConfig.stateFile);
     stateFile = hostConfig.stateFile;
-    await store.setPin(PIN);
     shell = startHostShell(hostConfig, {
       logger: silentLogger,
       localLink,
@@ -1368,8 +1365,7 @@ describe("host iOS API", () => {
     await shell.ready;
     base = shell.url.href.replace(/\/$/, "");
     token = store.ensureToken();
-    const unlocked = await call("POST", "/v1/host/unlock", token, { pin: PIN });
-    return HostSessionSchema.parse(unlocked.body).session;
+    return token;
   }
 
   async function call(method: string, path: string, auth: string | null, body?: unknown): Promise<{ status: number; body: any }> {
@@ -1381,7 +1377,7 @@ describe("host iOS API", () => {
     return { status: response.status, body: text ? JSON.parse(text) : null };
   }
 
-  test("every iOS route needs a session", async () => {
+  test("every iOS route needs the host token", async () => {
     await start(config());
     for (const [method, path] of [
       ["GET", "/v1/ios"],
@@ -1395,7 +1391,7 @@ describe("host iOS API", () => {
       ["PUT", "/v1/ios/stream"],
     ] as const) {
       expect((await call(method, path, null)).status).toBe(401);
-      expect((await call(method, path, token)).status).toBe(401);
+      expect((await call(method, path, "wrong")).status).toBe(401);
     }
   });
 

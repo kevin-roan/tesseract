@@ -95,10 +95,11 @@
   padding: 8px 12px;
 }
 
+/* Columns shrink to their longest word before the table scrolls. */
 .cell {
   width: auto;
-  white-space: pre;
-  overflow-wrap: normal;
+  min-width: auto;
+  overflow-wrap: break-word;
 }
 
 .media {

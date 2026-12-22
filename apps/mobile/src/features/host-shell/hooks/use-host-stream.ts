@@ -5,10 +5,9 @@ import type { MenuOption } from "../utils/menu";
 
 import { hostKeys } from "../api/query-keys";
 import type { HostDeviceKind } from "../types";
-import { useHostSessionStore } from "../store/host-session-store";
 import { STREAM_BIT_RATE_MBIT } from "../utils/constants";
-import { HOST_LOCKED, STREAM_COPY } from "../utils/content";
-import { describeHostError, isSessionLost } from "../utils/errors";
+import { HOST_UNPAIRED, STREAM_COPY } from "../utils/content";
+import { describeHostError } from "../utils/errors";
 import {
   encodingLabel,
   encodingOptions,
@@ -37,53 +36,47 @@ export function useHostStream(kind: HostDeviceKind = "android") {
   const spec = STREAM_KINDS[kind];
   const nav = useHostNavigation();
   const queryClient = useQueryClient();
-  const { host, hydrated, session, sessionClient } = useHostClient();
-  const clear = useHostSessionStore((state) => state.clear);
+  const { host, hydrated, client } = useHostClient();
   const [draft, setDraft] = useState<Partial<StreamSettings>>({});
   const [sheet, setSheet] = useState<StreamSheet | null>(null);
-  const scope = host && session ? ([host.baseUrl, session.session] as const) : null;
-  const settingsKey = scope ? (kind === "ios" ? hostKeys.iosStream(...scope) : hostKeys.stream(...scope)) : hostKeys.root;
+    const settingsKey = host ? (kind === "ios" ? hostKeys.iosStream(host) : hostKeys.stream(host)) : hostKeys.root;
 
   const settings = useQuery({
     queryKey: settingsKey,
     queryFn: ({ signal }): Promise<StreamSettings> => {
-      if (!sessionClient) throw new Error(HOST_LOCKED);
-      return kind === "ios" ? sessionClient.iosStreamSettings({ signal }) : sessionClient.androidStreamSettings({ signal });
+      if (!client) throw new Error(HOST_UNPAIRED);
+      return kind === "ios" ? client.iosStreamSettings({ signal }) : client.androidStreamSettings({ signal });
     },
-    enabled: sessionClient !== null,
+    enabled: client !== null,
   });
 
   const devices = useQuery({
-    queryKey: scope ? hostKeys.devices(...scope) : hostKeys.root,
+    queryKey: host ? hostKeys.devices(host) : hostKeys.root,
     queryFn: ({ signal }) => {
-      if (!sessionClient) throw new Error(HOST_LOCKED);
-      return sessionClient.androidDevices({ signal });
+      if (!client) throw new Error(HOST_UNPAIRED);
+      return client.androidDevices({ signal });
     },
-    enabled: sessionClient !== null && spec.devices,
+    enabled: client !== null && spec.devices,
   });
 
   const save = useMutation({
     mutationFn: (change: Partial<StreamSettings>): Promise<StreamSettings> => {
-      if (!sessionClient) throw new Error(HOST_LOCKED);
-      return kind === "ios" ? sessionClient.updateIosStream(change) : sessionClient.updateAndroidStream(change);
+      if (!client) throw new Error(HOST_UNPAIRED);
+      return kind === "ios" ? client.updateIosStream(change) : client.updateAndroidStream(change);
     },
     onSuccess: (next) => {
       queryClient.setQueryData<StreamSettings>(settingsKey, next);
       setDraft({});
-      if (scope && spec.devices) void queryClient.invalidateQueries({ queryKey: hostKeys.android(...scope) });
+      if (host && spec.devices) void queryClient.invalidateQueries({ queryKey: hostKeys.android(host) });
     },
   });
 
   const failure = save.error ?? settings.error ?? devices.error;
 
+  const { pairScreen } = nav;
   useEffect(() => {
-    if (isSessionLost(failure)) clear();
-  }, [failure, clear]);
-
-  const { lockScreen } = nav;
-  useEffect(() => {
-    if (hydrated && !session) lockScreen();
-  }, [hydrated, session, lockScreen]);
+    if (hydrated && !client) pairScreen();
+  }, [hydrated, client, pairScreen]);
 
   const saved = settings.data;
   const values: StreamSettings = { ...(saved ?? spec.defaults), ...draft };

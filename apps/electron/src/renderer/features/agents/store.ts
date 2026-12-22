@@ -22,6 +22,8 @@ export interface AgentsUiState {
   projectFilter: string;
   view: DetailView;
   selectedRunId: string | null;
+  /** The run just started from a composer: its conversation opens with the caret in the reply box. */
+  startedRunId: string | null;
   draft: NewDraft;
   focusToken: number;
   selectToken: number;
@@ -32,6 +34,7 @@ export interface AgentsUiActions {
   setFilter(filter: AgentFilter): void;
   setProjectFilter(projectFilter: string): void;
   select(runId: string): void;
+  selectStarted(runId: string): void;
   openNew(draft?: Partial<NewDraft>): void;
   closeDetail(): void;
   setDraft(patch: Partial<NewDraft>): void;
@@ -46,6 +49,7 @@ export const INITIAL_AGENTS_UI: AgentsUiState = {
   projectFilter: ALL_PROJECTS_KEY,
   view: "empty",
   selectedRunId: null,
+  startedRunId: null,
   draft: EMPTY_DRAFT,
   focusToken: 0,
   selectToken: 0,
@@ -56,7 +60,8 @@ export const useAgentsUi = create<AgentsUiState & AgentsUiActions>((set) => ({
   ...INITIAL_AGENTS_UI,
   setFilter: (filter) => set({ filter }),
   setProjectFilter: (projectFilter) => set({ projectFilter }),
-  select: (runId) => set((state) => ({ selectedRunId: runId, view: "conversation", selectToken: state.selectToken + 1 })),
+  select: (runId) => set((state) => ({ selectedRunId: runId, startedRunId: null, view: "conversation", selectToken: state.selectToken + 1 })),
+  selectStarted: (runId) => set((state) => ({ selectedRunId: runId, startedRunId: runId, view: "conversation", selectToken: state.selectToken + 1 })),
   openNew: (draft) =>
     set((state) => ({
       view: "new",

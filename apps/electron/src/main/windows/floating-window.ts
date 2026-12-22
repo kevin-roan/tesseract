@@ -1,37 +1,50 @@
 import { BrowserWindow } from "electron";
 import { ROUTE } from "../../shared/routes";
-import { WINDOW_LABELS } from "../labels";
+import { IpcError } from "../../shared/ipc-types";
+import { IPC_LABELS, WINDOW_LABELS } from "../labels";
 import { trackRendererLoad } from "../services/idle";
-import { currentSettings, onSettingsChanged } from "../services/settings";
-import { FLOAT_WINDOW, FLOAT_WINDOW_COLLAPSED_HEIGHT } from "./config";
+import { currentSettings } from "../services/settings";
+import { keepBorderless } from "./compositor-border";
+import { FLOAT_WINDOW, TRANSPARENT_BACKGROUND } from "./config";
+import { applyCapsule, isCollapsed, markCollapsed } from "./floating-capsule";
+import { closeChatPreview, hideChatPreview, releaseChatPreview, showChatPreview } from "./preview-window";
 import { baseWindowOptions, focusWindow, loadRoute } from "./manager";
+import { emitWindowState } from "./state";
 
 let floating: BrowserWindow | null = null;
-let watchingIncognito = false;
 
-/** Incognito hides the quick chat like the other satellite windows; turning it off brings it back. */
-function watchIncognito(): void {
-  if (watchingIncognito) return;
-  watchingIncognito = true;
-  onSettingsChanged((next, previous) => {
-    if (next.incognito === previous.incognito || !floating || floating.isDestroyed()) return;
-    if (next.incognito) floating.hide();
-    else floating.show();
-  });
+/** Minimizes the floating chat to a capsule, or opens it back up. The page stays loaded, so drafts survive. */
+export async function setFloatingCollapsed(window: BrowserWindow, collapsed: boolean): Promise<void> {
+  if (window !== floating) throw new IpcError("forbidden", IPC_LABELS.notFloatingWindow);
+  if (isCollapsed(window) === collapsed) return;
+  if (collapsed) hideChatPreview();
+  const state = markCollapsed(window, collapsed);
+  emitWindowState(window);
+  await applyCapsule(window, state);
+}
+
+/** Previews a conversation next to the floating chat while the pointer is on its card. */
+export async function previewFromFloating(window: BrowserWindow, runId: string | null): Promise<void> {
+  if (window !== floating) throw new IpcError("forbidden", IPC_LABELS.notFloatingWindow);
+  if (runId === null) releaseChatPreview();
+  else if (!isCollapsed(window)) await showChatPreview(window, runId);
 }
 
 /** One always-on-top chat window that follows you across workspaces, so you can keep coding next to it. */
 export async function openFloatingWindow(runId?: string): Promise<BrowserWindow> {
-  watchIncognito();
   if (floating && !floating.isDestroyed()) {
-    if (runId) await loadRoute(floating, ROUTE.float(runId));
-    if (!currentSettings().incognito) focusWindow(floating);
-    return floating;
+    const existing = floating;
+    if (runId) await loadRoute(existing, ROUTE.float(runId));
+    await setFloatingCollapsed(existing, false);
+    focusWindow(existing);
+    return existing;
   }
   const window = new BrowserWindow({
     ...baseWindowOptions("float"),
     ...FLOAT_WINDOW,
     title: WINDOW_LABELS.float,
+    // Lets the capsule's round corners show. Other platforms round the window themselves and may not resize a transparent one.
+    ...(process.platform === "linux" ? { transparent: true, backgroundColor: TRANSPARENT_BACKGROUND } : {}),
     alwaysOnTop: true,
     maximizable: false,
     fullscreenable: false,
@@ -42,33 +55,16 @@ export async function openFloatingWindow(runId?: string): Promise<BrowserWindow>
   window.setAlwaysOnTop(true, "floating");
   // macOS: follow every Space, including full-screen apps, without hiding the Dock icon.
   window.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true, skipTransformProcessType: true });
+  keepBorderless(window);
   trackRendererLoad(window.webContents);
   window.on("closed", () => {
-    if (floating === window) floating = null;
+    if (floating !== window) return;
+    floating = null;
+    closeChatPreview();
   });
+  window.on("hide", hideChatPreview);
   window.webContents.setZoomFactor(currentSettings().zoom);
-  window.once("ready-to-show", () => {
-    if (!currentSettings().incognito) window.show();
-  });
+  window.once("ready-to-show", () => window.show());
   await loadRoute(window, ROUTE.float(runId));
   return window;
-}
-
-const expandedHeights = new WeakMap<BrowserWindow, number>();
-
-/** Collapse to just the titlebar (remembering the height), or grow back to the remembered height. */
-export function collapseFloating(window: BrowserWindow, on: boolean): void {
-  const { width, height } = window.getBounds();
-  if (on) {
-    if (expandedHeights.has(window)) return;
-    expandedHeights.set(window, height);
-    window.setMinimumSize(FLOAT_WINDOW.minWidth, FLOAT_WINDOW_COLLAPSED_HEIGHT);
-    window.setSize(width, FLOAT_WINDOW_COLLAPSED_HEIGHT);
-    return;
-  }
-  const restored = expandedHeights.get(window);
-  if (restored === undefined) return;
-  expandedHeights.delete(window);
-  window.setMinimumSize(FLOAT_WINDOW.minWidth, FLOAT_WINDOW.minHeight);
-  window.setSize(width, restored);
 }

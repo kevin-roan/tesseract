@@ -1,12 +1,18 @@
 import { chmodSync, cpSync, existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { CLAUDE_OAUTH_TOKEN_PATTERN, CLAUDE_TOKEN_ACCOUNT_ID, type ClaudeAccountList, type ClaudeAccountProfile } from "@tesseract/protocol";
+import { AGENT_SESSION_ID_PATTERN, CLAUDE_OAUTH_TOKEN_PATTERN, CLAUDE_TOKEN_ACCOUNT_ID, type ClaudeAccountList, type ClaudeAccountProfile, type CopiedClaudeSession } from "@tesseract/protocol";
 import type { ClaudeAccountDir, Config } from "../config";
 import { badRequest, notFound, unavailable } from "../core/errors";
 import type { Env } from "../core/exec";
 import type { Repositories } from "../db/repositories";
 import { nowIso } from "../core/time";
 import { expiresAtIso, isObject, mapAccount, readJson, text } from "./claude-auth";
+
+/** A chat's transcript in one account dir. */
+type SessionCopy = { configDir: string; dirName: string; mtimeMs: number; size: number };
+
+/** A copied transcript keeps its source's mtime, give or take the precision the filesystem stores. */
+const SAME_COPY_MS = 1000;
 
 export type ClaudeAccountResolver = Pick<ClaudeAccountService, "resolve">;
 
@@ -145,47 +151,78 @@ export class ClaudeAccountService {
   }
 
   /**
-   * The account a new Claude process uses: the project's, else the default. A resumed session whose
-   * transcript lives in another account's dir is moved there first, so switching accounts carries the chat over.
+   * The account a new Claude process uses: the project's, else the default. A resumed session stays on the
+   * account whose dir holds its newest transcript, so switching accounts never moves a chat by itself: the user
+   * chooses to bring it over with `copySession`.
    */
   resolve(projectId: string | null, sessionId?: string): ClaudeAccountDir {
     const id = this.selectedId(projectId);
     const account = this.find(id) ?? this.primary;
     if (!this.sharesPrimaryDir(account) && !this.present(account)) throw unavailable(`Claude account ${id} is not linked into the sandbox (${account.configDir} is missing)`);
-    if (sessionId !== undefined) this.moveSession(sessionId, account);
-    return account;
+    if (sessionId === undefined) return account;
+    const newest = this.newestCopy(sessionId, account.configDir);
+    if (!newest || newest.configDir === account.configDir) return account;
+    return this.config.claudeAccounts.find((candidate) => candidate.configDir === newest.configDir) ?? account;
   }
 
-  /** Moves `<dir>/projects/<cwd>/<sessionId>.jsonl` (and its `<sessionId>/` subagent dir) into `target`'s config dir. */
-  private moveSession(sessionId: string, target: ClaudeAccountDir): void {
+  /**
+   * Copies one chat (`<dir>/projects/<cwd>/<sessionId>.jsonl` and its `<sessionId>/` subagent dir) from the
+   * account dir with its newest transcript into `accountId`'s, between folders on this machine only. The source
+   * stays as it was; nothing else of either account (settings, CLAUDE.md, memory, other chats) is touched.
+   */
+  copySession(sessionId: string, accountId: string): CopiedClaudeSession {
+    if (!AGENT_SESSION_ID_PATTERN.test(sessionId)) throw badRequest("Not a Claude session id");
+    const target = this.requireUsable(accountId);
+    const newest = this.newestCopy(sessionId, target.configDir);
+    if (!newest) throw notFound(`No Claude chat with id ${sessionId}`);
+    const owner = (configDir: string) => this.config.claudeAccounts.find((account) => account.configDir === configDir)?.id ?? null;
+    const result = { sessionId, fromAccountId: owner(newest.configDir), accountId: target.id };
+    if (newest.configDir === target.configDir) return { ...result, copied: false };
+    const from = join(newest.configDir, "projects", newest.dirName);
+    const to = join(target.configDir, "projects", newest.dirName);
+    try {
+      mkdirSync(to, { recursive: true, mode: 0o700 });
+      for (const name of [`${sessionId}.jsonl`, sessionId]) {
+        rmSync(join(to, name), { recursive: true, force: true });
+        if (existsSync(join(from, name))) cpSync(join(from, name), join(to, name), { recursive: true, preserveTimestamps: true });
+      }
+    } catch (error) {
+      throw unavailable(`Could not copy Claude chat ${sessionId} to account ${target.id}: ${error instanceof Error ? error.message : String(error)}`);
+    }
+    return { ...result, copied: true };
+  }
+
+  /** The newest transcript of `sessionId`; `preferDir`'s on a tie (a copy keeps its source's mtime). */
+  private newestCopy(sessionId: string, preferDir: string): SessionCopy | null {
+    const copies = this.sessionCopies(sessionId);
+    const newest = copies[0];
+    if (!newest) return null;
+    const same = (copy: SessionCopy) => copy.mtimeMs >= newest.mtimeMs || (copy.size === newest.size && newest.mtimeMs - copy.mtimeMs < SAME_COPY_MS);
+    return copies.find((copy) => copy.configDir === preferDir && same(copy)) ?? newest;
+  }
+
+  /** Every account dir's transcript of `sessionId`, newest first. */
+  private sessionCopies(sessionId: string): SessionCopy[] {
     const file = `${sessionId}.jsonl`;
-    for (const account of this.config.claudeAccounts) {
-      if (account.configDir === target.configDir) continue;
-      const projects = join(account.configDir, "projects");
+    const copies: SessionCopy[] = [];
+    for (const configDir of new Set(this.config.claudeAccounts.map((account) => account.configDir))) {
+      const projects = join(configDir, "projects");
       let dirs: string[];
       try {
         dirs = readdirSync(projects);
       } catch {
         continue;
       }
-      for (const dir of dirs) {
-        const from = join(projects, dir);
-        if (!existsSync(join(from, file))) continue;
-        const to = join(target.configDir, "projects", dir);
-        if (existsSync(join(to, file))) return;
+      for (const dirName of dirs) {
         try {
-          mkdirSync(to, { recursive: true });
-          for (const name of [file, sessionId]) {
-            if (!existsSync(join(from, name))) continue;
-            cpSync(join(from, name), join(to, name), { recursive: true, preserveTimestamps: true });
-            rmSync(join(from, name), { recursive: true, force: true });
-          }
-        } catch (error) {
-          throw unavailable(`Could not move Claude session ${sessionId} to account ${target.id}: ${error instanceof Error ? error.message : String(error)}`);
+          const stat = statSync(join(projects, dirName, file));
+          if (stat.isFile()) copies.push({ configDir, dirName, mtimeMs: stat.mtimeMs, size: stat.size });
+        } catch {
+          // Not in this folder.
         }
-        return;
       }
     }
+    return copies.sort((a, b) => b.mtimeMs - a.mtimeMs);
   }
 
   private profile(account: ClaudeAccountDir): ClaudeAccountProfile {

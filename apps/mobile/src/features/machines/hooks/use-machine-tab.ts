@@ -18,6 +18,7 @@ import {
 import type { HeaderAction } from "@/components/ui/header";
 import { usePlanLimits } from "@/features/analytics/hooks/use-plan-limits";
 import { useHostNavigation } from "@/features/host-shell/hooks/use-host-navigation";
+import { useDesktopEntry } from "@/features/remote-desktop/hooks/use-desktop-entry";
 import { allIssuesRoute } from "@/features/issues/utils/routes";
 import { useProjectLabel } from "@/features/sandbox/hooks/use-project-names";
 import { useSandboxNavigation } from "@/features/sandbox/hooks/use-sandbox-navigation";
@@ -54,6 +55,7 @@ export function useMachineTab() {
   const { refreshing, refresh } = useSandboxRefresh();
   const runtime = status.data?.runtime;
   const activeVerdicts = useVerdictLists().active.length;
+  const desktop = useDesktopEntry();
   const { available: canSendFile, subtitle: sendFileSubtitle, send: sendFile } = useSendFile();
 
   const gauges = useMemo(() => {
@@ -75,12 +77,13 @@ export function useMachineTab() {
       { id: "activity", title: MACHINE_TAB_COPY.activity, subtitle: latest ? activityTitle(latest) : undefined, icon: ClockCounterClockwiseIcon, onPress: nav.activity },
       { id: "claude", title: MACHINE_TAB_COPY.claudeAccounts, icon: SparkleIcon, onPress: nav.claudeAccount },
       { id: "devices", title: MACHINE_TAB_COPY.devices, icon: DeviceMobileIcon, onPress: host.open },
+      ...(desktop.tile ? [desktop.tile] : []),
       ...(canSendFile
         ? [{ id: "send-file", title: MACHINE_TAB_COPY.sendFile, subtitle: sendFileSubtitle, icon: PaperPlaneTiltIcon, onPress: () => sendFile() }]
         : []),
       ...(runtime === "sandbox" ? [{ id: "display", title: MACHINE_TAB_COPY.display, icon: MonitorIcon, onPress: nav.display }] : []),
     ],
-    [nav, host.open, runtime, latest, canSendFile, sendFileSubtitle, sendFile, activeVerdicts],
+    [nav, host.open, desktop.tile, runtime, latest, canSendFile, sendFileSubtitle, sendFile, activeVerdicts],
   );
 
   const actions = useMemo<HeaderAction[]>(
@@ -111,6 +114,9 @@ export function useMachineTab() {
     entries,
     retry: () => void status.refetch(),
     refreshing,
-    refresh,
+    refresh: () => {
+      refresh();
+      desktop.refresh();
+    },
   };
 }

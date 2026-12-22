@@ -68,3 +68,8 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+
+.label:not(:last-child) {
+  flex: 1 1 auto;
+  text-align: left;
+}

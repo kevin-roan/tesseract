@@ -268,7 +268,7 @@ export function workspacePairing(env: Env, create: boolean): WorkspacePairing | 
   return { link: buildPairingLink({ url, token: resolved.token, name }), url, localUrl: localApiUrl(config), name, token: resolved.token, running };
 }
 
-/** `GET /v1/host/workspace` of the host shell daemon: how a PIN-unlocked device reaches the host workspace controller. */
+/** `GET /v1/host/workspace` of the host shell daemon: how a paired device reaches the host workspace controller. */
 export function hostWorkspaceAccess(env: Env): HostWorkspaceAccess | null {
   const pairing = workspacePairing(env, false);
   if (!pairing) return null;

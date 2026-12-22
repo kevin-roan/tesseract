@@ -31,6 +31,11 @@ body {
   background: var(--to-text-selection);
 }
 
+[data-vim-mode="normal"]::selection {
+  background: var(--to-text);
+  color: var(--to-background);
+}
+
 button,
 input,
 textarea,
@@ -183,6 +188,7 @@ a {
   caret-color: transparent;
 }
 
-html[data-window="device"] {
+html[data-window="device"],
+html[data-window="float"][data-platform="linux"] {
   background: transparent;
 }

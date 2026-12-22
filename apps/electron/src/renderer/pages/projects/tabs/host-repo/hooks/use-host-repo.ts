@@ -1,6 +1,6 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import type { TesseractClient } from "@tesseract/client";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import type { HostShellState, HostTerminalKind } from "../../../../../../shared/contracts/hostShell";
 import type { HostGitAction } from "../../../../../../shared/contracts/syncback";
 import { describeError } from "../../../../../app/connection";
@@ -10,8 +10,6 @@ import { showToast } from "../../../../../components/Toast";
 import type { NoticeAction } from "../../../../../features/projects/types";
 import { ipc } from "../../../../../lib/ipc";
 import { HOST_SHELL_SECTION } from "../../emulator/constants";
-import { isAuthError } from "../../emulator/launcher";
-import { hostUnlocked } from "../../emulator/model";
 import { useMasterHost } from "../../../../../features/master-host/hooks/use-master-host";
 import { HOST_GIT_SYNC_ACTIONS, HOST_LINKS_KEY, masterFolderKey } from "../constants";
 import { HOST_REPO_LABELS as L } from "../labels";
@@ -50,10 +48,6 @@ export interface HostRepo {
   message: string;
   setMessage(message: string): void;
   run(action: HostRepoAction): void;
-  unlockOpen: boolean;
-  closeUnlock(): void;
-  unlock(pin: string): Promise<void>;
-  onUnlocked(): void;
   chat: HostChatHandle;
   /** Set when the project opens on the active sandbox's host machine instead of this computer. */
   master: HostRepoMaster | null;
@@ -78,12 +72,10 @@ export function useHostRepo({ projectId, projectName, confidential = false, repo
   const queryClient = useQueryClient();
   const { openPreferences } = usePreferencesRoute();
   const [busy, setBusy] = useState<HostRepoAction | null>(null);
-  const [unlockOpen, setUnlockOpen] = useState(false);
   const [message, setMessage] = useState("");
   const [chatClient, setChatClient] = useState<TesseractClient | null>(null);
   const [chatProject, setChatProject] = useState(projectId);
   const [chatOpen, setChatOpen] = useState(false);
-  const pending = useRef<HostTerminalKind | null>(null);
   const links = useQuery({ queryKey: HOST_LINKS_KEY, queryFn: () => ipc.syncback.links(), retry: false });
   const localPath = hostPathFor(links.data, projectId);
   const masterHost = useMasterHost();
@@ -97,7 +89,7 @@ export function useHostRepo({ projectId, projectName, confidential = false, repo
   const say = useCallback((message: string, action?: NoticeAction) => report(new Error(message), action), [report]);
 
   // Terminals and the host workspace run on this computer, so gate on its host shell, not the routed one
-  // (with a remote master host, `ipc.hostShell.state/unlock` reach that machine instead).
+  // (with a remote master host, `ipc.hostShell.state` reaches that machine instead).
   const hostReady = useCallback(async (): Promise<HostShellState | null> => {
     const state = await ipc.hostShell.localState().catch((): HostShellState | null => null);
     const blocker = hostShellBlocker(state);
@@ -129,17 +121,11 @@ export function useHostRepo({ projectId, projectName, confidential = false, repo
       const blocker = masterShellBlocker(state, name);
       if (blocker !== null) {
         say(blocker);
-      } else if (!hostUnlocked(state)) {
-        pending.current = kind;
-        setUnlockOpen(true);
       } else {
         await ipc.hostShell.openTerminal({ projectId, title: projectName, kind, host: "master", ...(confidential ? { confidential } : {}) });
       }
     } catch (error) {
-      if (isAuthError(error)) {
-        pending.current = kind;
-        setUnlockOpen(true);
-      } else say(terminalFailure(kind, describeError(error)));
+      say(terminalFailure(kind, describeError(error)));
     } finally {
       setBusy(null);
     }
@@ -147,21 +133,12 @@ export function useHostRepo({ projectId, projectName, confidential = false, repo
 
   const openTerminal = useCallback(async (kind: HostTerminalKind) => {
     if (machine !== null) return openMasterTerminal(kind, machine);
-    const state = await hostReady();
-    if (state === null) return;
-    if (!hostUnlocked(state)) {
-      pending.current = kind;
-      setUnlockOpen(true);
-      return;
-    }
+    if ((await hostReady()) === null) return;
     setBusy(kind);
     try {
       await ipc.hostShell.openTerminal({ projectId, title: projectName, kind, ...(confidential ? { confidential } : {}) });
     } catch (error) {
-      if (isAuthError(error)) {
-        pending.current = kind;
-        setUnlockOpen(true);
-      } else say(terminalFailure(kind, describeError(error)));
+      say(terminalFailure(kind, describeError(error)));
     } finally {
       setBusy(null);
     }
@@ -191,20 +168,6 @@ export function useHostRepo({ projectId, projectName, confidential = false, repo
     },
     [machine, openChat, openTerminal, runGit],
   );
-
-  // The main process emits `state` when the local host changes while it is the routed one, so no cache write here.
-  const unlock = useCallback(async (pin: string) => {
-    await (machine !== null ? ipc.hostShell.unlock(pin) : ipc.hostShell.localUnlock(pin));
-  }, [machine]);
-
-  const onUnlocked = useCallback(() => {
-    const kind = pending.current;
-    if (kind === null) return;
-    pending.current = null;
-    void openTerminal(kind);
-  }, [openTerminal]);
-
-  const closeUnlock = useCallback(() => setUnlockOpen(false), []);
 
   const view = useMemo(() => {
     const commit = hostRepoButton("commit", hostPath, busy);
@@ -241,5 +204,5 @@ export function useHostRepo({ projectId, projectName, confidential = false, repo
     [machine, folderDialogOpen, saveFolder],
   );
 
-  return { ...view, message, setMessage, run, unlockOpen, closeUnlock, unlock, onUnlocked, chat, master };
+  return { ...view, message, setMessage, run, chat, master };
 }

@@ -2,7 +2,6 @@ import { useRef } from "react";
 import { ActionButton } from "../../../../components/ActionButton";
 import { ActionGroup } from "../../../../components/ActionGroup";
 import { Floating, MenuSeparator, useActionMenu } from "../../../../components/ActionMenu";
-import { HostUnlockDialog } from "../../../../components/HostUnlockDialog";
 import { Text } from "../../../../components/Text";
 import { TextField } from "../../../../components/TextField";
 import { Tooltip } from "../../../../components/Tooltip";
@@ -76,7 +75,6 @@ export function HostRepoActions({ projectId, projectName, confidential, report }
           onSave={master.saveFolder}
           onClose={master.closeFolderDialog}
         />
-        <HostUnlockDialog open={repo.unlockOpen} machine={master.name} onUnlock={repo.unlock} onClose={repo.closeUnlock} onUnlocked={repo.onUnlocked} />
       </ActionGroup>
     );
   }
@@ -137,7 +135,6 @@ export function HostRepoActions({ projectId, projectName, confidential, report }
         <div className={styles.sync}>{repo.sync.map((button) => actionButton(button, "secondary", true))}</div>
       </Floating>
       <HostChatDialog open={repo.chat.open} client={repo.chat.client} projectId={repo.chat.projectId} folder={repo.folder.name} onClose={repo.chat.close} />
-      <HostUnlockDialog open={repo.unlockOpen} onUnlock={repo.unlock} onClose={repo.closeUnlock} onUnlocked={repo.onUnlocked} />
     </ActionGroup>
   );
 }

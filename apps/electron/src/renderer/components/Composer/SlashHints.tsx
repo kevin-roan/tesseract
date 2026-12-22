@@ -1,27 +1,29 @@
 import { AnimatePresence, motion } from "motion/react";
 import { cx } from "../../lib/cx";
 import { popover } from "../../theme/motion";
-import { COMPOSER_LABELS } from "./labels";
-import type { SlashCommand, SlashHintsPlacement } from "./model";
+import type { ComposerHint, SlashHintsPlacement } from "./model";
 import styles from "./SlashHints.module.css";
 
 export interface SlashHintsProps {
   id: string;
   open: boolean;
-  matches: readonly SlashCommand[];
+  label: string;
+  matches: readonly ComposerHint[];
+  message?: string | null;
   activeIndex: number;
   placement?: SlashHintsPlacement;
   onPick(index: number): void;
 }
 
-export function SlashHints({ id, open, matches, activeIndex, placement = "above", onPick }: SlashHintsProps) {
+export function SlashHints({ id, open, label, matches, message = null, activeIndex, placement = "above", onPick }: SlashHintsProps) {
   return (
     <AnimatePresence>
       {open ? (
         <motion.div
+          key="hints"
           id={id}
           role="listbox"
-          aria-label={COMPOSER_LABELS.slashHints}
+          aria-label={label}
           className={cx(styles.hints, styles[placement])}
           variants={popover}
           initial="initial"
@@ -30,7 +32,7 @@ export function SlashHints({ id, open, matches, activeIndex, placement = "above"
         >
           {matches.map((match, index) => (
             <div
-              key={match.command}
+              key={match.id}
               id={`${id}-${index}`}
               role="option"
               aria-selected={index === activeIndex}
@@ -40,11 +42,25 @@ export function SlashHints({ id, open, matches, activeIndex, placement = "above"
                 onPick(index);
               }}
             >
-              <span className={styles.command}>/{match.command.replace(/^\//, "")}</span>
-              {match.description ? <span className={styles.description}>{match.description}</span> : null}
+              <span className={styles.command} data-private={match.redact || undefined}>
+                {match.label}
+              </span>
+              {match.description ? <span className={styles.description} data-private={match.redact || undefined}>{match.description}</span> : null}
               {match.tag ? <span className={styles.tag}>{match.tag}</span> : null}
             </div>
           ))}
+        </motion.div>
+      ) : message ? (
+        <motion.div
+          key="message"
+          role="status"
+          className={cx(styles.hints, styles[placement])}
+          variants={popover}
+          initial="initial"
+          animate="animate"
+          exit="exit"
+        >
+          <div className={styles.message}>{message}</div>
         </motion.div>
       ) : null}
     </AnimatePresence>

@@ -5,6 +5,7 @@ import { useUploadFile } from "@/features/attachments/hooks/use-upload-file";
 import { useTranscribe } from "@/features/sandbox/hooks/use-sandbox-mutations";
 import { describeError } from "@/features/sandbox/utils/errors";
 import { useSttProvider } from "@/features/settings/hooks/use-stt-provider";
+import { transcriptionProvider } from "@/features/settings/utils/stt";
 
 import { useLocalAudioStore } from "../store/local-audio-store";
 import type { RecordedClip, VoicePhase } from "../types";
@@ -27,7 +28,7 @@ export type VoiceMessageState = ReturnType<typeof useVoiceMessage>;
 export function useVoiceMessage({ onReady }: VoiceMessageOptions) {
   const upload = useUploadFile();
   const { mutateAsync: transcribe } = useTranscribe();
-  const provider = useSttProvider();
+  const provider = transcriptionProvider(useSttProvider());
   const remember = useLocalAudioStore((state) => state.remember);
   const [pending, setPending] = useState<Pending | null>(null);
   const [busy, setBusy] = useState(false);

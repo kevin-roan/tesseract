@@ -13,7 +13,6 @@ export function AccountPicker({ projectId, disabled }: AccountPickerProps) {
   if (!picker.options) return null;
   return (
     <PickerPill
-      icon="assignee"
       options={picker.options}
       value={picker.value}
       onChange={picker.change}

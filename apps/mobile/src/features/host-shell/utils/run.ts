@@ -51,7 +51,6 @@ export const RUN_COPY = {
   noFolder: "Enter the project folder.",
   badFolder: "The folder must be an absolute path.",
   tooMany: `At most ${RUN_MAX_DEFINES} defines.`,
-  unlocked: "Unlock the host to run an app.",
   defaultError: "The run could not start.",
 } as const;
 

@@ -12,6 +12,7 @@ import { DiffPanel } from "../../features/diff/DiffPanel";
 import { SessionsSidebar } from "./SessionsSidebar";
 import { TerminalStage } from "./TerminalStage";
 import { TerminalToolbar } from "./TerminalToolbar";
+import { ZoomBadge } from "./ZoomBadge";
 import styles from "./TerminalsPage.module.css";
 
 export interface TerminalsLayoutProps {
@@ -77,6 +78,8 @@ export function TerminalsLayout({ page, empty, onEmptyAction, onEmptySecondary, 
                     session={page.toolbarSession}
                     menu={page.menus.toolbar}
                     diff={page.diff}
+                    canSplit={page.canSplit}
+                    onSplit={page.split}
                     onToggleSidebar={layout.showSidebar}
                     onRestart={() => page.selectedId && actions.restart(page.selectedId)}
                     onClose={() => page.selectedId && actions.requestClose(page.selectedId)}
@@ -92,10 +95,13 @@ export function TerminalsLayout({ page, empty, onEmptyAction, onEmptySecondary, 
                     creating={page.creating}
                     contextMenu={page.menus.context}
                     placeholder={placeholder}
+                    layout={page.stageLayout}
+                    onActivate={page.activate}
                     onBannerAction={page.onBannerAction}
                     onPrimary={() => launch(placeholder.primaryKind)}
                     onSecondary={() => launch(placeholder.secondaryKind)}
                   />
+                  {page.zoomed ? <ZoomBadge onUnzoom={page.unzoom} /> : null}
                   {page.diff?.open ? <DiffPanel key={page.diff.projectId} projectId={page.diff.projectId} onClose={() => page.diff?.setOpen(false)} /> : null}
                 </div>
               </section>
@@ -113,7 +119,7 @@ export function TerminalsLayout({ page, empty, onEmptyAction, onEmptySecondary, 
           </motion.div>
         )}
       </AnimatePresence>
-      <DeleteSessionDialog target={page.confirm} onConfirm={(id) => void actions.remove(id)} onClose={page.cancelConfirm} />
+      <DeleteSessionDialog target={page.confirm} onConfirm={page.confirmClose} onClose={page.cancelConfirm} />
       {children}
     </div>
   );

@@ -35,7 +35,7 @@ keep working.
   parameters is a no-op while starting, running or waiting for a login.
 - `Login()` restarts the interactive login (no-op while running); `Logout()` logs out at the control server and wipes
   the state directory.
-- `StatusJSON()` adds `authUrl`, `nodeId`, `selfUser { loginName, displayName } | null` (null for tagged nodes) and
+- `StatusJSON()` adds `authUrl`, `nodeId`, `selfUser { loginName, displayName, profilePicUrl? } | null` (null for tagged nodes) and
   `keyExpiry`; each peer adds `id` (stable node id), `userLoginName` (null when tagged) and `tags`
   (`TailnetStatusSchema`, `TailnetPeerSchema`, `TailnetUserSchema`).
 - `WhoIs(remoteAddr) string`: `{ user, node: { id, name, hostName, tags } }` (`TailnetWhoIsSchema`). The node records,
@@ -67,7 +67,7 @@ tailnet owner, the caller node is untagged and is not the controller itself; oth
 
 Owning the tailnet identity is the credential: anyone who can sign in as the owner can already reach every port of
 every node, so a claim adds no new trust. Tagged nodes and shared-in nodes of other users never pair automatically;
-the QR code / PIN paths remain for them.
+the QR code path remains for them.
 
 ### 3. Desktop and phone
 

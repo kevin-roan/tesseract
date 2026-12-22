@@ -1,4 +1,4 @@
-import { featureEnabled } from "../../../app/runtime";
+import { useSandboxUi } from "../../../app/connection";
 import { useCallback, useState } from "react";
 import { ActionButton } from "../../../components/ActionButton";
 import type { PairTarget } from "../../../components/PairDialog";
@@ -16,6 +16,7 @@ import { useMasterHostRow } from "./use-master-host-row";
 
 export default function ConnectionPreferences() {
   const { form, fields, saving, status, save, rediscover, forget } = useConnectionForm();
+  const sandboxUi = useSandboxUi();
   const master = useMasterHostRow();
   const [pairOpen, setPairOpen] = useState(false);
   const [pairTarget, setPairTarget] = useState<PairTarget>("sandbox");
@@ -28,8 +29,8 @@ export default function ConnectionPreferences() {
     <PreferencesPage>
       <MachinesGroup />
       <SettingsGroup
-        title={featureEnabled("sandbox") ? SECTION_LABELS.sandboxGroup : SECTION_LABELS.controllerGroup}
-        description={featureEnabled("sandbox") ? SECTION_LABELS.sandboxDescription : SECTION_LABELS.controllerDescription}
+        title={sandboxUi ? SECTION_LABELS.sandboxGroup : SECTION_LABELS.controllerGroup}
+        description={sandboxUi ? SECTION_LABELS.sandboxDescription : SECTION_LABELS.controllerDescription}
         actions={
           <SettingsActions>
             <ActionButton icon="search" label={SECTION_LABELS.rediscover} disabled={status.discovering} onClick={rediscover} />

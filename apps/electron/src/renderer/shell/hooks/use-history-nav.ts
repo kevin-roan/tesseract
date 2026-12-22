@@ -17,6 +17,8 @@ export interface RecentPlace {
 }
 
 interface HistoryStore {
+  /** History entries before this one belong to another machine. */
+  minIndex: number;
   /** Furthest history index reached, so forward stays enabled after going back. */
   maxIndex: number;
   recent: readonly RecentPlace[];
@@ -25,6 +27,7 @@ interface HistoryStore {
 }
 
 const useHistoryStore = create<HistoryStore>((set) => ({
+  minIndex: 0,
   maxIndex: 0,
   recent: [],
   record: (index, push) => set((state) => ({ maxIndex: push ? index : Math.max(state.maxIndex, index) })),
@@ -39,6 +42,12 @@ function historyIndex(): number {
   return typeof state?.idx === "number" ? state.idx : 0;
 }
 
+/** Forgets visited places, which name the previous machine's projects and chats. */
+export function resetHistoryNav(): void {
+  const index = historyIndex();
+  useHistoryStore.setState({ minIndex: index, maxIndex: index, recent: [] });
+}
+
 /** Linear-style titlebar navigation: back, forward, and a menu of recently visited pages. */
 export function useHistoryNav() {
   const navigate = useNavigate();
@@ -46,7 +55,7 @@ export function useHistoryNav() {
   const { key, pathname } = useLocation();
   const headerTitle = useHeaderStore((state) => state.title);
   const headerRedact = useHeaderStore((state) => state.redactTitle);
-  const { maxIndex, recent, record, visit } = useHistoryStore();
+  const { minIndex, maxIndex, recent, record, visit } = useHistoryStore();
   const index = historyIndex();
 
   useEffect(() => record(historyIndex(), navigationType === "PUSH"), [key, navigationType, record]);
@@ -68,7 +77,7 @@ export function useHistoryNav() {
   );
 
   return {
-    canGoBack: index > 0,
+    canGoBack: index > minIndex,
     canGoForward: index < maxIndex,
     back: () => navigate(-1),
     forward: () => navigate(1),

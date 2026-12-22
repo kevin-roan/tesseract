@@ -55,7 +55,7 @@ function area(rect: Rect | null): number {
   return rect ? rect.width * rect.height : 0;
 }
 
-function clamp(value: number, min: number, max: number): number {
+export function clamp(value: number, min: number, max: number): number {
   return Math.min(Math.max(value, min), Math.max(min, max));
 }
 

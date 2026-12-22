@@ -20,6 +20,7 @@ export const sampleIssue: Issue = {
   createdAt: "2026-10-20T10:00:00.000Z",
   updatedAt: "2026-10-20T10:00:00.000Z",
   completedAt: null,
+  archivedAt: null,
 };
 
 export const makeIssue = (overrides: Partial<Issue>): Issue => ({ ...sampleIssue, ...overrides });

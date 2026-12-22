@@ -1,5 +1,6 @@
 import { INPUT_MODES, type InputMode, type PageInsets } from "@tesseract/protocol/bridge";
 import { HOST_MESSAGES } from "./config";
+import { parseDesktopCommand, type DesktopCommand } from "./desktop-input";
 
 type HostMessage = { type: string } & Record<string, unknown>;
 
@@ -9,6 +10,7 @@ export type HostApi = {
   setInsets?: (insets: PageInsets) => void;
   setImmersive?: (immersive: boolean) => void;
   paste?: (text: string) => void;
+  desktop?: (command: DesktopCommand) => void;
 };
 
 declare global {
@@ -63,6 +65,10 @@ export function exposeHostApi(api: HostApi): void {
     paste: (text: unknown) => {
       if (typeof text === "string" && text) api.paste?.(text);
     },
+    desktop: (command: unknown) => {
+      const parsed = parseDesktopCommand(command);
+      if (parsed) api.desktop?.(parsed);
+    },
   };
   window.tesseract = tesseract;
   window.addEventListener("message", (event: MessageEvent<unknown>) => {
@@ -74,5 +80,6 @@ export function exposeHostApi(api: HostApi): void {
     else if (message.type === HOST_MESSAGES.insets) tesseract.setInsets(message);
     else if (message.type === HOST_MESSAGES.immersive) tesseract.setImmersive(message.immersive);
     else if (message.type === HOST_MESSAGES.paste) tesseract.paste(message.text);
+    else if (message.type === HOST_MESSAGES.desktopCommand) tesseract.desktop(message.command);
   });
 }

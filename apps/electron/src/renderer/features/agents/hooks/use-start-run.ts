@@ -25,6 +25,11 @@ export interface StartRunInput {
   autoTitle?: boolean;
 }
 
+export interface StartRunOptions {
+  /** Off: the run starts in the background, and the draft clears but keeps its project and model. */
+  open?: boolean;
+}
+
 export function startRunBody({ prompt, projectId, attachmentIds, resumeSessionId, agent, model, autoTitle }: StartRunInput): StartAgentRun {
   return {
     prompt,
@@ -46,7 +51,7 @@ export function useStartRun() {
   const [error, setError] = useState<string | null>(null);
 
   const start = useCallback(
-    async (input: StartRunInput): Promise<AgentRun | null> => {
+    async (input: StartRunInput, { open = true }: StartRunOptions = {}): Promise<AgentRun | null> => {
       if (starting || !client) return null;
       starting = true;
       setBusy(true);
@@ -55,8 +60,12 @@ export function useStartRun() {
         const run = await client.startAgentRun(startRunBody({ autoTitle: claudeChatTitles, ...input }));
         cache.upsert(run);
         const ui = useAgentsUi.getState();
-        if (!input.resumeSessionId) ui.resetDraft();
-        ui.select(run.id);
+        if (!open) {
+          ui.openNew({ prompt: "" });
+        } else {
+          if (!input.resumeSessionId) ui.resetDraft();
+          ui.selectStarted(run.id);
+        }
         refreshDetails();
         return run;
       } catch (failure) {

@@ -585,11 +585,9 @@ Host-fixable reasons (exact strings from the controller): "Link the host Android
    1. **Host blocker**, from the host-shell service state:
       - stopped, stopping or failed: "The host shell isn't running, so Tesseract can't start the emulator. Turn on Serve host shell in Preferences."
       - starting, or pairing unknown: "Tesseract is still reading the host shell settings; try again in a moment."
-      - no PIN set: "Set a host shell PIN in Preferences so Tesseract can start the emulator."
       - When blocked, refresh the host-shell state and report the message in the danger notice with a **"Preferences"** action that opens Preferences on the `host-shell` page.
-   2. **Not unlocked yet** (no host session): open the `HostUnlockDialog`, which trades the PIN for a session kept in memory (`POST /v1/host/unlock {pin}` on the host daemon). On success, retry from step 3.1.
-   3. Set busy with "Checking the emulator…", then `GET /v1/android` on the **host daemon**. If that fails with an auth error, forget the session and retry from 3.1. Any other error reports "The host shell couldn't prepare the emulator: {error}".
-   4. **Plan** (`plan_emulator(status, sandboxUrl)`), first match wins:
+   2. Set busy with "Checking the emulator…", then `GET /v1/android` on the **host daemon**. An error reports "The host shell couldn't prepare the emulator: {error}".
+   3. **Plan** (`plan_emulator(status, sandboxUrl)`), first match wins:
       - Status unavailable, or emulator state `unavailable`: blocked with `status.reason`, or "The host can't run the Android emulator".
       - `isolation == "none"`: blocked with "The host shell runs with TESSERACT_EMULATOR_ISOLATION=none, so the sandbox may not use its emulator".
       - Emulator `stopping`: blocked with "The emulator is stopping; try again in a moment".

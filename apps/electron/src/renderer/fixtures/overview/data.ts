@@ -1,4 +1,4 @@
-import type { ControllerDevice, SandboxStatus } from "@tesseract/protocol";
+import type { ClaudeLimits, ControllerDevice, SandboxStatus } from "@tesseract/protocol";
 import { sampleDisplay, sampleStatus } from "@tesseract/protocol/fixtures";
 import type { MetricsCache, MetricsRow } from "../../../shared/contracts/metrics";
 import { FIXTURE_SANDBOX } from "../base/data";
@@ -24,6 +24,31 @@ export const OVERVIEW_FIXTURE = {
 export const OVERVIEW_DEVICES: ControllerDevice[] = [
   { id: "dev-1", name: "Pixel 9", accountId: "acct-1", service: "host-workspace", createdAt: "2026-10-01T09:00:00Z", lastUsedAt: null },
 ];
+
+export function overviewLimits(now: number = Date.now()): ClaudeLimits {
+  const inHours = (hours: number) => new Date(now + hours * 60 * MINUTE * 1000).toISOString();
+  return {
+    fetchedAt: new Date(now).toISOString(),
+    accounts: [
+      {
+        accountId: "claude",
+        session: { utilization: 42, resetsAt: inHours(2.5) },
+        weekly: { utilization: 76, resetsAt: inHours(76) },
+        weeklyOpus: { utilization: 93, resetsAt: inHours(76) },
+        weeklySonnet: null,
+        error: null,
+      },
+      {
+        accountId: "claude-work",
+        session: { utilization: 0, resetsAt: null },
+        weekly: { utilization: 18, resetsAt: inHours(120) },
+        weeklyOpus: null,
+        weeklySonnet: null,
+        error: null,
+      },
+    ],
+  };
+}
 
 export const OVERVIEW_TOOLS: SandboxStatus["tools"] = [
   { name: "node", version: "24.1.0" },

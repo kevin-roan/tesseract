@@ -1,9 +1,28 @@
 import type { PickedFile } from "@/features/attachments/types";
-import { fileNameOf, mimeTypeOr } from "@/features/attachments/utils/files";
+import { fileNameOf, mimeTypeForName, mimeTypeOr } from "@/features/attachments/utils/files";
 
 import type { SharedItem } from "@/modules/tesseract-island";
 
 import type { AttachDraft, CaptureImage, CaptureSeed } from "../types";
+
+const FILE_MIME_TYPES: Record<string, string> = {
+  pdf: "application/pdf",
+  txt: "text/plain",
+  md: "text/markdown",
+  json: "application/json",
+  csv: "text/csv",
+  m4a: "audio/mp4",
+  mp3: "audio/mpeg",
+  wav: "audio/wav",
+};
+const IMAGE_EXTENSION = /\.(png|jpe?g|gif|webp|heic)$/i;
+
+/** A file the native side only names by its address. */
+export function fileFromUri(uri: string): PickedFile {
+  const name = fileNameOf(uri, "file");
+  const extension = name.split(".").pop()?.toLowerCase() ?? "";
+  return { uri, name, mimeType: IMAGE_EXTENSION.test(name) ? mimeTypeForName(name) : mimeTypeOr(FILE_MIME_TYPES[extension]), sizeBytes: null };
+}
 
 export type SplitSharedItems = {
   text: string | null;

@@ -15,14 +15,13 @@ import { HOST_RUN_LABELS, HOST_RUN_STATE_LABELS } from "../../features/host-run/
 import { availableActions, isRunActive, logsText } from "../../features/host-run/model";
 import { hostSessionDepsFor } from "../../features/host-run/vnc-deps";
 import { DisplayStage } from "../display/DisplayStage";
-import { useHostLockHeader } from "../shell/HostLockAction";
-import { HostUnlock } from "../shell/HostUnlock";
+import { usePageHeader } from "../../shell/header-store";
 import { HostRunForm } from "./HostRunForm";
 import styles from "./HostRunPage.module.css";
 
 export default function HostRunPage() {
   const host = useHostGate();
-  useHostLockHeader({ title: HOST_RUN_LABELS.title, visible: host.access === "ready", onLock: host.lock });
+  usePageHeader({ title: HOST_RUN_LABELS.title });
   const { gate } = host;
   return (
     <div className={styles.page}>
@@ -40,7 +39,6 @@ export default function HostRunPage() {
       ) : (
         <HostRunBody client={host.client} />
       )}
-      <HostUnlock dialog={host.unlockDialog} />
     </div>
   );
 }

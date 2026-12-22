@@ -1,0 +1,111 @@
+.toolbar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px;
+  border: 1px solid var(--to-border);
+  border-radius: var(--to-radius-md);
+  background: var(--to-surface);
+}
+
+.search {
+  flex: 1;
+}
+
+.row .more {
+  opacity: 0;
+}
+
+.row:hover .more,
+.row:focus-within .more {
+  opacity: 1;
+}
+
+.title {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-weight: 500;
+}
+
+.changed {
+  flex: none;
+  width: 6px;
+  height: 6px;
+  border-radius: var(--to-radius-pill);
+  background: var(--to-accent);
+}
+
+.details {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+}
+
+.when {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--to-text-tertiary);
+}
+
+.expression {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 1px 4px;
+  border: none;
+  border-radius: var(--to-radius-xs);
+  background: transparent;
+  color: var(--to-text);
+  font-family: var(--to-font-mono);
+  font-size: 12px;
+  line-height: 16px;
+  text-align: left;
+  transition: var(--to-state-transition);
+}
+
+.expression:hover {
+  background: var(--to-background-element);
+}
+
+.always {
+  color: var(--to-text-secondary);
+}
+
+.note {
+  display: inline-flex;
+  align-items: flex-start;
+  gap: 5px;
+}
+
+.note > svg {
+  flex: none;
+  margin-top: 2px;
+}
+
+.problem {
+  color: var(--to-danger);
+}
+
+.escape {
+  width: 84px;
+}
+
+.dialogKeys {
+  display: flex;
+  align-items: center;
+  min-height: 30px;
+}
+
+.whenChoice {
+  align-self: flex-start;
+  font-family: var(--to-font-mono);
+  font-size: 12px;
+}
+
+.dialogKeys > button {
+  padding: 0 8px;
+  border: 1px solid var(--to-border);
+}

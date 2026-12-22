@@ -23,6 +23,7 @@
       "channel": "preview",
       "env": {
         "APP_VARIANT": "production",
+        "TESSERACT_COMPACT_APK": "1",
         "SENTRY_DISABLE_AUTO_UPLOAD": "true"
       }
     },

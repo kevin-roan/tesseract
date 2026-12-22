@@ -199,8 +199,8 @@ the caller; a plain local caller is unknown to whois.
 - **Management.** `GET /v1/auth/devices` lists them (never the token) and
   `DELETE /v1/auth/devices/:id` revokes one; both need the main token (403 for a device token).
 - **Host shell.** Same flow in both modes; device tokens and used `jti`s live in `state.json` (`deviceTokens`,
-  `claimJtis`). A device token stands in for the host token: it can read the lock status and
-  unlock with the PIN, and a session dies when its device token is revoked. Listing and forgetting
+  `claimJtis`). A device token stands in for the host token on every route (a full shell) until it is
+  revoked. Listing and forgetting
   devices needs the host token.
 
 Paths are confined: project ids are validated against
@@ -426,16 +426,22 @@ and the stack passes no Claude credential through the environment.
 account `claude` is the dir above; each `TESSERACT_CLAUDE_ACCOUNTS` name `<n>` is the host's
 `~/.claude-<n>` bind-mounted at `/home/dev/.claude-<n>` (id `claude-<n>`, global config
 `<dir>/.claude.json`), the same live mount as the primary, so token refreshes on either side
-reach both and the host login keeps working. The controller only reads these dirs.
+reach both and the host login keeps working. The controller writes into these dirs only when
+the user copies a chat to another account (below).
 
 - `GET /v1/claude/accounts` lists them with login, account, plan and expiry (no secrets);
   `PUT /v1/claude/accounts/default` stores the default in `settings` (`claude.defaultAccount`).
 - `PUT /v1/projects/:id/claude-account` pins a project (`project_claude_accounts`); null
   follows the default.
 - Agent runs and `claude` terminals resolve the account as: the project's, else the default.
-  A resumed session whose transcript (`projects/<cwd>/<sessionId>.jsonl` and its
-  `<sessionId>/` dir) lives in another account's dir is moved into the chosen account's dir
-  first, so switching accounts carries the chat over. A non-primary account adds
+  A resumed session runs on the account whose dir holds its newest transcript
+  (`projects/<cwd>/<sessionId>.jsonl`), the chosen one on a tie: switching accounts never
+  moves a chat by itself. `POST /v1/sessions/:id/copy { accountId }` copies that one chat
+  (the `.jsonl` and its `<sessionId>/` dir) into the account's dir, a local file copy that
+  leaves the source in place and touches nothing else of either account (settings,
+  CLAUDE.md, memory, other chats); the desktop and mobile apps ask the user before calling it when they
+  switch accounts or send in a chat that lives on another account. `GET /v1/sessions` and
+  `/v1/usage` count a copied chat once (its newest copy). A non-primary account adds
   `CLAUDE_CONFIG_DIR=<dir>` to the child and drops `CLAUDE_CODE_OAUTH_TOKEN`,
   `ANTHROPIC_API_KEY` and `ANTHROPIC_AUTH_TOKEN` (Claude Code prefers them over the dir's
   login, and they belong to the primary); the primary adds nothing, so Claude Code keeps
@@ -533,7 +539,7 @@ the last 7 days plus the runs started today → `usage`, zeros when transcripts 
 changed, sends ActivityKit pushes straight to APNs (`services/apns.ts`, `node:http2`, one
 session per host reused and reopened on close, 10 s per request):
 
-- every `activity` token gets `event: "update"`, or `event: "end"` with a `dismissal-date`
+- every `activity` token gets `event: "update"` (always, when it was registered `pinned`), or `event: "end"` with a `dismissal-date`
   5 min ahead when no run or command is left (those tokens are then deleted; the next activity
   registers a new one);
 - with no `activity` token, a run that just started is sent as `event: "start"` to every
@@ -541,9 +547,14 @@ session per host reused and reopened on close, 10 s per request):
   sandboxName }` and an `alert` (`title: "Tesseract"`, `subtitle: "<project> · Started"`,
   `body`: the run title).
 
+A run carries the agent's latest text as `reply` and, when one tap can answer it, its pending `question`
+(`islandReply` / `islandQuestion` in `@tesseract/protocol`). Changes to nothing but replies, tokens and
+usage go out at most every 15 s with `apns-priority: 5`. Payloads are kept under 4000 bytes by dropping
+the replies of later runs, then commands, then runs.
+
 Headers: `authorization: bearer <JWT>` (ES256 over the `.p8` key, `iss` = team id, cached
 50 min), `apns-topic: <bundle id>.push-type.liveactivity`, `apns-push-type: liveactivity`,
-`apns-priority: 10`, `apns-expiration: 0`; body `{ aps: { timestamp, event, "content-state":
+`apns-priority: 10` (5 for reply-only changes), `apns-expiration: 0`; body `{ aps: { timestamp, event, "content-state":
 IslandState, "stale-date" | "dismissal-date", … } }`. A `410`, or a `400` with reason
 `BadDeviceToken`, `Unregistered` or `ExpiredToken`, deletes the token; other errors are logged.
 Without `TESSERACT_APNS_KEY_FILE`, `TESSERACT_APNS_KEY_ID` and `TESSERACT_APNS_TEAM_ID` the routes still

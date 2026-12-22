@@ -2,13 +2,12 @@ import { StyleSheet } from "react-native";
 
 import { BorderWidth, ShellSize, type Theme } from "@/theme";
 
-export default function createStyles({ colors, spacing, radius, height, gutter }: Theme) {
+export default function createStyles({ colors, spacing, radius, gutter }: Theme) {
   return StyleSheet.create({
     root: { flex: 1, justifyContent: "flex-end" },
     scrim: { ...StyleSheet.absoluteFill, backgroundColor: colors.overlay },
     sheet: {
       flexShrink: 1,
-      maxHeight: height * ShellSize.sheetMaxHeightRatio,
       backgroundColor: colors.surfaceElevated,
       borderTopLeftRadius: radius.sheet,
       borderTopRightRadius: radius.sheet,

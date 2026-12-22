@@ -9,11 +9,12 @@ import { useChatComposer } from "@/features/chat/hooks/use-chat-composer";
 import { combineQueued, useQueuedMessages, useQueueStore, type QueuedMessage } from "@/features/chat/store/queue-store";
 import type { DraftAttachment } from "@/features/attachments/types";
 import { earlierTurns, externalOrigin, lastText, latestTurnOf } from "@/features/chat/utils/messages";
-import { CONVERSATION_COPY } from "@/features/chat/utils/content";
+import { CONVERSATION_COPY, QUESTION_COPY } from "@/features/chat/utils/content";
 import { useSessions } from "@/features/chats/hooks/use-sessions";
 import { CHAT_LIST_LIMIT } from "@/features/chats/utils/constants";
 import { sessionTitle } from "@/features/chats/utils/sessions";
 import { mergeDraftText } from "@/features/island/utils/shared";
+import { useOwnsQueue } from "@/features/floating-chat/hooks/use-floating-host";
 import { modelFamily, modelLabel, toTranscript } from "@/features/chat/utils/transcript";
 import { confirm } from "@/lib/confirm";
 
@@ -32,6 +33,7 @@ import { useSandboxScopeId } from "./sandbox-scope";
 import { useSandboxNavigation } from "./use-sandbox-navigation";
 import type { FeedOrigin } from "../utils/run-feed";
 import { useSyncMenu } from "./use-sync-menu";
+import { useRunQuestion } from "./use-run-question";
 import { useRunTools } from "./use-run-tools";
 
 /** One line under a finished run, e.g. "Succeeded in 2s · 142k tokens · 2 in · 22 out". */
@@ -41,6 +43,7 @@ export function runBrief(run: AgentRun): string {
   return [outcome, formatUsageTokens(run.usage), formatUsageBreakdown(run.usage)].filter(Boolean).join(" · ");
 }
 
+export type AgentRunScreenState = ReturnType<typeof useAgentRunScreen>;
 export type AgentRunTab = "agent" | "changes";
 
 /**
@@ -64,6 +67,7 @@ export function useAgentRunScreen(runId: string, switchRun?: (id: string) => voi
   const stream = useAgentRunStream(runId);
   const cancelRun = useCancelAgentRun();
   const run = stream.run;
+  const question = useRunQuestion(run);
   const projectName = useProjectLabel();
   const running = run ? !isFinalAgentRunState(run.state) : false;
   const { mutate } = cancelRun;
@@ -71,7 +75,7 @@ export function useAgentRunScreen(runId: string, switchRun?: (id: string) => voi
   const runtime = useSandboxStatus().data?.runtime;
   const projectId = run?.projectId ?? null;
   const sync = useSyncMenu(runtime === "sandbox" ? projectId : null, running);
-  const git = useRunChanges(projectId, runtime === "host", running);
+  const changes = useRunChanges(runId, projectId !== null, running);
   const shells = useAgentShells(runId, running);
   const tools = useRunTools({ projectId, sessionId: run?.sessionId ?? null, running });
   const syncAction = sync.action;
@@ -94,6 +98,7 @@ export function useAgentRunScreen(runId: string, switchRun?: (id: string) => voi
   const composer = useChatComposer({
     defaultProjectId: run?.projectId ?? null,
     resumeSessionId: cleared ? null : (run?.sessionId ?? null),
+    resumeAccountId: run?.claudeAccountId ?? null,
     defaultMode: run?.mode ?? null,
     defaultAgent: run?.agent ?? null,
     defaultModel: sessionModel ?? run?.model ?? null,
@@ -125,8 +130,9 @@ export function useAgentRunScreen(runId: string, switchRun?: (id: string) => voi
   const { sendQueued, setText } = composer;
   const finalState = run && !running ? run.state : null;
   const sessionId = run?.sessionId ?? null;
+  const ownsQueue = useOwnsQueue(runId);
   useEffect(() => {
-    if (!finalState) return;
+    if (!finalState || !ownsQueue) return;
     const restore = (messages: readonly QueuedMessage[]) => {
       if (messages.length === 0) return;
       const { prompt } = combineQueued(messages);
@@ -144,7 +150,7 @@ export function useAgentRunScreen(runId: string, switchRun?: (id: string) => voi
         else restore([next, ...takeQueued(runId)]);
       })
       .catch(() => restore([next, ...takeQueued(runId)]));
-  }, [finalState, sessionId, runId, takeQueued, shiftQueued, moveQueued, sendQueued, setText]);
+  }, [finalState, ownsQueue, sessionId, runId, takeQueued, shiftQueued, moveQueued, sendQueued, setText]);
   const retryRun = useRetryAgentRun(run, onStarted);
   const [tab, setTab] = useState<AgentRunTab>("agent");
   const transcript = useMemo(
@@ -187,13 +193,16 @@ export function useAgentRunScreen(runId: string, switchRun?: (id: string) => voi
     model,
     tab: run?.projectId ? tab : "agent",
     setTab,
-    changes: runtime === "host" ? git.changes : sync.changes,
-    changesError: runtime === "host" ? git.error : null,
-    retryChanges: () => void git.refetch(),
+    changes,
     running,
     shells,
     cancel: running ? () => void cancel() : undefined,
-    badge: run ? { label: stateLabel(run.state), tone: agentRunTone(run.state) } : undefined,
+    question,
+    badge: question
+      ? { label: QUESTION_COPY.waiting, tone: "warning" as const }
+      : run
+        ? { label: stateLabel(run.state), tone: agentRunTone(run.state) }
+        : undefined,
     result,
     brief: run && !running ? runBrief(run) : null,
     reply: run && !running ? run.result?.trim() || replyText : null,

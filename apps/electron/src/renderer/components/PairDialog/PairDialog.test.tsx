@@ -9,7 +9,7 @@ function setup(overrides: Partial<Parameters<typeof PairDialog>[0]> = {}) {
   const props = {
     onClose: vi.fn(),
     sandbox: PAIR_SAMPLES.sandbox,
-    host: PAIR_SAMPLES.hostNoPin,
+    host: PAIR_SAMPLES.host,
     onOpenPreferences: vi.fn(),
     onStartHost: vi.fn(),
     onRefreshHost: vi.fn(),
@@ -18,7 +18,6 @@ function setup(overrides: Partial<Parameters<typeof PairDialog>[0]> = {}) {
     onUnlinkMaster: vi.fn(() => Promise.resolve()),
     onRefreshMaster: vi.fn(),
     onCopy: vi.fn(),
-    onSavePin: vi.fn(() => Promise.resolve()),
     ...overrides,
   };
   render(<PairDialog {...props} />);
@@ -51,7 +50,6 @@ describe("PairDialog", () => {
     fireEvent.click(screen.getByRole("radio", { name: "Host shell" }));
     expect(screen.getByTestId("dialog-context").textContent).toBe("Host shell");
     expect(screen.getByText("Host workstation · http://100.88.12.4:7701")).toBeTruthy();
-    expect(screen.getByText("No PIN is set yet. Phones need it to unlock the shell.")).toBeTruthy();
   });
 
   it("copies the active link and toasts inside the dialog", async () => {
@@ -73,20 +71,6 @@ describe("PairDialog", () => {
     const buttons = screen.getAllByRole("button", { name: "Copy link" });
     expect(buttons.every((button) => (button as HTMLButtonElement).disabled)).toBe(true);
     fireEvent.click(screen.getByRole("button", { name: "Set up" }));
-  });
-
-  it("opens the Host PIN dialog on top and toasts in the pair dialog after saving", async () => {
-    const props = setup({ initialTarget: "host" });
-    fireEvent.click(screen.getByRole("button", { name: "Set PIN" }));
-    const pin = await screen.findByLabelText("New PIN");
-    fireEvent.change(pin, { target: { value: "123456" } });
-    fireEvent.change(screen.getByLabelText("Repeat PIN"), { target: { value: "123456" } });
-    await act(async () => {
-      fireEvent.click(screen.getByRole("button", { name: "Save PIN" }));
-    });
-    expect(props.onSavePin).toHaveBeenCalledWith("123456");
-    expect(await screen.findByText("Host shell PIN saved")).toBeTruthy();
-    expect(useToastStore.getState().queue[0]?.scope).toMatch(/^pair-dialog-/);
   });
 
   it("shows the Master host tab and refreshes it on open", () => {

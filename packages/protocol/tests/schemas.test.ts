@@ -386,6 +386,12 @@ describe("live activity schemas", () => {
     expect(IslandStateSchema.safeParse({ ...state, usage: { ...state.usage, todayTokens: -1 } }).success).toBe(false);
   });
 
+  test("reply, question and pinned are optional", () => {
+    const run = { ...state.runs[0]!, waiting: true, reply: "Done", question: { id: "q1", text: "Ship it?", options: ["Yes", "No"] } };
+    expect(IslandStateSchema.parse({ ...state, runs: [run] }).runs[0]).toEqual(run);
+    expect(RegisterLiveActivitySchema.parse({ kind: "activity", token, activityId: "a", pinned: true }).pinned).toBe(true);
+  });
+
   test("RegisterLiveActivity defaults activityId and checks the hex token", () => {
     expect(RegisterLiveActivitySchema.parse({ kind: "push-to-start", token })).toEqual({ kind: "push-to-start", token, activityId: null });
     expect(RegisterLiveActivitySchema.parse({ kind: "activity", token: token.toUpperCase(), activityId: "act-1" }).activityId).toBe("act-1");

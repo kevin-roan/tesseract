@@ -7,6 +7,7 @@ import { PAGES } from "../registry/pages";
 import { resetConnectionRuntime } from "../connection";
 import { CommandPalette } from "./CommandPalette";
 import { registerPaletteCommands } from "./registry";
+import { registerKeyCommands } from "../shortcuts/command-bus";
 import { openCommandPalette, usePaletteStore } from "./store";
 
 function LocationProbe() {
@@ -90,5 +91,18 @@ describe("CommandPalette", () => {
     renderRoutes(routes, "/overview?palette=zoom");
     expect(await screen.findByRole("option", { name: /Zoom in/ })).toBeTruthy();
     expect((input() as HTMLInputElement).value).toBe("zoom");
+  });
+
+  it("gives the keyboard back before a key command moves it", async () => {
+    const focused: (Element | null)[] = [];
+    const stop = registerKeyCommands(() => ({ terminalToggle: () => void focused.push(document.activeElement) }));
+    renderRoutes([{ path: "*", element: <><textarea aria-label="draft" /><CommandPalette /></> }], "/overview");
+    const draft = screen.getByLabelText("draft");
+    draft.focus();
+    act(() => openCommandPalette("Terminal: Toggle"));
+    await screen.findByRole("option", { name: /Terminal: Toggle Panel/ });
+    fireEvent.keyDown(input(), { key: "Enter" });
+    await waitFor(() => expect(focused).toEqual([draft]));
+    stop();
   });
 });

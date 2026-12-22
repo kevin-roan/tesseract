@@ -28,9 +28,12 @@ export const HOST_DEVICES: Record<HostDeviceKind, HostDeviceSpec | null> = {
   },
 };
 
+/** The `next` route param that returns to the screens and windows list after pairing. */
+export const HOST_DESKTOP_NEXT = "desktop";
+
 export const isHostDeviceKind = (value: unknown): value is HostDeviceKind => value === "android" || value === "ios";
 
-/** The device screen to return to after unlocking, from the `next` and `serial` route params. */
+/** The device screen to return to after pairing, from the `next` and `serial` route params. */
 export function screenTargetFrom(next: unknown, serial: unknown): HostScreenTarget | null {
   if (!isHostDeviceKind(next)) return null;
   return typeof serial === "string" && serial.length > 0 ? { kind: next, serial } : { kind: next };

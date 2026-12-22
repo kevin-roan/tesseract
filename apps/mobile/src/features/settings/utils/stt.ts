@@ -1,15 +1,19 @@
-import { STT_PROFILES, STT_PROVIDERS, type SttProfile, type SttProvider, type SttStatus } from "@tesseract/protocol";
+import { STT_PROFILES, type SttProfile, type SttProvider, type SttStatus } from "@tesseract/protocol";
 
-import type { ChoiceRow } from "../types";
-import { SETTINGS_COPY, STT_PROFILE_LABELS, STT_PROVIDER_ICONS } from "./constants";
+import type { ChoiceRow, SpeechEngine } from "../types";
+import { DEFAULT_STT_PROVIDER, SETTINGS_COPY, SPEECH_ENGINES, STT_PROFILE_LABELS, STT_PROVIDER_ICONS } from "./constants";
 
-export const isSttProvider = (value: unknown): value is SttProvider =>
-  (STT_PROVIDERS as readonly unknown[]).includes(value);
+export const isSpeechEngine = (value: unknown): value is SpeechEngine =>
+  (SPEECH_ENGINES as readonly unknown[]).includes(value);
+
+/** The engine the computer uses; Apple dictation never leaves the device, so it maps to the default. */
+export const transcriptionProvider = (engine: SpeechEngine): SttProvider =>
+  engine === "apple" ? DEFAULT_STT_PROVIDER : engine;
 
 export const isSttProfile = (value: unknown): value is SttProfile =>
   (STT_PROFILES as readonly unknown[]).includes(value);
 
-export function sttProviderRows(selected: SttProvider, status: SttStatus | undefined): ChoiceRow[] {
+export function sttProviderRows(selected: SpeechEngine, status: SttStatus | undefined, dictation = false): ChoiceRow[] {
   const gemini = status?.gemini;
   return [
     {
@@ -27,10 +31,21 @@ export function sttProviderRows(selected: SttProvider, status: SttStatus | undef
       icon: STT_PROVIDER_ICONS.native,
       selected: selected === "native",
     },
+    ...(dictation
+      ? [
+          {
+            id: "apple",
+            label: SETTINGS_COPY.sttProviderLabels.apple,
+            detail: SETTINGS_COPY.appleDetail,
+            icon: STT_PROVIDER_ICONS.apple,
+            selected: selected === "apple",
+          },
+        ]
+      : []),
   ];
 }
 
-export const geminiUnavailable = (selected: SttProvider, status: SttStatus | undefined): boolean =>
+export const geminiUnavailable = (selected: SpeechEngine, status: SttStatus | undefined): boolean =>
   selected === "gemini" && status !== undefined && !status.gemini.configured;
 
 export const geminiKeyHint = (status: SttStatus): string =>

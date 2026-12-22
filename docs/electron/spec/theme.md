@@ -227,17 +227,23 @@ Indices 16–231: xterm 6×6×6 cube with levels `0, 95, 135, 175, 215, 255`; 23
 
 | family | files (weight) | used for |
 |---|---|---|
-| Inter | `Inter_Regular.ttf` 400, `Inter_Medium.ttf` 500, `Inter_SemiBold.ttf` 600, `Inter_Bold.ttf` 700 | all UI text |
-| Inter Display | `InterDisplay_Medium.ttf` 500, `InterDisplay_SemiBold.ttf` 600, `InterDisplay_Bold.ttf` 700 (no 400) | display/title variants |
-| Geist Mono | `GeistMono_400Regular.ttf`, `_500Medium`, `_600SemiBold`, `_700Bold` | code, logs, terminal |
+| Inter | `Inter_Regular.ttf` 400, `Inter_Medium.ttf` 500, `Inter_SemiBold.ttf` 600, `Inter_Bold.ttf` 700 | all UI text when chosen as interface font |
+| Inter Display | `InterDisplay_Medium.ttf` 500, `InterDisplay_SemiBold.ttf` 600, `InterDisplay_Bold.ttf` 700 (no 400) | display/title variants with Inter |
+| Geist Mono | `GeistMono_400Regular.ttf`, `_500Medium`, `_600SemiBold`, `_700Bold` | code, logs, terminal (default coding font) |
+| Google Sans Flex | `GoogleSansFlex_Variable.ttf` 1–1000 | all UI text (default interface font) |
+| Google Sans Code, JetBrains Mono, Fira Code | `GoogleSansCode_Variable.ttf`, `JetBrainsMono_Variable.ttf`, `FiraCode_Variable.ttf` | optional coding fonts |
+| Sansation | `Sansation_Regular.ttf` 400, `Sansation_Bold.ttf` 700 | the Tesseract wordmark in the sidebar title bar (`--to-font-brand`) |
 
-Licenses: `LICENSE-inter`, `LICENSE-geistmono` (ship them). Declare with `@font-face` (`font-display: block` to avoid
+The interface and coding fonts are chosen in Preferences > Appearance (`interfaceFont`, `codeFont`). The catalogue and
+stacks live in `apps/electron/src/shared/fonts.ts`; `useApplyFonts` sets the tokens below on the root element.
+
+Licenses: one `LICENSE-*` per family (ship them). Declare with `@font-face` (`font-display: block` to avoid
 a flash of fallback in screenshots).
 
-Stacks:
-- sans `--to-font-sans`: `Inter, "Inter Variable", "Adwaita Sans", Cantarell, sans-serif`
-- display `--to-font-display`: `"Inter Display", Inter, "Inter Variable", "Adwaita Sans", Cantarell, sans-serif`
-- mono `--to-font-mono`: `"Geist Mono", "JetBrains Mono", "Adwaita Mono", "Source Code Pro", "DejaVu Sans Mono", monospace`
+Default stacks:
+- sans `--to-font-sans` and display `--to-font-display`: `"Google Sans Flex", system-ui, sans-serif`
+- mono `--to-font-mono`: `"Geist Mono", "Adwaita Mono", "Source Code Pro", "DejaVu Sans Mono", monospace`
+- brand `--to-font-brand`: `Sansation, "Google Sans Flex", system-ui, sans-serif`
 
 (GTK reorders the stack to put installed families first; with bundled fonts this is a no-op. In Electron, just use
 the stacks; `Adwaita Sans`/`Cantarell` can be dropped.)

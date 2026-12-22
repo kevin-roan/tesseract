@@ -3,7 +3,7 @@ import { isCollapsed, sidebarWidth } from "../model";
 import { useTerminalsScope } from "../scope";
 import { useElementSize } from "./use-element-size";
 
-export function useSplitLayout() {
+export function useSplitLayout(zoomed = false) {
   const [ref, size] = useElementSize<HTMLDivElement>();
   const width = size && size.width > 0 ? size.width : null;
   const collapsed = isCollapsed(width);
@@ -24,8 +24,8 @@ export function useSplitLayout() {
     ref,
     measured: size !== null,
     collapsed,
-    /** The sidebar sits beside the terminal: wide enough and not hidden by the user. */
-    docked: !collapsed && !sidebarHidden,
+    /** The sidebar sits beside the terminal: wide enough and not hidden by the user or a zoomed terminal. */
+    docked: !collapsed && !sidebarHidden && !zoomed,
     sidebarWidth: sidebarWidth(width),
     drawerOpen: collapsed && drawerOpen,
     closeDrawer: () => setDrawerOpen(false),

@@ -76,7 +76,7 @@ info "$(as_user "${USER_HOME}/.tesseract/bin/tesseract" --version 2> /dev/null |
 
 step "Re-creating the host shell service and its HTTPS front"
 # Moves the daemon to 127.0.0.1 behind tailscale serve: the macOS app's serve cannot reach the
-# Mac's own tailnet IP. Keeps the saved sandbox settings, tokens and PIN.
+# Mac's own tailnet IP. Keeps the saved sandbox settings and tokens.
 as_user "${USER_HOME}/.tesseract/bin/tesseract" server install --no-qr \
   || info "tesseract server install failed; see the output above"
 for _ in $(seq 1 30); do

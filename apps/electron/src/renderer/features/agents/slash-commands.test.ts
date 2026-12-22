@@ -27,7 +27,7 @@ const client = new TesseractClient({ baseUrl: "http://sandbox.test:7000", token:
 describe("toSlashCommands", () => {
   it("prefixes names and tags them by source or kind", () => {
     expect(toSlashCommands(commands)).toEqual([
-      { command: "/deploy", description: "Deploy an app", tag: "skill" },
+      { command: "/deploy", description: "Deploy an app", tag: "skill", skill: true },
       { command: "/review", description: undefined, tag: "user" },
       { command: "/notes", description: "Release notes", tag: "project" },
       { command: "/init", description: "Initialize", tag: "command" },

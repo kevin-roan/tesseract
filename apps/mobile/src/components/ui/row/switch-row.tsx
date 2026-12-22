@@ -40,7 +40,7 @@ const SwitchRow = ({ title, subtitle, icon: IconComponent, value, onValueChange,
         onValueChange={onValueChange}
         disabled={disabled}
         trackColor={{ true: theme.colors.accent, false: theme.colors.backgroundSelected }}
-        thumbColor={theme.colors.accentInk}
+        thumbColor={theme.colors.switchKnob}
         ios_backgroundColor={theme.colors.backgroundSelected}
         testID={testID}
       />

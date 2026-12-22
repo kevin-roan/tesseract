@@ -33,6 +33,11 @@ describe("WindowControlsView", () => {
     expect(onClose).toHaveBeenCalledOnce();
   });
 
+  it("renders only close when asked", () => {
+    render(<WindowControlsView closeOnly />);
+    expect(screen.getAllByRole("button").map((button) => button.getAttribute("aria-label"))).toEqual(["Close"]);
+  });
+
   it("swaps the maximize label to Restore and marks the backdrop state", () => {
     render(<WindowControlsView maximized backdrop />);
     expect(screen.getByRole("button", { name: "Restore" })).toBeTruthy();

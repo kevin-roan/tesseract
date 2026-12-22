@@ -1,5 +1,5 @@
 import type { ConnectionStatus } from "../../app/connection";
-import type { HistoryRange, SeriesId } from "./constants";
+import type { HistoryRange, LimitKey, SeriesId } from "./constants";
 
 export const OVERVIEW_LABELS = {
   title: "Overview",
@@ -40,6 +40,14 @@ export const SECTION_LABELS = {
   display: "Display",
   tools: "Toolchain",
   toolsEmpty: "The controller reported no tools.",
+} as const;
+
+export const PLAN_LIMIT_LABELS = {
+  title: "Claude plan usage",
+  windows: { session: "5-hour session", weekly: "Weekly", weeklyOpus: "Weekly Opus", weeklySonnet: "Weekly Sonnet" } satisfies Record<LimitKey, string>,
+  notStarted: "Starts with your next message",
+  resetsNow: "Resets now",
+  resetsIn: (duration: string) => `Resets in ${duration}`,
 } as const;
 
 export const DISPLAY_LABELS = {

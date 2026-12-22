@@ -5,7 +5,7 @@ import { BorderWidth, ControlHeight, MinTouchTarget, Opacity, type Theme, type T
 export type ButtonVariant = "primary" | "secondary" | "ghost" | "danger";
 export type ButtonSize = "sm" | "md" | "lg";
 
-const inks: Record<ButtonVariant, ThemeColor> = { primary: "textInverse", secondary: "text", ghost: "textSecondary", danger: "textOnAccent" };
+const inks: Record<ButtonVariant, ThemeColor> = { primary: "textInverse", secondary: "text", ghost: "textSecondary", danger: "textOnNotification" };
 
 export const buttonInk = (variant: ButtonVariant): ThemeColor => inks[variant];
 

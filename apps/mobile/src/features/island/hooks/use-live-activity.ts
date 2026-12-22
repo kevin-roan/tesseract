@@ -1,7 +1,9 @@
 import { useEffect, useRef } from "react";
 import { Platform } from "react-native";
 import * as Notifications from "expo-notifications";
+import type { TesseractClient } from "@tesseract/client";
 
+import { useFloatingChatStore } from "@/features/floating-chat/store/floating-chat-store";
 import { useSandboxClient } from "@/features/sandbox/hooks/use-sandbox-client";
 
 import {
@@ -28,17 +30,28 @@ async function ensureNotificationPermission(): Promise<boolean> {
   return (await Notifications.requestPermissionsAsync()).granted;
 }
 
+function register(client: TesseractClient, { kind, token, activityId }: IslandPushToken, pinned: boolean): void {
+  client.registerLiveActivity({ kind, token, activityId, ...(kind === "activity" && pinned ? { pinned } : {}) }).catch(reportIslandError);
+}
+
 function reportIslandError(error: unknown): void {
   if (__DEV__) console.warn("[island]", error);
 }
 
-/** Mirrors the derived island state into the Live Activity (iOS) or ongoing notification (Android). */
+/**
+ * Mirrors the derived island state into the Live Activity (iOS) or ongoing notification (Android). It stays up while
+ * something runs, or while the floating chat is minimized into it.
+ */
 export function useLiveActivity(state: IslandState, enabled = true): void {
   const { sandbox, client } = useSandboxClient();
   const sandboxId = sandbox?.id ?? null;
   const sandboxRef = useRef(sandboxId);
   const signature = stateSignature(state);
-  const live = enabled && hasLiveWork(state);
+  const pinned = useFloatingChatStore((store) => store.pinned);
+  const live = enabled && (pinned || hasLiveWork(state));
+  const wasPinnedRef = useRef(pinned);
+  const pinnedRef = useRef(pinned);
+  const tokenRef = useRef<IslandPushToken | null>(null);
   const stateRef = useRef(state);
   const lastSentRef = useRef<string | null>(null);
   const lastSentAtRef = useRef(0);
@@ -51,6 +64,8 @@ export function useLiveActivity(state: IslandState, enabled = true): void {
   }, [state]);
 
   useEffect(() => {
+    const unpinned = wasPinnedRef.current && !pinned;
+    wasPinnedRef.current = pinned;
     if (!isIslandAvailable()) return;
     const clearTimers = () => {
       if (updateTimer.current) clearTimeout(updateTimer.current);
@@ -85,7 +100,7 @@ export function useLiveActivity(state: IslandState, enabled = true): void {
     }
 
     if (currentActivityId() === null) return;
-    if (!enabled) {
+    if (!enabled || unpinned) {
       clearTimers();
       lastSentRef.current = null;
       endActivity().catch(reportIslandError);
@@ -107,7 +122,7 @@ export function useLiveActivity(state: IslandState, enabled = true): void {
       if (!live) return;
       clearTimers();
     };
-  }, [signature, live, enabled]);
+  }, [signature, live, enabled, pinned]);
 
   /** A new activity gets a new push token, which the listener below hands to the sandbox now active. */
   useEffect(() => {
@@ -130,9 +145,20 @@ export function useLiveActivity(state: IslandState, enabled = true): void {
 
   useEffect(() => {
     if (!client || !isIslandAvailable()) return;
-    const subscription = addPushTokenListener(({ kind, token, activityId }: IslandPushToken) => {
-      client.registerLiveActivity({ kind, token, activityId }).catch(reportIslandError);
+    const subscription = addPushTokenListener((event: IslandPushToken) => {
+      if (event.kind === "activity") tokenRef.current = event;
+      register(client, event, pinnedRef.current);
     });
     return () => subscription.remove();
   }, [client]);
+
+  /**
+   * The computer ends activities with nothing left to show, so it has to know which ones to leave up. Unpinning is told
+   * even when the activity is gone, or the computer would go on updating it instead of starting the next one.
+   */
+  useEffect(() => {
+    if (pinnedRef.current === pinned) return;
+    pinnedRef.current = pinned;
+    if (client && tokenRef.current) register(client, tokenRef.current, pinned);
+  }, [client, pinned]);
 }

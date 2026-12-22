@@ -1,7 +1,7 @@
 import { mkdir } from "node:fs/promises";
 import { hostname as osHostname } from "node:os";
 import { join } from "node:path";
-import { app, shell } from "electron";
+import { app, net, shell } from "electron";
 import { effectiveEnv } from "../../core/docker";
 import {
   HOST_TAILNET,
@@ -9,15 +9,19 @@ import {
   hostTailnetEnabled,
   hostTailnetEnv,
   hostTailnetHostname,
+  listReceivedFiles,
+  loadAvatar,
   nodeLogin,
   tailnetBinaryPath,
   whoisSocketPath,
   type SupervisorState,
 } from "../../core/host-tailnet";
+import { FILES_LABELS } from "../../core/files";
 import { createLogger } from "../../core/log";
 import { runCommand } from "../../core/process";
 import { tailscaleIpv4 } from "../../core/sandbox";
-import type { HostTailnetControl, HostTailnetMode, HostTailnetState } from "../../shared/contracts/tailnet";
+import type { HostTailnetControl, HostTailnetMode, HostTailnetState, ReceivedFile } from "../../shared/contracts/tailnet";
+import { IpcError } from "../../shared/ipc-types";
 import { externalUrl } from "../app/security";
 import { broadcast } from "../ipc/_framework/events";
 import { accountService } from "./account";
@@ -218,11 +222,26 @@ export async function signOutHostTailnet(): Promise<HostTailnetState> {
   return syncHostTailnet();
 }
 
+export function hostTailnetAvatar(): Promise<string | null> {
+  return loadAvatar(hostTailnetState().user?.profilePicUrl, (url, init) => net.fetch(url, { ...init, credentials: "omit" }));
+}
+
 export async function openTaildropFolder(): Promise<void> {
   const dir = taildropDir();
   await mkdir(dir, { recursive: true });
   const error = await shell.openPath(dir);
   if (error) throw new Error(error);
+}
+
+export function receivedFiles(): Promise<ReceivedFile[]> {
+  return listReceivedFiles(taildropDir());
+}
+
+export async function openReceivedFile(name: unknown): Promise<void> {
+  const file = (await receivedFiles()).find((item) => item.name === name);
+  if (!file) throw new IpcError("not_found", FILES_LABELS.receivedMissing);
+  const error = await shell.openPath(file.path);
+  if (error) throw new IpcError("unavailable", FILES_LABELS.openFailed(error));
 }
 
 /** The account went away (sign-out, deletion, other server): drop the node's identity too. */

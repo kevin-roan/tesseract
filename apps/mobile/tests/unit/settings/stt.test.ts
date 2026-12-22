@@ -1,15 +1,16 @@
 import { sampleSttStatus } from "@tesseract/protocol/fixtures";
 
-import { geminiKeyHint, geminiUnavailable, isSttProfile, isSttProvider, sttProfileRows, sttProviderRows } from "@/features/settings/utils/stt";
+import { geminiKeyHint, geminiUnavailable, isSttProfile, isSpeechEngine, sttProfileRows, sttProviderRows, transcriptionProvider } from "@/features/settings/utils/stt";
 import { fallbackNotice } from "@/features/voice/utils/fallback";
 
 const configured = { ...sampleSttStatus, gemini: { configured: true, model: "gemini-2.5-flash", source: "settings" as const } };
 
 describe("speech-to-text settings", () => {
   it("recognises providers and profiles", () => {
-    expect(isSttProvider("gemini")).toBe(true);
-    expect(isSttProvider("native")).toBe(true);
-    expect(isSttProvider("openai")).toBe(false);
+    expect(isSpeechEngine("gemini")).toBe(true);
+    expect(isSpeechEngine("native")).toBe(true);
+    expect(isSpeechEngine("apple")).toBe(true);
+    expect(isSpeechEngine("openai")).toBe(false);
     expect(isSttProfile("eco")).toBe(true);
     expect(isSttProfile("turbo")).toBe(false);
   });
@@ -22,6 +23,14 @@ describe("speech-to-text settings", () => {
     expect(native).toMatchObject({ id: "native", label: "Native", selected: false });
     expect(sttProviderRows("native", undefined)[1].selected).toBe(true);
     expect(sttProviderRows("gemini", undefined)[0].detail).toBeUndefined();
+  });
+
+  it("offers Apple dictation only where the device has it", () => {
+    expect(sttProviderRows("gemini", configured).map((row) => row.id)).toEqual(["gemini", "native"]);
+    expect(sttProviderRows("apple", configured, true)[2]).toMatchObject({ id: "apple", label: "Apple dictation", selected: true });
+    expect(geminiUnavailable("apple", sampleSttStatus)).toBe(false);
+    expect(transcriptionProvider("apple")).toBe("gemini");
+    expect(transcriptionProvider("native")).toBe("native");
   });
 
   it("flags a sandbox without a Gemini key only when Gemini is chosen", () => {

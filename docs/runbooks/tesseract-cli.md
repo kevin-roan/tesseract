@@ -413,7 +413,7 @@ tesseract server uninstall --volumes        # also delete the workspace and home
 
 The host shell service is a LaunchAgent (`~/Library/LaunchAgents/dev.tesseract.host-shell.plist`,
 logs in `~/Library/Logs/Tesseract/`) on macOS and the systemd user unit
-`tesseract-host-shell.service` on Linux. Set its PIN once with `tesseract-controller host pin`.
+`tesseract-host-shell.service` on Linux.
 
 ### version
 

@@ -1,7 +1,7 @@
 import { afterAll, afterEach, describe, expect, test } from "bun:test";
 import { chmodSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { HOST_DOCKER_SPEC_HEADER, HostDockerMessageSchema, HostSessionSchema, type HostDockerMessage } from "@tesseract/protocol";
+import { HOST_DOCKER_SPEC_HEADER, HostDockerMessageSchema, type HostDockerMessage } from "@tesseract/protocol";
 import { silentLogger } from "../src/core/logger";
 import { loadHostConfig, type HostConfig } from "../src/host/config";
 import { HostDocker } from "../src/host/docker";
@@ -10,7 +10,6 @@ import { HostStateStore } from "../src/host/state";
 import { containerShellArgv } from "../src/host/terminals";
 import { makeTempDir, removeTempDirs } from "./helpers";
 
-const PIN = "482913";
 const FAKE_DOCKER = `#!/bin/sh
 echo "args:$*"
 echo "token:$TUNNEL_TOKEN"
@@ -34,19 +33,9 @@ async function start(): Promise<void> {
     shell: ["/bin/sh"],
   };
   const store = new HostStateStore(config.stateDir, config.stateFile);
-  await store.setPin(PIN);
   shell = startHostShell(config, { logger: silentLogger, localLink: null, stopGraceMs: 500, workspace: () => null, docker: { bin } });
   base = shell.url.href.replace(/\/$/, "");
   token = store.ensureToken();
-}
-
-async function session(): Promise<string> {
-  const response = await fetch(`${base}/v1/host/unlock`, {
-    method: "POST",
-    headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
-    body: JSON.stringify({ pin: PIN }),
-  });
-  return HostSessionSchema.parse(await response.json()).session;
 }
 
 async function docker(auth: string, spec: unknown, body?: string): Promise<{ status: number; messages: HostDockerMessage[]; text: string }> {
@@ -72,14 +61,14 @@ afterEach(async () => {
 afterAll(() => removeTempDirs());
 
 describe("host docker", () => {
-  test("needs a session, not the host token", async () => {
+  test("needs the host token", async () => {
     await start();
-    expect((await docker(token, { args: ["ps"] })).status).toBe(401);
+    expect((await docker("wrong", { args: ["ps"] })).status).toBe(401);
   });
 
   test("streams stdout and stderr, pipes stdin and passes extra env, then reports the exit code", async () => {
     await start();
-    const result = await docker(await session(), { args: ["exec", "-i", "box"], env: { TUNNEL_TOKEN: "t0k" } }, "hello");
+    const result = await docker(token, { args: ["exec", "-i", "box"], env: { TUNNEL_TOKEN: "t0k" } }, "hello");
     expect(result.status).toBe(200);
     expect(result.messages).toContainEqual({ type: "stdout", data: "args:exec -i box" });
     expect(result.messages).toContainEqual({ type: "stdout", data: "token:t0k" });
@@ -89,13 +78,13 @@ describe("host docker", () => {
 
   test("kills a command past its timeout", async () => {
     await start();
-    const result = await docker(await session(), { args: ["sleep"], timeoutMs: 200 });
+    const result = await docker(token, { args: ["sleep"], timeoutMs: 200 });
     expect(result.messages.at(-1)).toMatchObject({ type: "exit", timedOut: true });
   });
 
   test("rejects a missing or invalid spec and unsafe env names", async () => {
     await start();
-    const auth = await session();
+    const auth = token;
     const missing = await fetch(`${base}/v1/host/docker`, { method: "POST", headers: { Authorization: `Bearer ${auth}` } });
     expect(missing.status).toBe(400);
     expect((await docker(auth, { args: [] })).status).toBe(400);
@@ -127,7 +116,7 @@ describe("container terminals", () => {
 
   test("refuse a folder or a claude kind next to a container", async () => {
     await start();
-    const auth = await session();
+    const auth = token;
     const create = (body: unknown) =>
       fetch(`${base}/v1/terminals`, { method: "POST", headers: { Authorization: `Bearer ${auth}`, "Content-Type": "application/json" }, body: JSON.stringify(body) });
     expect((await create({ kind: "claude", container: "api", cwd: "/tmp", cols: 80, rows: 24 })).status).toBe(400);

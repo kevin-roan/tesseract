@@ -101,7 +101,8 @@ On success the controller issues a **new per-device token** (random 32 bytes bas
 `device_tokens` table (`id, hash, accountId, name, service, createdAt, lastUsedAt`), replacing any previous token with
 the same `accountId` + `name` + `service`. `requireAuth` accepts the main token or a device token (constant-time
 compare on hashes; `lastUsedAt` updated at most once a minute); tickets and WebSocket auth work with device tokens.
-On the host shell a device token stands in for the host token; the PIN step is unchanged.
+On the host shell a device token stands in for the host token; the PIN step was unchanged at the time (removed
+December 2026: the device token alone now opens the host shell).
 `GET /v1/auth/devices` → `ControllerDeviceList` and `DELETE /v1/auth/devices/:id` (main token only) let the desktop
 list and forget phones. Claim is **disabled** (404 `claim_disabled`) unless `TESSERACT_ACCOUNT_ID` and trusted keys
 are configured.

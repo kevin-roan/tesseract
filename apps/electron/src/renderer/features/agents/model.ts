@@ -104,13 +104,16 @@ export const MODEL_OPTIONS: readonly ModelOption[] = [
 
 export const AGENT_OPTIONS: readonly { id: AgentKind; label: string }[] = AGENT_KINDS.map((kind) => ({ id: kind, label: AGENT_LABELS[kind] }));
 
-export const AGENT_ICONS: Record<AgentKind, IconName> = { claude: "agents", opencode: "terminal" };
-
 /** Model choices for an agent: Claude's aliases, or the `provider/model`s opencode reports (a chosen one stays listed). */
 export function agentModelOptions(agent: AgentKind, opencodeModels: readonly string[], current = ""): readonly { id: string; label: string }[] {
   if (agent === "claude") return MODEL_OPTIONS;
   const models = current && !opencodeModels.includes(current) ? [current, ...opencodeModels] : opencodeModels;
   return [{ id: DEFAULT_MODEL_KEY, label: AGENT_LABELS.opencodeDefault }, ...models.map((model) => ({ id: model, label: model }))];
+}
+
+export function filterOptions<T extends { label: string }>(options: readonly T[], query: string): readonly T[] {
+  const needle = query.trim().toLowerCase();
+  return needle ? options.filter((option) => option.label.toLowerCase().includes(needle)) : options;
 }
 
 /** The composer's model key for a run: its Claude alias, or its opencode `provider/model`. */

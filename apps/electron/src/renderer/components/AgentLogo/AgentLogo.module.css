@@ -1,0 +1,12 @@
+.logo {
+  display: block;
+  flex: none;
+}
+
+.claude {
+  color: #d97757;
+}
+
+.opencode {
+  color: var(--to-text);
+}

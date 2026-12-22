@@ -1,7 +1,7 @@
 import { afterAll, afterEach, describe, expect, test } from "bun:test";
 import { chmodSync, mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { HostSessionSchema, HostToolchainSchema } from "@tesseract/protocol";
+import { HostToolchainSchema } from "@tesseract/protocol";
 import { silentLogger } from "../src/core/logger";
 import { loadHostConfig } from "../src/host/config";
 import { startHostShell, type HostShell } from "../src/host/server";
@@ -9,7 +9,6 @@ import { HostStateStore } from "../src/host/state";
 import { androidSourceEnv, resolveToolchain, sdkCandidates, savedToolchainEnv, toolchainEnv } from "../src/host/toolchain";
 import { makeTempDir, removeTempDirs } from "./helpers";
 
-const PIN = "482913";
 let shell: HostShell | null = null;
 
 function tool(path: string): void {
@@ -98,20 +97,13 @@ describe("/v1/android/toolchain", () => {
     const env = { HOME: home, TESSERACT_HOST_SHELL_DIR: join(home, "state"), SHELL: "/bin/sh", PATH: "/usr/bin:/bin" };
     const config = { ...loadHostConfig(env, { bind: "127.0.0.1", port: "0" }, true, "linux"), shell: ["/bin/sh"] };
     const store = new HostStateStore(config.stateDir, config.stateFile);
-    await store.setPin(PIN);
     shell = startHostShell(config, { logger: silentLogger, localLink: null, workspace: () => null, toolchain: { env, platform: "linux" } });
     const base = shell.url.href.replace(/\/$/, "");
     const token = store.ensureToken();
-    const unlocked = await fetch(`${base}/v1/host/unlock`, {
-      method: "POST",
-      headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
-      body: JSON.stringify({ pin: PIN }),
-    });
-    const session = HostSessionSchema.parse(await unlocked.json()).session;
     const call = async (method: string, body?: unknown) => {
       const response = await fetch(`${base}/v1/android/toolchain`, {
         method,
-        headers: { Authorization: `Bearer ${session}`, "Content-Type": "application/json" },
+        headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
         body: body === undefined ? undefined : JSON.stringify(body),
       });
       return { status: response.status, body: (await response.json()) as unknown };

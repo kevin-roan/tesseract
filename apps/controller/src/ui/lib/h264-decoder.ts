@@ -80,6 +80,8 @@ export class H264Decoder {
   constructor(
     private readonly onFrame: (frame: VideoFrame) => void,
     private readonly onError: (message: string) => void,
+    /** A frame was skipped: nothing can be decoded until the next key frame. */
+    private readonly onSkip?: () => void,
   ) {}
 
   push(message: ArrayBuffer): void {
@@ -101,9 +103,13 @@ export class H264Decoder {
   /** `flush` decodes frames held during the codec check: they queue up before the decoder can drain, so the queue-size skip would drop them. */
   private decode(packet: H264Packet, flush = false): void {
     const decoder = this.decoder;
-    if (!decoder || decoder.state !== "configured") return;
+    if (!decoder || decoder.state !== "configured") {
+      this.onSkip?.();
+      return;
+    }
     if (!packet.keyFrame && (this.waitingForKey || (!flush && decoder.decodeQueueSize > MAX_DECODE_QUEUE))) {
       this.waitingForKey = true;
+      this.onSkip?.();
       return;
     }
     this.waitingForKey = false;

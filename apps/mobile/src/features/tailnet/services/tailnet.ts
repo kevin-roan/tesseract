@@ -2,13 +2,32 @@ import type { EventSubscription } from "expo-modules-core";
 import { TAILNET_DEFAULT_CONTROL_URL, type DeviceKey, type TailnetStatus } from "@tesseract/protocol";
 
 import * as Tailnet from "@/modules/tesseract-tailnet";
+import { createLogger } from "@/lib/logger";
 
 import { tailnetConfigStorage, type TailnetConfig } from "../store/tailnet-config-storage";
 import { useTailnetStore } from "../store/tailnet-store";
-import { TAILNET_LOGIN_TIMEOUT_MS, TAILNET_READY_TIMEOUT_MS } from "../utils/constants";
+import {
+  TAILNET_LOGIN_TIMEOUT_MS,
+  TAILNET_READY_TIMEOUT_MS,
+  TAILNET_START_TIMEOUT_MS,
+  TAILNET_STATUS_POLL_MS,
+  TAILNET_STATUS_TIMEOUT_MS,
+  TAILNET_STOP_TIMEOUT_MS,
+} from "../utils/constants";
 import { TailnetUnavailableError } from "../utils/errors";
 import { isTailscaleConfig } from "../utils/mode";
+import { withTimeout } from "../utils/timeout";
 import { forwardKey, loopbackUrl, normalizeSuffix, tailnetTargetOf, type TailnetTarget } from "../utils/url";
+
+const log = createLogger("tailnet");
+
+let lastSummary: string | null = null;
+
+function summarize(status: TailnetStatus | null): string {
+  if (!status) return "none";
+  const online = status.peers.filter((peer) => peer.online).map((peer) => peer.hostName);
+  return JSON.stringify({ state: status.state, error: status.error ?? null, ips: status.ips, online });
+}
 
 let subscription: EventSubscription | null = null;
 let starting: Promise<void> | null = null;
@@ -18,6 +37,7 @@ const ports = new Map<string, number>();
 const targets = new Map<string, TailnetTarget>();
 
 function clearForwards(): void {
+  if (forwards.size > 0) log.info("forwards cleared", { count: forwards.size });
   generation += 1;
   forwards.clear();
   ports.clear();
@@ -26,6 +46,11 @@ function clearForwards(): void {
 
 function applyStatus(status: TailnetStatus | null): void {
   const store = useTailnetStore.getState();
+  const summary = summarize(status);
+  if (summary !== lastSummary) {
+    lastSummary = summary;
+    log.info("status", summary);
+  }
   if (status?.state !== "running") clearForwards();
   store.setStatus(status);
   const suffix = normalizeSuffix(status?.magicDnsSuffix);
@@ -42,16 +67,24 @@ function ensureListening(): void {
 }
 
 async function refreshStatus(): Promise<void> {
-  applyStatus(await Tailnet.status());
+  applyStatus(await withTimeout(Tailnet.status(), TAILNET_STATUS_TIMEOUT_MS, "Reading the status"));
 }
 
 function startNode(config: TailnetConfig, authKey?: string): Promise<void> {
   ensureListening();
   clearForwards();
+  log.info("start node", { hostname: config.hostname, withKey: Boolean(authKey) });
   let run: Promise<void> | null = null;
   run = (async () => {
     try {
-      await Tailnet.start({ controlUrl: config.loginServer, authKey, hostname: config.hostname });
+      await withTimeout(
+        Tailnet.start({ controlUrl: config.loginServer, authKey, hostname: config.hostname }),
+        TAILNET_START_TIMEOUT_MS,
+        "Starting the node",
+      );
+    } catch (error) {
+      log.error("start node failed", error);
+      throw error;
     } finally {
       if (starting === run) starting = null;
       await refreshStatus().catch(() => undefined);
@@ -70,6 +103,9 @@ async function storedConfig(): Promise<TailnetConfig | null> {
 }
 
 export const isTailnetAvailable = Tailnet.isTailnetAvailable;
+
+/** The app kept running through its last time in the background, so its connections are still good. */
+export const survivedBackground = (): boolean => Tailnet.survivedBackground();
 
 export async function connectTailnet(key: DeviceKey): Promise<void> {
   const config: TailnetConfig = {
@@ -141,6 +177,7 @@ export async function resumeTailnet(): Promise<void> {
   if (!config || !Tailnet.isTailnetAvailable()) return;
   ensureListening();
   const current = await Tailnet.status();
+  log.info("resume", { state: current?.state ?? null });
   if (current?.state === "running" || current?.state === "starting") {
     applyStatus(current);
     return;
@@ -149,27 +186,48 @@ export async function resumeTailnet(): Promise<void> {
   await startNode(config);
 }
 
-/**
- * What an app restart used to fix after the network dropped: every loopback forward is closed (they can outlive the
- * path behind them and hang), and a node that stopped is started again. `restart` also cycles a node that still
- * claims to be running. The next request opens fresh forwards.
- */
-export async function recoverTailnet(options?: { restart?: boolean }): Promise<void> {
-  if (!Tailnet.isTailnetAvailable() || starting) return;
+let recovering: { restart: boolean; run: Promise<void> } | null = null;
+
+async function runRecovery(restart: boolean): Promise<void> {
+  if (starting) return starting;
+  log.info("recover", { restart, forwards: targets.size });
   const stale = [...targets.values()];
   clearForwards();
-  await Promise.all(stale.map((target) => Tailnet.closeForward(target.host, target.port).catch(() => undefined)));
-  if (options?.restart) {
-    const config = await storedConfig();
-    if (!config || starting) return;
-    await Tailnet.stop().catch(() => undefined);
-    await startNode(config);
-    return;
+  const closing = stale.map((target) => Tailnet.closeForward(target.host, target.port).catch(() => undefined));
+  await withTimeout(Promise.all(closing), TAILNET_STATUS_TIMEOUT_MS, "Closing forwards").catch(() => undefined);
+  const config = await storedConfig();
+  if (!config) return;
+  if (starting) return starting;
+  if (restart) {
+    await withTimeout(Tailnet.stop(), TAILNET_STOP_TIMEOUT_MS, "Stopping the node").catch((error: unknown) =>
+      log.warn("stop node failed", error),
+    );
   }
-  await resumeTailnet();
+  await startNode(config);
+}
+
+/**
+ * What an app restart used to fix after the network dropped: every loopback forward is closed (they can outlive the
+ * path behind them and hang), and the node is started again. Starting a node that still claims to be running makes it
+ * replace its sockets, which iOS kills while the app is suspended. `restart` cycles the node completely.
+ * Callers at the same time share one recovery. The next request opens fresh forwards.
+ */
+export function recoverTailnet(options?: { restart?: boolean }): Promise<void> {
+  if (!Tailnet.isTailnetAvailable()) return Promise.resolve();
+  const restart = options?.restart === true;
+  const current = recovering;
+  if (current && (current.restart || !restart)) return current.run;
+  const run = (current ? current.run.catch(() => undefined) : Promise.resolve())
+    .then(() => runRecovery(restart))
+    .finally(() => {
+      if (recovering?.run === run) recovering = null;
+    });
+  recovering = { restart, run };
+  return run;
 }
 
 export async function disconnectTailnet(options?: { logout?: boolean }): Promise<void> {
+  log.info("disconnect", { logout: options?.logout === true });
   clearForwards();
   if (Tailnet.isTailnetAvailable()) {
     await (options?.logout ? Tailnet.logout() : Tailnet.stop());
@@ -192,16 +250,22 @@ function isPending(): boolean {
   return starting !== null || status?.state === "starting";
 }
 
-function waitForRunning(timeoutMs = TAILNET_READY_TIMEOUT_MS): Promise<boolean> {
-  if (useTailnetStore.getState().status?.state === "running") return Promise.resolve(true);
-  if (!isPending()) return Promise.resolve(false);
+const isRunning = (): boolean => useTailnetStore.getState().status?.state === "running";
+
+async function waitForRunning(timeoutMs = TAILNET_READY_TIMEOUT_MS): Promise<boolean> {
+  if (isRunning()) return true;
+  await refreshStatus().catch(() => undefined);
+  if (isRunning()) return true;
+  if (!isPending()) return false;
   return new Promise((resolve) => {
     const finish = (value: boolean) => {
       clearTimeout(timer);
+      clearInterval(poll);
       unsubscribe();
       resolve(value);
     };
     const timer = setTimeout(() => finish(false), timeoutMs);
+    const poll = setInterval(() => void refreshStatus().catch(() => undefined), TAILNET_STATUS_POLL_MS);
     const unsubscribe = useTailnetStore.subscribe(({ status }) => {
       if (status?.state === "running") finish(true);
       else if (!isPending()) finish(false);
@@ -216,10 +280,12 @@ function forwardPort(target: TailnetTarget): Promise<number> {
   const owner = generation;
   const pending = Tailnet.forward(target.host, target.port).then(
     (port) => {
+      log.info("forward opened", { target: key, port });
       if (owner === generation) ports.set(key, port);
       return port;
     },
     (error: unknown) => {
+      log.warn("forward failed", { target: key, error });
       if (owner === generation) forwards.delete(key);
       throw error;
     },
@@ -244,6 +310,7 @@ export async function closeTailnetForward(url: string): Promise<void> {
   if (!target || !Tailnet.isTailnetAvailable()) return;
   const key = forwardKey(target);
   if (!forwards.has(key)) return;
+  log.info("forward closed", { target: key });
   forwards.delete(key);
   ports.delete(key);
   targets.delete(key);
@@ -274,6 +341,9 @@ export async function resolveTailnetUrl(url: string): Promise<string> {
   if (!Tailnet.isTailnetAvailable()) return url;
   const target = tailnetTargetOf(url, currentSuffix());
   if (!target) return url;
-  if (!(await waitForRunning())) return url;
+  if (!(await waitForRunning())) {
+    log.warn("node not running, using the plain URL", { target: forwardKey(target) });
+    return url;
+  }
   return loopbackUrl(target, await forwardPort(target));
 }

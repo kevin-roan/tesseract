@@ -1,4 +1,5 @@
 import { useWindowDimensions } from 'react-native';
+import { DEFAULT_THEME } from '@tesseract/protocol/themes';
 
 import { useColorScheme } from '@/hooks/use-color-scheme';
 import { useFontStatus } from '@/hooks/use-font-status';
@@ -27,7 +28,7 @@ export function useAppTheme(tone?: SurfaceTone): Theme {
   const surfaceTone = useSurfaceTone();
 
   return createTheme({
-    scheme: override ?? (scheme === 'light' ? 'graphiteLight' : 'graphite'),
+    scheme: override ?? DEFAULT_THEME[scheme === 'light' ? 'light' : 'dark'],
     width,
     height,
     tone: tone ?? surfaceTone,

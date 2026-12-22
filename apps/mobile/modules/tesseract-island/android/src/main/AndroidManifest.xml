@@ -18,6 +18,25 @@
       android:exported="false"
       android:foregroundServiceType="mediaProjection" />
 
+    <service
+      android:name=".OverlayService"
+      android:exported="false"
+      android:foregroundServiceType="specialUse">
+      <property
+        android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+        android:value="@string/overlay_subtype" />
+    </service>
+
+    <activity
+      android:name=".FloatingChatActivity"
+      android:exported="false"
+      android:excludeFromRecents="true"
+      android:launchMode="singleTask"
+      android:taskAffinity="${applicationId}.floating"
+      android:resizeableActivity="true"
+      android:configChanges="keyboard|keyboardHidden|orientation|screenSize|screenLayout|uiMode|smallestScreenSize|density|fontScale|assetsPaths"
+      android:theme="@style/Theme.Tesseract.FloatingChat" />
+
     <activity
       android:name=".ShareReceiverActivity"
       android:exported="true"

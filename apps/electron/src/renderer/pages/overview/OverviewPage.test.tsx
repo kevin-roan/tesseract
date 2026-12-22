@@ -4,6 +4,7 @@ import { useLocation } from "react-router";
 import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
 import { resetConnectionRuntime } from "../../app/connection";
 import { SCENARIOS } from "../../fixtures/overview/http";
+import { serveHostController } from "../../test/host-controller";
 import { renderRoutes } from "../../test/render";
 import OverviewPage from "./OverviewPage";
 import { SandboxOverview } from "./SandboxOverview";
@@ -43,7 +44,10 @@ describe("OverviewPage", () => {
   afterAll(() => {
     MotionGlobalConfig.skipAnimations = skip;
   });
+  let restore: (() => void) | null = null;
   afterEach(() => {
+    restore?.();
+    restore = null;
     resetConnectionRuntime();
     setScenario(null);
   });
@@ -104,10 +108,21 @@ describe("OverviewPage", () => {
     expect(screen.getByTestId("location").textContent).toBe("/agents");
   });
 
+  it.each([false, true])("shows the Claude plan usage per account (host: %s)", async (host) => {
+    renderPage(host);
+    expect(await screen.findByText("Claude plan usage")).toBeTruthy();
+    expect(screen.getAllByRole("progressbar", { name: "5-hour session" }).map((bar) => bar.getAttribute("aria-valuenow"))).toEqual(["42", "0"]);
+    expect(screen.getByText("Weekly Opus")).toBeTruthy();
+    expect(screen.getByText("93%")).toBeTruthy();
+    expect(screen.getByText("Resets in 2h 30m")).toBeTruthy();
+    expect(screen.getByText("Starts with your next message")).toBeTruthy();
+  });
+
   it("centres the page on this computer without the sandbox feature", async () => {
+    restore = serveHostController();
     renderPage(true);
     expect(await screen.findByRole("heading", { level: 1, name: "This computer" })).toBeTruthy();
-    expect(screen.getByText("Host controller")).toBeTruthy();
+    expect(await screen.findByText("Host controller")).toBeTruthy();
     expect(await screen.findByText("Pixel 9")).toBeTruthy();
     expect(screen.getByText("Claude accounts")).toBeTruthy();
     expect(screen.queryByText("Display")).toBeNull();

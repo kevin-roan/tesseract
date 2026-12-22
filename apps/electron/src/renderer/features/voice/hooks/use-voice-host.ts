@@ -9,7 +9,7 @@ import { baseMimeType } from "../levels";
 import { setVoiceBackend } from "../session";
 import { useVoiceHotkey } from "./use-voice-hotkey";
 
-/** Connects the voice session to the active Tesseract and installs the Alt+Space hotkey. Mount once, in the shell. */
+/** Connects the voice session to the active Tesseract and installs the voice hotkey. Mount once, in the shell. */
 export function useVoiceHost(): void {
   const client = useApiClient();
   const navigateTo = useNavigateTo();

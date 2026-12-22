@@ -20,7 +20,7 @@ describe("useSettingsStore", () => {
     useSettingsStore.getState().setSttProvider("native");
     expect(useSettingsStore.getState().sttProvider).toBe("native");
     await Promise.resolve();
-    expect(JSON.parse(dumpKvStore()[SETTINGS_STORE_NAME]).state).toEqual({ sttProvider: "native", islandPlacement: "bottomRight", islandDock: { edge: "right", offset: 1 }, liveActivity: true, appearance: "dark" });
+    expect(JSON.parse(dumpKvStore()[SETTINGS_STORE_NAME]).state).toEqual({ sttProvider: "native", islandPlacement: "bottomRight", islandDock: { edge: "right", offset: 1 }, liveActivity: true, shakeToChat: true, floatOverApps: false, floatingFrame: null, incognito: false, appearance: "dark", darkTheme: "graphite", lightTheme: "graphite-light" });
   });
 
   it("restores a saved provider and ignores an unknown one", async () => {
@@ -56,5 +56,19 @@ describe("useSettingsStore", () => {
     seedKvStore(SETTINGS_STORE_NAME, JSON.stringify({ state: { islandDock: { edge: "middle", offset: 2 } }, version: 1 }));
     await useSettingsStore.persist.rehydrate();
     expect(useSettingsStore.getState().islandDock).toEqual({ edge: "top", offset: 0.4 });
+  });
+
+  it("persists the floating chat choices, ignoring bad values", async () => {
+    const frame = { x: 10, y: 20, width: 320, height: 400 };
+    useSettingsStore.getState().setShakeToChat(false);
+    useSettingsStore.getState().setFloatingFrame(frame);
+    useSettingsStore.getState().toggleIncognito();
+    await Promise.resolve();
+    expect(JSON.parse(dumpKvStore()[SETTINGS_STORE_NAME]).state).toMatchObject({ shakeToChat: false, floatingFrame: frame, incognito: true });
+
+    seedKvStore(SETTINGS_STORE_NAME, JSON.stringify({ state: { shakeToChat: "no", floatOverApps: 1, floatingFrame: { x: 1 }, incognito: null }, version: 1 }));
+    await useSettingsStore.persist.rehydrate();
+    expect(useSettingsStore.getState()).toMatchObject({ shakeToChat: false, floatOverApps: false, floatingFrame: frame, incognito: true });
+    useSettingsStore.setState({ shakeToChat: true, floatingFrame: null, incognito: false });
   });
 });

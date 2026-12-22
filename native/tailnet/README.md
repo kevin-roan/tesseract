@@ -6,7 +6,7 @@ login ([ADR 0017](../../docs/adr/0017-sign-in-with-tailscale.md)); a Headscale l
 works ([ADR 0014](../../docs/adr/0014-embedded-tailnet-and-tesseract-accounts.md), section 3).
 
 ```go
-func Start(stateDir, controlURL, authKey, hostname string) error // controlURL "" = Tailscale; authKey "" = saved node or interactive login
+func Start(stateDir, controlURL, authKey, hostname string) error // controlURL "" = Tailscale; authKey "" = saved node or interactive login; on a running node it replaces dead sockets (call it when a suspended app resumes)
 func Stop() error
 func Login() error  // new interactive login; StatusJSON().authUrl carries the URL
 func Logout() error // logout at the control server, wipe stateDir
@@ -32,7 +32,8 @@ func DeleteWaitingFile(name string) error
   `login` (new login URL), `logout` (log out, wipe state, exit). `version` prints the build.
 
 Log uploads to Tailscale are disabled. On Android, Taildrop gets a plain-filesystem store
-(`internal/node/taildrop_android.go`), since Tailscale's is excluded from GOOS=android builds. Set `TESSERACT_TAILNET_VERBOSE=1` (library) or
+(`internal/node/taildrop_android.go`), since Tailscale's is excluded from GOOS=android builds. Tailscale's log state goes to
+`stateDir` there (`process_android.go`): an app process has no HOME, and without a writable directory Tailscale panics. Set `TESSERACT_TAILNET_VERBOSE=1` (library) or
 `--verbose` (CLI) for backend logs on stderr.
 
 ## Build

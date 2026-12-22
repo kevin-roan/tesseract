@@ -1,14 +1,13 @@
 import { useEffect, useRef } from "react";
-import { Composer, type SlashCommand } from "../../components/Composer";
+import { Composer, type FileMentions, type SlashCommand } from "../../components/Composer";
 import { Notice } from "../../components/Notice";
 import type { AgentAttachments } from "../../features/agents/hooks/use-attachments";
-import { DEFAULT_MODEL_KEY } from "../../features/agents/constants";
 import type { ProjectOption } from "../../features/agents/model";
 import type { NewDraft } from "../../features/agents/store";
 import { useComposerVoice } from "../../features/voice";
-import { AgentPicker } from "../agents/shared/AgentPicker";
+import { AgentModelPicker } from "../agents/shared/AgentModelPicker";
 import { AttachmentDrafts } from "../agents/shared/AttachmentDrafts";
-import { ModelPicker } from "../agents/shared/ModelPicker";
+import { useNewChatCommands } from "../agents/shared/use-new-chat-commands";
 import { ProjectPicker } from "../agents/detail/ProjectPicker";
 import { FLOATING_CHAT_LABELS } from "./labels";
 import styles from "./FloatingChat.module.css";
@@ -21,19 +20,22 @@ export interface FloatingNewProps {
   error: string | null;
   focusToken: number;
   slashCommands?: readonly SlashCommand[];
+  fileMentions?: FileMentions;
   onDraft(patch: Partial<NewDraft>): void;
   onSubmit(prompt: string): void;
+  onSendToMain(prompt: string): void;
 }
 
-/** The quick chat's new conversation: one composer and nothing else (no header card, suggestions or account picker). */
-export function FloatingNew({ draft, options, attachments, busy, error, focusToken, slashCommands, onDraft, onSubmit }: FloatingNewProps) {
+/** The quick chat's composer, without the header card, suggestions or account picker. */
+export function FloatingNew({ draft, options, attachments, busy, error, focusToken, slashCommands, fileMentions, onDraft, onSubmit, onSendToMain }: FloatingNewProps) {
   const inputRef = useRef<HTMLTextAreaElement | null>(null);
   const voice = useComposerVoice(draft.prompt, (prompt) => onDraft({ prompt }));
+  useNewChatCommands(inputRef);
   useEffect(() => {
     inputRef.current?.focus();
   }, [focusToken]);
   return (
-    <div className={styles.newView}>
+    <div className={styles.composer}>
       {error ? <Notice tone="danger" message={error} /> : null}
       <Composer
         value={draft.prompt}
@@ -42,6 +44,7 @@ export function FloatingNew({ draft, options, attachments, busy, error, focusTok
         onSubmit={onSubmit}
         placeholder={FLOATING_CHAT_LABELS.placeholder}
         sendLabel={FLOATING_CHAT_LABELS.send}
+        sendTo={{ label: FLOATING_CHAT_LABELS.sendToMain, onSend: onSendToMain }}
         busy={busy}
         hasAttachments={attachments.hasItems}
         attachmentsBlocked={attachments.blocked}
@@ -49,12 +52,12 @@ export function FloatingNew({ draft, options, attachments, busy, error, focusTok
         onDropFiles={attachments.dropFiles}
         inputRef={inputRef}
         slashCommands={slashCommands}
+        fileMentions={fileMentions}
         slashPlacement="above"
         properties={
           <>
             <ProjectPicker options={options} value={draft.projectId} onChange={(projectId) => onDraft({ projectId })} />
-            <AgentPicker value={draft.agent} onChange={(agent) => agent !== draft.agent && onDraft({ agent, model: DEFAULT_MODEL_KEY })} />
-            <ModelPicker agent={draft.agent} value={draft.model} onChange={(model) => onDraft({ model })} />
+            <AgentModelPicker agent={draft.agent} model={draft.model} onChange={(agent, model) => onDraft({ agent, model })} />
           </>
         }
         tray={<AttachmentDrafts attachments={attachments} />}

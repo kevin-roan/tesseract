@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useId, useRef } from "react";
 import { useShallow } from "zustand/react/shallow";
+import { useShortcutKeys } from "../../../app/shortcuts/use-keymap";
 import { VOICE } from "../constants";
 import { VOICE_LABELS } from "../labels";
 import { appendTranscript, formatDuration, padLevels } from "../levels";
@@ -24,15 +25,16 @@ export interface ComposerVoice {
   micDisabled: boolean;
 }
 
-/** Makes a composer take dictated text: its mic button, its recording bar, and the Alt+Space target. */
+/** Makes a composer take dictated text: its mic button, its recording bar, and the voice hotkey target. */
 export interface ComposerVoiceOptions {
   disabled?: boolean;
-  /** False while the composer is off screen, so Alt+Space dictates somewhere visible. */
+  /** False while the composer is off screen, so the hotkey dictates somewhere visible. */
   visible?: boolean;
 }
 
 export function useComposerVoice(value: string, onChange: (value: string) => void, { disabled = false, visible = true }: ComposerVoiceOptions = {}): ComposerVoice {
   const id = useId();
+  const shortcut = useShortcutKeys();
   const latest = useRef({ value, onChange });
   latest.current = { value, onChange };
 
@@ -68,7 +70,7 @@ export function useComposerVoice(value: string, onChange: (value: string) => voi
     onMic,
     onFocus,
     micLabel: VOICE_LABELS.mic,
-    micShortcut: VOICE_LABELS.micShortcut,
+    micShortcut: VOICE_LABELS.micShortcut(shortcut("voiceDictate")),
     micDisabled: disabled,
   };
 }

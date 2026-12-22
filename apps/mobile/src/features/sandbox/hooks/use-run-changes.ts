@@ -1,28 +1,40 @@
-import { useMemo } from "react";
-import type { GitFileStatus, SyncFileChange } from "@tesseract/protocol";
+import { useEffect, useRef, useState } from "react";
 
+import { usePatchRows } from "@/features/diff/hooks/use-patch-rows";
 import { useInterval } from "@/hooks/use-interval";
 
 import { GIT_CHANGES_REFRESH_INTERVAL_MS } from "../utils/constants";
 import { describeError } from "../utils/errors";
-import { useProjectGit } from "./use-sandbox-queries";
+import { useAgentRunChanges } from "./use-sandbox-queries";
 
-const changeKind = ({ index, worktree }: GitFileStatus): SyncFileChange["kind"] => {
-  const code = `${index}${worktree}`;
-  if (code.includes("D")) return "deleted";
-  return code.includes("A") || code.includes("?") ? "added" : "modified";
-};
+/** What this chat changed in its project since its first run, not every uncommitted file of the project. */
+export function useRunChanges(runId: string, enabled: boolean, running: boolean) {
+  const diff = useAgentRunChanges(runId, enabled);
+  const { fileCount, rows, toggle } = usePatchRows(diff.data?.patch);
+  const { refetch } = diff;
+  /** Only a pull shows the spinner; the refresh while the agent works stays silent. */
+  const [pulled, setPulled] = useState(false);
+  useInterval(() => void refetch(), enabled && running ? GIT_CHANGES_REFRESH_INTERVAL_MS : null);
 
-/** On a host machine the project is the repository itself, so its changes are git's uncommitted files. */
-export function useRunChanges(projectId: string | null, enabled: boolean, active: boolean) {
-  const git = useProjectGit(projectId ?? "", enabled);
-  const { refetch } = git;
-  useInterval(() => void refetch(), enabled && projectId !== null && active ? GIT_CHANGES_REFRESH_INTERVAL_MS : null);
+  // The agent's last edits land after the last tick, so the end of a run reads the diff once more.
+  const wasRunning = useRef(running);
+  useEffect(() => {
+    if (wasRunning.current && !running && enabled) void refetch();
+    wasRunning.current = running;
+  }, [running, enabled, refetch]);
 
-  const changes = useMemo<SyncFileChange[]>(
-    () => (git.data?.files ?? []).map((file) => ({ path: file.path, kind: changeKind(file), sha256: null, size: null })),
-    [git.data],
-  );
-
-  return { changes, error: git.error && !git.data ? describeError(git.error) : null, refetch };
+  return {
+    count: fileCount,
+    rows,
+    toggle,
+    empty: Boolean(diff.data) && fileCount === 0,
+    truncated: diff.data?.truncated ?? false,
+    loading: diff.isLoading,
+    refreshing: pulled,
+    error: diff.error && !diff.data ? describeError(diff.error) : null,
+    refresh: () => {
+      setPulled(true);
+      void refetch().finally(() => setPulled(false));
+    },
+  };
 }

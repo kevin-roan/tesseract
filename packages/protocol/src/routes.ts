@@ -7,6 +7,7 @@ export type LogTail = { tail?: number };
 export type TicketParam = { ticket?: string };
 export type BuildOutputParams = { path: string; ticket?: string };
 export type ProjectPathParams = { path?: string };
+export type ProjectFileSearchParams = { q?: string; limit?: number };
 export type ProjectFileParams = { path: string; ticket?: string };
 export type AgentImageParams = { path: string };
 export type HostFoldersParams = { path?: string };
@@ -17,7 +18,7 @@ export type VerdictFilter = { active?: boolean };
 export type SyncRequestFilter = { status?: (typeof SYNC_REQUEST_STATUSES)[number] };
 export type DeployFilter = { status?: (typeof DEPLOY_STATUSES)[number]; container?: string };
 /** `projectId`: a project id, or `"none"` for the issues without a project. */
-export type IssueFilter = { projectId?: string; status?: (typeof ISSUE_STATUSES)[number]; assignee?: (typeof ISSUE_ASSIGNEES)[number] };
+export type IssueFilter = { projectId?: string; status?: (typeof ISSUE_STATUSES)[number]; assignee?: (typeof ISSUE_ASSIGNEES)[number]; archived?: boolean };
 export type ForceParam = { force?: boolean };
 export type AgentRunFilter = { projectId?: string; archived?: boolean };
 export type TerminalPageParams = { ticket: string; session: string };
@@ -28,6 +29,9 @@ export type AndroidScreenFilter = { maxSize?: number; serial?: string; codec?: s
 export type AndroidScreenParams = { ticket: string; maxSize?: number; serial?: string };
 export type IosScreenFilter = { maxSize?: number; udid?: string; codec?: string };
 export type IosScreenParams = { ticket: string; maxSize?: number; udid?: string; codec?: string };
+export type DesktopViewFilter = { source: string; codec?: string; maxSize?: number; maxFps?: number; control?: "0" | "1" };
+/** `/ui/desktop` fragment: `view=1` starts view-only (no control request). */
+export type DesktopPageParams = { ticket: string; source: string; codec?: string; maxSize?: number; maxFps?: number; view?: "1" };
 export type IosLinkStreamParams = { port: number };
 
 const segment = (value: string) => encodeURIComponent(value);
@@ -103,6 +107,7 @@ export const restPaths = {
   buildOutputDownload: (projectId: string, query: BuildOutputParams) =>
     api(`/projects/${segment(projectId)}/outputs/download${buildQuery(query)}`),
   projectFiles: (id: string, query?: ProjectPathParams) => api(`/projects/${segment(id)}/files${buildQuery(query)}`),
+  projectFileSearch: (id: string, query?: ProjectFileSearchParams) => api(`/projects/${segment(id)}/files/search${buildQuery(query)}`),
   projectFileDownload: (id: string, query: ProjectFileParams) => api(`/projects/${segment(id)}/files/download${buildQuery(query)}`),
   projectFileTaildrop: (id: string) => api(`/projects/${segment(id)}/files/taildrop`),
   projectStorage: (id: string) => api(`/projects/${segment(id)}/storage`),
@@ -111,6 +116,7 @@ export const restPaths = {
   usage: (query?: UsageFilter) => api(`/usage${buildQuery(query)}`),
   sessions: (query?: SessionsFilter) => api(`/sessions${buildQuery(query)}`),
   sessionMessages: (id: string) => api(`/sessions/${segment(id)}/messages`),
+  sessionCopy: (id: string) => api(`/sessions/${segment(id)}/copy`),
   sessionsDelete: () => api("/sessions/delete"),
   inbox: (query?: InboxFilter) => api(`/inbox${buildQuery(query)}`),
   inboxRead: () => api("/inbox/read"),
@@ -131,6 +137,7 @@ export const restPaths = {
   agentImage: (query: AgentImageParams) => api(`/agent/image${buildQuery(query)}`),
   agentRun: (id: string) => api(`/agent/runs/${segment(id)}`),
   agentRunChanges: (id: string) => api(`/agent/runs/${segment(id)}/changes`),
+  agentRunAnswer: (id: string) => api(`/agent/runs/${segment(id)}/answer`),
   agentRunShells: (id: string) => api(`/agent/runs/${segment(id)}/shells`),
   agentRunShellLog: (id: string, shellId: string) => api(`/agent/runs/${segment(id)}/shells/${segment(shellId)}/log`),
   uploads: () => api("/uploads"),
@@ -138,8 +145,6 @@ export const restPaths = {
   transcriptions: () => api("/transcriptions"),
   stt: () => api("/stt"),
   events: () => api("/events"),
-  hostLock: () => api("/host/lock"),
-  hostUnlock: () => api("/host/unlock"),
   hostWorkspace: () => api("/host/workspace"),
   hostFolders: (query?: HostFoldersParams) => api(`/host/folders${buildQuery(query)}`),
   hostDocker: () => api("/host/docker"),
@@ -167,6 +172,10 @@ export const restPaths = {
   hostAppRunLogs: (id: string, query?: { after?: number }) => api(`/host/app-runs/${segment(id)}/logs${buildQuery(query)}`),
   hostAppRunActions: (id: string) => api(`/host/app-runs/${segment(id)}/actions`),
   hostDisplay: () => api("/host/display"),
+  desktop: () => api("/desktop"),
+  desktopSourceThumbnail: (id: string) => api(`/desktop/sources/${segment(id)}/thumbnail`),
+  desktopPublisherTicket: () => api("/desktop/publisher-ticket"),
+  desktopAudit: () => api("/desktop/audit"),
 } as const;
 
 export const wsPaths = {
@@ -183,6 +192,8 @@ export const wsPaths = {
   iosLink: () => api("/ios/link"),
   iosLinkStream: (streamId: string, query?: IosLinkStreamParams) => api(`/ios/link/streams/${segment(streamId)}${buildQuery(query)}`),
   iosScreen: (query?: IosScreenFilter) => api(`/ios/screen${buildQuery(query)}`),
+  desktopView: (query?: DesktopViewFilter) => api(`/desktop/view${buildQuery(query)}`),
+  desktopPublish: (query?: TicketParam) => api(`/desktop/publish${buildQuery(query)}`),
 } as const;
 
 export const uiPaths = {
@@ -190,6 +201,7 @@ export const uiPaths = {
   vnc: (params?: VncPageParams) => `${UI_PREFIX}/vnc${buildFragment(params)}`,
   android: (params?: AndroidScreenParams) => `${UI_PREFIX}/android${buildFragment(params)}`,
   ios: (params?: IosScreenParams) => `${UI_PREFIX}/ios${buildFragment(params)}`,
+  desktop: (params?: DesktopPageParams) => `${UI_PREFIX}/desktop${buildFragment(params)}`,
 } as const;
 
 /** Server-side route patterns (Hono/Express `:param` syntax), keyed like the builders above. */
@@ -263,6 +275,7 @@ export const routePatterns = {
     buildOutputs: api("/outputs"),
     buildOutputDownload: api("/projects/:id/outputs/download"),
     projectFiles: api("/projects/:id/files"),
+    projectFileSearch: api("/projects/:id/files/search"),
     projectFileDownload: api("/projects/:id/files/download"),
     projectFileTaildrop: api("/projects/:id/files/taildrop"),
     projectStorage: api("/projects/:id/storage"),
@@ -271,6 +284,7 @@ export const routePatterns = {
     usage: api("/usage"),
     sessions: api("/sessions"),
     sessionMessages: api("/sessions/:id/messages"),
+    sessionCopy: api("/sessions/:id/copy"),
     sessionsDelete: api("/sessions/delete"),
     inbox: api("/inbox"),
     inboxRead: api("/inbox/read"),
@@ -291,6 +305,7 @@ export const routePatterns = {
     agentImage: api("/agent/image"),
     agentRun: api("/agent/runs/:id"),
     agentRunChanges: api("/agent/runs/:id/changes"),
+    agentRunAnswer: api("/agent/runs/:id/answer"),
     agentRunShells: api("/agent/runs/:id/shells"),
     agentRunShellLog: api("/agent/runs/:id/shells/:shellId/log"),
     uploads: api("/uploads"),
@@ -298,8 +313,6 @@ export const routePatterns = {
     transcriptions: api("/transcriptions"),
     stt: api("/stt"),
     events: api("/events"),
-    hostLock: api("/host/lock"),
-    hostUnlock: api("/host/unlock"),
     hostWorkspace: api("/host/workspace"),
     hostFolders: api("/host/folders"),
     hostDocker: api("/host/docker"),
@@ -321,6 +334,10 @@ export const routePatterns = {
     hostAppRunLogs: api("/host/app-runs/:id/logs"),
     hostAppRunActions: api("/host/app-runs/:id/actions"),
     hostDisplay: api("/host/display"),
+    desktop: api("/desktop"),
+    desktopSourceThumbnail: api("/desktop/sources/:id/thumbnail"),
+    desktopPublisherTicket: api("/desktop/publisher-ticket"),
+    desktopAudit: api("/desktop/audit"),
     ios: api("/ios"),
     iosSimulator: api("/ios/simulator"),
     iosLink: api("/ios/link"),
@@ -342,11 +359,14 @@ export const routePatterns = {
     iosLink: api("/ios/link"),
     iosLinkStream: api("/ios/link/streams/:id"),
     iosScreen: api("/ios/screen"),
+    desktopView: api("/desktop/view"),
+    desktopPublish: api("/desktop/publish"),
   },
   ui: {
     terminal: `${UI_PREFIX}/terminal`,
     vnc: `${UI_PREFIX}/vnc`,
     android: `${UI_PREFIX}/android`,
     ios: `${UI_PREFIX}/ios`,
+    desktop: `${UI_PREFIX}/desktop`,
   },
 } as const;

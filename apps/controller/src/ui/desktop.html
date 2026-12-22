@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
+    <meta name="color-scheme" content="dark" />
+    <meta name="referrer" content="no-referrer" />
+    <title>Tesseract · Desktop</title>
+    <link rel="stylesheet" href="./ui.css" />
+  </head>
+  <body class="page" data-device="desktop">
+    <header class="bar" data-bar>
+      <span class="status" data-status data-state="connecting">Connecting…</span>
+      <span class="title" data-title>Remote desktop</span>
+      <button class="bar__action" type="button" data-control aria-pressed="false">Control</button>
+      <button class="bar__action" type="button" data-mode>Touch</button>
+      <button class="bar__action" type="button" data-keyboard aria-pressed="false">Keyboard</button>
+      <button class="bar__action" type="button" data-zoom-reset>Fit</button>
+    </header>
+    <main class="stage stage--desktop" data-stage>
+      <canvas class="screen" data-screen aria-label="Remote desktop"></canvas>
+      <div class="trackpad__cursor" data-cursor hidden></div>
+    </main>
+    <p class="desktop-notice" data-notice role="status" hidden></p>
+    <p class="desktop-badge" data-view-only hidden>View only</p>
+    <textarea
+      class="text-input"
+      data-text-input
+      autocapitalize="off"
+      autocomplete="off"
+      autocorrect="off"
+      spellcheck="false"
+      aria-label="Type on the remote desktop"
+    ></textarea>
+    <script type="module" src="./desktop.ts"></script>
+  </body>
+</html>

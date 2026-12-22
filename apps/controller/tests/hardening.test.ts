@@ -189,7 +189,7 @@ describe("controller secrets stay out of child environments", () => {
     const bin = makeTempDir("env-bin");
     claudeBin = join(bin, "claude");
     const result = '{"type":"result","subtype":"success","is_error":false,"result":"token=${TESSERACT_TOKEN:-absent} vnc=${TESSERACT_VNC_PASSWORD:-absent}","session_id":"s1"}';
-    writeFileSync(claudeBin, `#!/usr/bin/env bash\ncat > /dev/null\necho "${result.replaceAll('"', '\\"')}"\n`);
+    writeFileSync(claudeBin, `#!/usr/bin/env bash\nIFS= read -r _\necho "${result.replaceAll('"', '\\"')}"\n`);
     chmodSync(claudeBin, 0o755);
     const workspace = makeTempDir("env-ws");
     writeFiles(workspace, {

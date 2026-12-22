@@ -6,6 +6,7 @@ import { useSandboxStore } from "@/features/sandbox/store/sandbox-store";
 
 import { hostKeys } from "../api/query-keys";
 import { selectWorkspaceId, useHostStore } from "../store/host-store";
+import { HOST_UNPAIRED } from "../utils/content";
 import { workspaceEntries } from "../utils/workspace";
 import { useHostClient } from "./use-host-client";
 
@@ -30,24 +31,24 @@ async function connectWorkspace(sandboxId: string, access: HostWorkspaceAccess):
 
 let queue: Promise<unknown> = Promise.resolve();
 
-/** One at a time: two screens unlocking together must not add the same computer twice. */
+/** One at a time: two screens opening together must not add the same computer twice. */
 export function syncWorkspace(sandboxId: string, access: HostWorkspaceAccess): Promise<void> {
   const next = queue.then(() => connectWorkspace(sandboxId, access));
   queue = next.catch(() => undefined);
   return next;
 }
 
-/** While the host shell is unlocked, pairs its host workspace controller (once per session) so projects can run on the host. */
+/** While a host is paired, pairs its host workspace controller too (once per pairing) so projects can run on the host. */
 export function useHostWorkspaceSync(): void {
-  const { host, session, sessionClient } = useHostClient();
+  const { host, client } = useHostClient();
   const sandboxId = useSandboxStore((state) => state.activeId);
   const workspace = useQuery({
-    queryKey: hostKeys.workspace(host?.baseUrl ?? "", session?.session ?? ""),
+    queryKey: host ? hostKeys.workspace(host) : hostKeys.root,
     queryFn: ({ signal }) => {
-      if (!sessionClient) throw new Error("The host shell is locked.");
-      return sessionClient.hostWorkspace({ signal });
+      if (!client) throw new Error(HOST_UNPAIRED);
+      return client.hostWorkspace({ signal });
     },
-    enabled: sessionClient !== null,
+    enabled: client !== null,
     retry: false,
     staleTime: Infinity,
   });

@@ -11,7 +11,7 @@ import { TEST_SANDBOX, TEST_SITE, TEST_TOKEN, createTestQueryClient, createWrapp
 let mockFocused = true;
 
 jest.mock("@tesseract/client", () => ({ ...jest.requireActual("@tesseract/client"), TesseractClient: jest.fn() }));
-jest.mock("expo-router", () => ({ useIsFocused: () => mockFocused }));
+jest.mock("@/hooks/use-screen-focused", () => ({ useScreenFocused: () => mockFocused }));
 
 const MockClient = TesseractClient as unknown as jest.Mock;
 const fake = {

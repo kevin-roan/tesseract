@@ -26,7 +26,7 @@ export const SNAPSHOT_ARG = "--tesseract-snapshot=";
 
 export type Platform = "linux" | "darwin" | "win32";
 export type Appearance = "system" | "light" | "dark";
-export type WindowKind = "main" | "onboarding" | "snapshot" | "device" | "chat" | "float";
+export type WindowKind = "main" | "onboarding" | "snapshot" | "device" | "chat" | "float" | "preview" | "capture" | "approval";
 
 export interface RuntimeInfo {
   platform: Platform;

@@ -32,7 +32,7 @@ TESSERACT_WORKSPACE=/tmp/tesseract-ws bun src/index.ts status
 CLI: `serve` (default) · `pair [--json]` · `status [--json]` ·
 `emit --status <s> --message <m> [--project p] [--stage s] [--platform p]` · `token [--rotate]` ·
 `api <METHOD> <PATH> [JSON | -]` · `share <file> [--project p] [--name n] [--note t] [--json]` · `hook` ·
-`tesseract --get [--force] [--json]` · `host serve|pin|pair|token` (host shell, below).
+`tesseract --get [--force] [--json]` · `host serve|pair|token` (host shell, below).
 Configuration is environment only (blueprint §4); invalid values stop startup with a clear message.
 
 ### `api`: the REST API for the in-sandbox agent
@@ -109,17 +109,16 @@ written and the exit code is 2. `--force` overwrites them and keeps copies under
 `$TESSERACT_DATA_DIR/sync/backups/`. Exits 1 when the host is offline or the project is not linked
 there, and 130 on Ctrl-C (a pending request is cancelled). Details: `docs/architecture/sync-back.md` §6.
 
-### `host`: a PIN-protected shell on the host (runs on the host)
+### `host`: a shell on the host (runs on the host)
 
 `src/host/` is a separate, small daemon for the **host** machine, not the sandbox: it
 never reads the sandbox config. It listens on the host's Tailscale IPv4 (`:7701`),
 serves `/ui/terminal` and the controller's terminal API, and opens `$SHELL -l` PTYs
-in `$HOME` for a phone that has both the host token and the PIN
+in `$HOME` for a phone that has the host token
 ([blueprint §5.7](../../docs/architecture/00-blueprint.md), [runbook](../../docs/runbooks/host-shell.md)).
 
 ```bash
-bun run host pin      # from the repo root on the host: set the 6-12 digit PIN
-bun run host serve    # bind `tailscale ip -4`:7701 (or --bind/--port)
+bun run host serve    # from the repo root on the host: bind `tailscale ip -4`:7701 (or --bind/--port)
 bun run host pair     # QR for the app's Host shell screen
 ```
 
@@ -148,7 +147,7 @@ src/
   db/                   bun:sqlite schema (WAL) and repositories
   ui/                   terminal.html / vnc.html pages, shared lib/, own tsconfig (DOM)
   host/                 host shell daemon (runs on the host): config (bind checks), state.json store,
-                        auth (host token, argon2id PIN, lockout, sessions), PTYs, server, `host` CLI
+                        auth (host and device tokens), PTYs, server, `host` CLI
 tests/                  bun test suites; fixtures/fake-claude.sh stands in for Claude Code,
                         fake-ffmpeg.sh / fake-whisper.sh / fake-priority.sh (nice, ionice) for the whisper.cpp pipeline
   unit/                 focused module tests (fakes, local TCP servers, temp dirs)

@@ -3,9 +3,10 @@ import { useCallback, useMemo, useState } from "react";
 import { useUpdateStt } from "@/features/sandbox/hooks/use-sandbox-mutations";
 import { useSttStatus } from "@/features/sandbox/hooks/use-sandbox-queries";
 import { describeError } from "@/features/sandbox/utils/errors";
+import { isDictationAvailable } from "@/features/voice/services/dictation";
 
 import { SETTINGS_COPY } from "../utils/constants";
-import { geminiKeyHint, geminiUnavailable, isSttProfile, isSttProvider, sttProfileRows, sttProviderRows } from "../utils/stt";
+import { geminiKeyHint, geminiUnavailable, isSttProfile, isSpeechEngine, sttProfileRows, sttProviderRows } from "../utils/stt";
 import { useSetSttProvider, useSttProvider } from "./use-stt-provider";
 
 export function useSttSettings() {
@@ -20,12 +21,12 @@ export function useSttSettings() {
   const [modelDraft, setModelDraft] = useState("");
   const pendingModel = update.isPending ? update.variables?.geminiModel : undefined;
 
-  const providerRows = useMemo(() => sttProviderRows(provider, data), [provider, data]);
+  const providerRows = useMemo(() => sttProviderRows(provider, data, isDictationAvailable()), [provider, data]);
   const profileRows = useMemo(() => (data ? sttProfileRows(data, pending) : null), [data, pending]);
 
   const selectProvider = useCallback(
     (id: string) => {
-      if (isSttProvider(id)) setProvider(id);
+      if (isSpeechEngine(id)) setProvider(id);
     },
     [setProvider],
   );

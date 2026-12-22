@@ -54,6 +54,8 @@ export const IssueSchema = z.object({
   updatedAt: TimestampSchema,
   /** Set when the issue moved to `done` or `canceled`; cleared when reopened. */
   completedAt: TimestampSchema.nullable(),
+  /** Set when the issue was archived: hidden from the board and lists but kept with its history; null while active. */
+  archivedAt: TimestampSchema.nullable().default(null),
 });
 export type Issue = z.infer<typeof IssueSchema>;
 
@@ -86,6 +88,11 @@ export const IssueQuerySchema = z.object({
   projectId: z.union([z.literal(ISSUE_NO_PROJECT), ProjectIdSchema]).optional(),
   status: IssueStatusSchema.optional(),
   assignee: IssueAssigneeSchema.optional(),
+  /** Truthy lists only the archived issues; omitted lists only the active ones. */
+  archived: z
+    .enum(["1", "0", "true", "false"])
+    .transform((flag) => flag === "1" || flag === "true")
+    .optional(),
 });
 export type IssueQuery = z.infer<typeof IssueQuerySchema>;
 
@@ -127,6 +134,8 @@ export const UpdateIssueSchema = z
     sortOrder: z.number().finite(),
     /** Moves the issue to another project (null: no project); it gets the next number there. */
     projectId: ProjectIdSchema.nullable(),
+    /** Archives (true) or restores (false) the issue; archiving keeps it and its activity. */
+    archived: z.boolean(),
   })
   .partial()
   .refine((value) => Object.keys(value).length > 0, "At least one field is required")

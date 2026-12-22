@@ -1,12 +1,11 @@
 import {
-  Colors,
   chartFor,
+  colorsFor,
   gradientsFor,
+  modeFor,
   surfacesFor,
-  type ColorScheme,
   type ColorSchemeName,
   type SurfaceTone,
-  type SystemScheme,
 } from './colors';
 import { isTablet as isTabletSize, resolveBreakpoint, resolveDeviceClass } from './tokens/breakpoints';
 import { CompactHeight, GridColumns, MaxBubbleWidthRatio, MaxContentWidth, SidebarWidth } from './tokens/layout';
@@ -26,23 +25,14 @@ export type ThemeInput = {
 
 export type Theme = ReturnType<typeof buildTheme>;
 
-const KeyboardAppearanceFor: Record<ColorSchemeName, SystemScheme> = {
-  graphite: 'dark',
-  graphiteLight: 'light',
-};
-
-/** Whether a scheme is drawn light or dark; native chrome (status bar, keyboards, navigation) follows this. */
-const ModeFor: Record<ColorSchemeName, SystemScheme> = {
-  graphite: 'dark',
-  graphiteLight: 'light',
-};
-
 /**
  * Builds the resolved theme for one scheme + window size. Everything that
  * depends on the viewport is computed here once, so components read finished
  * numbers instead of calling scaling helpers inline.
  */
 function buildTheme({ scheme, width, height, tone, fonts = true }: ThemeInput) {
+  const colors = colorsFor(scheme);
+  const mode = modeFor(scheme);
   const surfaces = surfacesFor(scheme);
   const breakpoint = resolveBreakpoint(width);
   const device = resolveDeviceClass(width, height);
@@ -51,8 +41,9 @@ function buildTheme({ scheme, width, height, tone, fonts = true }: ThemeInput) {
 
   return {
     scheme,
-    mode: ModeFor[scheme],
-    colors: (tone ? { ...Colors[scheme], ...surfaces[tone].ink } : Colors[scheme]) as ColorScheme,
+    /** Whether the theme is drawn light or dark; native chrome (status bar, keyboards, navigation) follows this. */
+    mode,
+    colors: tone ? { ...colors, ...surfaces[tone].ink } : colors,
     gradients: gradientsFor(scheme),
     /** Card fills, rendered by `<Surface tone="…" />`. */
     surfaces,
@@ -62,7 +53,7 @@ function buildTheme({ scheme, width, height, tone, fonts = true }: ThemeInput) {
     spacing: createSpacing(width, height),
     radius: createRadius(width, height),
     text: createTextStyles(width, height, fonts),
-    keyboardAppearance: KeyboardAppearanceFor[scheme],
+    keyboardAppearance: mode,
 
     /** Viewport facts, for the occasional branch a token cannot express. */
     breakpoint,

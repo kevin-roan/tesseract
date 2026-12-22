@@ -1,7 +1,8 @@
 import { type ReactNode, type Ref, useId } from "react";
 import type { ComposerVoice } from "../../features/voice";
+import { VimBadge } from "../../features/vim/VimBadge";
 import { cx } from "../../lib/cx";
-import { AttachButton, type AttachKind, SendButton, type SlashCommand, SlashHints, useComposerInput, useFileDrop, useRefocusAfter } from "../Composer";
+import { AttachButton, type AttachKind, expandPastedText, type FileMentions, SendButton, type SlashCommand, SlashHints, useComposerInput, useFileDrop, useRefocusAfter } from "../Composer";
 import { IconButton } from "../IconButton";
 import { RecordingBar } from "../Voice";
 import { ACTION_SIZE, SIDEBAR_COMPOSER_SIZE } from "./constants";
@@ -29,6 +30,7 @@ export interface SidebarComposerProps {
   onAttach?: (kind: AttachKind) => void;
   onDropFiles?: (files: File[]) => void;
   slashCommands?: readonly SlashCommand[];
+  fileMentions?: FileMentions;
   inputRef?: Ref<HTMLTextAreaElement>;
   voice?: ComposerVoice;
   className?: string;
@@ -48,13 +50,16 @@ export function SidebarComposer({
   onAttach,
   onDropFiles,
   slashCommands,
+  fileMentions,
   inputRef,
   voice,
   className,
 }: SidebarComposerProps) {
   const canSend = canSendFromSidebar({ text: value, online, hasAttachments, attachmentsBlocked });
   const send = () => {
-    if (canSend) onSend({ prompt: value.trim(), projectId });
+    if (!canSend) return;
+    input.textareaRef.current?.focus();
+    onSend({ prompt: expandPastedText(value).trim(), projectId });
   };
   const input = useComposerInput({
     value,
@@ -65,6 +70,7 @@ export function SidebarComposer({
     locked: false,
     inputRef,
     slashCommands,
+    fileMentions,
   });
   const hintsId = useId();
   const drop = useFileDrop(onDropFiles);
@@ -80,10 +86,12 @@ export function SidebarComposer({
     >
       <SlashHints
         id={hintsId}
-        open={input.slash.open}
-        matches={input.slash.matches}
-        activeIndex={input.slash.activeIndex}
-        onPick={input.acceptSlash}
+        open={input.hints.open}
+        matches={input.hints.matches}
+        label={input.hints.label}
+        message={input.hints.message}
+        activeIndex={input.hints.activeIndex}
+        onPick={input.acceptHint}
       />
       {tray}
       {recording ? <RecordingBar {...recording} /> : null}
@@ -95,13 +103,17 @@ export function SidebarComposer({
           rows={1}
           spellCheck
           aria-label={SIDEBAR_COMPOSER_LABELS.placeholder}
-          aria-autocomplete={slashCommands ? "list" : undefined}
-          aria-controls={input.slash.open ? hintsId : undefined}
-          aria-activedescendant={input.slash.open ? `${hintsId}-${input.slash.activeIndex}` : undefined}
-          onChange={(event) => onChange(event.target.value)}
+          aria-autocomplete={slashCommands || fileMentions ? "list" : undefined}
+          aria-controls={input.hints.open ? hintsId : undefined}
+          aria-activedescendant={input.hints.open ? `${hintsId}-${input.hints.activeIndex}` : undefined}
+          onChange={input.onTextChange}
+          onSelect={input.onSelect}
           onKeyDown={input.onKeyDown}
           onFocus={voice?.onFocus}
-          onPaste={drop.handlers?.onPaste}
+          onPaste={(event) => {
+            drop.handlers?.onPaste(event);
+            input.onPaste(event);
+          }}
         />
         {value === "" ? (
           <span className={styles.placeholder} aria-hidden>
@@ -113,6 +125,7 @@ export function SidebarComposer({
         {onAttach ? <AttachButton onAttach={onAttach} size={ACTION_SIZE} className={styles.attach} /> : null}
         <ProjectPicker projects={projects} value={projectId} onChange={onProjectChange} />
         <span className={styles.spacer} />
+        <VimBadge fieldRef={input.textareaRef} />
         {voice ? <IconButton icon="microphone" label={voice.micLabel} shortcut={voice.micShortcut} size={ACTION_SIZE} disabled={voice.micDisabled} onClick={voice.onMic} /> : null}
         <span className={styles.send} title={tooltip}>
           <SendButton label={SIDEBAR_COMPOSER_LABELS.send} tooltip={tooltip} shape="compact" disabled={!canSend} onClick={send} />

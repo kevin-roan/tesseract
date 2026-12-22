@@ -1,9 +1,9 @@
 import { sampleAgentRun, sampleBuild, sampleProcess, sampleProject, sampleUsageReport } from "@tesseract/protocol/fixtures";
 
-import { actionFromRoute } from "@/features/island/utils/actions";
+import { actionFromRoute, claimAction } from "@/features/island/utils/actions";
 import { attachDestinations } from "@/features/island/utils/destinations";
 import { capsuleTitle, clockLabel, islandSummary, tokensTodayLabel } from "@/features/island/utils/format";
-import { mergeDraftText, seedFromSharedItems, splitSharedItems } from "@/features/island/utils/shared";
+import { fileFromUri, mergeDraftText, seedFromSharedItems, splitSharedItems } from "@/features/island/utils/shared";
 import { hasLiveWork, islandState, islandUsage, liveCount, runTitle, stateSignature } from "@/features/island/utils/state";
 
 import type { SharedItem } from "@/modules/tesseract-island";
@@ -64,6 +64,23 @@ describe("islandState", () => {
     expect(liveCount(state)).toBe(3);
   });
 
+  it("puts a run that waits for an answer first and shows it instead of the clock", () => {
+    const pendingQuestion = { id: "q", questions: [{ question: "Which?", header: "", multiSelect: false, options: [] }] };
+    const state = islandState({
+      sandbox: SANDBOX,
+      runs: [{ ...sampleAgentRun, id: "run_new", startedAt: "2026-09-23T10:04:00.000Z" }, { ...sampleAgentRun, pendingQuestion }],
+      now: NOW,
+    });
+    expect(state.runs.map((run) => [run.id, run.waiting])).toEqual([[sampleAgentRun.id, true], ["run_new", undefined]]);
+    expect(islandSummary(state, 0, false, NOW)).toMatchObject({ value: "Your turn", headline: "Your turn" });
+  });
+
+  it("carries the latest reply and a question one tap can answer", () => {
+    const pendingQuestion = { id: "q", questions: [{ question: "Ship it?", header: "", multiSelect: false, options: [{ label: "Yes", description: "" }] }] };
+    const [run] = islandState({ sandbox: SANDBOX, runs: [{ ...sampleAgentRun, pendingQuestion }], replies: { [sampleAgentRun.id]: "All\n**good**" }, now: NOW }).runs;
+    expect(run).toMatchObject({ reply: "All good", question: { id: "q", text: "Ship it?", options: ["Yes"] } });
+  });
+
   it("falls back to empty usage, a generic name and no work", () => {
     const state = islandState({ sandbox: null, now: NOW });
     expect(state).toMatchObject({ sandboxId: "", sandboxName: "Sandbox", runs: [], commands: [] });
@@ -97,13 +114,38 @@ describe("actionFromRoute", () => {
     expect(actionFromRoute("capture")).toEqual({ action: "capture" });
     expect(actionFromRoute("share")).toEqual({ action: "share" });
     expect(actionFromRoute("open")).toEqual({ action: "open" });
-    expect(actionFromRoute("run", "run_1")).toEqual({ action: "open", runId: "run_1" });
-    expect(actionFromRoute("stop", "run_1")).toBeNull();
+    expect(actionFromRoute("run", { runId: "run_1" })).toEqual({ action: "open", runId: "run_1" });
+    expect(actionFromRoute("stop", { runId: "run_1" })).toBeNull();
     expect(actionFromRoute("nope")).toBeNull();
+  });
+
+  it("opens the chat with a known picker and a real run id, and never sends from a link", () => {
+    expect(actionFromRoute("chat")).toEqual({ action: "chat" });
+    expect(actionFromRoute("chat", { attach: "photos", runId: sampleAgentRun.id })).toEqual({ action: "chat", attach: "photos", runId: sampleAgentRun.id });
+    expect(actionFromRoute("chat", { attach: "nope", runId: "../x" })).toEqual({ action: "chat" });
+    expect(actionFromRoute("ask")).toBeNull();
+    expect(actionFromRoute("answer")).toBeNull();
+  });
+});
+
+describe("claimAction", () => {
+  it("takes an id once for good, and the same message once per tap", () => {
+    expect(claimAction({ action: "ask", id: "a1", text: "hi" }, 0)).toBe(true);
+    expect(claimAction({ action: "ask", id: "a1", text: "hi" }, 60_000)).toBe(false);
+    expect(claimAction({ action: "ask", text: "again" }, 0)).toBe(true);
+    expect(claimAction({ action: "ask", text: "again" }, 500)).toBe(false);
+    expect(claimAction({ action: "ask", text: "again" }, 5_000)).toBe(true);
+    expect(claimAction({ action: "stop", runId: "run_1" }, 0) && claimAction({ action: "stop", runId: "run_1" }, 1)).toBe(true);
   });
 });
 
 describe("shared items", () => {
+  it("names a file from its address", () => {
+    expect(fileFromUri("file:///a/my%20photo.JPG")).toEqual({ uri: "file:///a/my%20photo.JPG", name: "my photo.JPG", mimeType: "image/jpeg", sizeBytes: null });
+    expect(fileFromUri("file:///a/note.pdf").mimeType).toBe("application/pdf");
+    expect(fileFromUri("file:///a/data.bin").mimeType).toBe("application/octet-stream");
+  });
+
   it("splits text and links into draft text, images to crop and files to attach", () => {
     const split = splitSharedItems([
       sharedItem({ id: "a", kind: "text", text: " hello " }),

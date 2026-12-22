@@ -7,6 +7,10 @@ export const ISLAND_RUN_STATES = ["running", "completed", "failed", "cancelled"]
 export const IslandRunStateSchema = z.enum(ISLAND_RUN_STATES);
 export type IslandRunState = z.infer<typeof IslandRunStateSchema>;
 
+/** A question one tap can answer; `options` are the exact labels to send back. */
+export const IslandQuestionSchema = z.object({ id: z.string(), text: z.string(), options: z.array(z.string()) });
+export type IslandQuestion = z.infer<typeof IslandQuestionSchema>;
+
 export const IslandRunSchema = z.object({
   id: z.string(),
   /** First line of the prompt, at most 60 characters. */
@@ -15,6 +19,12 @@ export const IslandRunSchema = z.object({
   state: IslandRunStateSchema,
   startedAt: TimestampSchema,
   tokens: CountSchema.nullable(),
+  /** The run waits for the user to answer a question. */
+  waiting: z.boolean().optional(),
+  /** Start of the agent's latest reply, one line, at most 140 characters. */
+  reply: z.string().nullable().optional(),
+  /** The pending question when a single tap can answer it; anything richer is answered in the chat. */
+  question: IslandQuestionSchema.nullable().optional(),
 });
 export type IslandRun = z.infer<typeof IslandRunSchema>;
 

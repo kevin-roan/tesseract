@@ -25,7 +25,7 @@ const samePoint = (a: Point, b: Point) => Math.abs(a.x - b.x) < 0.5 && Math.abs(
 /**
  * Lets the collapsed capsule be dragged anywhere and flung; on release it docks
  * to the nearest screen edge, keeping its place along it. `lift` rises while it
- * is held. Dragging is off while the island is expanded.
+ * is held. Dragging is off while the floating chat is open.
  */
 export function useIslandDrag(dock: OrbDock, onDock: (dock: OrbDock) => void, enabled: boolean) {
   const theme = useAppTheme();

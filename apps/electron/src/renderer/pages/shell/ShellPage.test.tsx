@@ -20,6 +20,7 @@ function fakeHost(): TerminalHost {
     reset: vi.fn(),
     setInputEnabled: vi.fn(),
     setScheme: vi.fn(),
+    setCodeFont: vi.fn(),
     run: vi.fn(),
     hasSelection: () => false,
     mouseTracking: () => false,
@@ -28,7 +29,6 @@ function fakeHost(): TerminalHost {
 }
 
 let host: HostShellState;
-const unlock = vi.fn();
 
 function renderPage() {
   return renderRoutes([{ path: "/:pageId/*", element: <ShellPage /> }], "/shell");
@@ -42,15 +42,6 @@ describe("ShellPage", () => {
     restoreFixtures = overrideIpcFixtures({
       hostShell: {
         state: () => host,
-        unlock: (pin) => {
-          unlock(pin);
-          host = hostFixtureState();
-          return host;
-        },
-        lock: () => {
-          host = { ...host, sessionExpiresAt: null };
-          return host;
-        },
       },
     });
     restoreFactory = hostTerminalSessions.setHostFactory(fakeHost);
@@ -61,7 +52,6 @@ describe("ShellPage", () => {
     restoreFactory();
     restoreFixtures();
     resetHostFixtures();
-    unlock.mockReset();
   });
 
   it("lists the host's shells", async () => {
@@ -78,20 +68,8 @@ describe("ShellPage", () => {
     await waitFor(() => expect(useHostTerminalsUi.getState().selectedId).toBe("trm_host_new_1"));
   });
 
-  it("asks for the PIN while the host shell is locked", async () => {
-    host = hostFixtureState({ sessionExpiresAt: null });
-    renderPage();
-    expect(await screen.findByText("The host shell is locked")).toBeTruthy();
-    fireEvent.click(screen.getByRole("button", { name: "Unlock" }));
-    const pin = await screen.findByLabelText("PIN");
-    fireEvent.change(pin, { target: { value: "123456" } });
-    fireEvent.submit(pin.closest("form")!);
-    await waitFor(() => expect(unlock).toHaveBeenCalledWith("123456"));
-    expect(await screen.findByText("Shell · tesseract")).toBeTruthy();
-  });
-
   it("offers to start a stopped daemon", async () => {
-    host = hostFixtureState({ status: "stopped", sessionExpiresAt: null });
+    host = hostFixtureState({ status: "stopped" });
     renderPage();
     expect(await screen.findByText("The host shell is off")).toBeTruthy();
     expect(screen.getByRole("button", { name: "Start host shell" })).toBeTruthy();

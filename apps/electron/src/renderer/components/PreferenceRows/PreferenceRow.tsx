@@ -43,6 +43,7 @@ export function PreferenceRow({
       role={role ?? (activatable ? "button" : undefined)}
       tabIndex={activatable && !disabled ? (rest.tabIndex ?? 0) : rest.tabIndex}
       aria-disabled={disabled || undefined}
+      data-setting-row=""
       data-activatable={activatable || undefined}
       data-disabled={disabled || undefined}
       className={cx(styles.row, property ? styles.property : null, nested ? styles.nested : null, className)}
@@ -57,7 +58,7 @@ export function PreferenceRow({
     >
       {prefix ? <div className={styles.prefix}>{prefix}</div> : null}
       <div className={styles.text}>
-        <div id={titleId} className={styles.title}>
+        <div id={titleId} className={styles.title} data-setting-title="">
           {title}
         </div>
         {hasSubtitle ? (

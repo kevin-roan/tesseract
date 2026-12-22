@@ -11,6 +11,7 @@ import { reveal } from "../../theme/motion";
 import { ActivityList } from "./ActivityList";
 import { ChatsSection } from "./chats/ChatsSection";
 import { OverviewHeader } from "./OverviewHeader";
+import { PlanLimits } from "./PlanLimits";
 import { ResourceGrid } from "./ResourceGrid";
 import { ResourceHistory } from "./ResourceHistory";
 import styles from "./Overview.module.css";
@@ -40,11 +41,7 @@ export function OverviewContent({ overview, content }: OverviewContentProps) {
           </motion.div>
         ) : null}
       </AnimatePresence>
-      <Section title={SECTION_LABELS.resources} variant="overview" className={styles.section}>
-        <ResourceGrid items={content.resources} />
-      </Section>
       <ChatsSection model={chats} />
-      <ResourceHistory />
       <div className={styles.columns}>
         <Section title={SECTION_LABELS.activity} variant="overview" className={styles.section}>
           <ActivityList items={content.activity} onOpen={overview.openTarget} label={SECTION_LABELS.activity} />
@@ -58,6 +55,11 @@ export function OverviewContent({ overview, content }: OverviewContentProps) {
       <Section title={SECTION_LABELS.tools} variant="overview" className={styles.section} empty={content.tools.length === 0} emptyLabel={SECTION_LABELS.toolsEmpty}>
         <KeyValueList rows={content.tools} monospace flat />
       </Section>
+      <Section title={SECTION_LABELS.resources} variant="overview" className={styles.section}>
+        <ResourceGrid items={content.resources} />
+      </Section>
+      <ResourceHistory />
+      <PlanLimits accounts={overview.planLimits} />
     </PageBody>
   );
 }

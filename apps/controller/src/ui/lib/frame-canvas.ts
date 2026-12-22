@@ -40,6 +40,7 @@ export class FrameCanvas {
   constructor(
     private readonly container: HTMLElement,
     private readonly canvas: HTMLCanvasElement,
+    private readonly onDraw?: () => void,
   ) {
     const context = canvas.getContext("2d");
     if (!context) throw new Error("Canvas 2D is not available");
@@ -58,9 +59,12 @@ export class FrameCanvas {
     this.layout();
   }
 
-  push(frame: ArrayBuffer): void {
+  /** Returns whether an older frame still waiting to be decoded was dropped for this one. */
+  push(frame: ArrayBuffer): boolean {
+    const replaced = this.pending !== null;
     this.pending = new Blob([frame], { type: JPEG_TYPE });
     if (!this.decoding) void this.drain();
+    return replaced;
   }
 
   /** Draws and closes a WebCodecs frame. */
@@ -114,5 +118,6 @@ export class FrameCanvas {
       this.canvas.height = height;
     }
     this.context.drawImage(image, 0, 0);
+    this.onDraw?.();
   }
 }

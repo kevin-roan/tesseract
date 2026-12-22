@@ -25,7 +25,7 @@ import {
   pickDevice,
   streamableDevices,
 } from "../utils/android";
-import { ANDROID_COPY, EMULATOR_KILL_CONFIRM, HOST_LOCKED, LINK_CONFIRM } from "../utils/content";
+import { ANDROID_COPY, EMULATOR_KILL_CONFIRM, HOST_UNPAIRED, LINK_CONFIRM } from "../utils/content";
 import { describeHostError } from "../utils/errors";
 import { useHostAndroidStatus } from "./use-host-android-status";
 import { useHostNavigation } from "./use-host-navigation";
@@ -33,7 +33,7 @@ import { useHostNavigation } from "./use-host-navigation";
 export function useHostAndroid(enabled: boolean) {
   const nav = useHostNavigation();
   const queryClient = useQueryClient();
-  const { status, key, host, sessionClient, dropOnLost } = useHostAndroidStatus(enabled);
+  const { status, key, host, client } = useHostAndroidStatus(enabled);
   const sandbox = useActiveSandbox();
   const sandboxToken = useSandboxStore(selectActiveToken);
   const [selected, setSelected] = useState<string | null>(null);
@@ -49,39 +49,35 @@ export function useHostAndroid(enabled: boolean) {
 
   const start = useMutation({
     mutationFn: (avd: string) => {
-      if (!sessionClient) throw new Error(HOST_LOCKED);
-      return sessionClient.startEmulator({ avd });
+      if (!client) throw new Error(HOST_UNPAIRED);
+      return client.startEmulator({ avd });
     },
     onSuccess: (emulator) => patch({ emulator }),
-    onError: dropOnLost,
   });
 
   const stop = useMutation({
     mutationFn: (signal?: StopSignal) => {
-      if (!sessionClient) throw new Error(HOST_LOCKED);
-      return signal ? sessionClient.stopEmulator({ signal }) : sessionClient.stopEmulator();
+      if (!client) throw new Error(HOST_UNPAIRED);
+      return signal ? client.stopEmulator({ signal }) : client.stopEmulator();
     },
     onSuccess: (emulator) => patch({ emulator }),
-    onError: dropOnLost,
   });
 
   const link = useMutation({
     mutationFn: () => {
-      if (!sessionClient) throw new Error(HOST_LOCKED);
+      if (!client) throw new Error(HOST_UNPAIRED);
       if (!sandbox || !sandboxToken) throw new Error(ANDROID_COPY.noSandbox);
-      return sessionClient.linkSandbox({ sandboxUrl: sandbox.baseUrl, token: sandboxToken });
+      return client.linkSandbox({ sandboxUrl: sandbox.baseUrl, token: sandboxToken });
     },
     onSuccess: (info) => patch({ link: info }),
-    onError: dropOnLost,
   });
 
   const unlink = useMutation({
     mutationFn: () => {
-      if (!sessionClient) throw new Error(HOST_LOCKED);
-      return sessionClient.unlinkSandbox();
+      if (!client) throw new Error(HOST_UNPAIRED);
+      return client.unlinkSandbox();
     },
     onSuccess: (info) => patch({ link: info }),
-    onError: dropOnLost,
   });
 
   const hostUrl = host?.baseUrl ?? null;

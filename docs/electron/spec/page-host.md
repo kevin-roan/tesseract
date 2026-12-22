@@ -33,21 +33,21 @@ connection change using `activeHostRoute()` (`main/ipc/masterHost.ts`):
 | remote machine with a linked host | `remote` | `RemoteHostShell` for the saved master host (`url` + token in main) |
 | remote machine without one | `unlinked` | `RemoteHostShell(null)`: `status: external`, `pairing: null` → gate `noHost` |
 
-When the route changes, main locks the previous remote session and pushes `hostShell:state`.
-`useMachineScopeRefresh()` invalidates every `["hostShell", …]` query, and the device queries carry the host URL in
+When the route changes, main pushes `hostShell:state`.
+`useMachineSwitch()` resets every `["hostShell", …]` query, and the device queries carry the host URL in
 their key (§6), so data from one host never shows for another.
 
-The host token and the PIN session stay in main. The renderer's `TesseractClient`
+The host token stays in main. The renderer's `TesseractClient`
 (`features/host-shell/client.ts`) sends a placeholder bearer through `hostShell.request`. Main checks the origin
 against the active pairing and the path against `HOST_PROXY.paths` (`/v1/terminals`, `/v1/auth/ticket`,
-`/v1/android`, `/v1/ios`), puts in the session token, and answers 401 itself when no session is live. WebSockets
+`/v1/android`, `/v1/ios`), puts in the host token, and reads the pairing again on a 401. WebSockets
 (`/v1/terminals/:id/stream`, `/v1/android/screen`, `/v1/ios/screen`) connect from the renderer to the daemon
 directly, using a one-time ticket fetched through that proxy.
 
 ## 3. Host access and the gate
 
 `useHostAccess()` (`features/host-shell/hooks/use-host-access.ts`) is the single access point. It turns
-`hostShell:state` and a session clock into `HostAccess`, and returns a client only when access is `ready`.
+`hostShell:state` into `HostAccess`, and returns a client only when access is `ready`.
 `useHostGate()` adds the gate model and its actions. Each page shows the gate as a centred empty state in place of
 its content:
 
@@ -58,11 +58,8 @@ its content:
 | `starting` | `starting` | Starting the host shell… (spinner) | — | — |
 | `failed` | `failed` | The host shell failed (message = error) | Host shell settings | — |
 | `noHost` | `pairing: null` | No host shell for this machine | Host shell settings | — |
-| `noPin` | `pinSet: false` | Set a host shell PIN | Host shell settings | — |
-| `locked` | session missing or expiring within 30 s | The host shell is locked | Unlock (PIN dialog) | Host shell settings |
 
-"Host shell settings" opens Preferences → `host-shell`. The unlock dialog (`pages/shell/HostUnlock.tsx`) calls
-`hostShell.unlock(pin)` and shows the daemon's message (for example, a wrong PIN with the attempts left).
+"Host shell settings" opens Preferences → `host-shell`.
 
 ## 4. Shell page
 
@@ -128,7 +125,7 @@ When there is no code, the daemon's `reason` is shown.
 | Hook (`features/host-shell/hooks`) | Purpose |
 |---|---|
 | `useHostAccess()` / `useHostClient()` | access state and the proxied host client |
-| `useHostGate()` | gate model, start/unlock/settings actions, lock |
+| `useHostGate()` | gate model, start/settings actions |
 | `useHostDevice(api)` | shared query and mutations for one device kind: `status`, `start`, `stop`, `kill`, `stopWith(signal)` (promise), `link`, busy-aware polling (2 s while starting or stopping, otherwise 10 s) |
 | `useHostEmulator()` | Android: `androidStatus`, `startEmulator(avd)`, `stopEmulator(signal)`, `linkSandbox` |
 | `useHostSimulator()` | iOS: `iosStatus`, `bootSimulator(udid)`, `shutdownSimulator(signal)`, `linkIosSandbox` |

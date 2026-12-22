@@ -4,9 +4,11 @@ import type {
   CapturedImage,
   CropRect,
   IslandAction,
+  IslandActionResult,
   IslandEvents,
   IslandPushToken,
   IslandState,
+  OverlayOptions,
   RecognizedText,
   ScreenCaptureSource,
   SharedItem,
@@ -30,6 +32,19 @@ declare class TesseractIslandNative extends NativeModule<IslandEvents> {
   recognizeText(uri: string): Promise<RecognizedText>;
   /** Moves the items left by the share extension / share intent into the app's cache and clears the inbox. */
   takeSharedItems(): Promise<SharedItem[]>;
+  /** Tells the intent or notification that queued action `id` how it went. */
+  completeAction?(id: string, result: IslandActionResult): Promise<void>;
+  /** Android only: the chat bubble and window over other apps. */
+  canDrawOverlays?(): boolean;
+  /** Opens the system permission screen; resolves with the state after the user comes back. */
+  requestOverlayPermission?(): Promise<boolean>;
+  startOverlay?(options: OverlayOptions): Promise<void>;
+  stopOverlay?(): Promise<void>;
+  isOverlayRunning?(): boolean;
+  /** Folds the floating chat window back into the bubble. */
+  minimizeFloatingWindow?(): Promise<void>;
+  /** Brings the app to the front on a `tesseract://` link. */
+  openMainApp?(link: string): Promise<void>;
 }
 
 const native = requireOptionalNativeModule<TesseractIslandNative>("TesseractIsland");
@@ -77,3 +92,27 @@ export const addPushTokenListener = (listener: (event: IslandPushToken) => void)
 
 export const addSharedItemsListener = (listener: (event: { count: number }) => void): EventSubscription =>
   native ? native.addListener("onSharedItems", listener) : noop;
+
+export const completeAction = (id: string, result: IslandActionResult): Promise<void> =>
+  native?.completeAction?.(id, result) ?? Promise.resolve();
+
+export const isOverlaySupported = (): boolean => typeof native?.startOverlay === "function";
+
+export const canDrawOverlays = (): boolean => native?.canDrawOverlays?.() ?? false;
+
+export const requestOverlayPermission = (): Promise<boolean> => native?.requestOverlayPermission?.() ?? Promise.resolve(false);
+
+export const startOverlay = (options: OverlayOptions): Promise<void> => native?.startOverlay?.(options) ?? Promise.resolve();
+
+export const stopOverlay = (): Promise<void> => native?.stopOverlay?.() ?? Promise.resolve();
+
+export const isOverlayRunning = (): boolean => native?.isOverlayRunning?.() ?? false;
+
+export const minimizeFloatingWindow = (): Promise<void> => native?.minimizeFloatingWindow?.() ?? Promise.resolve();
+
+export const openMainApp = (link: string): Promise<void> => native?.openMainApp?.(link) ?? Promise.resolve();
+
+export const addOverlayListener = (listener: (event: { running: boolean }) => void): EventSubscription =>
+  native ? native.addListener("onOverlayChange", listener) : noop;
+
+export { default as DropTargetView, type DropTargetViewProps } from "./src/drop-target-view";

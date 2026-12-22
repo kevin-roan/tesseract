@@ -33,7 +33,7 @@ jest.mock("@/features/sandbox/api/pairing", () => ({
   ),
 }));
 jest.mock("@/features/host-shell/api/client", () => ({
-  createHostProbeClient: () => ({ hostHealth: mockHostHealth, lockStatus: async () => ({ pinSet: true }) }),
+  createHostProbeClient: () => ({ hostHealth: mockHostHealth, listTerminals: async () => [] }),
   getHostClient: jest.fn(),
 }));
 

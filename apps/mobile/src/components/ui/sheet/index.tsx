@@ -1,18 +1,17 @@
-import { useCallback, useContext, useRef, type ReactNode, type RefObject } from "react";
-import { KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, View, useWindowDimensions } from "react-native";
+import { useCallback, useEffect, useRef, type ReactNode, type RefObject } from "react";
+import { Keyboard, KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, View } from "react-native";
 import { GestureDetector, GestureHandlerRootView } from "react-native-gesture-handler";
 import Animated from "react-native-reanimated";
-import { SafeAreaInsetsContext } from "react-native-safe-area-context";
 import { XIcon } from "phosphor-react-native";
 
 import { useExitMount } from "@/hooks/use-exit-mount";
-import { useKeyboardHeight } from "@/hooks/use-keyboard-height";
 import { useThemeStyles } from "@/hooks/use-theme-styles";
 
 import IconButton from "../icon-button";
 import Text from "../text";
 import createStyles from "./styles";
 import { SheetRevealContext } from "./reveal-context";
+import { useSheetInsets } from "./use-sheet-insets";
 import { useSheetMotion } from "./use-sheet-motion";
 
 export type SheetProps = {
@@ -50,14 +49,14 @@ const Sheet = ({
   const { pan, scrimStyle, sheetStyle, duration } = useSheetMotion(visible, onClose);
   const isIos = Platform.OS === "ios";
   const mounted = useExitMount(visible, duration, isIos ? undefined : onDismissed);
-  const keyboardHeight = useKeyboardHeight(avoidKeyboard && visible);
+  const { sizeStyle, bottomStyle } = useSheetInsets(avoidKeyboard && mounted);
   const contentStyle = flush ? styles.flush : styles.content;
-  // Insets from the app's provider: inside an edge-to-edge Modal a SafeAreaView can read 0 and hide rows under the navigation bar.
-  const insets = useContext(SafeAreaInsetsContext);
-  const { height: windowHeight } = useWindowDimensions();
-  // Fit the space the keyboard leaves, so the body scrolls inside it rather than running under the keyboard.
-  const available = windowHeight - keyboardHeight - (insets?.top ?? 0) - 8;
-  const bottomInset = keyboardHeight > 0 ? 0 : (insets?.bottom ?? 0);
+
+  // Lower the keyboard along with the sheet rather than after it.
+  const closing = avoidKeyboard && mounted && !visible;
+  useEffect(() => {
+    if (closing) Keyboard.dismiss();
+  }, [closing]);
 
   const scrollRef = useRef<ScrollView>(null);
   const reveal = useCallback((target: RefObject<View | null>) => {
@@ -86,16 +85,17 @@ const Sheet = ({
     >
       <GestureHandlerRootView style={styles.root}>
           <KeyboardAvoidingView
-            style={[styles.root, { paddingBottom: keyboardHeight }]}
-            behavior="padding"
+            style={styles.root}
+            // iOS pads the sheet itself (useSheetInsets), so its surface runs on behind the keyboard.
+            behavior={isIos ? undefined : "padding"}
             enabled={avoidKeyboard && !isIos}
             testID={testID}
           >
             <Animated.View style={[styles.scrim, scrimStyle]}>
               <Pressable style={styles.root} onPress={onClose} accessibilityRole="button" accessibilityLabel={closeLabel} />
             </Animated.View>
-            <Animated.View style={[styles.sheet, keyboardHeight > 0 && { maxHeight: available }, sheetStyle]} accessibilityViewIsModal>
-              <View style={[styles.scroll, { paddingBottom: bottomInset }]}>
+            <Animated.View style={[styles.sheet, sizeStyle, sheetStyle]} accessibilityViewIsModal>
+              <Animated.View style={[styles.scroll, bottomStyle]}>
                 <GestureDetector gesture={pan}>
                   <View collapsable={false}>
                     <View style={styles.grip}>
@@ -112,14 +112,14 @@ const Sheet = ({
                   </View>
                 </GestureDetector>
                 {scroll ? (
-                  <ScrollView ref={scrollRef} style={styles.scroll} contentContainerStyle={contentStyle} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
+                  <ScrollView ref={scrollRef} style={styles.scroll} contentContainerStyle={contentStyle} keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag" showsVerticalScrollIndicator={false}>
                     <SheetRevealContext.Provider value={reveal}>{children}</SheetRevealContext.Provider>
                   </ScrollView>
                 ) : (
                   <View style={[styles.scroll, contentStyle]}>{children}</View>
                 )}
                 {footer ? <View style={styles.footer}>{footer}</View> : null}
-              </View>
+              </Animated.View>
             </Animated.View>
           </KeyboardAvoidingView>
       </GestureHandlerRootView>

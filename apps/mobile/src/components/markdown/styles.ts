@@ -89,7 +89,15 @@ export default function createStyles(theme: Theme, color: ThemeColor) {
       gap: theme.spacing.xs,
     },
     li: variant("body"),
+    tableFrame: {
+      width: "100%",
+    },
+    tableScroll: {
+      flexGrow: 0,
+    },
     table: {
+      overflow: "hidden",
+      borderCurve: "continuous",
       borderWidth: StyleSheet.hairlineWidth,
       borderColor: theme.colors.border,
       borderRadius: theme.radius.sm,
@@ -97,8 +105,20 @@ export default function createStyles(theme: Theme, color: ThemeColor) {
     tableRow: {
       flexDirection: "row",
     },
+    tableHeader: {
+      backgroundColor: theme.colors.codeBackground,
+    },
+    tableRowDivider: {
+      borderTopWidth: StyleSheet.hairlineWidth,
+      borderTopColor: theme.colors.border,
+    },
     tableCell: {
-      padding: theme.spacing.sm,
+      paddingHorizontal: theme.spacing.sm,
+      paddingVertical: theme.spacing.sm,
+    },
+    tableColumnDivider: {
+      borderLeftWidth: StyleSheet.hairlineWidth,
+      borderLeftColor: theme.colors.border,
     },
   });
 }

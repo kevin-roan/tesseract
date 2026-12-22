@@ -325,18 +325,6 @@ if [[ -n "${sandbox}" ]]; then
   fi
 fi
 
-step "Host shell PIN"
-
-pin_set="$("${BIN_DIR}/tesseract-controller" host pair --json 2> /dev/null | bun -e 'const line = (await Bun.stdin.text()).split("\n").find((l) => l.trim().startsWith("{")); console.log(line && JSON.parse(line).pinSet ? "yes" : "no")' || echo no)"
-if [[ "${pin_set}" == yes ]]; then
-  info "already set (change it with: tesseract-controller host pin)"
-elif interactive; then
-  info "choose a 6-12 digit PIN; the phone asks for it before opening a shell on this machine"
-  "${BIN_DIR}/tesseract-controller" host pin
-else
-  warn "no host shell PIN yet; set one with: ~/.tesseract/bin/tesseract-controller host pin"
-fi
-
 step "Starting Tesseract"
 
 install_args=(server install)

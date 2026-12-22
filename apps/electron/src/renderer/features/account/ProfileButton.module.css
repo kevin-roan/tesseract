@@ -1,0 +1,17 @@
+.button {
+  display: inline-flex;
+  flex: none;
+  padding: 0;
+  border: none;
+  border-radius: var(--to-radius-pill);
+  background: transparent;
+  transition: var(--to-state-transition);
+}
+
+.button:hover {
+  opacity: 0.85;
+}
+
+.button:active {
+  transform: scale(var(--to-press-scale-card));
+}

@@ -1,4 +1,7 @@
 import {
+  islandQuestion,
+  islandReply,
+  truncateText,
   isFinalAgentRunState,
   isFinalBuildState,
   isFinalProcessState,
@@ -18,6 +21,8 @@ import { RUN_TITLE_MAX } from "./constants";
 export type IslandSources = {
   sandbox: { id: string; name: string } | null;
   runs?: readonly AgentRun[];
+  /** Latest text of the runs whose events the app has. */
+  replies?: Readonly<Record<string, string | null>>;
   processes?: readonly ProcessInfo[];
   builds?: readonly BuildJob[];
   projects?: readonly Project[];
@@ -30,7 +35,7 @@ export const EMPTY_USAGE: IslandUsage = { todayTokens: 0, weekTokens: 0, runsTod
 export function runTitle(prompt: string, max: number = RUN_TITLE_MAX): string {
   const line = prompt.split(/\r?\n/).find((candidate) => candidate.trim().length > 0)?.trim() ?? "";
   if (!line) return "Agent run";
-  return line.length > max ? `${line.slice(0, max - 1).trimEnd()}…` : line;
+  return truncateText(line, max);
 }
 
 export function projectNameOf(projectId: string | null, projects: readonly Project[] = []): string | null {
@@ -49,18 +54,25 @@ export function islandUsage(report: UsageReport | undefined): IslandUsage {
   };
 }
 
-export function islandRuns(runs: readonly AgentRun[] = [], projects: readonly Project[] = []): IslandRun[] {
+export function islandRuns(runs: readonly AgentRun[] = [], projects: readonly Project[] = [], replies: Readonly<Record<string, string | null>> = {}): IslandRun[] {
   return runs
     .filter((run) => !isFinalAgentRunState(run.state))
-    .sort((a, b) => b.startedAt.localeCompare(a.startedAt))
-    .map((run) => ({
-      id: run.id,
-      title: runTitle(run.prompt),
-      project: projectNameOf(run.projectId, projects),
-      state: "running",
-      startedAt: run.startedAt,
-      tokens: run.usage?.totalTokens ?? null,
-    }));
+    .sort((a, b) => Number(Boolean(b.pendingQuestion)) - Number(Boolean(a.pendingQuestion)) || b.startedAt.localeCompare(a.startedAt))
+    .map((run) => {
+      const reply = islandReply(replies[run.id]);
+      const question = islandQuestion(run.pendingQuestion);
+      return {
+        id: run.id,
+        title: runTitle(run.prompt),
+        project: projectNameOf(run.projectId, projects),
+        state: "running",
+        startedAt: run.startedAt,
+        tokens: run.usage?.totalTokens ?? null,
+        ...(run.pendingQuestion ? { waiting: true } : {}),
+        ...(reply ? { reply } : {}),
+        ...(question ? { question } : {}),
+      };
+    });
 }
 
 export function islandCommands(
@@ -89,11 +101,11 @@ export function islandCommands(
   return active;
 }
 
-export function islandState({ sandbox, runs, processes, builds, projects, usage, now = Date.now() }: IslandSources): IslandState {
+export function islandState({ sandbox, runs, replies, processes, builds, projects, usage, now = Date.now() }: IslandSources): IslandState {
   return {
     sandboxId: sandbox?.id ?? "",
     sandboxName: sandbox?.name ?? "Sandbox",
-    runs: islandRuns(runs, projects),
+    runs: islandRuns(runs, projects, replies),
     commands: islandCommands(processes, builds, projects),
     usage: islandUsage(usage),
     updatedAt: new Date(now).toISOString(),

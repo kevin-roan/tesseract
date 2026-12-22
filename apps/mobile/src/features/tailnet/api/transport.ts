@@ -1,6 +1,12 @@
 import type { FetchLike, SocketCloseEvent, SocketConstructor, SocketLike, SocketMessageEvent } from "@tesseract/client";
 
+import { createLogger } from "@/lib/logger";
+
 import { claimOverTailnet, closeTailnetForward, peekTailnetUrl, resolveTailnetUrl } from "../services/tailnet";
+
+const log = createLogger("transport");
+
+const pathOf = (url: string): string => url.replace(/^[a-z]+:\/\/[^/]+/i, "").replace(/[?#].*$/, "");
 
 const CONNECTING = 0;
 const CLOSING = 2;
@@ -26,6 +32,7 @@ export const tailnetFetch: FetchLike = async (url, init) => {
     return await nativeFetch(cached, init);
   } catch (error) {
     if (init.signal.aborted || cached === url) throw error;
+    log.warn("request over cached forward failed", { method: init.method, path: pathOf(url), error });
     if (peekTailnetUrl(url) === cached) await closeTailnetForward(url);
     if (!IDEMPOTENT_METHODS.has(init.method.toUpperCase())) throw error;
     return nativeFetch(await resolveTailnetUrl(url), init);
@@ -77,7 +84,10 @@ class DeferredSocket implements SocketLike {
   constructor(url: string, Impl: SocketConstructor) {
     resolveTailnetUrl(url).then(
       (resolved) => this.open(resolved, Impl),
-      (error: unknown) => this.fail(error),
+      (error: unknown) => {
+        log.warn("socket forward failed", { path: pathOf(url), error });
+        this.fail(error);
+      },
     );
   }
 

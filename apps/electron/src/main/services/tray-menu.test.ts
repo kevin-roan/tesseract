@@ -3,7 +3,7 @@ import { TRAY_LABELS } from "../labels";
 import { trayIconChoices, trayMenuTemplate, togglesOnClick, type TrayActions } from "./tray-menu";
 
 function actions(): TrayActions {
-  return { open: vi.fn(), hide: vi.fn(), command: vi.fn(), floatingChat: vi.fn(), restartController: vi.fn(), stopController: vi.fn(), stopSandboxes: vi.fn(), installUpdate: vi.fn(), quit: vi.fn() };
+  return { open: vi.fn(), hide: vi.fn(), command: vi.fn(), floatingChat: vi.fn(), restartController: vi.fn(), stopController: vi.fn(), stopSandboxes: vi.fn(), installUpdate: vi.fn(), stopSharing: vi.fn(), quit: vi.fn() };
 }
 
 describe("trayMenuTemplate", () => {
@@ -44,6 +44,14 @@ describe("trayMenuTemplate", () => {
     (restart?.click as (() => void) | undefined)?.();
     expect(spy.installUpdate).toHaveBeenCalledOnce();
     expect(items.at(-1)?.label).toBe(TRAY_LABELS.quit);
+  });
+
+  it("leads with Stop Sharing while someone views the screen", () => {
+    const spy = actions();
+    const items = trayMenuTemplate(spy, { updateReady: null, sharing: true });
+    expect(items[0]?.label).toBe(TRAY_LABELS.stopSharing);
+    (items[0]?.click as (() => void) | undefined)?.();
+    expect(spy.stopSharing).toHaveBeenCalledOnce();
   });
 });
 

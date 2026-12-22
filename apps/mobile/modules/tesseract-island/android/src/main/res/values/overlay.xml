@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+  <string name="overlay_bubble_label">Open Tesseract chat</string>
+  <string name="overlay_grabber_label">Move the chat window</string>
+  <string name="overlay_resize_label">Resize the chat window</string>
+  <string name="overlay_notification_title">Chat button is on</string>
+  <string name="overlay_notification_text">Tap to chat over any app</string>
+  <string name="overlay_subtype">Shows a chat button over other apps, which the user turns on in Settings, to send messages to their own computer without leaving the app they are in.</string>
+
+  <color name="overlay_bubble">#0D0D0D</color>
+  <color name="overlay_target">#CC222222</color>
+  <color name="overlay_hairline">#24FFFFFF</color>
+  <color name="overlay_card_stroke">#338F8F8F</color>
+  <color name="overlay_card_dark">#0D0D0D</color>
+  <color name="overlay_card_light">#FFFFFF</color>
+
+  <style name="Theme.Tesseract.FloatingChat" parent="Theme.AppCompat.DayNight.NoActionBar">
+    <item name="android:windowIsTranslucent">true</item>
+    <item name="android:windowBackground">@android:color/transparent</item>
+    <item name="android:windowNoTitle">true</item>
+    <item name="android:backgroundDimEnabled">false</item>
+    <item name="android:statusBarColor">@android:color/transparent</item>
+    <item name="android:navigationBarColor">@android:color/transparent</item>
+  </style>
+</resources>

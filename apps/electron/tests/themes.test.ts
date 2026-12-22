@@ -1,9 +1,7 @@
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { contrast } from "../src/shared/themes/color";
-import { activeThemeId, DEFAULT_THEME, resolveThemeId, THEMES, themesFor } from "../src/shared/themes/catalog";
-import { inkOn, themeLayers, themeTokens } from "../src/shared/themes/tokens";
+import { activeThemeId, contrast, DEFAULT_THEME, inkOn, resolveThemeId, THEMES, themeLayers, themesFor, themeTokens } from "../src/shared/themes";
 
 function cssFiles(dir: string): string[] {
   return readdirSync(dir).flatMap((name) => {

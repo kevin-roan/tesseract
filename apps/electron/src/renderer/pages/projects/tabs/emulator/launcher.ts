@@ -1,5 +1,5 @@
 import type { AppRun, HostAndroidStatus, RunTargetInfo } from "@tesseract/protocol";
-import { BOOT_TIMEOUT_MS, POLL_MS, SESSION_REQUIRED_CODE, SESSION_REQUIRED_DETAIL, STOP_TIMEOUT_MS, TARGET_TIMEOUT_MS } from "./constants";
+import { BOOT_TIMEOUT_MS, POLL_MS, STOP_TIMEOUT_MS, TARGET_TIMEOUT_MS } from "./constants";
 import { EMULATOR_LABELS } from "./labels";
 import { androidTarget, emulatorReady, liveRun, type EmulatorPlan, type EmulatorStage } from "./model";
 
@@ -34,10 +34,7 @@ export interface Timing {
 }
 
 export class HostRequestError extends Error {
-  constructor(
-    message: string,
-    readonly auth: boolean,
-  ) {
+  constructor(message: string) {
     super(message);
     this.name = "HostRequestError";
   }
@@ -50,12 +47,6 @@ export class EmulatorTimeout extends Error {
   }
 }
 
-export function isAuthError(error: unknown): boolean {
-  if (typeof error !== "object" || error === null) return false;
-  const candidate = error as { code?: unknown; detail?: unknown };
-  return candidate.code === SESSION_REQUIRED_CODE && candidate.detail === SESSION_REQUIRED_DETAIL;
-}
-
 export function hostAndroid(host: HostAndroid): HostAndroid {
   const wrap =
     <A extends unknown[], R>(call: (...args: A) => Promise<R>) =>
@@ -63,7 +54,7 @@ export function hostAndroid(host: HostAndroid): HostAndroid {
       try {
         return await call(...args);
       } catch (error) {
-        throw new HostRequestError(error instanceof Error ? error.message : String(error), isAuthError(error));
+        throw new HostRequestError(error instanceof Error ? error.message : String(error));
       }
     };
   return {

@@ -97,7 +97,7 @@ function MarkdownTable({ rows, variant, color, selectable }: MarkdownTableProps)
   const columns = Math.max(1, ...rows.map((row) => row.length));
   return (
     <div className={styles.tableScroller}>
-      <div className={styles.table} style={{ gridTemplateColumns: `repeat(${columns}, max-content)` }}>
+      <div className={styles.table} style={{ gridTemplateColumns: `repeat(${columns}, auto)` }}>
         {rows.map((row, rowIndex) =>
           row.map((cell, cellIndex) => (
             <RichText

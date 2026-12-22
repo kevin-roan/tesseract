@@ -4,6 +4,8 @@ import { TesseractClient } from "@tesseract/client";
 
 import IslandHost from "@/features/island/components/island-host";
 import { useIslandStore } from "@/features/island/store/island-store";
+import { useQuickRunsStore } from "@/features/floating-chat/store/quick-runs-store";
+import { useFloatingChatStore } from "@/features/floating-chat/store/floating-chat-store";
 import { useSettingsStore } from "@/features/settings/store/settings-store";
 
 import { useSandboxStore } from "@/features/sandbox/store/sandbox-store";
@@ -31,6 +33,9 @@ const fake = {
   stopProcess: jest.fn(),
   cancelBuild: jest.fn(),
   registerLiveActivity: jest.fn(),
+  inbox: jest.fn(),
+  getAgentRun: jest.fn(),
+  openAgentRun: jest.fn(),
 };
 
 beforeEach(() => {
@@ -40,14 +45,19 @@ beforeEach(() => {
   mockPathname = "/";
   for (const fn of Object.values(mockNav)) fn.mockClear();
   useIslandStore.getState().reset();
+  useFloatingChatStore.getState().reset();
+  useQuickRunsStore.setState({ ids: [] });
   useSettingsStore.setState({ islandPlacement: "bottomRight", liveActivity: true });
   for (const fn of Object.values(fake)) fn.mockReset();
-  fake.listAgentRuns.mockResolvedValue([sampleAgentRun]);
+  fake.listAgentRuns.mockResolvedValue([{ ...sampleAgentRun, attachments: [] }]);
   fake.listProcesses.mockResolvedValue([sampleProcess]);
   fake.listBuilds.mockResolvedValue([]);
   fake.listProjects.mockResolvedValue([sampleProject]);
   fake.usage.mockResolvedValue(sampleUsageReport);
   fake.sessions.mockResolvedValue([]);
+  fake.inbox.mockResolvedValue({ items: [], unreadCount: 0 });
+  fake.getAgentRun.mockResolvedValue({ ...sampleAgentRun, attachments: [], events: [] });
+  fake.openAgentRun.mockReturnValue({ close: jest.fn() });
   fake.cancelAgentRun.mockResolvedValue({ ...sampleAgentRun, state: "cancelled" });
   fake.stopProcess.mockResolvedValue({ ...sampleProcess, state: "stopped" });
   MockClient.mockReset().mockImplementation(() => fake);
@@ -57,109 +67,65 @@ afterEach(() => jest.restoreAllMocks());
 
 const renderHost = () => render(<IslandHost />, { wrapper: createWrapper(createTestQueryClient()) });
 
+const openChat = async () => {
+  await renderHost();
+  await fireEvent.press(await screen.findByTestId("island-capsule"));
+  await screen.findByTestId("floating-window");
+};
+
 describe("<IslandHost />", () => {
-  it("stays hidden without work and shows the capsule once a run is running", async () => {
+  it("keeps the chat button on screen with nothing running", async () => {
     fake.listAgentRuns.mockResolvedValue([]);
     fake.listProcesses.mockResolvedValue([]);
     await renderHost();
-    expect(screen.queryByTestId("island-host")).toBeNull();
+    expect(await screen.findByText("Chat")).toBeOnTheScreen();
+    expect(screen.queryByTestId("floating-window")).toBeNull();
   });
 
-  it("collapsed capsule opens into the panel with the primary run, usage and controls", async () => {
+  it("opens the floating chat with everything that runs, and stops it from there", async () => {
     await renderHost();
-    const capsule = await screen.findByTestId("island-capsule");
-    expect(screen.getByLabelText("Working, 2 tasks")).toBeOnTheScreen();
-    expect(screen.getByText("2 tasks")).toBeOnTheScreen();
+    const button = await screen.findByTestId("island-capsule");
+    expect(await screen.findByLabelText("Working, 2 tasks")).toBeOnTheScreen();
+    await fireEvent.press(button);
 
-    await fireEvent.press(capsule);
-    expect(screen.getByTestId("island-panel")).toBeOnTheScreen();
-    expect(screen.getByText("Test box")).toBeOnTheScreen();
-    expect(screen.getByText("68.4k today")).toBeOnTheScreen();
-    expect(screen.getByText("Build the Windows installer")).toBeOnTheScreen();
-    expect(screen.getByLabelText("Task 1 of 2")).toBeOnTheScreen();
-
-    await fireEvent.press(screen.getByLabelText("Build the Windows installer"));
-    expect(mockNav.agentRun).toHaveBeenCalledWith(sampleAgentRun.id);
-    expect(useIslandStore.getState().expanded).toBe(false);
-
-    await fireEvent.press(screen.getByTestId("island-capsule"));
-    await fireEvent.press(screen.getByLabelText("Stop Build the Windows installer"));
-    expect(fake.cancelAgentRun).toHaveBeenCalledWith(sampleAgentRun.id);
-    expect(fake.stopProcess).not.toHaveBeenCalled();
-  });
-
-  it("stops the running command when no run is live", async () => {
-    fake.listAgentRuns.mockResolvedValue([]);
-    await renderHost();
-    await fireEvent.press(await screen.findByTestId("island-capsule"));
+    expect(useFloatingChatStore.getState().open).toBe(true);
+    await fireEvent.press(await screen.findByLabelText("Stop Build the Windows installer"));
+    await waitFor(() => expect(fake.cancelAgentRun).toHaveBeenCalledWith(sampleAgentRun.id));
     await fireEvent.press(screen.getByLabelText("Stop dev"));
-    expect(fake.stopProcess).toHaveBeenCalledWith(sampleProcess.id);
-    await waitFor(() => expect(screen.queryByTestId("island-host")).toBeNull());
+    await waitFor(() => expect(fake.stopProcess).toHaveBeenCalledWith(sampleProcess.id));
   });
 
-  it("dismisses on the backdrop and opens the capture flow from the panel", async () => {
-    await renderHost();
-    await fireEvent.press(await screen.findByTestId("island-capsule"));
-    await fireEvent.press(screen.getByLabelText("Dismiss"));
-    expect(screen.queryByTestId("island-panel")).toBeNull();
+  it("minimizes into the button with the window still mounted, and closes for good", async () => {
+    await openChat();
+    await fireEvent.press(screen.getByLabelText("Minimize"));
+    expect(useFloatingChatStore.getState()).toMatchObject({ open: false, mounted: true, pinned: true });
+    expect(screen.getByTestId("floating-window", { includeHiddenElements: true })).toBeTruthy();
 
     await fireEvent.press(screen.getByTestId("island-capsule"));
-    await fireEvent.press(screen.getByLabelText("Capture"));
-    expect(useIslandStore.getState().captureOpen).toBe(true);
-    expect(screen.queryByTestId("island-host")).toBeNull();
+    await fireEvent.press(screen.getByLabelText("Close"));
+    expect(useFloatingChatStore.getState()).toMatchObject({ open: false, mounted: false, pinned: false });
+    expect(screen.queryByTestId("floating-window", { includeHiddenElements: true })).toBeNull();
   });
 
-  it("opens the latest run's chat from the panel", async () => {
-    await renderHost();
-    await fireEvent.press(await screen.findByTestId("island-capsule"));
-    await fireEvent.press(screen.getByLabelText("Open chat"));
-    expect(mockNav.agentRun).toHaveBeenCalledWith(sampleAgentRun.id);
-    expect(mockNav.sandboxHub).not.toHaveBeenCalled();
-    expect(useIslandStore.getState().expanded).toBe(false);
-  });
-
-  it("swipes between running chats and opens and stops the one shown", async () => {
-    const second = { ...sampleAgentRun, id: "run_second", prompt: "Fix the login screen", startedAt: "2026-01-01T00:00:00.000Z" };
-    fake.listAgentRuns.mockResolvedValue([sampleAgentRun, second]);
-    fake.listProcesses.mockResolvedValue([]);
-    await renderHost();
-    await fireEvent.press(await screen.findByTestId("island-capsule"));
-
-    expect(screen.getByText("Fix the login screen")).toBeOnTheScreen();
-    expect(screen.getByLabelText("Task 1 of 2")).toBeOnTheScreen();
-    await fireEvent(screen.getByTestId("island-pager"), "momentumScrollEnd", {
-      nativeEvent: { contentOffset: { x: 300, y: 0 }, layoutMeasurement: { width: 300, height: 100 } },
-    });
-    expect(useIslandStore.getState().focusedId).toBe("run_second");
-    expect(screen.getByLabelText("Task 2 of 2")).toBeOnTheScreen();
-
-    await fireEvent.press(screen.getByLabelText("Stop Fix the login screen"));
-    expect(fake.cancelAgentRun).toHaveBeenCalledWith("run_second");
-
-    await fireEvent.press(screen.getByLabelText("Open chat"));
-    expect(mockNav.agentRun).toHaveBeenCalledWith("run_second");
-    expect(useIslandStore.getState().expanded).toBe(false);
-  });
-
-  it("only folds the island when the chat is already on screen", async () => {
-    mockPathname = `/sandbox/agent/${sampleAgentRun.id}`;
-    await renderHost();
-    await fireEvent.press(await screen.findByTestId("island-capsule"));
-    await fireEvent.press(screen.getByLabelText("Open chat"));
-    expect(mockNav.agentRun).not.toHaveBeenCalled();
-    expect(useIslandStore.getState().expanded).toBe(false);
-  });
-
-  it("opens the running command's output instead of a chat when only commands are running", async () => {
-    fake.listAgentRuns.mockResolvedValue([]);
-    await renderHost();
-    await fireEvent.press(await screen.findByTestId("island-capsule"));
-    expect(screen.getAllByText("dev").length).toBeGreaterThan(0);
-    expect(screen.queryByLabelText("Open chat")).toBeNull();
-    await fireEvent.press(screen.getByLabelText("Open terminal"));
+  it("opens a command's output on the screen underneath and gets out of the way", async () => {
+    await openChat();
+    await fireEvent.press(await screen.findByLabelText("dev"));
     expect(mockNav.project).toHaveBeenCalledWith(sampleProcess.projectId, sampleProcess.id);
-    expect(mockNav.newAgentRun).not.toHaveBeenCalled();
-    expect(useIslandStore.getState().expanded).toBe(false);
+    expect(useFloatingChatStore.getState().open).toBe(false);
+  });
+
+  it("expands the open chat to the full screen, unless it is already there", async () => {
+    await openChat();
+    await act(async () => useFloatingChatStore.getState().select(sampleAgentRun.id));
+    await fireEvent.press(screen.getByLabelText("Open in Tesseract"));
+    expect(mockNav.agentRun).toHaveBeenCalledWith(sampleAgentRun.id);
+    expect(useFloatingChatStore.getState()).toMatchObject({ open: false, runId: null });
+
+    mockNav.agentRun.mockClear();
+    mockPathname = `/sandbox/agent/${sampleAgentRun.id}`;
+    await act(async () => useFloatingChatStore.getState().show({ runId: sampleAgentRun.id }));
+    await fireEvent.press(screen.getByLabelText("Open in Tesseract"));
+    expect(mockNav.agentRun).not.toHaveBeenCalled();
   });
 
   it("stops a command or a run from the Live Activity stop button", async () => {
@@ -173,16 +139,16 @@ describe("<IslandHost />", () => {
     await waitFor(() => expect(fake.cancelAgentRun).toHaveBeenCalledWith(sampleAgentRun.id));
   });
 
-  it("leaves running work to the system island when the orb is hidden", async () => {
+  it("hides the button when the chat is left to the system island", async () => {
     useSettingsStore.setState({ islandPlacement: "hidden" });
     await renderHost();
     await waitFor(() => expect(fake.listAgentRuns).toHaveBeenCalled());
-    expect(screen.queryByTestId("island-host")).toBeNull();
+    expect(screen.queryByTestId("island-capsule")).toBeNull();
   });
 
   it("starts the live activity for running work", async () => {
     await renderHost();
-    await screen.findByTestId("island-capsule");
+    await screen.findByText("2 tasks");
     await act(async () => {
       jest.useFakeTimers();
       jest.advanceTimersByTime(1500);
@@ -198,7 +164,7 @@ describe("<IslandHost />", () => {
       tokens: { ...state.tokens, [other.id]: "other-token-0123456789" },
     }));
     await renderHost();
-    await screen.findByTestId("island-capsule");
+    await screen.findByText("2 tasks");
     await act(async () => {
       jest.useFakeTimers();
       jest.advanceTimersByTime(1500);

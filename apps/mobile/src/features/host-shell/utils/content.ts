@@ -9,7 +9,6 @@ import {
   GitBranchIcon,
   LinkBreakIcon,
   LinkIcon,
-  LockSimpleIcon,
   PlayIcon,
   PlusIcon,
   PowerIcon,
@@ -29,24 +28,21 @@ type ActionTemplate = Omit<HeaderAction, "onPress">;
 export const HOST_SCREEN = {
   title: "Host shell",
   setupSubtitle: "Pair with the host over your tailnet",
-  lockedSubtitle: "Enter the PIN set on the host",
   linkTitle: "Opened from a host link",
   linkChip: "verify",
-  linkMessage: "Only pair with a host you own. With the PIN, this gives a full shell on that machine.",
+  linkMessage: "Only pair with a host you own. This gives a full shell on that machine.",
   manualTitle: "Or enter it by hand",
   manualChip: "manual",
   linkFormTitle: "Check the details",
   linkFormChip: "from link",
-  pinTitle: "Unlock",
   sessionsTitle: "Shells",
   newShell: "New shell",
   emptyTitle: "No shells open",
   emptyMessage: "Start a login shell on the host. It keeps running when you leave the screen.",
   loadingTitle: "Loading shells…",
-  sessionChip: (countdown: string) => `unlocked · ${countdown}`,
-  pinMissing: "No PIN is set on the host. Run `bun run host pin` there, then try again.",
   repairTitle: "Pair the host again",
   repair: "Pair again",
+  outdatedTitle: "Update the host",
   retry: "Retry",
 } as const;
 
@@ -77,7 +73,6 @@ export const HOST_PAIRING_SUBMIT = "Pair host";
 export const HOST_PAIRING_VALIDATING = "Checking the host…";
 
 export const HOST_ACTIONS = {
-  lock: { id: "lock", icon: LockSimpleIcon, label: "Lock the host shell" },
   newShell: { id: "new-shell", icon: PlusIcon, label: "New shell" },
   unpair: { id: "unpair", icon: TrashIcon, label: "Forget this host" },
 } satisfies Record<string, ActionTemplate>;
@@ -102,13 +97,13 @@ export const LINK_CONFIRM = {
   confirmLabel: "Link sandbox",
 } as const;
 
-export const HOST_LOCKED = "The host shell is locked.";
+export const HOST_UNPAIRED = "No host is paired.";
 export const HOST_NO_SANDBOX = "Pair a sandbox first, then pair its host.";
 
 export const PROFILE_ENTRY = {
   title: "Host shell",
-  unpaired: "Not paired · PIN protected",
-  paired: (name: string) => `${name} · PIN protected`,
+  unpaired: "Not paired",
+  paired: (name: string) => name,
 } as const;
 
 export const ANDROID_COPY = {
@@ -305,8 +300,8 @@ export const HOST_PROJECT_COPY = {
   commitTitle: "Commit all changes",
   commitLabel: "Commit message",
   commitSave: "Commit",
-  connect: "Unlock the host shell once to reach this project's copy on your computer.",
-  connectAction: "Unlock",
+  connect: "Open the host shell once to reach this project's copy on your computer.",
+  connectAction: "Open",
   missing: "No copy on this computer yet. Sync the project from a folder there in the desktop app.",
   warning: "The agent and the shell run on your computer, outside the sandbox.",
   done: {

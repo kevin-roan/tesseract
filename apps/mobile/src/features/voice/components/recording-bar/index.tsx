@@ -8,8 +8,10 @@ import Pressable from "@/components/ui/pressable";
 import { useAppTheme } from "@/hooks/use-app-theme";
 import { HitSlop, IconSize } from "@/theme";
 
-import type { VoicePhase } from "../../types";
+import type { DictationTranscript, VoicePhase } from "../../types";
+import LiveTranscript from "../live-transcript";
 import LiveWaveform from "../live-waveform";
+import RecordingDot from "../recording-dot";
 import createStyles from "./styles";
 
 export type RecordingBarProps = {
@@ -17,6 +19,9 @@ export type RecordingBarProps = {
   levels: number[];
   elapsedLabel: string;
   statusLabel?: string;
+  /** Words heard so far, above the waveform; null for recordings transcribed afterwards. */
+  transcript?: DictationTranscript | null;
+  transcriptPlaceholder?: string;
   error?: string | null;
   onCancel: () => void;
   /** Stops recording and transcribes into the composer, where the user can edit before sending. */
@@ -29,6 +34,8 @@ const RecordingBar = ({
   levels,
   elapsedLabel,
   statusLabel,
+  transcript = null,
+  transcriptPlaceholder = "",
   error,
   onCancel,
   onFinish,
@@ -41,6 +48,7 @@ const RecordingBar = ({
 
   return (
     <View style={styles.container}>
+      {transcript ? <LiveTranscript transcript={transcript} placeholder={transcriptPlaceholder} /> : null}
       <View style={styles.row}>
         <Pressable
           feedback="control"
@@ -53,7 +61,7 @@ const RecordingBar = ({
         >
           <TrashIcon size={IconSize.md} color={theme.colors.danger} />
         </Pressable>
-        {recording ? <View style={styles.dot} accessibilityElementsHidden importantForAccessibility="no-hide-descendants" /> : null}
+        {recording ? <RecordingDot /> : null}
         <LiveWaveform levels={levels} live={recording} />
         <Text variant="label" color="textSecondary" style={styles.elapsed}>
           {elapsedLabel}

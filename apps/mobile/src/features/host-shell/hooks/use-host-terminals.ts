@@ -1,38 +1,26 @@
-import { useCallback, useEffect } from "react";
+import { useCallback } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import type { TerminalInfo } from "@tesseract/protocol";
 
 import { TERMINAL_DEFAULT_SIZE } from "@/features/sandbox/utils/constants";
 
 import { hostKeys } from "../api/query-keys";
-import { useHostSessionStore } from "../store/host-session-store";
-import { HOST_LOCKED } from "../utils/content";
-import { isSessionLost } from "../utils/errors";
+import { HOST_UNPAIRED } from "../utils/content";
 import { useHostClient } from "./use-host-client";
 
 export function useHostTerminals() {
-  const { host, session, sessionClient } = useHostClient();
-  const clear = useHostSessionStore((state) => state.clear);
+  const { host, client } = useHostClient();
   const queryClient = useQueryClient();
-  const key = host && session ? hostKeys.terminals(host.baseUrl, session.session) : hostKeys.root;
+  const key = host ? hostKeys.terminals(host) : hostKeys.root;
 
   const terminals = useQuery({
     queryKey: key,
     queryFn: () => {
-      if (!sessionClient) throw new Error(HOST_LOCKED);
-      return sessionClient.listTerminals();
+      if (!client) throw new Error(HOST_UNPAIRED);
+      return client.listTerminals();
     },
-    enabled: sessionClient !== null,
+    enabled: client !== null,
   });
-
-  const dropOnLost = useCallback(
-    (error: unknown) => {
-      if (isSessionLost(error)) clear();
-    },
-    [clear],
-  );
-
-  useEffect(() => dropOnLost(terminals.error), [terminals.error, dropOnLost]);
 
   const replace = useCallback(
     (terminal: TerminalInfo) =>
@@ -42,20 +30,18 @@ export function useHostTerminals() {
 
   const create = useMutation({
     mutationFn: () => {
-      if (!sessionClient) throw new Error(HOST_LOCKED);
-      return sessionClient.createTerminal({ kind: "shell", ...TERMINAL_DEFAULT_SIZE });
+      if (!client) throw new Error(HOST_UNPAIRED);
+      return client.createTerminal({ kind: "shell", ...TERMINAL_DEFAULT_SIZE });
     },
     onSuccess: replace,
-    onError: dropOnLost,
   });
 
   const close = useMutation({
     mutationFn: (id: string) => {
-      if (!sessionClient) throw new Error(HOST_LOCKED);
-      return sessionClient.closeTerminal(id);
+      if (!client) throw new Error(HOST_UNPAIRED);
+      return client.closeTerminal(id);
     },
     onSuccess: replace,
-    onError: dropOnLost,
   });
 
   return { terminals, create, close };

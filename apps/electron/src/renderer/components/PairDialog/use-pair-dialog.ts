@@ -34,7 +34,6 @@ export interface PairDialogOptions {
   onLinkMaster?: (link: string) => Promise<void>;
   onUnlinkMaster?: () => Promise<void>;
   onRefreshMaster?: () => void;
-  onSavePin?: (pin: string) => Promise<void>;
   onCopy?: (text: string) => Promise<boolean | void> | boolean | void;
 }
 
@@ -57,8 +56,6 @@ export interface PairDialogState {
   copyCommand(text: string): Promise<boolean>;
   copyActive(): void;
   linkDraft: PairLinkDraft;
-  pinOpen: boolean;
-  closePin(): void;
 }
 
 async function writeText(text: string, onCopy: PairDialogOptions["onCopy"]): Promise<boolean> {
@@ -85,11 +82,9 @@ export function usePairDialog(options: PairDialogOptions): PairDialogState {
     onLinkMaster,
     onUnlinkMaster,
     onRefreshMaster,
-    onSavePin,
     onCopy,
   } = options;
   const [selected, setTarget] = useState<PairTarget>(initialTarget);
-  const [pinOpen, setPinOpen] = useState(false);
   const [draft, setDraft] = useState("");
   const [linkError, setLinkError] = useState<string | null>(null);
   const [linking, setLinking] = useState(false);
@@ -103,7 +98,6 @@ export function usePairDialog(options: PairDialogOptions): PairDialogState {
   useEffect(() => {
     if (!open) return;
     setTarget(latest.current.initialTarget);
-    setPinOpen(false);
     setDraft("");
     setLinkError(null);
     latest.current.onRefreshHost();
@@ -129,7 +123,6 @@ export function usePairDialog(options: PairDialogOptions): PairDialogState {
       openPreferences: onOpenPreferences,
       startHost: onStartHost,
       retryHost: onRefreshHost,
-      setPin: onSavePin ? () => setPinOpen(true) : undefined,
     }, account),
     master: masterPanel(master ?? null, { openPreferences: onOpenPreferences, unlinkMaster }),
   };
@@ -176,7 +169,5 @@ export function usePairDialog(options: PairDialogOptions): PairDialogState {
       },
       submit: submitLink,
     },
-    pinOpen,
-    closePin: () => setPinOpen(false),
   };
 }

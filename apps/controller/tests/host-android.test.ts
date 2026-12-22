@@ -7,7 +7,6 @@ import {
   DEFAULT_ANDROID_STREAM,
   EmulatorInfoSchema,
   HostAndroidStatusSchema,
-  HostSessionSchema,
   type AndroidStreamSettings,
   type EmulatorInfo,
 } from "@tesseract/protocol";
@@ -24,7 +23,6 @@ import { startHostShell, type HostShell } from "../src/host/server";
 import { HostStateStore } from "../src/host/state";
 import { makeTempDir, processGone, removeTempDirs, waitFor } from "./helpers";
 
-const PIN = "482913";
 const ENTRY = join(import.meta.dir, "..", "src", "index.ts");
 
 function script(path: string, body: string): string {
@@ -753,13 +751,11 @@ describe("host android API", () => {
     const dir = makeTempDir("host-android");
     config = { ...loadHostConfig({ HOME: dir, TESSERACT_HOST_SHELL_DIR: join(dir, "state"), PATH: "" }, { bind: "127.0.0.1", port: "0" }), android };
     const store = new HostStateStore(config.stateDir, config.stateFile);
-    await store.setPin(PIN);
     shell = startHostShell(config, { logger: silentLogger, localLink, android: { emulator: { bootPollMs: 50, watchMs: 0, stopGraceMs: 2_000 }, link: { reconnectMinMs: 50, reconnectMaxMs: 100 } } });
     await shell.ready;
     base = shell.url.href.replace(/\/$/, "");
     token = store.ensureToken();
-    const unlocked = await call("POST", "/v1/host/unlock", token, { pin: PIN });
-    return HostSessionSchema.parse(unlocked.body).session;
+    return token;
   }
 
   async function call(method: string, path: string, auth: string | null, body?: unknown): Promise<{ status: number; body: any }> {
@@ -771,7 +767,7 @@ describe("host android API", () => {
     return { status: response.status, body: text ? JSON.parse(text) : null };
   }
 
-  test("every android route needs a session; the host token alone is not enough", async () => {
+  test("every android route needs the host token", async () => {
     await start(fakeAndroid().config);
     for (const [method, path] of [
       ["GET", "/v1/android"],
@@ -784,7 +780,7 @@ describe("host android API", () => {
       ["PUT", "/v1/android/stream"],
     ] as const) {
       expect((await call(method, path, null)).status).toBe(401);
-      expect((await call(method, path, token)).status).toBe(401);
+      expect((await call(method, path, "wrong")).status).toBe(401);
     }
   });
 
@@ -849,7 +845,6 @@ describe("host android API", () => {
     expect(JSON.stringify(linked.body)).not.toContain("sandbox-secret");
     const saved = JSON.parse(readFileSync(config.stateFile, "utf8"));
     expect(saved.androidLink).toEqual({ sandboxUrl: "http://127.0.0.1:9", token: "sandbox-secret" });
-    expect(saved.pinHash).toBeString();
     expect(statSync(config.stateFile).mode & 0o777).toBe(0o600);
 
     const status = await waitFor(async () => {

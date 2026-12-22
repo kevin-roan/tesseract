@@ -254,6 +254,10 @@ function applyTailnetChange(): void {
       log.warn(`host shell restart failed: ${error instanceof Error ? error.message : String(error)}`);
     });
   }
+  applyDirectAccessChange();
+}
+
+function applyDirectAccessChange(): void {
   void restartDirectAccess().catch((error: unknown) => {
     log.warn(`direct access restart failed: ${error instanceof Error ? error.message : String(error)}`);
   });
@@ -280,13 +284,9 @@ export default defineService(
     start: () => target().start(),
     stop: () => target().stop(),
     refresh: () => target().refresh(),
-    setPin: (_context, pin) => target().setPin(requireString(pin, HOST_LABELS.invalidPin)),
     rotateToken: () => target().rotateToken(),
     setAutostart: (_context, enabled) => setAutostart(enabled === true),
-    unlock: (_context, pin) => target().unlock(requireString(pin, HOST_LABELS.invalidPin)),
-    lock: () => target().lock(),
     localState: () => host().state(),
-    localUnlock: (_context, pin) => host().unlock(requireString(pin, HOST_LABELS.invalidPin)),
     androidStatus: () => target().androidStatus(),
     startEmulator: (_context, avd) => target().startEmulator(requireString(avd, HOST_LABELS.invalidAvd)),
     stopEmulator: (_context, signal) => target().stopEmulator(requireSignal(signal)),
@@ -325,6 +325,7 @@ export default defineService(
       const stopFollowing = onConnectionChanged(follow);
       const stopSettings = onSettingsChanged((next, previous) => {
         if (next.hostShellIos !== previous.hostShellIos) applyIosChange();
+        if (next.apnsKeyFile !== previous.apnsKeyFile || next.apnsTeamId !== previous.apnsTeamId) applyDirectAccessChange();
       });
       const stopTailnet = onHostTailnetUrlsChanged(applyTailnetChange);
       follow();

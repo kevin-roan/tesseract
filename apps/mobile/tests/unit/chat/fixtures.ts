@@ -16,6 +16,7 @@ export function chatComposerState({ voice, attachments, newProject, ...overrides
   return {
     text: "",
     setText: jest.fn(),
+    followProject: jest.fn(),
     projectId: null,
     slash: { items: [], select: jest.fn() },
     mode: {
@@ -69,6 +70,8 @@ export function chatComposerState({ voice, attachments, newProject, ...overrides
     openSheet: jest.fn(),
     closeSheet: jest.fn(),
     onSheetDismissed: jest.fn(),
+    pickSource: jest.fn(),
+    drop: jest.fn(),
     attachments: {
       items: [],
       notice: null,
@@ -90,6 +93,7 @@ export function chatComposerState({ voice, attachments, newProject, ...overrides
       active: false,
       levels: [],
       elapsedLabel: "0:00",
+      transcript: null,
       error: null,
       start: jest.fn(),
       stop: jest.fn(),

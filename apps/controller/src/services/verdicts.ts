@@ -287,7 +287,7 @@ export class VerdictService {
   private async perform(verdict: Verdict, action: VerdictAction, started: Started): Promise<Outcome> {
     const projectId = action.projectId ?? sharedProject(verdict.chats);
     if (action.kind === "prompt") {
-      const run = this.deps.agentRuns.start({ ...(projectId ? { projectId } : {}), prompt: action.prompt, mode: action.mode, model: action.model });
+      const run = this.deps.agentRuns.start({ ...(projectId ? { projectId } : {}), prompt: action.prompt, mode: action.mode, model: action.model }, { unattended: true });
       started(run.id, () => this.deps.agentRuns.cancel(run.id));
       const ended = await this.until(
         () => this.repos.agentRuns.get(run.id),

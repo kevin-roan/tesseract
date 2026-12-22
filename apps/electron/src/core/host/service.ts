@@ -1,7 +1,7 @@
 import { spawn, type ChildProcess, type SpawnOptions } from "node:child_process";
 import { createInterface } from "node:readline";
 import type { Readable } from "node:stream";
-import { HostShellClient, TesseractClient, type FetchLike } from "@tesseract/client";
+import { HostShellClient, type FetchLike, type TesseractClient } from "@tesseract/client";
 import type { AndroidLinkInfo, CreateHostTerminal, HostAndroidStatus, HostIosStatus, IosLinkInfo } from "@tesseract/protocol";
 import type { EmulatorStopSignal, HostPairing, HostShellState, HostTerminalKind } from "../../shared/contracts/hostShell";
 import type { HttpProxyRequest, HttpProxyResponse } from "../../shared/contracts/http";
@@ -22,13 +22,10 @@ import {
   isHostHealth,
   isOwned,
   isServing,
-  isValidPin,
   parsePairing,
-  sessionExpiry,
-  sessionLive,
-  sessionRequiredError,
+  tokenRejectedError,
 } from "./model";
-import { isUnauthorized, lockedResponse, proxyHeaders, proxyTarget, proxyTimeout, toProxyResponse } from "./proxy";
+import { isUnauthorized, proxyHeaders, proxyTarget, proxyTimeout, toProxyResponse } from "./proxy";
 
 export type SpawnFn = (file: string, args: readonly string[], options: SpawnOptions) => ChildProcess;
 export type RunFn = (file: string, args: readonly string[], options: CommandOptions) => Promise<CommandResult>;
@@ -43,13 +40,7 @@ export interface HostShellDeps {
   spawn?: SpawnFn;
   run?: RunFn;
   fetch?: FetchLike;
-  now?(): number;
   files?: FileProbe;
-}
-
-interface PinSession {
-  token: string;
-  expiresAt: number;
 }
 
 function message(error: unknown): string {
@@ -85,7 +76,6 @@ export class HostShellService {
   private stopRequested = false;
   private killTimer: ReturnType<typeof setTimeout> | null = null;
   private flushTimer: ReturnType<typeof setTimeout> | null = null;
-  private session: PinSession | null = null;
   private refreshing: Promise<HostShellState> | null = null;
   private queued: Promise<HostShellState> | null = null;
   private starting: Promise<HostShellState> | null = null;
@@ -161,13 +151,6 @@ export class HostShellService {
     return this.queued;
   }
 
-  async setPin(pin: string): Promise<HostShellState> {
-    if (!isValidPin(pin)) throw new HostShellError(HOST_LABELS.invalidPin, "invalid_argument");
-    await this.cli(HOST_ARGS.pin, `${pin}\n`);
-    this.forgetSession();
-    return this.refresh();
-  }
-
   async rotateToken(): Promise<HostShellState> {
     await this.cli(HOST_ARGS.rotate);
     return this.refresh();
@@ -176,31 +159,6 @@ export class HostShellService {
   async setAutostart(enabled: boolean): Promise<HostShellState> {
     await this.deps.saveAutostart?.(enabled);
     this.set({ autostart: enabled });
-    return this.current;
-  }
-
-  async unlock(pin: string): Promise<HostShellState> {
-    if (!isValidPin(pin)) throw new HostShellError(HOST_LABELS.invalidPin, "invalid_argument");
-    if (!this.current.pairing) await this.refresh();
-    const pairing = this.current.pairing;
-    if (!pairing || !isServing(this.current)) throw new HostShellError(HOST_LABELS.notRunning);
-    let session: PinSession;
-    try {
-      const issued = await this.hostClient(pairing).unlock(pin);
-      session = { token: issued.session, expiresAt: sessionExpiry(issued.expiresAt) };
-    } catch (error) {
-      throw new HostShellError(describeHostError(error, pairing.url), isAuthError(error) ? "forbidden" : "unavailable");
-    }
-    this.session = session;
-    this.set({ sessionExpiresAt: session.expiresAt });
-    return this.current;
-  }
-
-  async lock(): Promise<HostShellState> {
-    const session = this.session;
-    const pairing = this.current.pairing;
-    this.forgetSession();
-    if (session && pairing) await this.hostClient(pairing).lock(session.token).catch(() => undefined);
     return this.current;
   }
 
@@ -253,23 +211,19 @@ export class HostShellService {
     const state = this.current;
     if (!isServing(state) || !state.pairing) throw new HostShellError(HOST_LABELS.notRunning);
     const target = proxyTarget(request.url, state.pairing.url);
-    const session = this.session;
-    if (!session || !sessionLive(session.expiresAt, this.now())) {
-      this.forgetSession();
-      return lockedResponse();
-    }
+    const token = hostToken(state.pairing.link);
     const fetchImpl = this.deps.fetch ?? (globalThis.fetch as unknown as FetchLike);
     const timeout = AbortSignal.timeout(proxyTimeout(request.timeoutMs));
     try {
       const response = await toProxyResponse(
         await fetchImpl(target.toString(), {
           method: request.method,
-          headers: proxyHeaders(request.headers, session.token),
+          headers: proxyHeaders(request.headers, token),
           body: request.body,
           signal: signal ? AbortSignal.any([signal, timeout]) : timeout,
         }),
       );
-      if (isUnauthorized(response) && this.session === session) this.forgetSession();
+      if (isUnauthorized(response)) this.tokenRejected();
       return response;
     } catch (error) {
       if (signal?.aborted) throw new HostShellError(HOST_LABELS.proxyCancelled, "cancelled");
@@ -293,21 +247,19 @@ export class HostShellService {
     });
   }
 
-  /** Base URL and session token for host routes without a client call (`POST /v1/host/docker`); throws while locked. */
-  sessionAccess(): { url: string; token: string } {
-    const client = this.sessionClient();
-    const session = this.session;
-    if (!session) throw sessionRequiredError();
-    return { url: client.baseUrl, token: session.token };
+  /** Base URL and host token for host routes without a client call (`POST /v1/host/docker`); throws while the host is not serving. */
+  access(): { url: string; token: string } {
+    const pairing = this.servingPairing();
+    return { url: pairing.url, token: hostToken(pairing.link) };
   }
 
-  /** The host refused the session (401/403): forget it, so the app asks for the PIN again. */
-  sessionRejected(): void {
-    this.forgetSession();
+  /** The host refused the token (401): read the pairing again, it may have been rotated outside the app. */
+  tokenRejected(): void {
+    void this.refresh();
   }
 
-  /** Runs `call` with the session client, mapping auth and network errors like the built-in calls. */
-  withSession<T>(call: (client: TesseractClient) => Promise<T>): Promise<T> {
+  /** Runs `call` with the host client, mapping auth and network errors like the built-in calls. */
+  withClient<T>(call: (client: TesseractClient) => Promise<T>): Promise<T> {
     return this.hostCall(call);
   }
 
@@ -320,7 +272,6 @@ export class HostShellService {
 
   private async terminate(): Promise<void> {
     this.clearFlushTimer();
-    this.session = null;
     const child = this.child;
     if (!child || !alive(child)) return;
     this.stopRequested = true;
@@ -328,10 +279,6 @@ export class HostShellService {
     await Promise.race([this.childExit ?? Promise.resolve(), delay(HOST_SHELL.shutdownWaitMs)]);
     if (alive(child)) child.kill("SIGKILL");
     this.clearKillTimer();
-  }
-
-  private now(): number {
-    return this.deps.now?.() ?? Date.now();
   }
 
   private hostClient(pairing: HostPairing): HostShellClient {
@@ -343,39 +290,23 @@ export class HostShellService {
     });
   }
 
-  private sessionClient(): TesseractClient {
-    const state = this.current;
-    if (!isServing(state) || !state.pairing) throw new HostShellError(HOST_LABELS.notRunning);
-    if (!state.pairing.pinSet) throw new HostShellError(HOST_LABELS.noPin);
-    const session = this.session;
-    if (!session || !sessionLive(session.expiresAt, this.now())) {
-      this.forgetSession();
-      throw sessionRequiredError();
-    }
-    return new TesseractClient({
-      baseUrl: state.pairing.url,
-      token: session.token,
-      timeoutMs: HOST_SHELL.hostTimeoutMs,
-      fetch: this.deps.fetch,
-    });
+  private servingPairing(): HostPairing {
+    const { pairing } = this.current;
+    if (!isServing(this.current) || !pairing) throw new HostShellError(HOST_LABELS.notRunning);
+    return pairing;
   }
 
   private async hostCall<T>(call: (client: TesseractClient) => Promise<T>): Promise<T> {
-    const client = this.sessionClient();
+    const client = this.hostClient(this.servingPairing());
     try {
       return await call(client);
     } catch (error) {
       if (isAuthError(error)) {
-        this.forgetSession();
-        throw sessionRequiredError();
+        this.tokenRejected();
+        throw tokenRejectedError(message(error));
       }
       throw new HostShellError(describeHostError(error, client.baseUrl));
     }
-  }
-
-  protected forgetSession(): void {
-    this.session = null;
-    if (this.current.sessionExpiresAt !== null) this.set({ sessionExpiresAt: null });
   }
 
   private async cli(args: readonly string[], input?: string): Promise<string> {
@@ -417,8 +348,7 @@ export class HostShellService {
       if (isOwned(current)) this.set({ pairing });
       else if (external) this.set({ pairing, status: "external", error: null });
       else if (current.status === "external") {
-        this.session = null;
-        this.set({ pairing, status: "stopped", sessionExpiresAt: null });
+        this.set({ pairing, status: "stopped" });
       } else this.set({ pairing, error: current.status === "failed" ? current.error : null });
     } catch (error) {
       const current = this.current;
@@ -453,8 +383,7 @@ export class HostShellService {
     }
     this.child = child;
     this.stopRequested = false;
-    this.session = null;
-    this.set({ status: "starting", error: null, log: [], sessionExpiresAt: null });
+    this.set({ status: "starting", error: null, log: [] });
     this.childExit = new Promise((resolve) => {
       child.once("close", (code) => {
         this.onExit(child, code);
@@ -490,10 +419,9 @@ export class HostShellService {
     if (child !== this.child) return;
     this.child = null;
     this.childExit = null;
-    this.session = null;
     this.clearKillTimer();
-    if (this.stopRequested || code === 0) this.set({ status: "stopped", error: null, sessionExpiresAt: null });
-    else this.set({ status: "failed", error: cliError(this.current.log.join("\n"), code), sessionExpiresAt: null });
+    if (this.stopRequested || code === 0) this.set({ status: "stopped", error: null });
+    else this.set({ status: "failed", error: cliError(this.current.log.join("\n"), code) });
     this.stopRequested = false;
   }
 

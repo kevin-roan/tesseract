@@ -11,6 +11,7 @@ import type { CountTarget } from "../constants";
 import { claudeRows, controllerRows, deviceRows, recentItems } from "../host-model";
 import { attentionNotice, resourceItems } from "../model";
 import { usePairedDevices } from "./use-paired-devices";
+import { usePlanLimits } from "./use-plan-limits";
 
 export function useHostOverview() {
   const state = useConnection();
@@ -22,6 +23,7 @@ export function useHostOverview() {
   const tailnet = useHostTailnetState();
   const devices = usePairedDevices();
   const claude = useClaudeHost();
+  const limits = usePlanLimits();
   const sidebar = useSidebarProjects();
   const status = state.sandbox;
 
@@ -30,6 +32,7 @@ export function useHostOverview() {
     notice: attentionNotice(state.inbox),
     controller: controllerRows(view.label, direct, tailnet),
     resources: useMemo(() => (status ? resourceItems(status) : null), [status]),
+    planLimits: limits.accounts,
     devices: devices.data ? deviceRows(devices.data, nowSeconds()) : null,
     devicesLoading: devices.isPending && devices.fetchStatus !== "idle",
     devicesFailed: devices.isError,
@@ -39,6 +42,7 @@ export function useHostOverview() {
       actions.refresh();
       void devices.refetch();
       void claude.refetch();
+      void limits.refetch();
     },
     pair: () => openShellDialog("pair"),
     manageClaude: () => openPreferences("claude"),

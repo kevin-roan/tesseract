@@ -40,7 +40,8 @@ const createStyles = ({ colors, spacing, radius, text }: Theme) =>
     disabled: { opacity: Opacity.disabled },
     input: { ...text.body, lineHeight: undefined, flex: 1, color: colors.text, paddingVertical: spacing.sm },
     mono: { fontFamily: text.code.fontFamily },
-    multiline: { minHeight: MinTouchTarget * 2, textAlignVertical: "top" },
+    // Capped so long text scrolls inside the field and the caret stays above the keyboard.
+    multiline: { minHeight: MinTouchTarget * 2, maxHeight: MinTouchTarget * 4, textAlignVertical: "top" },
   });
 
 const TextField = ({ label, hint, error, secret = false, mono = false, leading, trailing, multiline, editable = true, onFocus, onBlur, ref, ...input }: TextFieldProps) => {

@@ -77,7 +77,6 @@ const ChatsView = () => {
           item={item}
           detail={conversationDetail(item, list.projectName)}
           age={conversationAge(item, list.now)}
-          framework={list.frameworkOf(item.projectId)}
           onOpen={open}
           onLongPress={longPress}
           selecting={selecting}

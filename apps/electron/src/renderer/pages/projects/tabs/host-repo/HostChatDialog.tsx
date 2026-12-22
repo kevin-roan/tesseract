@@ -65,7 +65,7 @@ function HostChat({ projectId }: { projectId: string }) {
         </Text>
       </div>
       {chat.runId ? (
-        <ConversationView key={chat.runId} runId={chat.runId} compact onSelectRun={chat.select} className={styles.conversation} />
+        <ConversationView key={chat.runId} runId={chat.runId} compact autoFocus onSelectRun={chat.select} className={styles.conversation} />
       ) : (
         <div className={styles.start}>
           <Composer

@@ -1,5 +1,5 @@
 import { usePreferencesRoute } from "../../../app/navigation";
-import { featureEnabled } from "../../../app/runtime";
+import { useSandboxUi } from "../../../app/connection";
 import { PairDialog, type PairTarget } from "../../../components/PairDialog";
 import { useAccountState } from "../../../features/account/hooks/use-account-state";
 import { useHostTailnetState } from "../../../features/account/hooks/use-host-tailnet";
@@ -17,6 +17,7 @@ export interface PairPhoneDialogProps {
 
 export function PairPhoneDialog({ open, target, onClose }: PairPhoneDialogProps) {
   const host = useHostShell();
+  const sandboxUi = useSandboxUi();
   const master = useMasterHost();
   const sandbox = useSandboxPairing();
   const direct = useDirectPairing(open);
@@ -30,7 +31,7 @@ export function PairPhoneDialog({ open, target, onClose }: PairPhoneDialogProps)
       sandbox={sandbox}
       account={account}
       host={host.state}
-      master={featureEnabled("sandbox") ? master.state : undefined}
+      master={sandboxUi ? master.state : undefined}
       onClose={onClose}
       onOpenPreferences={() => {
         onClose();
@@ -40,8 +41,7 @@ export function PairPhoneDialog({ open, target, onClose }: PairPhoneDialogProps)
       onRefreshHost={host.refresh}
       onLinkMaster={master.link}
       onUnlinkMaster={master.unlink}
-      onRefreshMaster={featureEnabled("sandbox") ? master.refresh : undefined}
-      onSavePin={host.savePin}
+      onRefreshMaster={sandboxUi ? master.refresh : undefined}
     />
   );
 }

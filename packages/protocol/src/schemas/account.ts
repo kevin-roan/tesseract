@@ -130,10 +130,14 @@ export type AccountError = z.infer<typeof AccountErrorSchema>;
 export const TailnetStateSchema = z.enum(TAILNET_STATES);
 export type TailnetState = z.infer<typeof TailnetStateSchema>;
 
-/** The user owning a tailnet node (Tailscale login, e.g. `me@gmail.com` or `me@github`). */
+/**
+ * The user owning a tailnet node (Tailscale login, e.g. `me@gmail.com` or `me@github`). `profilePicUrl` is missing
+ * when the login has no photo and from older native builds.
+ */
 export const TailnetUserSchema = z.object({
   loginName: z.string(),
   displayName: z.string(),
+  profilePicUrl: z.string().optional(),
 });
 export type TailnetUser = z.infer<typeof TailnetUserSchema>;
 

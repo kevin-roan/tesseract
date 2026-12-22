@@ -29,6 +29,8 @@ export const HOST_TAILNET = {
   logLimit: 200,
 } as const;
 
+export const HOST_TAILNET_AVATAR = { protocol: "https:", mimePrefix: "image/", maxBytes: 2 * 1024 * 1024, timeoutMs: 10_000 } as const;
+
 /** electron-builder's `${os}` names. */
 export const BUILDER_OS: Partial<Record<NodeJS.Platform, string>> = { darwin: "mac", linux: "linux", win32: "win" };
 
@@ -50,4 +52,6 @@ export const HOST_TAILNET_ENV = {
 export const HOST_TAILNET_ENV_KEYS = Object.values(HOST_TAILNET_ENV);
 
 export const HOST_TAILNET_STDIN = { login: "login\n", logout: "logout\n" } as const;
+/** Hidden files and Taildrop's own `.partial` / `.deleted` leftovers. */
+export const TAILDROP_IGNORED = /^\.|\.(partial|deleted)$/;
 export const TAILDROP_RECEIVED = /^taildrop: received (?<path>.+)$/;

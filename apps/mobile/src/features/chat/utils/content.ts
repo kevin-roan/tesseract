@@ -23,6 +23,15 @@ export const NEW_CHAT_COPY = {
   subtitle: "Plan, edit, debug and ship code with AI on this computer.",
 } as const;
 
+export const QUESTION_COPY = {
+  waiting: "Waiting for you",
+  other: "Type something else",
+  otherPlaceholder: "Your answer",
+  skip: "Skip",
+  next: "Next",
+  submit: "Submit",
+} as const;
+
 export const CONVERSATION_COPY = {
   loading: "Loading chat…",
   loadFailed: "Couldn't load this chat",
@@ -33,9 +42,7 @@ export const CONVERSATION_COPY = {
   changesTab: "Changes",
   syncTitle: "Sync",
   jump: "Jump to latest",
-  noChangesTitle: "No changes",
-  noChangesMessage: "Files the agent changes in this project show up here.",
-  changesFailed: "Couldn't load the changes",
+  noChangesMessage: "Files changed since this chat started show up here.",
   you: "You",
   copyReply: "Copy reply",
   replyCopied: "Copied",

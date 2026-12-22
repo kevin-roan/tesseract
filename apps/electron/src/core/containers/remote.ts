@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { Readable } from "node:stream";
 import { HOST_DOCKER_SPEC_HEADER, HostDockerMessageSchema, parseJsonWith, restPaths, type HostDockerMessage, type HostDockerSpec } from "@tesseract/protocol";
 import { IpcError } from "../../shared/ipc-types";
-import { sessionRequiredError } from "../host/model";
+import { tokenRejectedError } from "../host/model";
 import type { CommandResult } from "../process";
 import type { StreamResult } from "../sandbox/spawn";
 import { REMOTE } from "./constants";
@@ -16,9 +16,9 @@ import { CONTAINERS_MESSAGES } from "./labels";
 export interface RemoteDockerHost {
   /** Host name for messages. */
   label: string;
-  /** Base URL and an unlocked session token; throws while the host is locked or unreachable. */
+  /** Base URL and host token; throws while the host is not serving. */
   access(): { url: string; token: string };
-  /** The host refused the session. */
+  /** The host refused the token. */
   rejected(): void;
 }
 
@@ -91,9 +91,9 @@ export function remoteDocker(host: () => RemoteDockerHost, deps: { log(line: str
       if (options.signal?.aborted) return { code: null, timedOut: false, lost: false };
       throw new IpcError("unavailable", CONTAINERS_MESSAGES.remoteUnreachable(target.label, error instanceof Error ? error.message : String(error)));
     }
-    if (response.status === 401 || response.status === 403) {
+    if (response.status === 401) {
       target.rejected();
-      throw sessionRequiredError();
+      throw tokenRejectedError(await errorText(response));
     }
     if (response.status === 404) throw new IpcError("unavailable", CONTAINERS_MESSAGES.remoteTooOld(target.label));
     if (!response.ok) throw new IpcError("unavailable", CONTAINERS_MESSAGES.remoteFailed(target.label, await errorText(response)));

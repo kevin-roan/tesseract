@@ -24,6 +24,7 @@ describe("issues migration", () => {
     old.run("DROP INDEX inbox_by_verdict");
     old.run("ALTER TABLE inbox DROP COLUMN verdict_id");
     old.run("DROP TABLE verdicts");
+    old.run("ALTER TABLE live_activity_tokens DROP COLUMN pinned");
     old.run("PRAGMA user_version = 22");
     old.close();
 

@@ -1,29 +1,26 @@
 import { memo } from "react";
 import { View } from "react-native";
-import { TerminalIcon } from "phosphor-react-native";
 
 import Card from "@/components/ui/card";
-import IconTile from "@/components/ui/icon-tile";
 import StatusDot from "@/components/ui/status-dot";
 import Text from "@/components/ui/text";
 import { formatTokens } from "@/features/home/utils/tokens";
+import ConversationStatusIcon from "@/features/chats/components/conversation-status-icon";
 import { CONVERSATION_TONES, type Conversation } from "@/features/chats/utils/conversations";
 import { useThemeStyles } from "@/hooks/use-theme-styles";
 import { ToneColors } from "@/lib/tone";
 
 import { formatRelativeTime } from "../../utils/format";
-import { frameworkIcon } from "../../utils/icons";
 import { PROJECT_COPY } from "../../utils/project-content";
 import createStyles from "./styles";
 
 export type ChatCardProps = {
   item: Conversation;
   now: number;
-  framework?: string;
   onOpen: (item: Conversation) => void;
 };
 
-const ChatCard = ({ item, now, framework, onOpen }: ChatCardProps) => {
+const ChatCard = ({ item, now, onOpen }: ChatCardProps) => {
   const { styles } = useThemeStyles(createStyles);
   const running = item.state === "running";
   const tone = CONVERSATION_TONES[item.state];
@@ -41,13 +38,7 @@ const ChatCard = ({ item, now, framework, onOpen }: ChatCardProps) => {
       testID={`project-chat-${item.id}`}
     >
       <View style={styles.head}>
-        <IconTile
-          icon={item.terminal ? TerminalIcon : frameworkIcon(framework)}
-          tone={item.state === "failed" ? "danger" : item.terminal ? "neutral" : "info"}
-          weight={running ? "fill" : "duotone"}
-          size="md"
-          badge={running ? <StatusDot tone={tone} live size="sm" /> : undefined}
-        />
+        <ConversationStatusIcon state={item.state} />
         <View style={styles.body}>
           <Text variant="bodyStrong" numberOfLines={1}>
             {item.title}

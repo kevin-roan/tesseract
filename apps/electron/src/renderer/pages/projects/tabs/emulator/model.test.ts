@@ -3,7 +3,7 @@ import type { HostAndroidStatus, RunTargetInfo } from "@tesseract/protocol";
 import { sampleAppRun, sampleHostAndroidStatus } from "@tesseract/protocol/fixtures";
 import { describe, expect, it } from "vitest";
 import type { HostShellState } from "../../../../../shared/contracts/hostShell";
-import { confirmSteps, displayButton, emulatorReady, hostBlocker, hostUnlocked, isLinkedTo, planEmulator } from "./model";
+import { confirmSteps, displayButton, emulatorReady, hostBlocker, isLinkedTo, planEmulator } from "./model";
 
 const target = (patch: Partial<RunTargetInfo> = {}): RunTargetInfo => ({
   target: "expo-android",
@@ -29,11 +29,10 @@ const status = (patch: Partial<HostAndroidStatus> = {}, emulator: Partial<HostAn
 
 const host = (patch: Partial<HostShellState> = {}): HostShellState => ({
   status: "running",
-  pairing: { link: "", url: "", name: "", pinSet: true },
+  pairing: { link: "", url: "", name: "" },
   error: null,
   log: [],
   autostart: false,
-  sessionExpiresAt: null,
   ...patch,
 });
 
@@ -73,14 +72,7 @@ describe("host checks", () => {
     expect(hostBlocker(host({ status: "stopped" }))).toMatch(/^The host shell isn't running/);
     expect(hostBlocker(host({ status: "starting" }))).toMatch(/^Tesseract is still reading/);
     expect(hostBlocker(host({ pairing: null }))).toMatch(/^Tesseract is still reading/);
-    expect(hostBlocker(host({ pairing: { link: "", url: "", name: "", pinSet: false } }))).toMatch(/^Set a host shell PIN/);
     expect(hostBlocker(host())).toBeNull();
-  });
-
-  it("knows when the session is live", () => {
-    expect(hostUnlocked(host({ sessionExpiresAt: 2000 }), 1000)).toBe(true);
-    expect(hostUnlocked(host({ sessionExpiresAt: 500 }), 1000)).toBe(false);
-    expect(hostUnlocked(host(), 1000)).toBe(false);
   });
 
   it("compares sandbox URLs loosely", () => {

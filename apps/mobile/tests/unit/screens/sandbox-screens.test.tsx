@@ -23,6 +23,7 @@ import ProjectScreen from "@/app/sandbox/projects/[id]";
 import NewProjectScreen from "@/app/sandbox/projects/new";
 import TerminalScreen from "@/app/sandbox/terminal/[id]";
 import { DEFAULT_ACCOUNT_CHOICE, projectAccountOptions } from "@/features/claude-account/utils/accounts";
+import { diffRows, parsePatch } from "@/features/diff/utils/parse-patch";
 import { toTranscript } from "@/features/chat/utils/transcript";
 import { buildConversations, type Conversation } from "@/features/chats/utils/conversations";
 import { EMPTY_PAIRING_DRAFT } from "@/features/sandbox/utils/pairing";
@@ -188,6 +189,20 @@ describe("PairScreen", () => {
 });
 
 describe("AgentRunScreen", () => {
+  const runChanges = (patch = "") => {
+    const files = parsePatch(patch);
+    return {
+      count: files.length,
+      rows: diffRows(files, new Set()),
+      empty: files.length === 0,
+      truncated: false,
+      loading: false,
+      refreshing: false,
+      error: null,
+      refresh: jest.fn(),
+      toggle: jest.fn(),
+    };
+  };
   const runScreen = (overrides: object = {}) => ({
     nav: mockNav,
     run: sampleAgentRun,
@@ -196,7 +211,7 @@ describe("AgentRunScreen", () => {
     model: "Opus 5.5",
     tab: "agent",
     setTab: jest.fn(),
-    changes: [],
+    changes: runChanges(),
     running: true,
     shells: { shells: [], runningCount: 0, openId: null, logText: "", logLoading: false, toggle: jest.fn() },
     badge: { label: "Running", tone: "info" },
@@ -297,10 +312,10 @@ describe("AgentRunScreen", () => {
     expect(toggle).toHaveBeenCalledWith("b1");
   });
 
-  it("unfolds Claude's steps and switches to the project's changes", async () => {
+  it("unfolds Claude's steps and switches to the chat's diffs", async () => {
     const setTab = jest.fn();
     mockParams = { id: sampleAgentRun.id };
-    mockHooks.agentRun.mockReturnValue(runScreen({ setTab, changes: sampleSyncChanges.changes }));
+    mockHooks.agentRun.mockReturnValue(runScreen({ setTab }));
     await render(<AgentRunScreen />);
 
     expect(screen.queryByText("npx electron-builder --win nsis --x64")).toBeNull();
@@ -309,9 +324,13 @@ describe("AgentRunScreen", () => {
     await fireEvent.press(screen.getByRole("tab", { name: "Changes" }));
     expect(setTab).toHaveBeenCalledWith("changes");
 
-    mockHooks.agentRun.mockReturnValue(runScreen({ tab: "changes", changes: sampleSyncChanges.changes }));
+    const changes = runChanges("diff --git a/src/main.ts b/src/main.ts\n@@ -1 +1 @@\n-before\n+after\n");
+    mockHooks.agentRun.mockReturnValue(runScreen({ tab: "changes", changes }));
     await render(<AgentRunScreen />);
-    expect(screen.getByText(sampleSyncChanges.changes[0]!.path)).toBeOnTheScreen();
+    expect(screen.getByText("src/main.ts")).toBeOnTheScreen();
+    expect(screen.getByText("after")).toBeOnTheScreen();
+    await fireEvent.press(screen.getByRole("button", { name: "src/main.ts" }));
+    expect(changes.toggle).toHaveBeenCalledWith("src/main.ts");
   });
 
   it("shows the outcome, a one-line brief, stream problems, a retry and a continue box for a finished run", async () => {
@@ -949,7 +968,7 @@ describe("ProjectScreen", () => {
     const connect = jest.fn();
     mockHooks.hostProject.mockReturnValue({ kind: "connect", connect });
     await render(<ProjectScreen />);
-    await fireEvent.press(screen.getByLabelText("Unlock"));
+    await fireEvent.press(screen.getByLabelText("Open"));
     expect(connect).toHaveBeenCalled();
   });
 

@@ -13,6 +13,9 @@ export const PAGE_MESSAGES = {
   androidNeedTicket: "android-need-ticket",
   iosState: "ios-state",
   iosNeedTicket: "ios-need-ticket",
+  desktopState: "desktop-state",
+  desktopNeedTicket: "desktop-need-ticket",
+  desktopCommand: "tesseract-desktop-command",
   reconnect: "tesseract-reconnect",
   inputMode: "tesseract-input-mode",
   insets: "tesseract-insets",
@@ -35,3 +38,38 @@ export type PageInsets = { top: number; bottom: number };
 /** Values of `action` in `vnc-action` messages. */
 export const VNC_ACTIONS = ["browser", "paste"] as const;
 export type VncAction = (typeof VNC_ACTIONS)[number];
+
+/**
+ * `desktop-state` payload the `/ui/desktop` page posts to the app (on every change). `state` is a
+ * `DesktopViewState`; `stats` refreshes about once a second while streaming.
+ */
+export type DesktopPageState = {
+  state: string;
+  control: boolean;
+  controlPending: boolean;
+  /** Input works on the computer (false → `inputReason`). */
+  input: boolean;
+  inputReason: string | null;
+  message: string | null;
+  sourceName: string | null;
+  deviceName: string | null;
+  width: number | null;
+  height: number | null;
+  stats: { fps: number; kbps: number; rttMs: number | null; dropped: number } | null;
+};
+
+/** How touches drive the desktop pointer: direct (tap where you touch) or a trackpad (relative cursor). */
+export const DESKTOP_POINTER_MODES = ["touch", "trackpad", "scroll"] as const;
+export type DesktopPointerMode = (typeof DESKTOP_POINTER_MODES)[number];
+
+/**
+ * App → page commands: native `window.tesseract.desktop(command)`, web `{ type: "tesseract-desktop-command", command }`.
+ */
+export type DesktopPageCommand =
+  | { kind: "request-control" }
+  | { kind: "release-control" }
+  | { kind: "pointer-mode"; mode: DesktopPointerMode }
+  | { kind: "keyboard"; open: boolean }
+  | { kind: "key"; key: string; modifiers: string[] }
+  | { kind: "text"; text: string }
+  | { kind: "zoom-reset" };

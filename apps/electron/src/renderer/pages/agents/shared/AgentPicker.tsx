@@ -1,6 +1,8 @@
 import type { AgentKind } from "@tesseract/protocol";
+import { AgentLogo } from "../../../components/AgentLogo";
 import { AGENT_LABELS } from "../../../features/agents/labels";
-import { AGENT_ICONS, AGENT_OPTIONS } from "../../../features/agents/model";
+import { AGENT_OPTIONS } from "../../../features/agents/model";
+import { PILL_GLYPH_SIZE } from "./constants";
 import { PickerPill } from "./PickerPill";
 
 export interface AgentPickerProps {
@@ -13,7 +15,7 @@ export interface AgentPickerProps {
 export function AgentPicker({ value, fixed = false, onChange }: AgentPickerProps) {
   return (
     <PickerPill
-      icon={AGENT_ICONS[value]}
+      glyph={<AgentLogo agent={value} size={PILL_GLYPH_SIZE} />}
       options={AGENT_OPTIONS}
       value={value}
       onChange={(agent) => onChange?.(agent)}

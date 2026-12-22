@@ -1,10 +1,11 @@
 import { useLocation } from "react-router";
 import { isPageId } from "../../shared/routes";
 import { pageKeyOf } from "../app/feedback";
-import { useIncognito } from "../app/incognito";
 import { useNavigateTo } from "../app/navigation";
 import { findPage } from "../app/registry/pages";
+import { useShortcutKeys } from "../app/shortcuts/use-keymap";
 import { IconButton } from "../components/IconButton";
+import { IncognitoButton } from "../components/IncognitoButton";
 import { PageHeader } from "../components/PageHeader";
 import { useHeaderStore } from "./header-store";
 import { SHELL_LABELS } from "./labels";
@@ -20,8 +21,8 @@ export function ShellPageHeader({ onBack, onShowSidebar, backdrop, trafficLightI
   const pageId = pageKeyOf(useLocation().pathname);
   const page = findPage(pageId);
   const header = useHeaderStore();
+  const shortcut = useShortcutKeys();
   const navigateTo = useNavigateTo();
-  const incognito = useIncognito();
   return (
     <PageHeader
       title={header.title ?? page?.title ?? ""}
@@ -31,16 +32,10 @@ export function ShellPageHeader({ onBack, onShowSidebar, backdrop, trafficLightI
       actions={
         <>
           {header.actions}
-          <IconButton
-            icon="incognito"
-            label={incognito.on ? SHELL_LABELS.incognitoOn : SHELL_LABELS.incognitoOff}
-            toggle
-            checked={incognito.on}
-            onClick={incognito.toggle}
-          />
+          <IncognitoButton />
         </>
       }
-      leading={onShowSidebar ? <IconButton icon="sidebar" label={SHELL_LABELS.showSidebar} onClick={onShowSidebar} /> : undefined}
+      leading={onShowSidebar ? <IconButton icon="sidebar" label={SHELL_LABELS.showSidebar} shortcut={shortcut("toggleSidebar")} onClick={onShowSidebar} /> : undefined}
       onBack={onBack ?? header.onBack ?? undefined}
       backLabel={SHELL_LABELS.back}
       backdrop={backdrop}

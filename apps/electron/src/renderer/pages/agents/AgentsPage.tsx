@@ -6,6 +6,7 @@ import { useAgentsParams } from "../../features/agents/hooks/use-agents-params";
 import { useConversationList } from "../../features/agents/hooks/use-conversation-list";
 import { useSplitLayout } from "../../features/agents/hooks/use-split-layout";
 import { useStartRun } from "../../features/agents/hooks/use-start-run";
+import { useFileMentions } from "../../features/agents/hooks/use-file-mentions";
 import { useSlashCommands } from "../../features/agents/hooks/use-slash-commands";
 import { useStartInChatWindow } from "../../features/agents/hooks/use-chat-window";
 import { newWindowPrompt, withAppCommands } from "../../features/agents/slash-commands";
@@ -28,6 +29,7 @@ export default function AgentsPage() {
   useAgentsParams(runner.start, runner.ready);
   usePageHeader({ actions: useMemo(() => <HeaderActions />, []) });
 
+  const fileMentions = useFileMentions(ui.draft.projectId);
   const claudeCommands = useSlashCommands(ui.draft.projectId);
   const slashCommands = useMemo(() => withAppCommands(claudeCommands), [claudeCommands]);
   const startInWindow = useStartInChatWindow();
@@ -67,6 +69,7 @@ export default function AgentsPage() {
       error={runner.error}
       focusToken={ui.focusToken}
       slashCommands={slashCommands}
+      fileMentions={fileMentions}
       onDraft={ui.setDraft}
       onSubmit={(prompt) => void submit(prompt)}
       onClose={ui.closeDetail}

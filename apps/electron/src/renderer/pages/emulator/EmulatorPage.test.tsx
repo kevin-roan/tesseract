@@ -106,10 +106,10 @@ describe("EmulatorPage", () => {
     expect(screen.getByRole("button", { name: "Back" })).toBeTruthy();
   });
 
-  it("gates on the host shell lock", async () => {
-    host = hostFixtureState({ sessionExpiresAt: null });
+  it("gates on the host shell being off", async () => {
+    host = hostFixtureState({ status: "stopped" });
     renderPage();
-    expect(await screen.findByText("The host shell is locked")).toBeTruthy();
+    expect(await screen.findByText("The host shell is off")).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Force kill" })).toBeNull();
   });
 

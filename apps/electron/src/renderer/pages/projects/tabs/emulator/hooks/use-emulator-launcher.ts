@@ -13,7 +13,7 @@ import { useConfirm, type ConfirmState } from "../../kit";
 import { ANDROID_DEVICE_WINDOW, ANDROID_ONBOARDING_STEP, ANDROID_SECTION, HOST_SHELL_SECTION } from "../constants";
 import { EMULATOR_LABELS } from "../labels";
 import { hostAndroid, HostRequestError, prepareEmulator, runOnEmulator, type EmulatorRun } from "../launcher";
-import { confirmSteps, hostBlocker, hostFixable, hostUnlocked, planEmulator, type ConfirmStep, type EmulatorPlan, type EmulatorStage } from "../model";
+import { confirmSteps, hostBlocker, hostFixable, planEmulator, type ConfirmStep, type EmulatorPlan, type EmulatorStage } from "../model";
 import { HOST_SHELL_STATE_KEY } from "../../../../../features/host-shell/constants";
 
 export interface EmulatorLauncherOptions {
@@ -30,10 +30,6 @@ export interface EmulatorLauncher {
   busyLabel: string | null;
   launch(target: RunTargetInfo): void;
   confirm: ConfirmState;
-  unlockOpen: boolean;
-  closeUnlock(): void;
-  unlock(pin: string): Promise<void>;
-  onUnlocked(): void;
 }
 
 const host = hostAndroid({
@@ -50,8 +46,6 @@ export function useEmulatorLauncher({ projectId, projectName, report, onRun, loc
   const { openPreferences } = usePreferencesRoute();
   const confirm = useConfirm();
   const [busy, setBusyState] = useState<{ on: boolean; label: string | null }>({ on: false, label: null });
-  const [unlockOpen, setUnlockOpen] = useState(false);
-  const retry = useRef<(() => void) | null>(null);
   const mounted = useRef(true);
   const latest = useRef({ report, onRun, projectName, client, token, local });
   latest.current = { report, onRun, projectName, client, token, local };
@@ -85,7 +79,6 @@ export function useEmulatorLauncher({ projectId, projectName, report, onRun, loc
   const failed = useCallback(
     (error: unknown) => {
       if (error instanceof HostRequestError) {
-        if (error.auth) void ipc.hostShell.lock().catch(() => undefined);
         say(EMULATOR_LABELS.hostFailed(error.message));
         return;
       }
@@ -173,21 +166,12 @@ export function useEmulatorLauncher({ projectId, projectName, report, onRun, loc
         say(blocker, { label: EMULATOR_LABELS.preferences, run: () => openPreferences(HOST_SHELL_SECTION) });
         return;
       }
-      if (!hostUnlocked(state)) {
-        retry.current = () => void withHost(target);
-        if (mounted.current) setUnlockOpen(true);
-        return;
-      }
       setBusy(true, EMULATOR_LABELS.progress.checking);
       let status;
       try {
         status = await host.status();
       } catch (error) {
         setBusy(false);
-        if (error instanceof HostRequestError && error.auth) {
-          await ipc.hostShell.lock().catch(() => undefined);
-          return withHost(target);
-        }
         say(EMULATOR_LABELS.hostFailed(error instanceof Error ? error.message : String(error)));
         return;
       }
@@ -226,26 +210,13 @@ export function useEmulatorLauncher({ projectId, projectName, report, onRun, loc
     [run, projectId, say, withHost, failed],
   );
 
-  const onUnlocked = useCallback(() => {
-    const next = retry.current;
-    retry.current = null;
-    next?.();
-  }, []);
-
   return useMemo(
     () => ({
       busy: busy.on,
       busyLabel: busy.label,
       launch,
       confirm,
-      unlockOpen,
-      closeUnlock: () => setUnlockOpen(false),
-      unlock: async (pin: string) => {
-        const state = await ipc.hostShell.unlock(pin);
-        queryClient.setQueryData(HOST_SHELL_STATE_KEY, state);
-      },
-      onUnlocked,
     }),
-    [busy, launch, confirm, unlockOpen, queryClient, onUnlocked],
+    [busy, launch, confirm],
   );
 }

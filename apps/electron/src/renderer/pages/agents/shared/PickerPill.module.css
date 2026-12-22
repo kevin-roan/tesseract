@@ -26,6 +26,11 @@
   font-weight: 400;
 }
 
+/* No icon before it: keep the label centred in the pill. */
+.dropdown.dropdown:first-child {
+  padding-left: 0;
+}
+
 .dropdown.dropdown:hover,
 .dropdown.dropdown[data-open] {
   background: transparent;

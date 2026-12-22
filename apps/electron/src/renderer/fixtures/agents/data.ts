@@ -146,3 +146,5 @@ export const fixtureClaudeCommands: ClaudeCommand[] = [
   { name: "review", description: "Review the current changes for bugs", kind: "command", source: "user" },
   { name: "release-notes", description: "Draft release notes from recent commits", kind: "command", source: "project" },
 ];
+
+export const fixtureProjectFiles: readonly string[] = ["README.md", "package.json", "src/index.ts", "src/app/routes.tsx", "docs/release notes.md"];

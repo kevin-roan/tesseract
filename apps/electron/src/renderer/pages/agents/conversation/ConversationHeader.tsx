@@ -1,5 +1,6 @@
 import type { AgentRun } from "@tesseract/protocol";
 import { useRef, type ReactNode } from "react";
+import { useShortcutKeys } from "../../../app/shortcuts";
 import { ActionButton } from "../../../components/ActionButton";
 import { ActionMenu, useActionMenu, type MenuSections } from "../../../components/ActionMenu";
 import { Icon } from "../../../components/Icon";
@@ -51,6 +52,7 @@ export function ConversationHeader({
   onBack,
   diff,
 }: ConversationHeaderProps) {
+  const shortcut = useShortcutKeys();
   const menu = useActionMenu();
   const moreRef = useRef<HTMLSpanElement>(null);
   const { terminalId } = actions;
@@ -74,6 +76,7 @@ export function ConversationHeader({
             icon="stop"
             variant="secondary"
             tooltip={CONVERSATION_LABELS.cancelTooltip}
+            shortcut={shortcut("chatStop")}
             disabled={stopping}
             className={styles.stopButton}
             onClick={onStop}
@@ -82,16 +85,16 @@ export function ConversationHeader({
         {terminalId ? (
           <IconButton icon="terminal" label={CONVERSATION_LABELS.openTerminal} onClick={() => onOpenTerminal(terminalId)} />
         ) : null}
-        {diff ? <IconButton icon="diff" label={DIFF_LABELS.toggle} checked={diff.open} onClick={() => diff.setOpen(!diff.open)} /> : null}
+        {diff ? <IconButton icon="diff" label={DIFF_LABELS.toggle} shortcut={shortcut("chatDiff")} checked={diff.open} onClick={() => diff.setOpen(!diff.open)} /> : null}
         {shell ? (
-          <ActionButton label={CONVERSATION_LABELS.openShell} icon="terminal" variant="secondary" tooltip={shell.tooltip} disabled={shell.busy} onClick={shell.open} />
+          <ActionButton label={CONVERSATION_LABELS.openShell} icon="terminal" variant="secondary" tooltip={shell.tooltip} shortcut={shortcut("shellOpen")} disabled={shell.busy} onClick={shell.open} />
         ) : null}
         {cli && !terminalId ? (
           <ActionButton label={CONVERSATION_LABELS.switchToCli} icon="terminal" variant="secondary" tooltip={cli.tooltip} disabled={cli.busy} onClick={cli.open} />
         ) : null}
         {actions.sync && sync ? <div className={styles.sync}>{sync}</div> : null}
-        {actions.archive ? <IconButton icon="archive" label={MANAGE_LABELS.archive} onClick={() => onManage("archive")} /> : null}
-        {actions.unarchive ? <IconButton icon="unarchive" label={MANAGE_LABELS.unarchive} onClick={() => onManage("unarchive")} /> : null}
+        {actions.archive ? <IconButton icon="archive" label={MANAGE_LABELS.archive} shortcut={shortcut("chatArchive")} onClick={() => onManage("archive")} /> : null}
+        {actions.unarchive ? <IconButton icon="unarchive" label={MANAGE_LABELS.unarchive} shortcut={shortcut("chatArchive")} onClick={() => onManage("unarchive")} /> : null}
         <span ref={moreRef} className={styles.more}>
           <IconButton
             icon="more"

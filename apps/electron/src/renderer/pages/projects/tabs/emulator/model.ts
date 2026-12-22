@@ -22,12 +22,7 @@ export function hostBlocker(state: HostShellState | null): string | null {
   if (state === null) return EMULATOR_LABELS.hostLoading;
   if (state.status === "stopped" || state.status === "stopping" || state.status === "failed") return EMULATOR_LABELS.hostStopped;
   if (state.status === "starting" || state.pairing === null) return EMULATOR_LABELS.hostLoading;
-  if (!state.pairing.pinSet) return EMULATOR_LABELS.hostNoPin;
   return null;
-}
-
-export function hostUnlocked(state: HostShellState | null, now = Date.now()): boolean {
-  return state?.sessionExpiresAt !== null && state?.sessionExpiresAt !== undefined && state.sessionExpiresAt > now;
 }
 
 const trimUrl = (url: string) => url.trim().replace(/\/+$/, "").toLowerCase();

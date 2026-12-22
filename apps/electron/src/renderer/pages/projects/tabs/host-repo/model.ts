@@ -71,7 +71,6 @@ export function hostShellBlocker(state: HostShellState | null): string | null {
   if (state === null) return L.hostLoading;
   if (state.status === "stopped" || state.status === "stopping" || state.status === "failed") return L.hostStopped;
   if (state.status === "starting" || state.pairing === null) return L.hostLoading;
-  if (!state.pairing.pinSet) return L.hostNoPin;
   return null;
 }
 
@@ -111,8 +110,7 @@ export function masterHostName(state: MasterHostState | null): string | null {
 }
 
 export function masterShellBlocker(state: HostShellState, machine: string): string | null {
-  if (state.status !== "external" || state.pairing === null) return state.error ?? L.masterUnavailable(machine);
-  return state.pairing.pinSet ? null : L.masterNoPin(machine);
+  return state.status === "external" && state.pairing !== null ? null : (state.error ?? L.masterUnavailable(machine));
 }
 
 export function masterTerminalButton(id: HostTerminalKind, hostPath: string, machine: string, busy: HostRepoAction | null): HostRepoButton {

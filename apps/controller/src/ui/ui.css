@@ -321,3 +321,85 @@ body {
 [data-immersive] .overlay {
   bottom: calc(12px + env(safe-area-inset-bottom) + var(--inset-bottom));
 }
+
+.stage--desktop {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: var(--inset-top) 0 var(--inset-bottom);
+  background: #000;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.stage--desktop .screen {
+  flex: 0 0 auto;
+  transform-origin: center;
+}
+
+.desktop-ring {
+  position: absolute;
+  width: 56px;
+  height: 56px;
+  margin: -28px 0 0 -28px;
+  border: 3px solid var(--accent);
+  border-radius: 50%;
+  pointer-events: none;
+  animation: desktop-ring 0.5s ease-out both;
+}
+
+@keyframes desktop-ring {
+  from {
+    transform: scale(0.4);
+    opacity: 1;
+  }
+  to {
+    transform: scale(1.3);
+    opacity: 0;
+  }
+}
+
+.desktop-notice,
+.desktop-badge {
+  position: fixed;
+  left: 50%;
+  margin: 0;
+  transform: translateX(-50%);
+  border-radius: 999px;
+  background: rgb(18 23 34 / 80%);
+  color: var(--muted);
+  pointer-events: none;
+  z-index: 5;
+}
+
+.desktop-notice {
+  top: 50%;
+  width: max-content;
+  max-width: calc(100% - 48px);
+  padding: 8px 16px;
+  border-radius: 16px;
+  color: var(--text);
+  text-align: center;
+  transform: translate(-50%, -50%);
+}
+
+.desktop-badge {
+  bottom: calc(10px + env(safe-area-inset-bottom) + var(--inset-bottom));
+  padding: 3px 10px;
+  font-size: 11px;
+}
+
+.desktop-notice[hidden],
+.desktop-badge[hidden],
+[data-immersive] .desktop-badge {
+  display: none;
+}
+
+.bar__action[aria-pressed="true"] {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--bg);
+}

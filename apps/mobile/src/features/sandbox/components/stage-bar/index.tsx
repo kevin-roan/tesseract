@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { ScrollView, View } from "react-native";
 import { ArrowLeftIcon } from "phosphor-react-native";
 
@@ -17,11 +18,13 @@ export type StageBarProps = {
   subtitle?: string;
   status: { tone: Tone; label: string };
   onBack: () => void;
+  /** Between the titles and the actions, e.g. a connection quality icon. */
+  accessory?: ReactNode;
   actions: readonly HeaderAction[];
 };
 
 /** Compact bar over a full-bleed page. The actions scroll sideways when they don't fit. */
-const StageBar = ({ title, subtitle, status, onBack, actions }: StageBarProps) => {
+const StageBar = ({ title, subtitle, status, onBack, accessory, actions }: StageBarProps) => {
   const { styles } = useThemeStyles(createStyles);
   return (
     <View style={styles.bar}>
@@ -37,6 +40,7 @@ const StageBar = ({ title, subtitle, status, onBack, actions }: StageBarProps) =
           </Text>
         </View>
       </View>
+      {accessory}
       <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.actions} contentContainerStyle={styles.actionsContent}>
         {actions.map(({ id, ...action }) => (
           <IconButton key={id} {...action} testID={`stage-${id}`} />

@@ -3,6 +3,7 @@ import { getConnInfo } from "hono/bun";
 import {
   ClaudeImportSchema,
   CloseDisplayWindowSchema,
+  CopyClaudeSessionSchema,
   DeleteSessionsSchema,
   SetClaudeTokenSchema,
   SetDefaultClaudeAccountSchema,
@@ -87,6 +88,10 @@ export function registerSystemRoutes(app: Hono, services: Services): void {
     if (!conversation) throw notFound("No conversation with that id");
     return c.json(conversation);
   });
+
+  app.post(rest.sessionCopy, async (c) =>
+    c.json(services.claudeAccounts.copySession(c.req.param("id") ?? "", (await jsonBody(c, CopyClaudeSessionSchema)).accountId)),
+  );
 
   app.post(rest.sessionsDelete, async (c) => c.json(await services.sessions.delete(await jsonBody(c, DeleteSessionsSchema))));
 

@@ -1,6 +1,9 @@
+import { DESKTOP_POLICIES, type DesktopPolicy } from "@tesseract/protocol";
 import type { AppSettings } from "../../shared/contracts/app";
 import { HOST_TAILNET_MODES, type HostTailnetMode } from "../../shared/contracts/tailnet";
 import { formatFeatureList, FEATURES_SETTINGS_KEY, resolveFeatures } from "../../shared/features";
+import { parseKeybindingOverrides, parseStroke, parseVimEscape } from "../../shared/keybindings";
+import { resolveCodeFontId, resolveInterfaceFontId } from "../../shared/fonts";
 import type { Appearance } from "../../shared/runtime";
 import { resolveThemeId } from "../../shared/themes";
 import {
@@ -30,6 +33,8 @@ export const SETTINGS_KEYS = {
   appearance: "appearance",
   darkTheme: "darkTheme",
   lightTheme: "lightTheme",
+  interfaceFont: "interfaceFont",
+  codeFont: "codeFont",
   zoom: "zoom",
   sidebarWidth: "sidebarWidth",
   sidebarHidden: "sidebarHidden",
@@ -40,6 +45,14 @@ export const SETTINGS_KEYS = {
   features: FEATURES_SETTINGS_KEY,
   incognito: "incognito",
   claudeChatTitles: "claudeChatTitles",
+  remoteDesktopPolicy: "remoteDesktopPolicy",
+  apnsKeyFile: "apnsKeyFile",
+  apnsTeamId: "apnsTeamId",
+  vimMode: "vimMode",
+  vimEscape: "vimEscape",
+  keyPrefix: "keyPrefix",
+  keyLeader: "keyLeader",
+  keybindings: "keybindings",
 } as const satisfies Record<keyof AppSettings, string>;
 
 function isNumber(value: unknown): value is number {
@@ -68,10 +81,15 @@ export function settingsFromConfig(data: ConfigData): AppSettings {
   const hostTailnet = data[SETTINGS_KEYS.hostTailnet];
   const features = data[SETTINGS_KEYS.features];
   const claudeChatTitles = data[SETTINGS_KEYS.claudeChatTitles];
+  const remoteDesktopPolicy = data[SETTINGS_KEYS.remoteDesktopPolicy];
+  const apnsKeyFile = data[SETTINGS_KEYS.apnsKeyFile];
+  const apnsTeamId = data[SETTINGS_KEYS.apnsTeamId];
   return {
     appearance: APPEARANCES.includes(appearance as Appearance) ? (appearance as Appearance) : DEFAULT_SETTINGS.appearance,
     darkTheme: resolveThemeId(data[SETTINGS_KEYS.darkTheme], "dark"),
     lightTheme: resolveThemeId(data[SETTINGS_KEYS.lightTheme], "light"),
+    interfaceFont: resolveInterfaceFontId(data[SETTINGS_KEYS.interfaceFont]),
+    codeFont: resolveCodeFontId(data[SETTINGS_KEYS.codeFont]),
     zoom: isNumber(zoom) ? clampZoom(zoom) : DEFAULT_SETTINGS.zoom,
     sidebarWidth: clampSidebarWidth(data[SETTINGS_KEYS.sidebarWidth]),
     sidebarHidden: data[SETTINGS_KEYS.sidebarHidden] === true,
@@ -82,6 +100,16 @@ export function settingsFromConfig(data: ConfigData): AppSettings {
     features: formatFeatureList(resolveFeatures({ settings: typeof features === "string" ? features : null })),
     incognito: data[SETTINGS_KEYS.incognito] === true,
     claudeChatTitles: typeof claudeChatTitles === "boolean" ? claudeChatTitles : DEFAULT_SETTINGS.claudeChatTitles,
+    remoteDesktopPolicy: DESKTOP_POLICIES.includes(remoteDesktopPolicy as DesktopPolicy)
+      ? (remoteDesktopPolicy as DesktopPolicy)
+      : DEFAULT_SETTINGS.remoteDesktopPolicy,
+    apnsKeyFile: typeof apnsKeyFile === "string" ? apnsKeyFile : DEFAULT_SETTINGS.apnsKeyFile,
+    apnsTeamId: typeof apnsTeamId === "string" ? apnsTeamId : DEFAULT_SETTINGS.apnsTeamId,
+    vimMode: data[SETTINGS_KEYS.vimMode] === true,
+    vimEscape: parseVimEscape(data[SETTINGS_KEYS.vimEscape]),
+    keyPrefix: parseStroke(data[SETTINGS_KEYS.keyPrefix], DEFAULT_SETTINGS.keyPrefix),
+    keyLeader: parseStroke(data[SETTINGS_KEYS.keyLeader], DEFAULT_SETTINGS.keyLeader),
+    keybindings: parseKeybindingOverrides(data[SETTINGS_KEYS.keybindings]),
   };
 }
 

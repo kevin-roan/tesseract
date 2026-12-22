@@ -1,9 +1,10 @@
 import { useLayoutEffect, useSyncExternalStore } from "react";
 import type { AppSettings } from "../../shared/contracts/app";
 import type { Appearance } from "../../shared/runtime";
+import { fontTokens } from "../../shared/fonts";
 import { activeThemeId, themeById, themeStylesheet, type ThemeId } from "../../shared/themes";
 import { runtime } from "./runtime";
-import { useLoadedSettings } from "./settings";
+import { useLoadedSettings, useSettings } from "./settings";
 
 const DARK_QUERY = "(prefers-color-scheme: dark)";
 const STYLE_ID = "tesseract-theme";
@@ -46,6 +47,16 @@ export function useApplyScheme(): ThemeId {
     if (runtime.reducedMotion) root.dataset.reducedMotion = "true";
   }, [scheme]);
   return scheme;
+}
+
+export function useApplyFonts(): void {
+  const { interfaceFont, codeFont } = useSettings();
+  useLayoutEffect(() => {
+    const root = document.documentElement;
+    for (const [token, value] of Object.entries(fontTokens(interfaceFont, codeFont))) root.style.setProperty(token, value);
+    root.dataset.interfaceFont = interfaceFont;
+    root.dataset.codeFont = codeFont;
+  }, [interfaceFont, codeFont]);
 }
 
 export function themePatch(id: ThemeId, appearance: Appearance): Partial<AppSettings> {

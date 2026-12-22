@@ -56,7 +56,7 @@ state the same way.
 | `~/.config/monolith-desktop`, else `~/.config/theone-desktop` | `~/.config/tesseract-desktop` |
 | `~/.local/state/monolith`, else `~/.local/state/theone` (sync-back links, snapshots) | `~/.local/state/tesseract` |
 | `%LOCALAPPDATA%\Monolith` (Windows) | `%LOCALAPPDATA%\Tesseract` |
-| `~/.config/theone/host-shell` (host shell token, PIN) | `~/.config/tesseract/host-shell` (moved; the host shell stays paired) |
+| `~/.config/theone/host-shell` (host shell token) | `~/.config/tesseract/host-shell` (moved; the host shell stays paired) |
 | `~/.local/share/theone/android-sdk` (Linux) | `~/.local/share/tesseract/android-sdk` (moved) |
 
 `config.json` paths that pointed into the old dirs (sandbox env file, project, image) are
@@ -86,7 +86,7 @@ app** next to the old one; nothing carries over on the phone.
 2. Pair it: `bun run sandbox pair` (or `tesseract sandbox pair`, `tesseract server pair`) prints a
    `tesseract://pair…` link. Old `theone://` links and QR codes do not open the new app
    ([pairing-mobile.md](pairing-mobile.md)).
-3. Add the host shell in the new app with `bun run host pair` (the host token and PIN are
+3. Add the host shell in the new app with `bun run host pair` (the host token is
    unchanged, [host-shell.md](host-shell.md)).
 4. Uninstall the old app; it cannot talk to the new controller.
 

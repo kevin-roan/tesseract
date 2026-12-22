@@ -14,13 +14,14 @@ struct IslandLiveActivity: Widget {
           IslandHeader(name: context.state.sandboxName)
             .padding(.leading, 6)
         }
+        DynamicIslandExpandedRegion(.trailing) {
+          IslandStatus(state: context.state)
+            .padding(.trailing, 6)
+        }
         DynamicIslandExpandedRegion(.bottom) {
-          VStack(spacing: 10) {
-            IslandHero(state: context.state)
-            IslandActions(state: context.state)
-          }
-          .padding(.horizontal, 6)
-          .padding(.top, 4)
+          IslandChat(state: context.state)
+            .padding(.horizontal, 6)
+            .padding(.top, 4)
         }
       } compactLeading: {
         IslandGlyph(size: 22)
@@ -39,11 +40,23 @@ struct IslandLiveItem: Identifiable {
   let id: String
   let title: String
   let startedAt: String?
+  var waiting = false
+  var reply: String?
+  var question: IslandAttributes.IslandQuestion?
 }
 
 extension IslandAttributes.ContentState {
   var liveItems: [IslandLiveItem] {
-    let runs = runningRuns.map { IslandLiveItem(id: $0.id, title: $0.title, startedAt: $0.startedAt) }
+    let runs = runningRuns.map {
+      IslandLiveItem(
+        id: $0.id,
+        title: $0.title,
+        startedAt: $0.startedAt,
+        waiting: $0.waiting == true,
+        reply: $0.reply,
+        question: $0.question
+      )
+    }
     let running = commands
       .filter { $0.state == "running" }
       .map { IslandLiveItem(id: $0.id, title: $0.label, startedAt: nil) }
@@ -73,23 +86,38 @@ extension IslandAttributes.ContentState {
     return items[(focusIndex + step + items.count) % items.count]
   }
 
+  var isWaiting: Bool {
+    focused?.waiting == true
+  }
+
   var timerStart: Date? {
-    guard let startedAt = focused?.startedAt else { return nil }
+    guard !isWaiting, let startedAt = focused?.startedAt else { return nil }
     return IslandFormat.date(startedAt)
   }
 
-  var caption: String {
+  var activeDictation: IslandDictationState? {
+    guard let current = dictation ?? IslandContract.dictation, !current.isStale else { return nil }
+    return current
+  }
+
+  var headline: String {
+    focused?.title ?? "What should we work on?"
+  }
+
+  var detail: String {
     if let item = focused {
-      return item.title
+      if let reply = item.reply, !reply.isEmpty {
+        return reply
+      }
+      return item.waiting ? "Waiting for your answer" : "Working"
     }
     return usage.runsToday == 1 ? "1 run today" : "\(usage.runsToday) runs today"
   }
 
+  /// An idle island is only the chat box, so tapping it starts typing.
   var openURL: URL {
-    if let item = focused, runningRuns.contains(where: { $0.id == item.id }) {
-      return IslandLinks.run(item.id)
-    }
-    return IslandLinks.open
+    guard let item = focused else { return IslandLinks.chat }
+    return runningRuns.contains(where: { $0.id == item.id }) ? IslandLinks.run(item.id) : IslandLinks.open
   }
 }
 
@@ -119,150 +147,7 @@ struct IslandHeader: View {
   }
 }
 
-struct IslandHero: View {
-  let state: IslandAttributes.ContentState
-  var size: CGFloat = 28
-
-  var body: some View {
-    HStack(spacing: 12) {
-      VStack(alignment: .leading, spacing: 0) {
-        value
-          .font(IslandFont.bold(size))
-          .foregroundStyle(IslandTheme.text)
-          .lineLimit(1)
-          .padding(.vertical, -size * 0.18)
-        Text(state.caption)
-          .font(IslandFont.regular(11))
-          .foregroundStyle(IslandTheme.secondary)
-          .lineLimit(1)
-      }
-      .frame(maxWidth: .infinity, alignment: .leading)
-      if let previous = state.neighbor(-1), let next = state.neighbor(1) {
-        IslandPager(previous: previous.id, next: next.id, index: state.focusIndex, count: state.liveItems.count)
-      }
-    }
-  }
-
-  @ViewBuilder
-  private var value: some View {
-    if let start = state.timerStart {
-      Text(start, style: .timer)
-        .monospacedDigit()
-        .multilineTextAlignment(.leading)
-        .transition(.push(from: .bottom))
-    } else {
-      Text(state.isLive ? "Live" : "Idle")
-        .contentTransition(.interpolate)
-        .transition(.push(from: .top))
-    }
-  }
-}
-
-struct IslandPager: View {
-  let previous: String
-  let next: String
-  let index: Int
-  let count: Int
-
-  var body: some View {
-    HStack(spacing: 6) {
-      IslandStepButton(symbol: "chevron.left", taskId: previous)
-      Text("\(index + 1)/\(count)")
-        .font(IslandFont.semibold(12))
-        .monospacedDigit()
-        .foregroundStyle(IslandTheme.secondary)
-        .contentTransition(.numericText(value: Double(index)))
-        .fixedSize()
-      IslandStepButton(symbol: "chevron.right", taskId: next)
-    }
-  }
-}
-
-struct IslandStepButton: View {
-  let symbol: String
-  let taskId: String
-
-  var body: some View {
-    Button(intent: ShowTaskIntent(taskId: taskId)) {
-      Image(systemName: symbol)
-        .font(.system(size: 12, weight: .bold))
-        .foregroundStyle(IslandTheme.text)
-        .frame(width: 30, height: 30)
-        .background(IslandTheme.button, in: Circle())
-        .overlay(Circle().strokeBorder(IslandTheme.hairline, lineWidth: 0.5))
-    }
-    .buttonStyle(.plain)
-  }
-}
-
-struct IslandRoundLink: View {
-  let symbol: String
-  let destination: URL
-
-  var body: some View {
-    Link(destination: destination) {
-      Image(systemName: symbol)
-        .font(.system(size: 14, weight: .semibold))
-        .foregroundStyle(IslandTheme.text)
-        .frame(width: 36, height: 36)
-        .background(IslandTheme.button, in: Circle())
-        .overlay(Circle().strokeBorder(IslandTheme.hairline, lineWidth: 0.5))
-    }
-  }
-}
-
-struct IslandOpenPill: View {
-  let destination: URL
-
-  var body: some View {
-    Link(destination: destination) {
-      HStack(spacing: 6) {
-        Text("Open")
-          .font(IslandFont.semibold(14))
-        Image(systemName: "arrow.up.right")
-          .font(.system(size: 11, weight: .bold))
-      }
-      .foregroundStyle(IslandTheme.background)
-      .frame(maxWidth: .infinity)
-      .frame(height: 36)
-      .background(IslandTheme.text, in: Capsule())
-    }
-  }
-}
-
-struct IslandStopButton: View {
-  let id: String
-
-  var body: some View {
-    Button(intent: StopRunIntent(runId: id)) {
-      Image(systemName: "stop.fill")
-        .font(.system(size: 12, weight: .bold))
-        .foregroundStyle(IslandTheme.text)
-        .frame(width: 36, height: 36)
-        .background(IslandTheme.button, in: Circle())
-        .overlay(Circle().strokeBorder(IslandTheme.hairline, lineWidth: 0.5))
-    }
-    .buttonStyle(.plain)
-  }
-}
-
-struct IslandActions: View {
-  let state: IslandAttributes.ContentState
-
-  var body: some View {
-    HStack(spacing: 10) {
-      IslandRoundLink(symbol: "camera.viewfinder", destination: IslandLinks.capture)
-      IslandOpenPill(destination: state.openURL)
-      if let item = state.focused {
-        IslandStopButton(id: item.id)
-          .transition(.scale.combined(with: .opacity))
-      }
-    }
-    .frame(height: 36)
-  }
-}
-
-struct IslandCompactTrailing: View {
+struct IslandStatus: View {
   let state: IslandAttributes.ContentState
 
   var body: some View {
@@ -272,17 +157,320 @@ struct IslandCompactTrailing: View {
         .monospacedDigit()
         .foregroundStyle(IslandTheme.text)
         .multilineTextAlignment(.trailing)
+        .frame(width: 64, height: 18, alignment: .trailing)
+    } else {
+      Text(state.isWaiting ? "Your turn" : state.isLive ? "Live" : "Ready")
+        .font(IslandFont.semibold(12))
+        .foregroundStyle(state.isLive ? IslandTheme.text : IslandTheme.secondary)
+        .lineLimit(1)
+        .frame(height: 18)
+        .contentTransition(.interpolate)
+    }
+  }
+}
+
+/// The chat box under the header: the task or its question, then the composer.
+struct IslandChat: View {
+  let state: IslandAttributes.ContentState
+
+  var body: some View {
+    if state.activeDictation == nil, let item = state.focused, let question = item.question, !question.options.isEmpty {
+      IslandQuestionView(runId: item.id, question: question, state: state)
+    } else {
+      VStack(spacing: 10) {
+        IslandHero(state: state)
+        if let dictation = state.activeDictation {
+          IslandDictationRow(dictation: dictation)
+        } else {
+          IslandComposer(state: state)
+        }
+      }
+    }
+  }
+}
+
+struct IslandHero: View {
+  let state: IslandAttributes.ContentState
+
+  var body: some View {
+    HStack(spacing: 12) {
+      Link(destination: state.openURL) {
+        VStack(alignment: .leading, spacing: 2) {
+          Text(state.headline)
+            .font(IslandFont.semibold(15))
+            .foregroundStyle(IslandTheme.text)
+          Text(state.detail)
+            .font(IslandFont.regular(12))
+            .foregroundStyle(IslandTheme.secondary)
+            .contentTransition(.interpolate)
+        }
+        .lineLimit(1)
+        .frame(maxWidth: .infinity, alignment: .leading)
+      }
+      IslandPager(state: state)
+    }
+  }
+}
+
+struct IslandPager: View {
+  let state: IslandAttributes.ContentState
+
+  var body: some View {
+    if let previous = state.neighbor(-1), let next = state.neighbor(1) {
+      HStack(spacing: 6) {
+        IslandStepButton(symbol: "chevron.left", label: "Previous task", taskId: previous.id)
+        Text("\(state.focusIndex + 1)/\(state.liveItems.count)")
+          .font(IslandFont.semibold(12))
+          .monospacedDigit()
+          .foregroundStyle(IslandTheme.secondary)
+          .contentTransition(.numericText(value: Double(state.focusIndex)))
+          .fixedSize()
+        IslandStepButton(symbol: "chevron.right", label: "Next task", taskId: next.id)
+      }
+    }
+  }
+}
+
+struct IslandStepButton: View {
+  let symbol: String
+  let label: String
+  let taskId: String
+
+  var body: some View {
+    Button(intent: ShowTaskIntent(taskId: taskId)) {
+      IslandRoundIcon(symbol: symbol, size: 28)
+    }
+    .buttonStyle(.plain)
+    .accessibilityLabel(label)
+  }
+}
+
+struct IslandRoundIcon: View {
+  let symbol: String
+  var size: CGFloat = 36
+  var filled = false
+
+  var body: some View {
+    Image(systemName: symbol)
+      .font(.system(size: size * 0.4, weight: .semibold))
+      .foregroundStyle(filled ? IslandTheme.background : IslandTheme.text)
+      .frame(width: size, height: size)
+      .background(filled ? IslandTheme.text : IslandTheme.button, in: Circle())
+      .overlay(Circle().strokeBorder(IslandTheme.hairline, lineWidth: filled ? 0 : 0.5))
+  }
+}
+
+/// Live Activities cannot hold a text field; the pill looks like one and opens the real one.
+struct IslandComposer: View {
+  let state: IslandAttributes.ContentState
+
+  var body: some View {
+    HStack(spacing: 8) {
+      Link(destination: IslandLinks.photos) {
+        IslandRoundIcon(symbol: "photo")
+      }
+      .accessibilityLabel("Attach a photo")
+      Link(destination: IslandLinks.chat) {
+        Text("Ask anything…")
+          .font(IslandFont.regular(14))
+          .foregroundStyle(IslandTheme.secondary)
+          .lineLimit(1)
+          .padding(.horizontal, 14)
+          .frame(maxWidth: .infinity, alignment: .leading)
+          .frame(height: 36)
+          .background(IslandTheme.button, in: Capsule())
+          .overlay(Capsule().strokeBorder(IslandTheme.hairline, lineWidth: 0.5))
+      }
+      IslandMicButton()
+      if let item = state.focused {
+        Button(intent: StopRunIntent(runId: item.id)) {
+          IslandRoundIcon(symbol: "stop.fill")
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("Stop \(item.title)")
+        .transition(.scale.combined(with: .opacity))
+      }
+    }
+    .frame(height: 36)
+  }
+}
+
+/// Records in place from iOS 18; before that recording needs the app in front.
+struct IslandMicButton: View {
+  var body: some View {
+    if #available(iOS 18.0, *) {
+      Button(intent: StartRecordingIntent()) {
+        IslandRoundIcon(symbol: "mic.fill", filled: true)
+      }
+      .buttonStyle(.plain)
+      .accessibilityLabel("Record a message")
+    } else {
+      Link(destination: IslandLinks.voice) {
+        IslandRoundIcon(symbol: "mic.fill", filled: true)
+      }
+      .accessibilityLabel("Record a message")
+    }
+  }
+}
+
+struct IslandDictationRow: View {
+  let dictation: IslandDictationState
+
+  private var recording: Bool {
+    dictation.phase == .recording
+  }
+
+  private var symbol: String {
+    switch dictation.phase {
+    case .recording: return "waveform"
+    case .sending: return "ellipsis"
+    case .sent: return "checkmark"
+    case .failed: return "exclamationmark.triangle.fill"
+    }
+  }
+
+  private var label: String {
+    switch dictation.phase {
+    case .recording: return "Listening"
+    case .sending: return "Sending"
+    case .sent: return dictation.message ?? "Sent"
+    case .failed: return dictation.message ?? "Couldn't send it"
+    }
+  }
+
+  var body: some View {
+    HStack(spacing: 8) {
+      if recording {
+        Button(intent: CancelRecordingIntent()) {
+          IslandRoundIcon(symbol: "xmark")
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("Cancel recording")
+      }
+      Link(destination: IslandLinks.chat) {
+        HStack(spacing: 8) {
+          Image(systemName: symbol)
+            .font(.system(size: 13, weight: .semibold))
+          Text(label)
+            .font(IslandFont.medium(14))
+            .lineLimit(1)
+            .frame(maxWidth: .infinity, alignment: .leading)
+          if recording {
+            Text(dictation.startedAt, style: .timer)
+              .font(IslandFont.semibold(13))
+              .monospacedDigit()
+              .multilineTextAlignment(.trailing)
+              .frame(width: 48, alignment: .trailing)
+          }
+        }
+        .foregroundStyle(IslandTheme.text)
+        .padding(.horizontal, 14)
+        .frame(height: 36)
+        .background(IslandTheme.button, in: Capsule())
+        .overlay(Capsule().strokeBorder(IslandTheme.hairline, lineWidth: 0.5))
+      }
+      if recording {
+        Button(intent: FinishRecordingIntent()) {
+          IslandRoundIcon(symbol: "arrow.up", filled: true)
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("Send recording")
+      }
+    }
+    .frame(height: 36)
+  }
+}
+
+struct IslandQuestionView: View {
+  let runId: String
+  let question: IslandAttributes.IslandQuestion
+  let state: IslandAttributes.ContentState
+
+  private var rows: [[String]] {
+    let options = Array(question.options.prefix(4))
+    return stride(from: 0, to: options.count, by: 2).map { Array(options[$0..<min($0 + 2, options.count)]) }
+  }
+
+  var body: some View {
+    VStack(spacing: 8) {
+      HStack(alignment: .top, spacing: 12) {
+        Link(destination: IslandLinks.run(runId)) {
+          Text(question.text)
+            .font(IslandFont.medium(13))
+            .foregroundStyle(IslandTheme.text)
+            .lineLimit(rows.count > 1 ? 1 : 2)
+            .frame(maxWidth: .infinity, alignment: .leading)
+        }
+        IslandPager(state: state)
+      }
+      VStack(spacing: 6) {
+        ForEach(rows, id: \.self) { row in
+          HStack(spacing: 6) {
+            ForEach(row, id: \.self) { option in
+              IslandOptionButton(runId: runId, questionId: question.id, option: option)
+            }
+          }
+        }
+      }
+    }
+  }
+}
+
+struct IslandOptionButton: View {
+  let runId: String
+  let questionId: String
+  let option: String
+
+  var body: some View {
+    Button(intent: AnswerQuestionIntent(runId: runId, questionId: questionId, answer: option)) {
+      Text(option)
+        .font(IslandFont.semibold(13))
+        .foregroundStyle(IslandTheme.text)
+        .lineLimit(1)
+        .minimumScaleFactor(0.8)
+        .padding(.horizontal, 12)
+        .frame(maxWidth: .infinity)
+        .frame(height: 30)
+        .background(IslandTheme.button, in: Capsule())
+        .overlay(Capsule().strokeBorder(IslandTheme.hairline, lineWidth: 0.5))
+    }
+    .buttonStyle(.plain)
+  }
+}
+
+struct IslandCompactTrailing: View {
+  let state: IslandAttributes.ContentState
+
+  var body: some View {
+    if let dictation = state.activeDictation {
+      IslandCompactIcon(symbol: dictation.phase == .recording ? "waveform" : dictation.phase == .failed ? "exclamationmark.triangle.fill" : "arrow.up")
+    } else if let start = state.timerStart {
+      Text(start, style: .timer)
+        .font(IslandFont.semibold(12))
+        .monospacedDigit()
+        .foregroundStyle(IslandTheme.text)
+        .multilineTextAlignment(.trailing)
         .frame(width: 46, alignment: .trailing)
+    } else if state.isWaiting {
+      IslandCompactIcon(symbol: "questionmark.bubble.fill")
     } else if state.isLive {
       Text("\(state.liveItems.count)")
         .font(IslandFont.semibold(12))
         .foregroundStyle(IslandTheme.text)
         .contentTransition(.numericText(value: Double(state.liveItems.count)))
     } else {
-      Text(state.usage.runsToday == 0 ? "Idle" : "\(state.usage.runsToday)")
-        .font(IslandFont.medium(12))
-        .foregroundStyle(IslandTheme.secondary)
+      IslandCompactIcon(symbol: "text.bubble")
     }
+  }
+}
+
+struct IslandCompactIcon: View {
+  let symbol: String
+
+  var body: some View {
+    Image(systemName: symbol)
+      .font(.system(size: 14, weight: .semibold))
+      .foregroundStyle(IslandTheme.text)
   }
 }
 
@@ -290,7 +478,11 @@ struct IslandMinimal: View {
   let state: IslandAttributes.ContentState
 
   var body: some View {
-    IslandGlyph(size: 22)
+    if state.activeDictation?.phase == .recording {
+      IslandCompactIcon(symbol: "waveform")
+    } else {
+      IslandGlyph(size: 22)
+    }
   }
 }
 
@@ -298,13 +490,15 @@ struct IslandCardView: View {
   let state: IslandAttributes.ContentState
 
   var body: some View {
-    VStack(spacing: 10) {
-      IslandHeader(name: state.sandboxName)
-        .frame(maxWidth: .infinity, alignment: .leading)
-      IslandHero(state: state)
-      IslandActions(state: state)
+    VStack(spacing: 8) {
+      HStack(spacing: 8) {
+        IslandHeader(name: state.sandboxName)
+        Spacer(minLength: 0)
+        IslandStatus(state: state)
+      }
+      IslandChat(state: state)
     }
     .padding(.horizontal, 16)
-    .padding(.vertical, 14)
+    .padding(.vertical, 12)
   }
 }

@@ -2,6 +2,7 @@
 import { screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 import type { ServerContainer } from "../../../shared/contracts/containers";
+import type { HostShellStatus } from "../../../shared/contracts/hostShell";
 import type { MasterHostState } from "../../../shared/contracts/masterHost";
 import { hostFixtureState } from "../../fixtures/host/data";
 import { overrideIpcFixtures } from "../../fixtures/registry";
@@ -20,33 +21,33 @@ describe("useSidebarContainers", () => {
   let restore = () => undefined as void;
   afterEach(() => restore());
 
-  function setup(master: MasterHostState, sessionExpiresAt: number | null, names: string[]) {
+  function setup(master: MasterHostState, status: HostShellStatus, names: string[]) {
     restore = overrideIpcFixtures({
       masterHost: { state: () => master },
-      hostShell: { state: () => hostFixtureState({ sessionExpiresAt }) },
+      hostShell: { state: () => hostFixtureState({ status }) },
       containers: { list: () => names.map(container), report: () => { throw new Error("no report"); } },
     });
     renderRoutes([{ path: "/", element: <Probe /> }], "/");
   }
 
-  it("shows this computer's containers on a local machine, locked or not", async () => {
-    setup({ kind: "local" }, null, ["local-one"]);
+  it("shows this computer's containers on a local machine, whatever its host shell does", async () => {
+    setup({ kind: "local" }, "stopped", ["local-one"]);
     expect(await screen.findByText(/^ready:local-one/)).toBeTruthy();
   });
 
-  it("hides the list while a server's host is locked", async () => {
-    setup(linked, null, ["local-one"]);
-    await waitFor(() => expect(screen.getByText(/^locked:/)).toBeTruthy());
+  it("hides the list while a server's host doesn't answer", async () => {
+    setup(linked, "failed", ["local-one"]);
+    await waitFor(() => expect(screen.getByText(/^hostDown:/)).toBeTruthy());
   });
 
-  it("never mixes this computer's list into a locked server", async () => {
-    setup(linked, null, ["local-one"]);
-    await screen.findByText(/^locked:/);
+  it("never mixes this computer's list into an unreachable server", async () => {
+    setup(linked, "failed", ["local-one"]);
+    await screen.findByText(/^hostDown:/);
     expect(screen.queryByText(/local-one/)).toBeNull();
   });
 
-  it("shows the server's containers once its host is unlocked", async () => {
-    setup(linked, Date.now() + 60_000, ["mac-one"]);
+  it("shows the server's containers once its host answers", async () => {
+    setup(linked, "external", ["mac-one"]);
     expect(await screen.findByText(/^ready:mac-one/)).toBeTruthy();
   });
 });

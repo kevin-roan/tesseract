@@ -17,6 +17,12 @@ export function featurePreferencesSections(features: FeatureFlags): readonly Pre
 
 export const PREFERENCES_SECTIONS: readonly PreferencesSectionDefinition[] = featurePreferencesSections(runtime.features);
 
-export function findPreferencesSection(id: string | null | undefined): PreferencesSectionDefinition | undefined {
-  return PREFERENCES_SECTIONS.find((section) => section.id === id) ?? PREFERENCES_SECTIONS[0];
+const SANDBOX_SECTIONS: readonly PreferencesSectionDefinition[] = featurePreferencesSections({ ...runtime.features, sandbox: true });
+
+export function preferencesSectionsFor(sandboxUi: boolean): readonly PreferencesSectionDefinition[] {
+  return sandboxUi ? SANDBOX_SECTIONS : PREFERENCES_SECTIONS;
+}
+
+export function findPreferencesSection(id: string | null | undefined, sections = PREFERENCES_SECTIONS): PreferencesSectionDefinition | undefined {
+  return sections.find((section) => section.id === id) ?? sections[0];
 }

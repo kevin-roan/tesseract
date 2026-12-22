@@ -22,7 +22,7 @@ export type ChatsToolbarProps = {
 
 const createStyles = ({ spacing, gutter }: Theme) =>
   StyleSheet.create({
-    bar: { paddingHorizontal: gutter, paddingTop: spacing.sm, gap: spacing.sm },
+    bar: { paddingHorizontal: gutter, gap: spacing.sm },
     row: { flexDirection: "row", alignItems: "center" },
     tabs: { flex: 1 },
   });

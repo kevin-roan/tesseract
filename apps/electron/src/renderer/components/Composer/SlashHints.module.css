@@ -40,6 +40,10 @@
 
 .command {
   flex: none;
+  max-width: 60%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
   color: var(--to-text);
   font: 400 12px/18px var(--to-font-mono);
 }
@@ -52,6 +56,12 @@
   font: 400 12px/16px var(--to-font-sans);
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.message {
+  padding: 6px 8px;
+  color: var(--to-text-tertiary);
+  font: 400 12px/16px var(--to-font-sans);
 }
 
 .tag {

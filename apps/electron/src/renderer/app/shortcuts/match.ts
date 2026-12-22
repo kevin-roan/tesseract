@@ -1,5 +1,5 @@
 import type { Platform } from "../../../shared/runtime";
-import { KEY_TOKENS, MAC_MENU_ACCELERATORS, SHIFT_AGNOSTIC_KEYS, SHORTCUTS, type ShortcutId } from "./constants";
+import { KEY_TOKENS, MAC_MENU_ACCELERATORS } from "./constants";
 
 export interface KeyInput {
   key: string;
@@ -18,7 +18,7 @@ export interface Accelerator {
   key: string;
 }
 
-function splitParts(accelerator: string): string[] {
+export function splitParts(accelerator: string): string[] {
   const parts: string[] = [];
   let current = "";
   for (const char of accelerator) {
@@ -51,38 +51,27 @@ function keyMatches(token: string, input: KeyInput): boolean {
   const mapped = KEY_TOKENS[token];
   if (mapped?.code) return input.code === mapped.code;
   const expected = mapped?.key ?? token;
-  const key = input.key.toLowerCase();
+  // Option+Space types a no-break space on a Mac.
+  const key = input.key === "\u00a0" ? " " : input.key.toLowerCase();
   if (key === expected) return !input.code.startsWith("Numpad") || expected.length > 1;
   const latinLayout = /^[\x20-\x7e]$/.test(input.key);
   if (latinLayout || expected.length !== 1) return false;
   return input.code === `Key${expected.toUpperCase()}` || input.code === `Digit${expected}`;
 }
 
+/** `?`, `%` or `+` already carry the Shift that types them. */
+function isShiftedSymbol(token: string, input: KeyInput): boolean {
+  const expected = KEY_TOKENS[token]?.key ?? token;
+  return expected === input.key && /^[^\sa-z0-9]$/i.test(expected);
+}
+
 export function matchesAccelerator(accelerator: Accelerator, input: KeyInput): boolean {
   if (!accelerator.key) return false;
   if (accelerator.ctrl !== input.ctrlKey || accelerator.meta !== input.metaKey || accelerator.alt !== input.altKey) return false;
-  if (!SHIFT_AGNOSTIC_KEYS.includes(accelerator.key) && accelerator.shift !== input.shiftKey) return false;
+  if (accelerator.shift !== input.shiftKey && !(input.shiftKey && isShiftedSymbol(accelerator.key, input))) return false;
   return keyMatches(accelerator.key, input);
-}
-
-export interface ShortcutMatch {
-  id: ShortcutId;
-  accelerator: string;
-}
-
-export function findShortcut(input: KeyInput, platform: Platform, ids: readonly ShortcutId[]): ShortcutMatch | null {
-  for (const id of ids) {
-    for (const accelerator of SHORTCUTS[id].keys) {
-      if (matchesAccelerator(parseAccelerator(accelerator, platform), input)) return { id, accelerator };
-    }
-  }
-  return null;
 }
 
 export function handledByNativeMenu(accelerator: string, platform: Platform): boolean {
   return platform === "darwin" && MAC_MENU_ACCELERATORS.includes(accelerator);
-}
-
-export function primaryShortcut(id: ShortcutId): string {
-  return SHORTCUTS[id].keys[0] ?? "";
 }

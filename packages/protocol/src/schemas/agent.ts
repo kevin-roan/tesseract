@@ -41,6 +41,29 @@ export const AgentRunUsageSchema = z.object({
 });
 export type AgentRunUsage = z.infer<typeof AgentRunUsageSchema>;
 
+export const AgentQuestionOptionSchema = z.object({ label: z.string().min(1), description: z.string().default("") });
+export type AgentQuestionOption = z.infer<typeof AgentQuestionOptionSchema>;
+
+export const AgentQuestionItemSchema = z.object({
+  question: z.string().min(1),
+  /** Short tab label, e.g. "Languages". */
+  header: z.string().default(""),
+  multiSelect: z.boolean().default(false),
+  options: z.array(AgentQuestionOptionSchema),
+});
+export type AgentQuestionItem = z.infer<typeof AgentQuestionItemSchema>;
+
+/** Questions Claude asked in the middle of a run (its AskUserQuestion tool). */
+export const AgentQuestionSchema = z.object({ id: z.string().min(1), questions: z.array(AgentQuestionItemSchema).min(1) });
+export type AgentQuestion = z.infer<typeof AgentQuestionSchema>;
+
+/** One list of answers per question, in order: option labels and/or the user's own text. `null` skips the questions. */
+export const AnswerAgentQuestionSchema = z.object({
+  questionId: z.string().min(1),
+  answers: z.array(z.array(z.string().trim().min(1).max(LIMITS.maxQuestionAnswerLength)).min(1)).min(1).nullable(),
+});
+export type AnswerAgentQuestion = z.infer<typeof AnswerAgentQuestionSchema>;
+
 export const AgentRunSchema = z.object({
   id: AgentRunIdSchema,
   projectId: ProjectIdSchema.nullable(),
@@ -66,6 +89,8 @@ export const AgentRunSchema = z.object({
   usage: AgentRunUsageSchema.nullable(),
   result: z.string().nullable(),
   error: z.string().nullable(),
+  /** Set while the run waits for the user to answer; the run stays `running`. */
+  pendingQuestion: AgentQuestionSchema.nullable().optional(),
   /** Set while the run is archived; running runs are never archived. */
   archivedAt: TimestampSchema.nullable(),
 });

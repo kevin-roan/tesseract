@@ -4,6 +4,7 @@ import { discoveryDisabled } from "../../core/connection";
 import { resolveControllerCommand } from "../../core/host";
 import { HOST_WORKSPACE, HostWorkspaceService, pairingToken, serviceManaged, workspaceAccounts, type WorkspacePairing } from "../../core/host-workspace";
 import { effectiveEnv } from "../../core/docker";
+import { apnsEnv } from "../../core/host-workspace/apns";
 import { runCommand } from "../../core/process";
 import { createLogger } from "../../core/log";
 import { isLoopbackUrl } from "../../core/master-host";
@@ -15,6 +16,7 @@ import { isQuitting } from "../app/lifecycle";
 import { mainContext } from "../context";
 import { adoptDirectMachine, provideDirectAccess } from "../ipc/connection";
 import { hostTailnetDaemonEnv } from "./host-tailnet";
+import { currentSettings } from "./settings";
 import { repoRoot, sandboxContext } from "./resources";
 
 const log = createLogger("direct-access");
@@ -41,7 +43,7 @@ export function syncLinks() {
 async function workspaceEnv(): Promise<NodeJS.ProcessEnv> {
   const values = await readEnvValues(sandboxContext().envFile).catch(() => null);
   const accounts = workspaceAccounts(values?.TESSERACT_HOST_CLAUDE_ACCOUNTS, process.env.HOME || app.getPath("home"));
-  return { ...process.env, ...hostTailnetDaemonEnv(), [HOST_WORKSPACE.accountsEnv]: accounts };
+  return { ...process.env, ...hostTailnetDaemonEnv(), ...apnsEnv(currentSettings()), [HOST_WORKSPACE.accountsEnv]: accounts };
 }
 
 export function hostWorkspace(): HostWorkspaceService {

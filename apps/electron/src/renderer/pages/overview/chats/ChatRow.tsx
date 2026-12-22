@@ -2,13 +2,14 @@ import { RowActions } from "../../../components/RecordRow";
 import { Row } from "../../../components/Row";
 import { StatusBadge } from "../../../components/StatusBadge";
 import { Text } from "../../../components/Text";
-import { ToneDot } from "../../../components/ToneDot";
+import { Icon } from "../../../components/Icon";
 import { Tooltip } from "../../../components/Tooltip";
 import type { ChatRowItem } from "../../../features/overview/chats-types";
 import { CHATS_LABELS as L } from "../../../features/overview/labels";
 import { ChatStateGlyph } from "./ChatStateGlyph";
 import { ProjectChip } from "./ProjectChip";
 import { useChatActions, type ChatActionHandlers } from "./use-chat-actions";
+import { TONE_COLORS } from "../../../theme/colors";
 import styles from "./Chats.module.css";
 
 export interface ChatRowProps extends ChatActionHandlers {
@@ -36,7 +37,7 @@ export function ChatRow({ item, showProject, onOpen, archive, unarchive }: ChatR
           {item.preview}
         </Text>
       </span>
-      {item.unseen ? <ToneDot tone="info" size={7} label={L.unseen} className={styles.unseen} /> : null}
+      {item.unseen ? <Icon name="status-todo" size={14} color={TONE_COLORS.info.fg} label={L.unseen} className={styles.unseen} /> : null}
       {item.attention ? <StatusBadge label={L.needsYou} tone="warning" icon="notifications" className={styles.attention} /> : null}
       {showProject ? <ProjectChip project={item.project} className={styles.rowProject} /> : null}
       <Text variant="caption" color="text-tertiary" tabular className={styles.rowMeta}>

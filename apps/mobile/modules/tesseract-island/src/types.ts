@@ -7,6 +7,18 @@ export type IslandRun = {
   state: IslandRunState;
   startedAt: string;
   tokens: number | null;
+  /** The run waits for the user to answer a question. */
+  waiting?: boolean;
+  /** Start of the agent's latest reply, one line. */
+  reply?: string | null;
+  /** The pending question when a single tap can answer it; anything richer is answered in the chat. */
+  question?: IslandQuestion | null;
+};
+
+export type IslandQuestion = {
+  id: string;
+  text: string;
+  options: string[];
 };
 
 export type IslandCommand = {
@@ -33,12 +45,37 @@ export type IslandState = {
   updatedAt: string;
 };
 
-export type IslandActionKind = "stop" | "capture" | "open" | "share";
+export type IslandActionKind = "stop" | "capture" | "open" | "share" | "chat" | "ask" | "answer";
+
+/** What the floating chat starts with when it opens from a button outside the app. */
+export type IslandAttach = "photos" | "camera" | "files" | "voice";
 
 /** A button tap on the island, notification or share sheet that the app has to handle. */
 export type IslandAction = {
   action: IslandActionKind;
   runId?: string;
+  /** Set when the native side waits for `completeAction(id, …)`. */
+  id?: string;
+  /** `ask`: the prompt of the new chat. */
+  text?: string;
+  /** `ask`: files to attach, readable by the app. */
+  uris?: string[];
+  /** `chat`: what to open the composer with. */
+  attach?: IslandAttach;
+  /** `answer`: the question and the picked option or typed text. */
+  questionId?: string;
+  answer?: string;
+};
+
+export type IslandActionResult = {
+  ok: boolean;
+  /** One line shown by the system (Shortcuts dialog, notification). */
+  message: string;
+};
+
+export type OverlayOptions = {
+  /** Shaking the phone opens the chat from any app. */
+  shake: boolean;
 };
 
 export type IslandTokenKind = "activity" | "push-to-start";
@@ -96,4 +133,5 @@ export type IslandEvents = {
   onIslandAction: (event: IslandAction) => void;
   onPushToken: (event: IslandPushToken) => void;
   onSharedItems: (event: { count: number }) => void;
+  onOverlayChange: (event: { running: boolean }) => void;
 };

@@ -7,7 +7,7 @@ import { claudeAccountEnv } from "../src/services/claude-accounts";
 import { makeTempDir, removeTempDirs, startTestController, waitFor, writeFiles, type TestController } from "./helpers";
 
 const FAKE_CLAUDE = `#!/usr/bin/env bash
-cat > /dev/null
+IFS= read -r _
 session="sess-$$"
 while [[ $# -gt 0 ]]; do
   if [[ "$1" == "--resume" ]]; then session="$2"; fi
@@ -136,11 +136,24 @@ describe("accounts", () => {
 
     const session = work.run.sessionId!;
     writeFiles(home, { [`.claude-work/projects/-app/${session}.jsonl`]: "{}\n", [`.claude-work/projects/-app/${session}/subagents/a.jsonl`]: "{}\n" });
-    const resumed = await finishedRun({ projectId: "app", prompt: "again", resumeSessionId: session });
-    expect(resumed.run.claudeAccountId).toBe("claude");
+    // Without a copy, the chat stays on the account that holds it; nothing is written to the other dir.
+    const stayed = await finishedRun({ projectId: "app", prompt: "again", resumeSessionId: session });
+    expect(stayed.run.claudeAccountId).toBe("claude-work");
+    expect(existsSync(join(home, `.claude/projects/-app/${session}.jsonl`))).toBe(false);
+
+    const copied = await t.json("POST", `/v1/sessions/${session}/copy`, { accountId: "claude" });
+    expect(copied.status).toBe(200);
+    expect(copied.body).toEqual({ sessionId: session, fromAccountId: "claude-work", accountId: "claude", copied: true });
     expect(existsSync(join(home, `.claude/projects/-app/${session}.jsonl`))).toBe(true);
     expect(existsSync(join(home, `.claude/projects/-app/${session}/subagents/a.jsonl`))).toBe(true);
-    expect(existsSync(join(home, `.claude-work/projects/-app/${session}.jsonl`))).toBe(false);
+    expect(existsSync(join(home, `.claude-work/projects/-app/${session}.jsonl`))).toBe(true);
+    const again = await t.json("POST", `/v1/sessions/${session}/copy`, { accountId: "claude" });
+    expect(again.body).toMatchObject({ copied: false });
+    const resumed = await finishedRun({ projectId: "app", prompt: "again", resumeSessionId: session });
+    expect(resumed.run.claudeAccountId).toBe("claude");
+
+    expect((await t.json("POST", "/v1/sessions/unknown-chat/copy", { accountId: "claude" })).status).toBe(404);
+    expect((await t.json("POST", `/v1/sessions/${session}/copy`, { accountId: "claude-gone" })).status).toBe(400);
 
     const cleared = ProjectSchema.parse((await t.json("PUT", "/v1/projects/app/claude-account", { accountId: null })).body);
     expect(cleared.claudeAccountId).toBeNull();

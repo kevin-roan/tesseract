@@ -5,11 +5,12 @@ import { effectiveEnv } from "../../core/docker";
 import { createLogger } from "../../core/log";
 import { decideFirstRun, resumableStep } from "../../core/onboarding";
 import type { AppCommand } from "../../shared/contracts/app";
+import type { FeatureFlags } from "../../shared/features";
 import { eventChannel } from "../../shared/ipc";
 import { DEFAULT_PAGE, ROUTE, type OnboardingStepId, type PageId } from "../../shared/routes";
 import { featureAllowed, gatedAction, type LaunchAction } from "../app/deep-link";
 import { mainContext } from "../context";
-import { rememberDiscovered } from "../ipc/connection";
+import { connectionSnapshot, rememberDiscovered } from "../ipc/connection";
 import { createMainWindow, createOnboardingWindow, focusWindow, getWindow } from "../windows/manager";
 import { features, hasFeature } from "./features";
 import { deliverWhenReady } from "./idle";
@@ -56,8 +57,16 @@ export async function showApp(): Promise<BrowserWindow> {
   return openStartWindow();
 }
 
+/** Commands may also open the sandbox pages while another machine than direct access is active; the renderer has the last word. */
+async function commandFeatures(): Promise<FeatureFlags> {
+  const flags = features();
+  if (flags.sandbox) return flags;
+  const active = (await connectionSnapshot()).machines.find((machine) => machine.active);
+  return { ...flags, sandbox: active !== undefined && !active.direct };
+}
+
 export async function dispatchCommand(command: AppCommand): Promise<void> {
-  if (!featureAllowed(command, features())) {
+  if (!featureAllowed(command, await commandFeatures())) {
     await showApp();
     return;
   }
@@ -76,7 +85,7 @@ export async function dispatchCommand(command: AppCommand): Promise<void> {
 }
 
 export async function runLaunchAction(launch: LaunchAction): Promise<void> {
-  const action = gatedAction(launch, features());
+  const action = gatedAction(launch, launch.kind === "command" ? await commandFeatures() : features());
   if (action.kind === "show") await showApp();
   else if (action.kind === "onboarding") focusWindow(await createOnboardingWindow(action.step));
   else await dispatchCommand(action.command);

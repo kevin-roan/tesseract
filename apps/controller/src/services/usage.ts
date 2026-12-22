@@ -77,7 +77,7 @@ export class UsageService {
     /** Resumed sessions copy earlier messages into a new file; the oldest file keeps them. */
     const seen = new Set<string>();
 
-    const files = (await this.files()).filter((file) => file.mtimeMs >= fromMs);
+    const files = (await this.visibleFiles()).filter((file) => file.mtimeMs >= fromMs);
     const transcripts = await mapLimit(files, PARSE_CONCURRENCY, (file) => this.load(file));
     const started = (transcript: Transcript) => transcript.startedAt ?? new Date(transcript.mtimeMs).toISOString();
     transcripts.sort((a, b) => started(a).localeCompare(started(b)) || a.path.localeCompare(b.path));
@@ -119,7 +119,7 @@ export class UsageService {
 
   async sessions(query: SessionsQuery = {}): Promise<ClaudeSession[]> {
     const limit = query.limit ?? LIMITS.defaultSessionsList;
-    const files = await this.files();
+    const files = await this.visibleFiles();
     const main = files.filter((file) => !file.subagent).sort((a, b) => b.mtimeMs - a.mtimeMs);
     const subagents = new Map<string, AccountFile[]>();
     for (const file of files) {
@@ -166,7 +166,7 @@ export class UsageService {
 
   /** The newest messages of one conversation; null when no account has its transcript. */
   async messages(sessionId: string): Promise<SessionMessages | null> {
-    const [file] = (await this.files())
+    const [file] = (await this.visibleFiles())
       .filter((candidate) => !candidate.subagent && candidate.sessionId === sessionId)
       .sort((a, b) => b.mtimeMs - a.mtimeMs);
     if (!file) return null;
@@ -208,6 +208,25 @@ export class UsageService {
 
   private projectOf(cwd: string | null): string | null {
     return projectOfPath(this.config, cwd);
+  }
+
+  /**
+   * One copy of each chat: a chat copied to another account (`POST /v1/sessions/:id/copy`) counts once, from
+   * the account with its newest transcript, together with that account's subagent transcripts.
+   */
+  private async visibleFiles(): Promise<AccountFile[]> {
+    const files = await this.files();
+    const owner = new Map<string, AccountFile>();
+    for (const file of files) {
+      if (file.subagent) continue;
+      const seen = owner.get(file.sessionId);
+      if (!seen || file.mtimeMs > seen.mtimeMs) owner.set(file.sessionId, file);
+    }
+    return files.filter((file) => {
+      const main = owner.get(file.sessionId);
+      if (!main) return true;
+      return file.subagent ? file.path.startsWith(`${dirname(main.path)}/`) : file === main;
+    });
   }
 
   /** Transcripts of every Claude account's config dir. */

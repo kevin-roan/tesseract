@@ -35,6 +35,16 @@ describe("parseBlocks", () => {
     expect(parseBlocks("text\n- a list")[1]?.kind).toBe("list");
   });
 
+  it("parses tables without outer pipes, with short dividers and escaped pipes", () => {
+    expect(parseBlocks("a | b\n-|-\n1 | 2")).toEqual([{ kind: "table", rows: [["a", "b"], ["1", "2"]] }]);
+    expect(parseBlocks("| a |\n|:-:|\n| x \\| y |")).toEqual([{ kind: "table", rows: [["a"], ["x | y"]] }]);
+    expect(parseBlocks("a | b\n---")).not.toContainEqual(expect.objectContaining({ kind: "table" }));
+  });
+
+  it("parses a table inside a list item", () => {
+    expect(parseBlocks("1. one\n   | a | b |\n   |---|---|\n   | 1 | 2 |\n2. two").map((block) => block.kind)).toEqual(["list", "table", "list"]);
+  });
+
   it("parses tables and quotes", () => {
     const blocks = parseBlocks("| a | b |\n|:--|--:|\n| 1 | 2 |\n| 3 |\n> quoted\n> more");
     expect(blocks).toEqual([

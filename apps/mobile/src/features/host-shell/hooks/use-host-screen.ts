@@ -7,13 +7,11 @@ import { draftFromSearchParams } from "@/features/sandbox/utils/pairing";
 import type { PairingDraft } from "@/features/sandbox/types";
 import { confirm } from "@/lib/confirm";
 
-import { useHostSessionStore } from "../store/host-session-store";
 import { useHostStore } from "../store/host-store";
 import type { HostScreenMode } from "../types";
 import { HOST_ACTIONS, HOST_SCREEN, UNPAIR_CONFIRM } from "../utils/content";
-import { screenTargetFrom } from "../utils/devices";
+import { HOST_DESKTOP_NEXT, screenTargetFrom } from "../utils/devices";
 import { describeHostError, hostIssueFor } from "../utils/errors";
-import { formatCountdown, sessionRemainingMs } from "../utils/session";
 import { useHostAndroid } from "./use-host-android";
 import { useHostClient } from "./use-host-client";
 import { useHostDeviceKind } from "./use-host-device-kind";
@@ -21,16 +19,14 @@ import { useHostIos } from "./use-host-ios";
 import { useHostNavigation } from "./use-host-navigation";
 import { useHostPairing } from "./use-host-pairing";
 import { useHostTerminals } from "./use-host-terminals";
-import { useHostUnlock } from "./use-host-unlock";
-import { useNow } from "./use-now";
 import { useHostWorkspaceSync } from "./use-host-workspace-sync";
 
 type LinkParams = { url?: string; token?: string; name?: string; next?: string; serial?: string };
 
-function screenMode(hydrated: boolean, paired: boolean, repairing: boolean, unlocked: boolean): HostScreenMode {
+function screenMode(hydrated: boolean, paired: boolean, repairing: boolean): HostScreenMode {
   if (!hydrated) return "loading";
   if (!paired || repairing) return "setup";
-  return unlocked ? "unlocked" : "locked";
+  return "paired";
 }
 
 export function useHostScreen() {
@@ -39,60 +35,50 @@ export function useHostScreen() {
   const params = useLocalSearchParams<LinkParams>();
   const [initial] = useState<PairingDraft | null>(() => draftFromSearchParams(params));
   const [repairing, setRepairing] = useState(Boolean(initial?.token));
-  const { host, hydrated, client, session } = useHostClient();
+  const { host, hydrated, client } = useHostClient();
   const unpairHost = useHostStore((state) => state.unpair);
-  const clearSession = useHostSessionStore((state) => state.clear);
 
   const stopRepairing = useCallback(() => setRepairing(false), []);
   const pairing = useHostPairing(initial, stopRepairing);
   const scanner = useQrScanner(pairing.onCode, pairing.status === "validating");
 
-  const mode = screenMode(hydrated, host !== null, repairing, session !== null);
-  const unlock = useHostUnlock(mode === "locked");
+  const mode = screenMode(hydrated, client !== null, repairing);
   const shells = useHostTerminals();
-  const android = useHostAndroid(mode === "unlocked");
-  const ios = useHostIos(mode === "unlocked");
+  const android = useHostAndroid(mode === "paired");
+  const ios = useHostIos(mode === "paired");
   const devices = useHostDeviceKind(android.status, ios.supported ? ios.status : undefined);
   const next = useRef(screenTargetFrom(params.next, params.serial));
-  const now = useNow(mode === "unlocked");
-  const issue = hostIssueFor(unlock.statusError);
-
-  const lock = useCallback(() => {
-    const current = session;
-    clearSession();
-    if (client && current) client.lock(current.session).catch(() => undefined);
-  }, [client, session, clearSession]);
+  const nextDesktop = useRef(params.next === HOST_DESKTOP_NEXT);
+  const issue = hostIssueFor(shells.terminals.error);
 
   const unpair = useCallback(async () => {
     if (!(await confirm(UNPAIR_CONFIRM))) return;
-    lock();
     await unpairHost();
     setRepairing(false);
-  }, [lock, unpairHost]);
+  }, [unpairHost]);
 
-  const { replaceWithScreen } = nav;
+  const { replaceWithScreen, replaceWithDesktop } = nav;
   useEffect(() => {
+    if (mode === "paired" && nextDesktop.current) {
+      nextDesktop.current = false;
+      replaceWithDesktop();
+      return;
+    }
     const target = next.current;
-    if (mode !== "unlocked" || !target) return;
+    if (mode !== "paired" || !target) return;
     next.current = null;
     replaceWithScreen(target);
-  }, [mode, replaceWithScreen]);
+  }, [mode, replaceWithScreen, replaceWithDesktop]);
 
   const { mutate: createShell } = shells.create;
   const newShell = useCallback(() => createShell(undefined, { onSuccess: (terminal) => nav.terminal(terminal.id) }), [createShell, nav]);
 
-  const headerActions = useMemo<HeaderAction[]>(() => {
-    if (mode === "unlocked") {
-      return [
-        { ...HOST_ACTIONS.lock, onPress: lock },
-        { ...HOST_ACTIONS.unpair, onPress: () => void unpair() },
-      ];
-    }
-    if (mode === "locked") return [{ ...HOST_ACTIONS.unpair, onPress: () => void unpair() }];
-    return [];
-  }, [mode, lock, unpair]);
+  const headerActions = useMemo<HeaderAction[]>(
+    () => (mode === "paired" ? [{ ...HOST_ACTIONS.unpair, onPress: () => void unpair() }] : []),
+    [mode, unpair],
+  );
 
-  const subtitle = mode === "setup" ? HOST_SCREEN.setupSubtitle : mode === "locked" ? HOST_SCREEN.lockedSubtitle : host?.name;
+  const subtitle = mode === "setup" ? HOST_SCREEN.setupSubtitle : host?.name;
   const shellError = shells.create.error ?? shells.close.error ?? shells.terminals.error;
 
   return {
@@ -104,13 +90,11 @@ export function useHostScreen() {
     fromLink: Boolean(initial?.token) && repairing,
     pairing,
     scanner,
-    unlock,
     issue,
     repair: () => setRepairing(true),
     android,
     ios,
     devices,
-    sessionChip: HOST_SCREEN.sessionChip(formatCountdown(sessionRemainingMs(session, now))),
     shells: {
       list: shells.terminals.data ?? [],
       loading: shells.terminals.isLoading,

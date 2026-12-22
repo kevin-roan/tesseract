@@ -25,6 +25,7 @@ import Sheet from "@/components/ui/sheet";
 import TabBar from "@/components/ui/tab-bar";
 import Text from "@/components/ui/text";
 import TextField from "@/components/ui/text-field";
+import { BannerSpaceProvider, BannerSpaceView } from "@/components/ui/banner";
 import ToastHost, { showToast } from "@/components/ui/toast";
 import { TabBarSpaceContext } from "@/hooks/use-tab-bar-space";
 import { Durations, Timings } from "@/theme";
@@ -135,6 +136,24 @@ describe("feedback", () => {
     expect(screen.queryByText("First")).toBeNull();
     await act(async () => jest.advanceTimersByTime(Timings.toast));
     expect(screen.queryByTestId("toast")).toBeNull();
+  });
+
+  it("makes room for a toast and takes the height back after", async () => {
+    jest.useFakeTimers();
+    await show(
+      <BannerSpaceProvider>
+        <BannerSpaceView>{null}</BannerSpaceView>
+        <ToastHost />
+      </BannerSpaceProvider>,
+    );
+    const settle = () => act(async () => jest.advanceTimersByTime(Timings.bannerSlide * 2));
+    await act(async () => showToast({ message: "Saved" }));
+    await fireEvent(screen.getByTestId("toast"), "layout", { nativeEvent: { layout: { x: 0, y: 0, width: 390, height: 81 } } });
+    await settle();
+    expect(screen.getByTestId("banner-space")).toHaveAnimatedStyle({ paddingTop: 81 - metrics.insets.top });
+    await act(async () => jest.advanceTimersByTime(Timings.toast));
+    await settle();
+    expect(screen.getByTestId("banner-space")).toHaveAnimatedStyle({ paddingTop: 0 });
   });
 });
 

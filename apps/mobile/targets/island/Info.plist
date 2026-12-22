@@ -7,6 +7,10 @@
     <key>NSExtensionPointIdentifier</key>
     <string>com.apple.widgetkit-extension</string>
   </dict>
+  <key>NSMicrophoneUsageDescription</key>
+  <string>Tesseract records voice messages for Claude.</string>
+  <key>NSSpeechRecognitionUsageDescription</key>
+  <string>Tesseract turns your speech into text as you dictate messages for Claude.</string>
   <key>UIAppFonts</key>
   <array>
     <string>Inter_400Regular.ttf</string>

@@ -9,7 +9,6 @@ import { HostShellService } from "./service";
 
 const REPO = resolve(__dirname, "..", "..", "..", "..", "..");
 const bun = findBun(process.env, process.platform, undefined);
-const PIN = "246810";
 
 function freePort(): Promise<number> {
   return new Promise((done, fail) => {
@@ -63,10 +62,10 @@ describe.skipIf(!bun || process.platform === "win32")("host shell daemon (real c
     if (dir) await rm(dir, { recursive: true, force: true });
   });
 
-  it("sets the PIN, serves, unlocks and stops", async () => {
+  it("serves, answers with the host token and stops", async () => {
     expect(port).not.toBe(7701);
-    const probed = await service.setPin(PIN);
-    expect(probed.pairing).toMatchObject({ url: `http://127.0.0.1:${port}`, pinSet: true });
+    const probed = await service.refresh();
+    expect(probed.pairing).toMatchObject({ url: `http://127.0.0.1:${port}` });
     expect(probed.status).toBe("stopped");
 
     await service.start();
@@ -77,9 +76,6 @@ describe.skipIf(!bun || process.platform === "win32")("host shell daemon (real c
     const page = await fetch(`http://127.0.0.1:${port}/ui/android`);
     expect(page.status).toBe(200);
 
-    await expect(service.unlock("000000")).rejects.toMatchObject({ code: "forbidden" });
-    const unlocked = await service.unlock(PIN);
-    expect(unlocked.sessionExpiresAt).toBeGreaterThan(Date.now());
     const android = await service.androidStatus();
     expect(android.available).toBe(false);
     expect(android.reason).toBeTruthy();
@@ -89,6 +85,5 @@ describe.skipIf(!bun || process.platform === "win32")("host shell daemon (real c
     await waitFor(() => service.state().status === "stopped", 6_000);
     expect(Date.now() - started).toBeLessThan(6_000);
     expect(states.some((state) => state.status === "stopping")).toBe(true);
-    expect(JSON.stringify(states)).not.toContain(PIN);
   }, 60_000);
 });

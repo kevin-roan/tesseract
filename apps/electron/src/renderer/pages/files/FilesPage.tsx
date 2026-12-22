@@ -38,7 +38,7 @@ function FilesContent({ model }: { model: FilesPageModel }) {
         <div className={styles.body}>
           <Crossfade id={model.view}>
             {model.view === "shared" ? (
-              <SharedFilesView groups={model.shared.groups} empty={model.shared.empty} actions={model.actions} />
+              <SharedFilesView groups={model.shared.groups} empty={model.shared.empty} actions={model.actions} received={model.received} />
             ) : (
               <BuildsView builds={model.builds} actions={model.actions} />
             )}

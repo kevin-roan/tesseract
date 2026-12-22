@@ -7,7 +7,6 @@ import {
   ClaimResponseSchema,
   ControllerDeviceListSchema,
   describeServiceHealth,
-  HostSessionSchema,
   TicketSchema,
   type ClaimResponse,
 } from "@tesseract/protocol";
@@ -26,7 +25,6 @@ import { makeTempDir, removeTempDirs, startTestController, TEST_TOKEN, WsClient,
 const OWNER = { ID: 111, LoginName: "owner@example.com", DisplayName: "Owner" };
 const STRANGER = { ID: 333, LoginName: "stranger@example.com", DisplayName: "Stranger" };
 const TAGGED = { ID: 444, LoginName: "tagged-devices", DisplayName: "tagged-devices" };
-const PIN = "482913";
 
 const status = (self: Record<string, unknown> = {}) => ({
   MagicDNSSuffix: "tail1234.ts.net",
@@ -333,22 +331,17 @@ describe("host shell tailnet claim", () => {
     };
     expect(config.tailnet.socket).toBe(socket);
     const store = new HostStateStore(config.stateDir, config.stateFile);
-    await store.setPin(PIN);
     host = startHostShell(config, { logger: silentLogger, localLink: null, stopGraceMs: 500, workspace: () => null });
     return { base: host.url.href.replace(/\/$/, ""), hostToken: store.ensureToken() };
   }
 
-  test("pairs through the embedded node's whois socket; the PIN is still required", async () => {
+  test("pairs through the embedded node's whois socket", async () => {
     const api = new FakeLocalApi();
     const { base, hostToken } = await startHost(api);
     const claimed = await claimOk(base);
     expect(claimed.name).toBe(hostname());
     expect(api.whoisAddrs.at(-1)).toMatch(/^127\.0\.0\.1:\d+$/);
-    expect((await send(base, "GET", "/v1/host/lock", claimed.token)).status).toBe(200);
-    expect((await send(base, "GET", "/v1/terminals", claimed.token)).status).toBe(401);
-    const unlocked = await send(base, "POST", "/v1/host/unlock", claimed.token, JSON.stringify({ pin: PIN }));
-    expect(unlocked.status).toBe(200);
-    expect((await send(base, "GET", "/v1/terminals", HostSessionSchema.parse(unlocked.body).session)).status).toBe(200);
+    expect((await send(base, "GET", "/v1/terminals", claimed.token)).status).toBe(200);
     const listed = await send(base, "GET", "/v1/auth/devices", hostToken);
     expect(ControllerDeviceListSchema.parse(listed.body).devices).toEqual([
       expect.objectContaining({ name: "pixel", accountId: tailnetAccountId("owner@example.com"), service: "host-shell" }),
@@ -366,7 +359,6 @@ describe("host shell tailnet claim", () => {
     chmodSync(cli, 0o755);
     const loaded = loadHostConfig({ HOME: dir, TESSERACT_HOST_SHELL_DIR: join(dir, "state"), SHELL: "/bin/sh" }, { bind: "127.0.0.1", port: "0" });
     const config = { ...loaded, shell: ["/bin/sh"], tailnet: { ...loaded.tailnet, socket: join(dir, "missing.sock"), cli } };
-    await new HostStateStore(config.stateDir, config.stateFile).setPin(PIN);
     host = startHostShell(config, { logger: silentLogger, localLink: null, stopGraceMs: 500, workspace: () => null });
     const claimed = await claimOk(host.url.href.replace(/\/$/, ""));
     expect(claimed.name).toBe(hostname());

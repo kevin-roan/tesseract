@@ -69,7 +69,10 @@ export const accountFixtures = defineIpcFixtures({
     restart: () => tailnetState(),
     signIn: () => setTailnet({ ...TAILNET_RUNNING, mode: tailnetState().mode }),
     signOut: () => setTailnet({ ...TAILNET_NEEDS_LOGIN, mode: tailnetState().mode }),
+    avatar: () => null,
     openTaildrop: () => undefined,
+    received: () => [],
+    openReceived: () => undefined,
   },
 });
 

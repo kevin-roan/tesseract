@@ -4,6 +4,8 @@ export const ROW_SPINNER_SIZE = 14;
 export const PLACEHOLDER_SPINNER_SIZE = 20;
 export const PLACEHOLDER_GLYPH_SIZE = 48;
 export const CHIP_ICON_SIZE = 16;
+/** The model menu offers a search box only once its list is this long (opencode's providers). */
+export const MODEL_SEARCH_MIN_OPTIONS = 8;
 
 export const ACCOUNT_PICKER_KEYS = {
   accounts: ["agents", "claude-accounts"] as const,

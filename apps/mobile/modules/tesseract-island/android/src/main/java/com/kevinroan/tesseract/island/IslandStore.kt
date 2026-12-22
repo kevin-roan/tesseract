@@ -23,19 +23,20 @@ object IslandStore {
   private fun prefs(context: Context) =
     context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
 
-  fun dispatchAction(context: Context, action: String, runId: String?) {
-    val payload = mutableMapOf<String, Any?>("action" to action)
-    if (runId != null) payload["runId"] = runId
+  /** Hands the action to JS, or keeps it until JS drains the queue; returns whether JS got it now. */
+  fun dispatchAction(context: Context, action: String, extras: Map<String, String?> = emptyMap()): Boolean {
+    val payload = mapOf<String, Any?>("action" to action) + extras.filterValues { it != null }
     val listener = onAction
     if (listener != null) {
       listener(payload)
-      return
+      return true
     }
     synchronized(this) {
       val queue = JSONArray(prefs(context).getString(KEY_ACTIONS, "[]"))
       queue.put(JSONObject(payload as Map<*, *>))
       prefs(context).edit().putString(KEY_ACTIONS, queue.toString()).apply()
     }
+    return false
   }
 
   fun drainActions(context: Context): List<Map<String, Any?>> = synchronized(this) {

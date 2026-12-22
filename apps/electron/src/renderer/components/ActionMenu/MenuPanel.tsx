@@ -44,6 +44,8 @@ export interface MenuItemProps extends Omit<ButtonHTMLAttributes<HTMLButtonEleme
   danger?: boolean;
   selected?: boolean;
   showCheck?: boolean;
+  /** Leading checkbox for menus that pick several entries. */
+  checkbox?: boolean;
   /** The label names a project or account: blank in incognito. */
   redact?: boolean;
 }
@@ -54,9 +56,10 @@ export function MenuItem({
   danger = false,
   selected = false,
   showCheck = false,
+  checkbox = false,
   className,
   type = "button",
-  role = "menuitem",
+  role = checkbox ? "menuitemcheckbox" : "menuitem",
   redact = false,
   ...rest
 }: MenuItemProps) {
@@ -65,11 +68,17 @@ export function MenuItem({
       {...rest}
       type={type}
       role={role}
+      aria-checked={checkbox ? selected : undefined}
       tabIndex={-1}
       data-selected={selected || undefined}
       data-danger={danger || undefined}
       className={cx(styles.item, className)}
     >
+      {checkbox ? (
+        <span className={styles.checkbox}>
+          <Icon name="check" size={12} className={cx(styles.check, selected ? styles.checkVisible : null)} />
+        </span>
+      ) : null}
       {icon ? <Icon name={icon} className={styles.itemIcon} /> : null}
       <span className={styles.itemLabel} data-private={redact ? "" : undefined}>
         {label}

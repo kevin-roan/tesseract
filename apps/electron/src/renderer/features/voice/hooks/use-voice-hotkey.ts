@@ -1,16 +1,24 @@
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
+import { keyContextValues } from "../../../app/shortcuts/context";
+import { useResolvedBindings } from "../../../app/shortcuts/use-keymap";
 import { VOICE } from "../constants";
-import { isEmptyComposerField, isPlainSpace, isVoiceHotkey, releasesVoiceHotkey } from "../hotkey";
+import { isEmptyComposerField, isPlainSpace, pressedVoiceHotkey, releasesVoiceHotkey, type HeldHotkey } from "../hotkey";
 import { cancelVoice, finishVoice, startVoice, useVoiceStore } from "../session";
 
 /**
- * Alt+Space: hold to talk and release to transcribe; a quick press keeps recording
- * until Alt+Space is pressed again. Escape cancels.
+ * The voiceDictate keys (Alt+Space): hold to talk and release to transcribe; a quick press keeps recording
+ * until they are pressed again. Escape cancels.
  * Holding Space in an empty composer also opens voice mode, like the Claude CLI: release to transcribe.
  */
 export function useVoiceHotkey(): void {
+  const bindings = useResolvedBindings();
+  const latest = useRef(bindings);
+  useEffect(() => {
+    latest.current = bindings;
+  }, [bindings]);
   useEffect(() => {
     let holdStartedAt: number | null = null;
+    let held: HeldHotkey | null = null;
     let spaceTimer: ReturnType<typeof setTimeout> | null = null;
     let spaceRecording = false;
     const clearSpaceTimer = () => {
@@ -42,7 +50,8 @@ export function useVoiceHotkey(): void {
         }, VOICE.spaceHoldMs);
         return;
       }
-      if (!isVoiceHotkey(event)) return;
+      const pressed = pressedVoiceHotkey(event, latest.current, keyContextValues());
+      if (!pressed) return;
       event.preventDefault();
       if (event.repeat) return;
       if (phase === "recording" || phase === "starting") {
@@ -51,6 +60,7 @@ export function useVoiceHotkey(): void {
         return;
       }
       if (phase === "transcribing") return;
+      held = pressed;
       holdStartedAt = performance.now();
       void startVoice();
     };
@@ -63,13 +73,13 @@ export function useVoiceHotkey(): void {
     const release = () => {
       releaseSpace();
       if (holdStartedAt === null) return;
-      const held = performance.now() - holdStartedAt;
+      const heldMs = performance.now() - holdStartedAt;
       holdStartedAt = null;
-      if (held >= VOICE.holdMs) void finishVoice();
+      if (heldMs >= VOICE.holdMs) void finishVoice();
     };
     const onKeyUp = (event: KeyboardEvent) => {
       if (event.code === "Space") releaseSpace();
-      if (releasesVoiceHotkey(event)) release();
+      if (held && releasesVoiceHotkey(event, held)) release();
     };
     window.addEventListener("keydown", onKeyDown, true);
     window.addEventListener("keyup", onKeyUp, true);

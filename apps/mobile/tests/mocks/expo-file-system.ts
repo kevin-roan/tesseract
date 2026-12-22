@@ -47,8 +47,15 @@ export class File {
     files[this.uri] = { base64: "", size: 0 };
   }
 
-  write(content: string): void {
-    files[this.uri] = { base64: content, size: Math.floor((content.length * 3) / 4) };
+  write(content: string, options: { append?: boolean } = {}): void {
+    const next = options.append ? `${files[this.uri]?.base64 ?? ""}${content}` : content;
+    files[this.uri] = { base64: next, size: Math.floor((next.length * 3) / 4) };
+  }
+
+  textSync(): string {
+    const entry = files[this.uri];
+    if (!entry) throw new Error(`Missing file ${this.uri}`);
+    return entry.base64;
   }
 
   get exists(): boolean {
@@ -77,7 +84,17 @@ export class Directory {
     return Object.keys(files).some((uri) => uri.startsWith(`${this.uri}/`));
   }
 
-  list(): File[] {
+  create(): void {
+    return undefined;
+  }
+
+  delete(): void {
+    Object.keys(files)
+      .filter((uri) => uri.startsWith(`${this.uri}/`))
+      .forEach((uri) => delete files[uri]);
+  }
+
+    list(): File[] {
     return Object.keys(files)
       .filter((uri) => uri.startsWith(`${this.uri}/`) && !uri.slice(this.uri.length + 1).includes("/"))
       .map((uri) => new File(uri));

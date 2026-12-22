@@ -9,9 +9,11 @@ export interface ActionMenuProps {
   onClose(): void;
   ariaLabel?: string;
   ignoreRef?: RefObject<HTMLElement | null>;
+  /** Entries toggle their `checked` state and the menu stays open until dismissed. */
+  multiSelect?: boolean;
 }
 
-export function ActionMenu({ anchor, sections, onClose, ariaLabel, ignoreRef }: ActionMenuProps) {
+export function ActionMenu({ anchor, sections, onClose, ariaLabel, ignoreRef, multiSelect = false }: ActionMenuProps) {
   const visible = useMemo(() => nonEmptySections(sections), [sections]);
   return (
     <Floating open={anchor !== null && hasMenuEntries(visible)} anchor={anchor} onClose={onClose} ariaLabel={ariaLabel} ignoreRef={ignoreRef}>
@@ -26,10 +28,11 @@ export function ActionMenu({ anchor, sections, onClose, ariaLabel, ignoreRef }: 
               danger={entry.danger}
               disabled={entry.disabled}
               selected={entry.checked}
-              showCheck={entry.checked !== undefined}
+              showCheck={!multiSelect && entry.checked !== undefined}
+              checkbox={multiSelect}
               redact={entry.redact}
               onClick={() => {
-                onClose();
+                if (!multiSelect) onClose();
                 entry.onSelect();
               }}
             />

@@ -3,6 +3,7 @@ import { lazy, Suspense } from "react";
 const ConnectionIsland = lazy(() => import("@/features/connection/components/connection-island"));
 const InboxNotifier = lazy(() => import("@/features/inbox/components/inbox-notifier"));
 const MachineLinker = lazy(() => import("@/features/machines/components/machine-linker"));
+const FloatingScreenHost = lazy(() => import("@/features/floating-screen/components/floating-screen-host"));
 const IslandHost = lazy(() => import("@/features/island/components/island-host"));
 const UpdatePrompt = lazy(() => import("@/features/settings/components/update-prompt"));
 
@@ -12,6 +13,7 @@ export default function DeferredHosts() {
     <Suspense fallback={null}>
       <InboxNotifier />
       <MachineLinker />
+      <FloatingScreenHost />
       <IslandHost />
       <UpdatePrompt />
       <ConnectionIsland />

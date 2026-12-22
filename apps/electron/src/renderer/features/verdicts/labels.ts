@@ -1,5 +1,5 @@
 import type { VerdictActionState, VerdictChatStatus, VerdictState } from "@tesseract/protocol";
-import type { ActionPreset, NotifyKey } from "./types";
+import type { ActionPreset, ChatPickerStatus, NotifyKey } from "./types";
 
 export const VERDICTS_LABELS = {
   title: "Verdicts",
@@ -70,7 +70,7 @@ export const VERDICT_FORM_LABELS = {
   name: "Name",
   namePlaceholder: "Verdict name",
   chats: "Chats",
-  addChat: "Add a chat…",
+  addChat: "Add chats…",
   noChats: "Pick at least one chat.",
   removeChat: (title: string) => `Remove ${title}`,
   notify: "Notify me when",
@@ -115,6 +115,21 @@ export const VERDICT_FORM_LABELS = {
     return project ? `${project} · ${chats}` : chats;
   },
   untitledChat: "Untitled conversation",
+} as const;
+
+export const CHAT_PICKER_LABELS = {
+  title: "Add chats",
+  search: "Search chats…",
+  status: "Status",
+  statuses: { all: "All", running: "Running", completed: "Completed" } satisfies Record<ChatPickerStatus, string>,
+  statusCount: (label: string, count: number) => `${label} ${count}`,
+  project: "Project",
+  allProjects: "All projects",
+  list: "Chats",
+  running: "Running",
+  empty: "No chats match these filters.",
+  selected: (count: number) => (count === 1 ? "1 selected" : `${count} selected`),
+  done: "Done",
 } as const;
 
 export const VERDICT_ACTION_LABELS = {

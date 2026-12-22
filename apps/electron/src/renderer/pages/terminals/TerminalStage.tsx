@@ -3,10 +3,17 @@ import { ActionMenu, type MenuSections } from "../../components/ActionMenu";
 import { EmptyState } from "../../components/EmptyState";
 import { useTerminalContextMenu } from "../../features/terminals/hooks/use-terminal-context-menu";
 import { MENU_LABELS } from "../../features/terminals/labels";
+import { paneBox, type PanelSplit } from "../../features/terminals/panel-model";
 import type { BannerAction, BannerModel, PlaceholderModel } from "../../features/terminals/types";
 import { SessionBanner } from "./SessionBanner";
 import { TerminalView } from "./TerminalView";
 import styles from "./TerminalStage.module.css";
+
+export interface StageLayout {
+  panes: readonly string[];
+  split: PanelSplit;
+  shares: readonly number[];
+}
 
 export interface TerminalStageProps {
   stageRef: Ref<HTMLDivElement>;
@@ -17,6 +24,8 @@ export interface TerminalStageProps {
   creating: boolean;
   contextMenu: MenuSections;
   placeholder: PlaceholderModel;
+  layout?: StageLayout | null;
+  onActivate?(id: string): void;
   onBannerAction(action: BannerAction): void;
   onPrimary(): void;
   onSecondary(): void;
@@ -31,6 +40,8 @@ export function TerminalStage({
   creating,
   contextMenu,
   placeholder,
+  layout,
+  onActivate,
   onBannerAction,
   onPrimary,
   onSecondary,
@@ -40,15 +51,23 @@ export function TerminalStage({
   return (
     <div ref={stageRef} className={styles.stage}>
       <div className={styles.views}>
-        {attached.map((id) => (
-          <TerminalView
-            key={id}
-            id={id}
-            visible={id === selectedId}
-            background={background}
-            onContextMenu={(event) => menu.onContextMenu(id, event)}
-          />
-        ))}
+        {attached.map((id) => {
+          const index = layout ? layout.panes.indexOf(id) : -1;
+          const tiled = layout !== null && layout !== undefined && index !== -1;
+          return (
+            <TerminalView
+              key={id}
+              id={id}
+              visible={tiled || id === selectedId}
+              focused={id === selectedId}
+              background={background}
+              className={tiled && index > 0 ? styles[layout.split === "row" ? "paneRight" : "paneBelow"] : undefined}
+              style={tiled ? paneBox(index, layout.shares, layout.split) : undefined}
+              onContextMenu={(event) => menu.onContextMenu(id, event)}
+              onActivate={onActivate}
+            />
+          );
+        })}
         {showPlaceholder ? (
           <div className={styles.placeholder} data-disabled={creating || undefined} inert={creating || undefined}>
             <EmptyState

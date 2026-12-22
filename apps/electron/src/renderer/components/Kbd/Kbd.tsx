@@ -16,6 +16,16 @@ export interface KbdProps {
 
 export function Kbd({ keys, size = "md", variant = "cap", platform, className }: KbdProps) {
   const { labels, separator } = useKeyLabels(keys, platform);
+  const strokes = typeof keys === "string" ? keys.split(" ").filter(Boolean) : [];
+  if (strokes.length > 1) {
+    return (
+      <span className={cx(styles.sequence, className)}>
+        {strokes.map((stroke, index) => (
+          <Kbd key={`${stroke}-${index}`} keys={stroke} size={size} variant={variant} platform={platform} />
+        ))}
+      </span>
+    );
+  }
   if (labels.length === 0) return null;
   if (variant === "plain") {
     return (

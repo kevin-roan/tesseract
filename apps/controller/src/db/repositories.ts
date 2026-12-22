@@ -172,6 +172,7 @@ const liveActivityTokenFromRow = (row: Row): LiveActivityToken => ({
   token: text(row, "token"),
   kind: text(row, "kind") as LiveActivityTokenKind,
   activityId: textOrNull(row, "activity_id"),
+  ...(num(row, "pinned") ? { pinned: true } : {}),
   createdAt: text(row, "created_at"),
   updatedAt: text(row, "updated_at"),
 });
@@ -194,6 +195,7 @@ const issueFromRow = (row: Row): Issue => ({
   createdAt: text(row, "created_at"),
   updatedAt: text(row, "updated_at"),
   completedAt: textOrNull(row, "completed_at"),
+  archivedAt: textOrNull(row, "archived_at"),
 });
 
 const issueCommentFromRow = (row: Row): IssueComment => ({
@@ -401,6 +403,7 @@ export class Repositories {
         usage: agentRunUsage(row),
         result: textOrNull(row, "result"),
         error: textOrNull(row, "error"),
+        pendingQuestion: null,
         archivedAt: textOrNull(row, "archived_at"),
       }),
       "started_at",
@@ -571,6 +574,7 @@ export class Repositories {
         created_at: (i) => i.createdAt,
         updated_at: (i) => i.updatedAt,
         completed_at: (i) => i.completedAt,
+        archived_at: (i) => i.archivedAt,
       },
       issueFromRow,
       "created_at",
@@ -655,6 +659,7 @@ export class Repositories {
   issueList(query: IssueQuery, limit: number): Issue[] {
     const clauses: string[] = [];
     const params: Binding[] = [];
+    clauses.push(query.archived ? "archived_at IS NOT NULL" : "archived_at IS NULL");
     if (query.projectId === ISSUE_NO_PROJECT) {
       clauses.push("project_id IS NULL");
     } else if (query.projectId !== undefined) {
@@ -885,11 +890,11 @@ export class Repositories {
   saveLiveActivityToken(record: LiveActivityToken): LiveActivityToken {
     const row = this.db
       .query<Row, Binding[]>(
-        `INSERT INTO live_activity_tokens (token, kind, activity_id, created_at, updated_at) VALUES (?, ?, ?, ?, ?)
-          ON CONFLICT(token) DO UPDATE SET kind = excluded.kind, activity_id = excluded.activity_id, updated_at = excluded.updated_at
+        `INSERT INTO live_activity_tokens (token, kind, activity_id, pinned, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?)
+          ON CONFLICT(token) DO UPDATE SET kind = excluded.kind, activity_id = excluded.activity_id, pinned = excluded.pinned, updated_at = excluded.updated_at
           RETURNING *`,
       )
-      .get(record.token, record.kind, record.activityId, record.createdAt, record.updatedAt);
+      .get(record.token, record.kind, record.activityId, record.pinned ? 1 : 0, record.createdAt, record.updatedAt);
     return row ? liveActivityTokenFromRow(row) : record;
   }
 

@@ -12,7 +12,14 @@ export type IssueLabelsSheetProps = {
 };
 
 const IssueLabelsSheet = ({ state }: IssueLabelsSheetProps) => (
-  <Sheet visible={state.visible} onClose={state.close} title={ISSUE_DETAIL_COPY.labelsSheet} avoidKeyboard testID="issue-labels-sheet">
+  <Sheet
+    visible={state.visible}
+    onClose={state.close}
+    title={ISSUE_DETAIL_COPY.labelsSheet}
+    avoidKeyboard
+    testID="issue-labels-sheet"
+    footer={<Button label={ISSUE_DETAIL_COPY.save} icon={CheckIcon} onPress={state.submit} stretch testID="issue-labels-save" />}
+  >
     <TextField
       label={ISSUE_DETAIL_COPY.labelsField}
       hint={ISSUE_DETAIL_COPY.labelsHint}
@@ -23,7 +30,6 @@ const IssueLabelsSheet = ({ state }: IssueLabelsSheetProps) => (
       onSubmitEditing={state.submit}
       testID="issue-labels-input"
     />
-    <Button label={ISSUE_DETAIL_COPY.save} icon={CheckIcon} onPress={state.submit} stretch testID="issue-labels-save" />
   </Sheet>
 );
 

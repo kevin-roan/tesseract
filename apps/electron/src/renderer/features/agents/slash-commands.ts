@@ -13,6 +13,7 @@ export function toSlashCommands(commands: readonly ClaudeCommand[]): SlashComman
     command: `${SLASH_PREFIX}${command.name}`,
     description: command.description || undefined,
     tag: slashTag(command),
+    ...(command.kind === "skill" ? { skill: true } : {}),
   }));
 }
 

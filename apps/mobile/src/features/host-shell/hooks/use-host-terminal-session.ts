@@ -9,38 +9,32 @@ import { confirm } from "@/lib/confirm";
 import { originOf } from "@/lib/url";
 
 import { hostKeys } from "../api/query-keys";
-import { useHostSessionStore } from "../store/host-session-store";
 import { CLOSE_CONFIRM } from "../utils/content";
-import { describeHostError, isSessionLost } from "../utils/errors";
+import { describeHostError } from "../utils/errors";
 import { useHostClient } from "./use-host-client";
 import { useHostNavigation } from "./use-host-navigation";
 import { useHostTerminals } from "./use-host-terminals";
 
 export function useHostTerminalSession(terminalId: string) {
   const nav = useHostNavigation();
-  const { host, hydrated, session, sessionClient } = useHostClient();
-  const clear = useHostSessionStore((state) => state.clear);
+  const { host, hydrated, client } = useHostClient();
   const { terminals, close } = useHostTerminals();
   const terminal = terminals.data?.find((entry) => entry.id === terminalId);
 
   const target = useMemo(
     () => ({
-      key: host && session ? hostKeys.page(host.baseUrl, session.session, terminalId) : hostKeys.root,
-      client: sessionClient,
+      key: host ? hostKeys.page(host, terminalId) : hostKeys.root,
+      client: client,
       origin: host ? originOf(host.baseUrl) : null,
     }),
-    [host, session, sessionClient, terminalId],
+    [host, client, terminalId],
   );
-  const page = useWebPageSession("terminal", terminalId, (client) => client.terminalPageUrl(terminalId), sessionClient !== null, undefined, target);
+  const page = useWebPageSession("terminal", terminalId, (client) => client.terminalPageUrl(terminalId), client !== null, undefined, target);
 
+  const { pairScreen } = nav;
   useEffect(() => {
-    if (isSessionLost(page.error)) clear();
-  }, [page.error, clear]);
-
-  const { lockScreen } = nav;
-  useEffect(() => {
-    if (hydrated && !session) lockScreen();
-  }, [hydrated, session, lockScreen]);
+    if (hydrated && !client) pairScreen();
+  }, [hydrated, client, pairScreen]);
 
   const { mutate } = close;
   const closeShell = useCallback(async () => {

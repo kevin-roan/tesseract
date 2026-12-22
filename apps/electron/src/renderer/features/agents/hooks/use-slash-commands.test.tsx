@@ -23,6 +23,7 @@ describe("useSlashCommands", () => {
       command: "/deploy",
       description: "Deploy an app from this sandbox to a Tesseract server container",
       tag: "skill",
+      skill: true,
     });
     expect(result.current.map((entry) => entry.command)).toContain("/send-file");
   });

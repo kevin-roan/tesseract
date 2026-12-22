@@ -7,7 +7,6 @@ import {
   ControllerDeviceListSchema,
   createClaimAssertionPayload,
   generateClaimSigningKey,
-  HostSessionSchema,
   signClaimAssertion,
   TicketSchema,
   type AccountKeys,
@@ -25,7 +24,6 @@ const ACCOUNT_ID = "acc_owner";
 const ACCOUNT_URL = "https://account.example.test";
 const SANDBOX_HOSTNAME = "My-Sandbox";
 const HOST_HOSTNAME = "kevins-laptop";
-const PIN = "482913";
 
 type Reply = { status: number; body: any };
 
@@ -283,7 +281,6 @@ describe("host shell claim", () => {
     const dir = makeTempDir("host-claim");
     const config = { ...loadHostConfig({ HOME: dir, TESSERACT_HOST_SHELL_DIR: join(dir, "state"), SHELL: "/bin/sh", ...env }, { bind: "127.0.0.1", port: "0" }), shell: ["/bin/sh"] };
     const store = new HostStateStore(config.stateDir, config.stateFile);
-    await store.setPin(PIN);
     host = startHostShell(config, { logger: silentLogger, localLink: null, stopGraceMs: 500, workspace: () => null });
     base = host.url.href.replace(/\/$/, "");
     hostToken = store.ensureToken();
@@ -297,18 +294,12 @@ describe("host shell claim", () => {
     return ClaimResponseSchema.parse(reply.body);
   }
 
-  test("a device token stands in for the host token; the PIN is still required", async () => {
+  test("a device token stands in for the host token", async () => {
     await startHost();
     const claimed = await claimHost(await hostAssertion());
     expect(claimed.name).toBe(hostname());
-    expect((await send(base, "GET", "/v1/host/lock", claimed.token)).status).toBe(200);
-    expect((await send(base, "GET", "/v1/terminals", claimed.token)).status).toBe(401);
-
-    const unlocked = await send(base, "POST", "/v1/host/unlock", claimed.token, { pin: PIN });
-    expect(unlocked.status).toBe(200);
-    const session = HostSessionSchema.parse(unlocked.body).session;
-    expect((await send(base, "GET", "/v1/terminals", session)).status).toBe(200);
-    expect((await send(base, "POST", "/v1/auth/ticket", session)).status).toBe(200);
+    expect((await send(base, "GET", "/v1/terminals", claimed.token)).status).toBe(200);
+    expect((await send(base, "POST", "/v1/auth/ticket", claimed.token)).status).toBe(200);
 
     expect((await send(base, "GET", "/v1/auth/devices", claimed.token)).status).toBe(403);
     const listed = await send(base, "GET", "/v1/auth/devices", hostToken);
@@ -316,16 +307,7 @@ describe("host shell claim", () => {
 
     expect((await send(base, "DELETE", `/v1/auth/devices/${claimed.deviceId}`, claimed.token)).status).toBe(403);
     expect((await send(base, "DELETE", `/v1/auth/devices/${claimed.deviceId}`, hostToken)).status).toBe(204);
-    expect((await send(base, "GET", "/v1/host/lock", claimed.token)).status).toBe(401);
-    expect((await send(base, "GET", "/v1/terminals", session)).status).toBe(401);
-  });
-
-  test("a wrong PIN through a device token still counts toward the lockout", async () => {
-    await startHost();
-    const claimed = await claimHost(await hostAssertion());
-    const wrong = await send(base, "POST", "/v1/host/unlock", claimed.token, { pin: "000000" });
-    expect(wrong.status).toBe(403);
-    expect((await send(base, "GET", "/v1/host/lock", hostToken)).body.attemptsLeft).toBe(4);
+    expect((await send(base, "GET", "/v1/terminals", claimed.token)).status).toBe(401);
   });
 
   test("rejects sandbox assertions, replays and other hosts", async () => {
@@ -342,8 +324,8 @@ describe("host shell claim", () => {
     await startHost();
     const first = await claimHost(await hostAssertion());
     const second = await claimHost(await hostAssertion());
-    expect((await send(base, "GET", "/v1/host/lock", first.token)).status).toBe(401);
-    expect((await send(base, "GET", "/v1/host/lock", second.token)).status).toBe(200);
+    expect((await send(base, "GET", "/v1/terminals", first.token)).status).toBe(401);
+    expect((await send(base, "GET", "/v1/terminals", second.token)).status).toBe(200);
   });
 
   test("claim is disabled when unconfigured", async () => {

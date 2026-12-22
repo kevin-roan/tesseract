@@ -12,11 +12,17 @@ import { useAppScheme } from '@/features/settings/hooks/use-app-scheme';
 import AppProviders from '@/providers/app-providers';
 import DeferredHosts from '@/components/deferred-hosts';
 import SchemeScope from '@/components/scheme-scope';
+import { BannerSpaceProvider, BannerSpaceView } from '@/components/ui/banner';
 import ToastHost from '@/components/ui/toast';
 import { beginLaunch, endLaunch } from '@/lib/launch';
+import { captureConsole, createLogger } from '@/lib/logger';
+import { initLogStorage } from '@/lib/logger/storage';
 import { initMonitoring, useMonitoredNavigation, withMonitoring } from '@/lib/monitoring';
 
 initMonitoring();
+captureConsole();
+initLogStorage();
+createLogger('app').info('launch');
 
 beginLaunch();
 
@@ -35,49 +41,56 @@ function RootNavigator() {
 
   return (
     <ThemeProvider value={navigationTheme}>
-      <Stack screenOptions={screenOptions}>
-        <Stack.Protected guard={paired}>
-          <Stack.Screen name="(tabs)" options={{ animation: 'none', title: 'Tesseract' }} />
-          <Stack.Screen name="sandbox/display" options={{ gestureEnabled: false, title: 'Display' }} />
-          <Stack.Screen name="sandbox/preview" options={{ title: 'Preview' }} />
-          <Stack.Screen name="sandbox/terminal/[id]" options={{ gestureEnabled: false, title: 'Terminal' }} />
-          <Stack.Screen name="sandbox/projects/new" options={{ title: 'New project' }} />
-          <Stack.Screen name="sandbox/projects/[id]" options={{ title: 'Project' }} />
-          <Stack.Screen name="sandbox/files/[id]" options={{ title: 'Files' }} />
-          <Stack.Screen name="sandbox/builds/[id]" options={{ title: 'Build' }} />
-          <Stack.Screen name="sandbox/agent/[id]" options={{ title: 'Agent run' }} />
-          <Stack.Screen name="sandbox/issues/index" options={{ title: 'Issues' }} />
-          <Stack.Screen name="sandbox/issues/[id]" options={{ title: 'Issue' }} />
-          <Stack.Screen name="sandbox/claude" options={{ title: 'Claude accounts' }} />
-          <Stack.Screen name="sandbox/activity" options={{ title: 'Activity' }} />
-          <Stack.Screen name="settings/index" options={{ title: 'Settings' }} />
-          <Stack.Screen name="settings/voice" options={{ title: 'Speech to text' }} />
-          <Stack.Screen name="settings/about" options={{ title: 'About' }} />
-          <Stack.Screen name="inbox" options={{ title: 'Inbox' }} />
-          <Stack.Screen name="files" options={{ title: 'Files' }} />
-          <Stack.Screen name="chats/index" options={{ title: 'Chats' }} />
-          <Stack.Screen name="chats/[id]" options={{ title: 'Continue chat' }} />
-          <Stack.Screen name="verdicts/index" options={{ title: 'Verdicts' }} />
-          <Stack.Screen name="verdicts/[id]" options={{ title: 'Verdict' }} />
-          <Stack.Screen name="verdicts/new" options={{ presentation: 'modal', title: 'New verdict' }} />
-          <Stack.Screen name="analytics/index" options={{ title: 'Analytics' }} />
-          <Stack.Screen name="analytics/projects/[id]" options={{ title: 'Project usage' }} />
-          <Stack.Screen name="island/[action]" options={{ animation: 'none', title: 'Island' }} />
-          <Stack.Screen name="island/run/[id]" options={{ animation: 'none', title: 'Island' }} />
-        </Stack.Protected>
-        <Stack.Protected guard={!paired}>
-          <Stack.Screen name="(onboarding)" options={{ animation: 'fade' }} />
-        </Stack.Protected>
-        <Stack.Screen name="pair" options={{ presentation: 'modal', title: 'Add a computer' }} />
-        <Stack.Screen name="host/index" options={{ title: 'Host shell' }} />
-        <Stack.Screen name="host/terminal/[id]" options={{ gestureEnabled: false, title: 'Host shell' }} />
-        <Stack.Screen name="host/android" options={{ gestureEnabled: false, title: 'Android emulator' }} />
-        <Stack.Screen name="host/ios" options={{ gestureEnabled: false, title: 'iOS Simulator' }} />
-        <Stack.Screen name="host/run" options={{ title: 'Run on host' }} />
-        <Stack.Screen name="host/stream" options={{ title: 'Stream settings' }} />
-      </Stack>
-      <ToastHost />
-      {paired && afterLaunch ? <DeferredHosts /> : null}
+      <BannerSpaceProvider>
+        <BannerSpaceView>
+          <Stack screenOptions={screenOptions}>
+            <Stack.Protected guard={paired}>
+              <Stack.Screen name="(tabs)" options={{ animation: 'none', title: 'Tesseract' }} />
+              <Stack.Screen name="sandbox/display" options={{ gestureEnabled: false, title: 'Display' }} />
+              <Stack.Screen name="sandbox/preview" options={{ title: 'Preview' }} />
+              <Stack.Screen name="sandbox/terminal/[id]" options={{ gestureEnabled: false, title: 'Terminal' }} />
+              <Stack.Screen name="sandbox/projects/new" options={{ title: 'New project' }} />
+              <Stack.Screen name="sandbox/projects/[id]" options={{ title: 'Project' }} />
+              <Stack.Screen name="sandbox/files/[id]" options={{ title: 'Files' }} />
+              <Stack.Screen name="sandbox/builds/[id]" options={{ title: 'Build' }} />
+              <Stack.Screen name="sandbox/agent/[id]" options={{ title: 'Agent run' }} />
+              <Stack.Screen name="sandbox/issues/index" options={{ title: 'Issues' }} />
+              <Stack.Screen name="sandbox/issues/[id]" options={{ title: 'Issue' }} />
+              <Stack.Screen name="sandbox/claude" options={{ title: 'Claude accounts' }} />
+              <Stack.Screen name="sandbox/activity" options={{ title: 'Activity' }} />
+              <Stack.Screen name="settings/index" options={{ title: 'Settings' }} />
+              <Stack.Screen name="settings/appearance" options={{ title: 'Appearance' }} />
+              <Stack.Screen name="settings/voice" options={{ title: 'Speech to text' }} />
+              <Stack.Screen name="settings/about" options={{ title: 'About' }} />
+              <Stack.Screen name="inbox" options={{ title: 'Inbox' }} />
+              <Stack.Screen name="files" options={{ title: 'Files' }} />
+              <Stack.Screen name="chats/index" options={{ title: 'Chats' }} />
+              <Stack.Screen name="chats/[id]" options={{ title: 'Continue chat' }} />
+              <Stack.Screen name="verdicts/index" options={{ title: 'Verdicts' }} />
+              <Stack.Screen name="verdicts/[id]" options={{ title: 'Verdict' }} />
+              <Stack.Screen name="verdicts/new" options={{ presentation: 'modal', title: 'New verdict' }} />
+              <Stack.Screen name="analytics/index" options={{ title: 'Analytics' }} />
+              <Stack.Screen name="analytics/projects/[id]" options={{ title: 'Project usage' }} />
+              <Stack.Screen name="island/[action]" options={{ animation: 'none', title: 'Island' }} />
+              <Stack.Screen name="island/run/[id]" options={{ animation: 'none', title: 'Island' }} />
+            </Stack.Protected>
+            <Stack.Protected guard={!paired}>
+              <Stack.Screen name="(onboarding)" options={{ animation: 'fade' }} />
+            </Stack.Protected>
+            <Stack.Screen name="pair" options={{ presentation: 'modal', title: 'Add a computer' }} />
+            <Stack.Screen name="host/index" options={{ title: 'Host shell' }} />
+            <Stack.Screen name="host/terminal/[id]" options={{ gestureEnabled: false, title: 'Host shell' }} />
+            <Stack.Screen name="host/android" options={{ gestureEnabled: false, title: 'Android emulator' }} />
+            <Stack.Screen name="host/ios" options={{ gestureEnabled: false, title: 'iOS Simulator' }} />
+            <Stack.Screen name="host/desktop/index" options={{ title: 'Screens & windows' }} />
+            <Stack.Screen name="host/desktop/view" options={{ gestureEnabled: false, title: 'Remote desktop' }} />
+            <Stack.Screen name="host/run" options={{ title: 'Run on host' }} />
+            <Stack.Screen name="host/stream" options={{ title: 'Stream settings' }} />
+          </Stack>
+        </BannerSpaceView>
+        <ToastHost />
+        {paired && afterLaunch ? <DeferredHosts /> : null}
+      </BannerSpaceProvider>
     </ThemeProvider>
   );
 }

@@ -7,7 +7,6 @@ import { sampleHostIosStatus, sampleSimDevice, sampleTerminal } from "@tesseract
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { HostShellState } from "../../shared/contracts/hostShell";
 import type { CommandOptions, CommandResult } from "../process";
-import { isSessionRequired } from "./model";
 import { HostShellService, type HostShellDeps } from "./service";
 
 const URL_BASE = "http://127.0.0.1:7799";
@@ -35,7 +34,7 @@ const sampleHostAndroidStatus: HostAndroidStatus = {
   devices: [],
 };
 const LINK = `tesseract://host?url=${encodeURIComponent(URL_BASE)}&token=host-token&name=box`;
-const PAIR_OUTPUT = (pinSet = true) => `${JSON.stringify({ link: LINK, url: URL_BASE, name: "box", pinSet })}\n`;
+const PAIR_OUTPUT = () => `${JSON.stringify({ link: LINK, url: URL_BASE, name: "box" })}\n`;
 
 class FakeChild extends EventEmitter {
   stdout = new PassThrough();
@@ -139,7 +138,7 @@ describe("HostShellService.refresh", () => {
     const { service, runs } = harness();
     const state = await service.refresh();
     expect(runs[0]?.args).toEqual(["--x", "host", "pair", "--json"]);
-    expect(state).toMatchObject({ status: "stopped", error: null, pairing: { url: URL_BASE, pinSet: true, name: "box" } });
+    expect(state).toMatchObject({ status: "stopped", error: null, pairing: { url: URL_BASE, name: "box" } });
   });
 
   it("detects a daemon running outside the app", async () => {
@@ -291,22 +290,7 @@ describe("HostShellService daemon lifecycle", () => {
   });
 });
 
-describe("HostShellService PIN and token", () => {
-  it("sends the PIN on stdin, never in argv", async () => {
-    const { service, runs } = harness();
-    await service.setPin("123456");
-    const pin = runs.find((run) => run.args.includes("pin"));
-    expect(pin?.args).toEqual(["--x", "host", "pin", "--stdin"]);
-    expect(pin?.input).toBe("123456\n");
-    expect(runs.at(-1)?.args).toContain("pair");
-  });
-
-  it("rejects malformed PINs", async () => {
-    const { service, runs } = harness();
-    await expect(service.setPin("12ab")).rejects.toMatchObject({ code: "invalid_argument", message: "The PIN must be 6 to 12 digits" });
-    expect(runs).toHaveLength(0);
-  });
-
+describe("HostShellService token", () => {
   it("rotates the token then re-probes", async () => {
     const { service, runs } = harness();
     await service.rotateToken();
@@ -321,42 +305,23 @@ describe("HostShellService PIN and token", () => {
   });
 });
 
-describe("HostShellService Android session", () => {
+describe("HostShellService host calls", () => {
   const expiresAt = new Date(Date.now() + 15 * 60_000).toISOString();
   const route: Route = (url, init) => {
     if (url.endsWith("/v1/health")) return healthRoute(url, init);
-    if (url.endsWith("/v1/host/unlock")) {
-      if (init.headers.Authorization !== "Bearer host-token") return { status: 401, body: { error: { code: "unauthorized", message: "bad token" } } };
-      const pin = (JSON.parse(init.body ?? "{}") as { pin?: string }).pin;
-      return pin === "123456"
-        ? { status: 200, body: { session: "pin-session", expiresAt } }
-        : { status: 403, body: { error: { code: "forbidden", message: "Wrong PIN; 4 attempts left" } } };
-    }
     if (url.endsWith("/v1/android")) {
-      return init.headers.Authorization === "Bearer pin-session"
+      return init.headers.Authorization === "Bearer host-token"
         ? { status: 200, body: sampleHostAndroidStatus }
         : { status: 401, body: { error: { code: "unauthorized", message: "expired" } } };
     }
     if (url.endsWith("/v1/android/emulator")) return { status: 200, body: sampleHostAndroidStatus.emulator };
     if (url.endsWith("/v1/android/link")) return { status: 200, body: sampleHostAndroidStatus.link };
-    if (url.endsWith("/v1/host/lock")) return { status: 204, body: undefined };
     return { status: 404, body: {} };
   };
 
-  it("requires a PIN session for Android calls", async () => {
-    const { service } = harness({ route });
-    await service.refresh();
-    const error = await service.androidStatus().catch((caught: unknown) => caught);
-    expect(isSessionRequired(error)).toBe(true);
-  });
-
-  it("unlocks with the host token, then calls the Android API with the session", async () => {
+  it("calls the Android API with the host token", async () => {
     const { service, requests } = harness({ route });
     await service.refresh();
-    const state = await service.unlock("123456");
-    expect(state.sessionExpiresAt).toBe(Date.parse(expiresAt));
-    expect(JSON.stringify(state)).not.toContain("pin-session");
-    expect(JSON.stringify(state)).not.toContain("host-token\"");
     expect(await service.androidStatus()).toEqual(sampleHostAndroidStatus);
     await service.startEmulator("Pixel_9");
     const start = requests.find((request) => request.url.endsWith("/v1/android/emulator"));
@@ -366,39 +331,29 @@ describe("HostShellService Android session", () => {
     expect(requests.some((request) => request.init.method === "DELETE")).toBe(true);
   });
 
-  it("shows the server's wrong-PIN message", async () => {
-    const { service } = harness({ route });
-    await service.refresh();
-    await expect(service.unlock("654321")).rejects.toMatchObject({ code: "forbidden", message: "Wrong PIN; 4 attempts left" });
-    expect(service.state().sessionExpiresAt).toBeNull();
-  });
-
-  it("forgets the session on an auth error", async () => {
-    let valid = true;
-    const { service } = harness({
-      route: (url, init) =>
-        url.endsWith("/v1/android") && !valid ? { status: 401, body: { error: { code: "unauthorized", message: "expired" } } } : route(url, init),
+  it("reads the pairing again when the host refuses the token", async () => {
+    const { service, runs } = harness({
+      route: (url, init) => (url.endsWith("/v1/android") ? { status: 401, body: { error: { code: "unauthorized", message: "Missing or invalid host token" } } } : route(url, init)),
     });
     await service.refresh();
-    await service.unlock("123456");
-    valid = false;
-    const error = await service.androidStatus().catch((caught: unknown) => caught);
-    expect(isSessionRequired(error)).toBe(true);
-    expect(service.state().sessionExpiresAt).toBeNull();
+    const probes = runs.length;
+    await expect(service.androidStatus()).rejects.toMatchObject({ code: "forbidden", message: "The host shell refused this computer's token; link it again" });
+    await flush();
+    expect(runs.length).toBe(probes + 1);
   });
 
-  it("drops a session close to its expiry", async () => {
-    const { service } = harness({ route, deps: { now: () => Date.parse(expiresAt) - 10_000 } });
+  it("says so when the host is from before the PIN was removed", async () => {
+    const { service } = harness({
+      route: (url, init) => (url.endsWith("/v1/android") ? { status: 401, body: { error: { code: "unauthorized", message: "Missing or expired host session; unlock with the PIN" } } } : route(url, init)),
+    });
     await service.refresh();
-    await service.unlock("123456");
-    expect(isSessionRequired(await service.androidStatus().catch((caught: unknown) => caught))).toBe(true);
+    await expect(service.androidStatus()).rejects.toMatchObject({ message: expect.stringContaining("out of date") });
   });
 
   it("says the host is not answering on network errors", async () => {
     let down = false;
     const { service } = harness({ route: (url, init) => (down && url.endsWith("/v1/android") ? new TypeError("fetch failed") : route(url, init)) });
     await service.refresh();
-    await service.unlock("123456");
     down = true;
     await expect(service.androidStatus()).rejects.toMatchObject({ message: `The host shell is not answering at ${URL_BASE}` });
   });
@@ -407,7 +362,6 @@ describe("HostShellService Android session", () => {
     const { service } = harness();
     await service.refresh();
     await expect(service.androidStatus()).rejects.toMatchObject({ message: "The host shell is not running" });
-    await expect(service.unlock("123456")).rejects.toMatchObject({ message: "The host shell is not running" });
   });
 
   it("opens a host terminal in a folder and returns its page", async () => {
@@ -418,12 +372,10 @@ describe("HostShellService Android session", () => {
     };
     const { service, requests } = harness({ route: terminalRoute });
     await service.refresh();
-    await expect(service.openTerminal("/home/me/app")).rejects.toMatchObject({ code: "forbidden" });
-    await service.unlock("123456");
     const url = await service.openTerminal("/home/me/app");
     expect(url).toBe(`${URL_BASE}/ui/terminal#ticket=tkt&session=trm_host`);
     const create = requests.find((request) => request.url.endsWith("/v1/terminals"));
-    expect(create?.init.headers.Authorization).toBe("Bearer pin-session");
+    expect(create?.init.headers.Authorization).toBe("Bearer host-token");
     expect(JSON.parse(create?.init.body ?? "{}")).toEqual({ kind: "shell", cwd: "/home/me/app", cols: 120, rows: 32 });
   });
 
@@ -435,29 +387,19 @@ describe("HostShellService Android session", () => {
     };
     const { service, requests } = harness({ route: terminalRoute });
     await service.refresh();
-    await service.unlock("123456");
     expect(await service.openTerminal("/home/me/app", "claude")).toBe(`${URL_BASE}/ui/terminal#ticket=tkt&session=trm_claude`);
     const create = requests.find((request) => request.url.endsWith("/v1/terminals"));
     expect(JSON.parse(create?.init.body ?? "{}")).toEqual({ kind: "claude", cwd: "/home/me/app", cols: 120, rows: 32 });
   });
 
-  it("locks the session", async () => {
-    const { service, requests } = harness({ route });
-    await service.refresh();
-    await service.unlock("123456");
-    expect((await service.lock()).sessionExpiresAt).toBeNull();
-    const lock = requests.find((request) => request.url.endsWith("/v1/host/lock"));
-    expect(JSON.parse(lock?.init.body ?? "{}")).toEqual({ session: "pin-session" });
-  });
 });
 
 describe("HostShellService proxy", () => {
   const expiresAt = new Date(Date.now() + 15 * 60_000).toISOString();
   const route: Route = (url, init) => {
     if (url.endsWith("/v1/health")) return healthRoute(url, init);
-    if (url.endsWith("/v1/host/unlock")) return { status: 200, body: { session: "pin-session", expiresAt } };
     if (url.endsWith("/v1/terminals")) {
-      return init.headers.Authorization === "Bearer pin-session"
+      return init.headers.Authorization === "Bearer host-token"
         ? { status: 200, body: [sampleTerminal] }
         : { status: 401, body: { error: { code: "unauthorized", message: "expired" } } };
     }
@@ -471,46 +413,34 @@ describe("HostShellService proxy", () => {
   const decode = (base64: string) => JSON.parse(Buffer.from(base64, "base64").toString("utf8")) as unknown;
   const get = (path: string, headers: Record<string, string> = {}) => ({ url: `${URL_BASE}${path}`, method: "GET", headers });
 
-  it("answers 401 without a session and never calls the host", async () => {
+  it("forwards allowed paths with the host token in place of the renderer's", async () => {
     const { service, requests } = harness({ route });
     await service.refresh();
-    const response = await service.proxy(get("/v1/terminals"));
-    expect(response.status).toBe(401);
-    expect(decode(response.bodyBase64)).toMatchObject({ error: { code: "unauthorized" } });
-    expect(requests.some((request) => request.url.endsWith("/v1/terminals"))).toBe(false);
-  });
-
-  it("forwards allowed paths with the session token in place of the renderer's", async () => {
-    const { service, requests } = harness({ route });
-    await service.refresh();
-    await service.unlock("123456");
     const response = await service.proxy(get("/v1/terminals", { Authorization: "Bearer placeholder", Accept: "application/json", Cookie: "x" }));
     expect(response.status).toBe(200);
     expect(decode(response.bodyBase64)).toEqual([sampleTerminal]);
     const sent = requests.find((request) => request.url.endsWith("/v1/terminals"));
-    expect(sent?.init.headers).toEqual({ Accept: "application/json", Authorization: "Bearer pin-session" });
-    expect(JSON.stringify(response)).not.toContain("pin-session");
+    expect(sent?.init.headers).toEqual({ Accept: "application/json", Authorization: "Bearer host-token" });
+    expect(JSON.stringify(response)).not.toContain("host-token");
   });
 
-  it("refuses other origins and the lock routes", async () => {
+  it("refuses other origins and paths", async () => {
     const { service } = harness({ route });
     await service.refresh();
-    await service.unlock("123456");
-    await expect(service.proxy(get("/v1/host/unlock"))).rejects.toMatchObject({ code: "forbidden" });
+    await expect(service.proxy(get("/v1/host/docker"))).rejects.toMatchObject({ code: "forbidden" });
     await expect(service.proxy({ ...get("/v1/terminals"), url: "http://evil.test/v1/terminals" })).rejects.toMatchObject({ code: "forbidden" });
     await expect(service.proxy(get("/v1/terminalsx"))).rejects.toMatchObject({ code: "forbidden" });
   });
 
-  it("forgets the session when the host answers 401", async () => {
-    let valid = true;
-    const { service } = harness({
-      route: (url, init) => (url.endsWith("/v1/terminals") && !valid ? { status: 401, body: { error: { code: "unauthorized", message: "expired" } } } : route(url, init)),
+  it("passes a 401 on and reads the pairing again", async () => {
+    const { service, runs } = harness({
+      route: (url, init) => (url.endsWith("/v1/terminals") ? { status: 401, body: { error: { code: "unauthorized", message: "no" } } } : route(url, init)),
     });
     await service.refresh();
-    await service.unlock("123456");
-    valid = false;
+    const probes = runs.length;
     expect((await service.proxy(get("/v1/terminals"))).status).toBe(401);
-    expect(service.state().sessionExpiresAt).toBeNull();
+    await flush();
+    expect(runs.length).toBe(probes + 1);
   });
 
   it("refuses while the host shell is not serving", async () => {
@@ -522,11 +452,10 @@ describe("HostShellService proxy", () => {
   it("force-kills the emulator with signal=SIGKILL", async () => {
     const { service, requests } = harness({ route });
     await service.refresh();
-    await service.unlock("123456");
     await service.stopEmulator("SIGKILL");
     const kill = requests.find((request) => request.init.method === "DELETE");
     expect(kill?.url).toBe(`${URL_BASE}/v1/android/emulator?signal=SIGKILL`);
-    expect(kill?.init.headers.Authorization).toBe("Bearer pin-session");
+    expect(kill?.init.headers.Authorization).toBe("Bearer host-token");
     await service.stopEmulator();
     expect(requests.filter((request) => request.init.method === "DELETE").at(-1)?.url).toBe(`${URL_BASE}/v1/android/emulator`);
     expect(() => service.stopEmulator("SIGHUP" as never)).toThrow("The emulator can only be stopped or force-killed");
@@ -535,7 +464,6 @@ describe("HostShellService proxy", () => {
   it("boots, shuts down, force-kills and links the iOS simulator", async () => {
     const { service, requests } = harness({ route });
     await service.refresh();
-    await service.unlock("123456");
     expect(await service.iosStatus()).toEqual(sampleHostIosStatus);
     expect(await service.bootSimulator(` ${sampleSimDevice.udid} `)).toEqual(sampleHostIosStatus);
     const boot = requests.find((request) => request.init.method === "POST" && request.url.endsWith("/v1/ios/simulator"));

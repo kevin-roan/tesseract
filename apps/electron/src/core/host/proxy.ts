@@ -1,5 +1,4 @@
 import type { HttpResponse } from "@tesseract/client";
-import { errorBody } from "@tesseract/protocol";
 import type { HttpProxyRequest, HttpProxyResponse } from "../../shared/contracts/http";
 import { HOST_PROXY } from "./constants";
 import { HOST_LABELS } from "./labels";
@@ -26,28 +25,19 @@ export function proxyTarget(rawUrl: string, baseUrl: string): URL {
   return target;
 }
 
-export function proxyHeaders(headers: Record<string, string> | undefined, session: string): Record<string, string> {
+export function proxyHeaders(headers: Record<string, string> | undefined, token: string): Record<string, string> {
   const allowed = new Set<string>(HOST_PROXY.requestHeaders);
   const result: Record<string, string> = {};
   for (const [key, value] of Object.entries(headers ?? {})) {
     if (allowed.has(key.toLowerCase()) && typeof value === "string") result[key] = value;
   }
-  result.Authorization = `Bearer ${session}`;
+  result.Authorization = `Bearer ${token}`;
   return result;
 }
 
 export function proxyTimeout(timeoutMs: number | undefined): number {
   if (typeof timeoutMs !== "number" || !Number.isFinite(timeoutMs) || timeoutMs <= 0) return HOST_PROXY.timeoutMs;
   return Math.min(timeoutMs, HOST_PROXY.maxTimeoutMs);
-}
-
-export function lockedResponse(message: string = HOST_LABELS.locked): HttpProxyResponse {
-  return {
-    status: UNAUTHORIZED,
-    statusText: "Unauthorized",
-    headers: { "content-type": "application/json" },
-    bodyBase64: Buffer.from(JSON.stringify(errorBody("unauthorized", message))).toString("base64"),
-  };
 }
 
 export function isUnauthorized(response: Pick<HttpProxyResponse, "status">): boolean {

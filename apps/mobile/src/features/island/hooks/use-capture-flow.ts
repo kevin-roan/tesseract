@@ -3,13 +3,14 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { clipboardHasImage, clipboardText, pasteFromClipboard } from "@/features/attachments/services/clipboard";
 import { pickFromLibrary } from "@/features/attachments/services/pickers";
 import type { PickedFile } from "@/features/attachments/types";
+import { selectTakesDrafts, useFloatingChatStore } from "@/features/floating-chat/store/floating-chat-store";
 import { describeError } from "@/features/sandbox/utils/errors";
 
 import { canCaptureScreen, captureScreen, cropImage, recognizeText, type CropRect } from "@/modules/tesseract-island";
 
 import { captureImageFromFile } from "../services/image-size";
 import { useIslandStore } from "../store/island-store";
-import type { CaptureImage, CaptureSeed, CaptureSource, CaptureStep } from "../types";
+import type { AttachDraft, CaptureImage, CaptureSeed, CaptureSource, CaptureStep } from "../types";
 import { captureImageFrom, captureOptions } from "../utils/capture";
 import { CAPTURE_HIDE_DELAY_MS, CAPTURE_IMAGE_MIME_TYPE } from "../utils/constants";
 import { isFullImage } from "../utils/crop";
@@ -28,6 +29,7 @@ export function useCaptureFlow() {
   const seed = useIslandStore((state) => state.captureSeed);
   const closeCapture = useIslandStore((state) => state.closeCapture);
   const openAttach = useIslandStore((state) => state.openAttach);
+  const setPendingDraft = useIslandStore((state) => state.setPendingDraft);
   const [step, setStep] = useState<CaptureStep>({ kind: "source" });
   const [busy, setBusy] = useState(false);
   const [hidden, setHidden] = useState(false);
@@ -43,8 +45,14 @@ export function useCaptureFlow() {
       closeCapture();
       return;
     }
-    openAttach({ text: text.trim() || null, files, source: origin?.source ?? "capture" });
-  }, [closeCapture, openAttach]);
+    const draft: AttachDraft = { text: text.trim() || null, files, source: origin?.source ?? "capture" };
+    if (selectTakesDrafts(useFloatingChatStore.getState())) {
+      closeCapture();
+      setPendingDraft(draft);
+      return;
+    }
+    openAttach(draft);
+  }, [closeCapture, openAttach, setPendingDraft]);
 
   const showCrop = useCallback((image: CaptureImage) => {
     setStep({ kind: "crop", image });

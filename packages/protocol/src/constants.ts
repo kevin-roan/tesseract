@@ -12,8 +12,6 @@ export const HOST_SHELL_SERVICE = "host-shell" as const;
 export const HOST_WORKSPACE_PORT = 7702;
 /** Where a controller runs its projects: in the sandbox container, or directly on the host (no sandbox, no display, no emulator). */
 export const PROJECT_RUNTIMES = ["sandbox", "host"] as const;
-/** Host shell PIN: 6 to 12 digits, set on the host with `tesseract-controller host pin`. */
-export const HOST_PIN_PATTERN = /^\d{6,12}$/;
 export const TICKET_PARAM = "ticket" as const;
 export const VNC_WS_SUBPROTOCOL = "binary" as const;
 /** Sandbox loopback port the controller tunnels to the host emulator's adbd (adb serial `127.0.0.1:<port>`). */
@@ -523,6 +521,7 @@ export const LIMITS = {
   terminalMaxCols: 1_000,
   terminalMaxRows: 500,
   maxPromptLength: 200_000,
+  maxQuestionAnswerLength: 10_000,
   maxCommandLength: 16_384,
   maxStatusMessageLength: 4_000,
   maxNameLength: 128,
@@ -588,12 +587,6 @@ export const LIMITS = {
   /** A deploy awaiting approval longer than this is `rejected`. */
   deployApprovalTimeoutMs: 30 * 60_000,
   maxTranscriptionLanguageLength: 16,
-  /** A host shell session (from `POST /v1/host/unlock`) expires this long after the PIN was entered. */
-  hostSessionTtlMs: 10 * 60 * 60_000,
-  /** Wrong PINs allowed before the host shell locks; each further lockout doubles, capped at `hostLockoutMaxMs`. */
-  hostPinMaxAttempts: 5,
-  hostLockoutBaseMs: 5 * 60_000,
-  hostLockoutMaxMs: 24 * 60 * 60_000,
   /** An app run not `ready` after this long is stopped and `failed`. */
   appRunReadyTimeoutMs: 15 * 60_000,
   appRunReadyPollMs: 500,

@@ -4,9 +4,6 @@ import android.app.Activity
 import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
-import android.provider.OpenableColumns
-import android.webkit.MimeTypeMap
-import java.io.File
 import kotlin.concurrent.thread
 
 class ShareReceiverActivity : Activity() {
@@ -35,7 +32,7 @@ class ShareReceiverActivity : Activity() {
     streams.forEach { uri -> total = copyStream(uri, intent.type) }
     val text = intent.getStringExtra(Intent.EXTRA_TEXT)
     if (streams.isEmpty() && !text.isNullOrBlank()) {
-      val isUrl = text.trim().let { it.startsWith("http://") || it.startsWith("https://") }
+      val isUrl = ContentFiles.isLink(text)
       total = IslandStore.addInboxItem(
         this,
         kind = if (isUrl) "url" else "text",
@@ -50,31 +47,15 @@ class ShareReceiverActivity : Activity() {
   }
 
   private fun copyStream(uri: Uri, intentType: String?): Int {
-    val mimeType = contentResolver.getType(uri) ?: intentType?.takeIf { !it.endsWith("/*") } ?: "application/octet-stream"
-    var name: String? = null
-    var size: Long? = null
-    contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME, OpenableColumns.SIZE), null, null, null)?.use { cursor ->
-      if (cursor.moveToFirst()) {
-        val nameIndex = cursor.getColumnIndex(OpenableColumns.DISPLAY_NAME)
-        val sizeIndex = cursor.getColumnIndex(OpenableColumns.SIZE)
-        if (nameIndex >= 0) name = cursor.getString(nameIndex)
-        if (sizeIndex >= 0 && !cursor.isNull(sizeIndex)) size = cursor.getLong(sizeIndex)
-      }
-    }
-    val extension = name?.substringAfterLast('.', "")?.takeIf { it.isNotEmpty() }
-      ?: MimeTypeMap.getSingleton().getExtensionFromMimeType(mimeType)
-      ?: "bin"
-    val target: File = IslandStore.newInboxFile(this, extension)
-    contentResolver.openInputStream(uri)?.use { input -> target.outputStream().use { input.copyTo(it) } }
-      ?: return 0
+    val copied = ContentFiles.copy(this, uri, intentType) { IslandStore.newInboxFile(this, it) } ?: return 0
     return IslandStore.addInboxItem(
       this,
-      kind = if (mimeType.startsWith("image/")) "image" else "file",
-      file = target,
+      kind = copied.kind,
+      file = copied.file,
       text = null,
-      name = name ?: target.name,
-      mimeType = mimeType,
-      sizeBytes = size ?: target.length()
+      name = copied.name,
+      mimeType = copied.mimeType,
+      sizeBytes = copied.sizeBytes
     )
   }
 

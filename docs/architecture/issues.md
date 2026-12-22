@@ -10,7 +10,7 @@ in its project (or in the workspace when it has none). Types live in `packages/p
 
 - `Issue { id (iss_…), projectId (null: no project), number, title, description
   (markdown), status, priority, assignee, assigneeName, labels, sortOrder, agentRunId,
-  agentState, sessionId, createdAt, updatedAt, completedAt }`.
+  agentState, sessionId, createdAt, updatedAt, completedAt, archivedAt }`.
 - `number` is a per-project sequence starting at 1 (never reused); the issues without a
   project share their own sequence. UIs show `issueIdentifier(issue)` from
   `@tesseract/protocol`: `<PROJECT-ID uppercased>-<number>` (e.g. `MOBILE-12`), or
@@ -35,7 +35,7 @@ in its project (or in the workspace when it has none). Types live in `packages/p
 | POST | `/v1/issues` | `NewIssue` = `CreateIssue & { projectId?: ProjectId \| null }` | `201 Issue`; `projectId` null or omitted creates an issue without a project; 404 unknown project. Same defaults as below |
 | POST | `/v1/projects/:id/issues` | `CreateIssue { title, description?, status?, priority?, assignee?, assigneeName?, labels? }` | `201 Issue`; 404 unknown project. Default status `todo` when assigned to Claude, else `backlog`; default priority `none`; `sortOrder` puts it at the top of its column; 400 for `person` without `assigneeName` |
 | GET | `/v1/issues/:id` | — | `IssueDetail` (issue + comments oldest first, last `LIMITS.maxIssueComments`) |
-| PATCH | `/v1/issues/:id` | `UpdateIssue` (any of `title`, `description`, `status`, `priority`, `assignee`, `assigneeName`, `labels`, `sortOrder`, `projectId`) | `200 Issue`; 404 unknown target project |
+| PATCH | `/v1/issues/:id` | `UpdateIssue` (any of `title`, `description`, `status`, `priority`, `assignee`, `assigneeName`, `labels`, `sortOrder`, `projectId`, `archived`) | `200 Issue`; `archived: true` sets `archivedAt` (hidden from `GET /v1/issues`, kept with its comments; cancels a running run), `false` restores it; 404 unknown target project |
 | DELETE | `/v1/issues/:id` | — | `200 Issue`; cancels its running agent run; deletes comments |
 | POST | `/v1/issues/:id/comments` | `CreateIssueComment` | `201 IssueComment` |
 | POST | `/v1/issues/:id/dispatch` | `DispatchIssue` | `200 Issue`: assigns to Claude and starts a run now; 409 while one is running; 409 for a closed issue; 503 without `claude` |

@@ -1,14 +1,17 @@
+import { BANNER_COLORS } from "@/components/ui/banner";
+
 import type { ConnectionPhase } from "../types";
 
-export const CONNECTION_COPY = {
-  offline: { short: "Offline", long: "No internet connection" },
-  reconnecting: { short: "Reconnecting", long: (name: string | null) => (name ? `Reconnecting to ${name}…` : "Reconnecting…") },
-  connected: { short: "Connected", long: "Back online" },
+export const CONNECTION_COPY = { retry: "Try Again" } as const;
+
+export const PHASE_COLORS = {
+  offline: BANNER_COLORS.danger,
+  reconnecting: BANNER_COLORS.warning,
+  connected: BANNER_COLORS.success,
 } as const;
 
-export const shortLabel = (phase: ConnectionPhase): string => CONNECTION_COPY[phase].short;
-
-export function longLabel(phase: ConnectionPhase, name: string | null): string {
-  if (phase === "reconnecting") return CONNECTION_COPY.reconnecting.long(name);
-  return CONNECTION_COPY[phase].long;
+export function phaseLabel(phase: ConnectionPhase, name: string | null): string {
+  if (phase === "offline") return "Disconnected";
+  if (phase === "reconnecting") return name ? `Connecting to ${name}…` : "Connecting…";
+  return name ? `Connected to ${name}` : "Connected";
 }

@@ -8,7 +8,7 @@ export const statusBarStyleFor = (mode: "light" | "dark"): StatusBarStyle => (mo
 
 /**
  * Light icons on the dark theme, dark on the light one. Applied again whenever the app becomes active: opening it from
- * the Dynamic Island, a Live Activity, a notification or the share sheet can leave iOS on its default dark icons.
+ * a Live Activity, a notification or the share sheet can leave iOS on its default dark icons.
  */
 export function useStatusBarStyle(): StatusBarStyle {
   const { mode } = useAppTheme();

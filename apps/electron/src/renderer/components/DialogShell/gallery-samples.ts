@@ -30,8 +30,4 @@ export const DIALOG_SAMPLES = {
   openForm: "FormDialog",
   openConfirm: "ConfirmDialog",
   openPair: "PairDialog",
-  openPin: "HostPinDialog",
-  openUnlock: "HostUnlockDialog",
 } as const;
-
-export const SAMPLE_PIN_DELAY_MS = 600;

@@ -178,6 +178,7 @@ describe("database and repositories", () => {
     legacy.run("DROP INDEX inbox_by_verdict");
     legacy.run("ALTER TABLE inbox DROP COLUMN verdict_id");
     legacy.run("DROP TABLE verdicts");
+    legacy.run("ALTER TABLE live_activity_tokens DROP COLUMN pinned");
     legacy.run("DROP TABLE deploys");
     legacy.run("PRAGMA user_version = 15");
     legacy.close();

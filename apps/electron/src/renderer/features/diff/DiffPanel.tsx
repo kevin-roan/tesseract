@@ -85,6 +85,7 @@ export function DiffPanel({ projectId, runId, onClose }: DiffPanelProps) {
       ref={root}
       className={styles.panel}
       tabIndex={-1}
+      data-pane-focus=""
       role="region"
       aria-label={DIFF_LABELS.title}
       onKeyDown={(event) => {

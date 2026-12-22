@@ -28,6 +28,7 @@ export const TIME_TICK_MS = 30_000;
 export const INBOX_LIMIT = 100;
 export const SESSIONS_LIMIT = 50;
 export const SLASH_COMMANDS_STALE_MS = 30_000;
+export const FILE_MENTIONS = { limit: 8, debounceMs: 120, staleMs: 10_000 } as const;
 export const SLASH_PREFIX = "/";
 /** Handled by the app, not sent to Claude: starts a new chat in the same project. */
 export const CLEAR_COMMAND = "/clear";
@@ -43,6 +44,7 @@ export const AGENTS_QUERY_KEYS = {
   inbox: ["agents", "inbox"] as const,
   sessions: ["agents", "sessions"] as const,
   slashCommands: ["agents", "slash-commands"] as const,
+  fileMentions: (projectId: string, query: string) => ["agents", "file-mentions", projectId, query] as const,
   shells: (runId: string) => ["agents", "shells", runId] as const,
   shellLog: (runId: string, shellId: string) => ["agents", "shells", runId, shellId, "log"] as const,
   projects: ["projects"] as const,
@@ -81,4 +83,5 @@ export const UPLOAD_FALLBACK_NAME = "file";
 export const ATTACH_TOAST_TIMEOUT_MS = 5000;
 export const DRAFT_KEY_RANDOM_CHARS = 6;
 
+export const QUICK_RUNS = { storageKey: "tesseract.quick-runs", limit: 50 } as const;
 export const SEEN_RUNS = { storageKey: "tesseract.seen-runs", limit: 500 } as const;

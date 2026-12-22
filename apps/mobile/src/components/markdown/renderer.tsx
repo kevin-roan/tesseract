@@ -5,6 +5,7 @@ import { Renderer } from "react-native-marked";
 import CodeBlock from "./code-block";
 import { resolveFace } from "./faces";
 import type { MarkdownStyles } from "./styles";
+import MarkdownTable from "./table";
 
 /**
  * Draws markdown with the app's styles: block layout comes from `MarkdownStyles`
@@ -78,10 +79,12 @@ export default class ThemedRenderer extends Renderer {
   }
 
   html(text: string | ReactNode[], style?: TextStyle): ReactNode {
+    // Table cells have no other way to break a line.
+    if (typeof text === "string" && /^<br\s*\/?>$/i.test(text.trim())) return this.br();
     return super.html(text, resolveFace(style));
   }
 
   table(header: ReactNode[][], rows: ReactNode[][][]): ReactNode {
-    return super.table(header, rows, this.styles.table, this.styles.tableRow, this.styles.tableCell);
+    return <MarkdownTable key={this.getKey()} header={header} rows={rows} styles={this.styles} />;
   }
 }

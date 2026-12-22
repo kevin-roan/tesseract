@@ -248,12 +248,12 @@ The app keeps several Tesseracts and talks to **one active Tesseract at a time**
 - Status: main probes `GET <apiUrl>/v1/health` of every listed machine (2 s timeout) on `load` (when the last
   probe is older than 5 s), on `refreshStatus()` and every 20 s while any window is open. A status change, a
   local host shell pairing change, a host link change and every mutation emit `connection:changed`.
-- **Host routing follows the active machine.** The `hostShell` service (state, unlock/lock, Android/emulator
+- **Host routing follows the active machine.** The `hostShell` service (state, Android/emulator
   calls, `linkSandbox`, the host HTTP proxy) talks to: this computer's daemon when the active machine is local
   or nothing is active; the linked host (`masterHosts`, its token stays in main) when the active machine is
   remote; and nothing (`status: "external"`, `pairing: null`, "No host shell is linked…") when a remote machine
-  has no host link. A remote host is reported `external` (or `failed` when it does not answer) with
-  `pinSet` from `GET /v1/host/lock`; start/stop are no-ops and PIN/token changes are refused (they are made on
+  has no host link. A remote host is reported `external` (or `failed` when it does not answer or refuses the
+  token, checked with `GET /v1/terminals`); start/stop are no-ops and token changes are refused (they are made on
   that machine). Host terminals opened for a project's local copy and the emulator viewer stay on this computer.
   `masterHost.state()` reports the same thing for the active machine.
 
@@ -612,8 +612,8 @@ All paths are under `/v1`. "Used by" = GTK caller. ✅ = exists with same semant
 | WS `/display/vnc` | | via `/ui/vnc` page | ✅ |
 
 Defined in Python paths but no client method (GTK uses the host shell client elsewhere):
-`/android/emulator`, `/android/link`, `/host/unlock` → TS has `startEmulator`,
-`stopEmulator`, `linkSandbox`, `unlinkSandbox`, `HostShellClient.unlock`.
+`/android/emulator`, `/android/link` → TS has `startEmulator`,
+`stopEmulator`, `linkSandbox`, `unlinkSandbox`.
 
 Missing in `@tesseract/client` that Electron needs (request in deps_needed):
 1. `syncProject(id, body: Uint8Array | Blob, {confidential?}) → {project, created}` (gzip

@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { ChoiceDropdown, type ChoiceOption } from "../../../components/ChoiceDropdown";
 import { Icon } from "../../../components/Icon";
 import type { IconName } from "../../../theme/icons";
@@ -5,7 +6,9 @@ import { PILL_GLYPH_SIZE } from "./constants";
 import styles from "./PickerPill.module.css";
 
 export interface PickerPillProps<T extends string> {
-  icon: IconName;
+  icon?: IconName;
+  /** Drawn instead of `icon`, e.g. an agent's logo. */
+  glyph?: ReactNode;
   options: readonly ChoiceOption<T>[];
   value: NoInfer<T>;
   tooltip: string;
@@ -14,10 +17,10 @@ export interface PickerPillProps<T extends string> {
   onChange(id: NoInfer<T>): void;
 }
 
-export function PickerPill<T extends string>({ icon, options, value, tooltip, disabled, redact, onChange }: PickerPillProps<T>) {
+export function PickerPill<T extends string>({ icon, glyph, options, value, tooltip, disabled, redact, onChange }: PickerPillProps<T>) {
   return (
     <div className={styles.pill}>
-      <Icon name={icon} size={PILL_GLYPH_SIZE} color="text-secondary" />
+      {glyph ?? (icon ? <Icon name={icon} size={PILL_GLYPH_SIZE} color="text-secondary" /> : null)}
       <ChoiceDropdown options={options} value={value} onChange={onChange} tooltip={tooltip} disabled={disabled} redact={redact} className={styles.dropdown} />
     </div>
   );

@@ -1,9 +1,14 @@
+import { createElement, type ReactNode } from "react";
+import { View } from "react-native";
+
 import type {
   CapturedImage,
   CropRect,
   IslandAction,
+  IslandActionResult,
   IslandPushToken,
   IslandState,
+  OverlayOptions,
   RecognizedText,
   ScreenCaptureSource,
   SharedItem,
@@ -55,6 +60,18 @@ export const takeSharedItems = jest.fn(async () => {
   queuedShared = [];
   return taken;
 });
+export const completeAction = jest.fn(async (_id: string, _result: IslandActionResult) => undefined);
+export const isOverlaySupported = jest.fn(() => false);
+export const canDrawOverlays = jest.fn(() => false);
+export const requestOverlayPermission = jest.fn(async () => false);
+export const startOverlay = jest.fn(async (_options: OverlayOptions) => undefined);
+export const stopOverlay = jest.fn(async () => undefined);
+export const isOverlayRunning = jest.fn(() => false);
+export const minimizeFloatingWindow = jest.fn(async () => undefined);
+export const openMainApp = jest.fn(async (_link: string) => undefined);
+export const addOverlayListener = jest.fn((_listener: Listener<{ running: boolean }>) => ({ remove: () => undefined }));
+/** Tests fire drops with `fireEvent(view, "drop", items)`. */
+export const DropTargetView = ({ children, ...props }: { children?: ReactNode }) => createElement(View, props, children);
 export const addIslandActionListener = jest.fn((listener: Listener<IslandAction>) => subscription(actionListeners, listener));
 export const addPushTokenListener = jest.fn((listener: Listener<IslandPushToken>) => subscription(tokenListeners, listener));
 export const addSharedItemsListener = jest.fn((listener: Listener<{ count: number }>) => subscription(sharedListeners, listener));

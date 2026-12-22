@@ -1,0 +1,34 @@
+.combobox {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.list {
+  display: flex;
+  flex-direction: column;
+  height: 172px;
+  padding: 4px;
+  overflow-y: auto;
+  border: 1px solid var(--to-border);
+  border-radius: var(--to-radius-md);
+  background: var(--to-surface);
+}
+
+.option {
+  flex: none;
+  padding: 5px 8px;
+  border-radius: var(--to-radius-xs);
+  color: var(--to-text);
+  font-size: 13px;
+  line-height: 18px;
+}
+
+.option:hover,
+.option[data-active] {
+  background: var(--to-background-selected);
+}
+
+.empty {
+  padding: 5px 8px;
+}

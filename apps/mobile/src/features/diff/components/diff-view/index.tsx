@@ -19,6 +19,7 @@ export type DiffViewProps = {
   loading: boolean;
   error: string | null;
   empty: boolean;
+  emptyMessage?: string;
   truncated: boolean;
   refreshing: boolean;
   onRefresh: () => void;
@@ -79,13 +80,13 @@ const Row = memo(function Row({ row, onToggle }: { row: DiffRow; onToggle: (path
   }
 });
 
-const DiffView = ({ rows, loading, error, empty, truncated, refreshing, onRefresh, onToggle, testID = "diff-view" }: DiffViewProps) => {
+const DiffView = ({ rows, loading, error, empty, emptyMessage = DIFF_COPY.emptyMessage, truncated, refreshing, onRefresh, onToggle, testID = "diff-view" }: DiffViewProps) => {
   const { styles } = useThemeStyles(createStyles);
   const renderItem: ListRenderItem<DiffRow> = ({ item }) => <Row row={item} onToggle={onToggle} />;
 
   if (loading) return <EmptyState loading title={DIFF_COPY.loading} />;
   if (error) return <EmptyState icon={GitDiffIcon} title={DIFF_COPY.failed} message={error} actionLabel={DIFF_COPY.tryAgain} onAction={onRefresh} />;
-  if (empty) return <EmptyState icon={GitDiffIcon} title={DIFF_COPY.emptyTitle} message={DIFF_COPY.emptyMessage} />;
+  if (empty) return <EmptyState icon={GitDiffIcon} title={DIFF_COPY.emptyTitle} message={emptyMessage} />;
 
   return (
     <FlatList

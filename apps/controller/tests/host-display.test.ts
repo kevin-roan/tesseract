@@ -1,7 +1,7 @@
 import { afterAll, afterEach, describe, expect, test } from "bun:test";
 import { mkdirSync, symlinkSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { HostAppRunLogsSchema, HostAppRunSchema, HostSessionSchema, TicketSchema } from "@tesseract/protocol";
+import { HostAppRunLogsSchema, HostAppRunSchema, TicketSchema } from "@tesseract/protocol";
 import { silentLogger } from "../src/core/logger";
 import { maskFlutterArgv, secretDefineValues } from "../src/services/flutter-argv";
 import { HostAppRuns, machineEvent, type FlutterProcess } from "../src/host/app-runs";
@@ -11,7 +11,6 @@ import { startHostShell, type HostShell } from "../src/host/server";
 import { HostStateStore } from "../src/host/state";
 import { makeTempDir, removeTempDirs } from "./helpers";
 
-const PIN = "482913";
 let shell: HostShell | null = null;
 
 afterEach(async () => {
@@ -452,7 +451,6 @@ describe("host daemon routes", () => {
     const env = { HOME: home, TESSERACT_HOST_SHELL_DIR: join(home, "state"), SHELL: "/bin/sh", PATH: "/usr/bin:/bin" };
     const config = { ...loadHostConfig(env, { bind: "127.0.0.1", port: "0" }, true, "linux"), shell: ["/bin/sh"] };
     const store = new HostStateStore(config.stateDir, config.stateFile);
-    await store.setPin(PIN);
     shell = startHostShell(config, {
       logger: silentLogger,
       localLink: null,
@@ -463,13 +461,7 @@ describe("host daemon routes", () => {
     });
     const base = shell.url.href.replace(/\/$/, "");
     const token = store.ensureToken();
-    const unlocked = await fetch(`${base}/v1/host/unlock`, {
-      method: "POST",
-      headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
-      body: JSON.stringify({ pin: PIN }),
-    });
-    const session = HostSessionSchema.parse(await unlocked.json()).session;
-    const call = async (method: string, path: string, body?: unknown, auth = session) => {
+    const call = async (method: string, path: string, body?: unknown, auth = token) => {
       const response = await fetch(`${base}${path}`, {
         method,
         headers: { Authorization: `Bearer ${auth}`, "Content-Type": "application/json" },
@@ -480,7 +472,7 @@ describe("host daemon routes", () => {
     return { base, call, home };
   }
 
-  test("GET /v1/host/display says why it is unavailable and needs a session", async () => {
+  test("GET /v1/host/display says why it is unavailable and needs the host token", async () => {
     const { call } = await start();
     const status = await call("GET", "/v1/host/display");
     expect(status.status).toBe(200);

@@ -17,11 +17,7 @@ export const DEFAULT_ISLAND_DOCK = { edge: "right", offset: 1 } as const;
 export const EDGES = ["left", "right", "top", "bottom"] as const;
 export const ISLAND_CAPSULE_WIDTH = 120;
 export const ISLAND_CAPSULE_HEIGHT = 44;
-export const ISLAND_PANEL_HEIGHT = 200;
-/** Height the page dots add to the panel when more than one task can be swiped through. */
-export const ISLAND_PAGER_DOTS_HEIGHT = 18;
-export const ISLAND_PANEL_MAX_WIDTH = 420;
-export const ISLAND_PANEL_ENTER_SCALE = 0.96;
+export const CAPTURE_CARD_MAX_WIDTH = 420;
 /** Seconds of fling velocity added to where the island lands. */
 export const ISLAND_ORB_FLING_PROJECTION = 0.12;
 /** Offsets this close to an edge's end settle into the corner. */
@@ -32,8 +28,6 @@ export const ISLAND_ORB_LIFT_SCALE = 1.04;
 export const ISLAND_ORB_DRAG_SLOP = 6;
 /** Room kept above the bottom safe area so the capsule clears the tab bar. */
 export const ISLAND_ORB_BOTTOM_CLEARANCE = 64;
-/** Smallest shrink for the panel's headline before it would truncate. */
-export const HEADLINE_MIN_FONT_SCALE = 0.6;
 /** How much a crop corner grows while it is being dragged. */
 export const CROP_HANDLE_GRAB_SCALE = 1.25;
 
@@ -57,16 +51,10 @@ export const CAPTURE_COPY = {
 export const ATTACH_COPY = { title: "Attach to", projects: "Projects", chats: "Recent chats" } as const;
 
 export const ISLAND_COPY = {
-  capture: "Capture",
-  collapse: "Collapse",
-  dismiss: "Dismiss",
-  openChat: "Open chat",
-  openTerminal: "Open terminal",
-  hint: "Shows running work and controls",
-  chatHint: "Opens the chat",
-  swipeHint: "Swipe the task left or right to switch",
-  attach: (count: number) => (count === 1 ? "Attach shared item" : `Attach ${count} shared items`),
+  chat: "Chat",
+  openFloating: "Open the floating chat",
+  waiting: "Your turn",
+  hint: "Opens the floating chat",
   stop: (title: string) => `Stop ${title}`,
-  page: (page: number, total: number) => `Task ${page} of ${total}`,
   files: (count: number) => (count === 1 ? "1 file" : `${count} files`),
 } as const;

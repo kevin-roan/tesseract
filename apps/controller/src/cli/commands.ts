@@ -56,8 +56,6 @@ export type CliIo = {
   env?: Env;
   output?: Output;
   readStdin?: () => Promise<string>;
-  /** `host pin`: reads the PIN without echo (default: the TTY in raw mode). */
-  readSecret?: (prompt: string) => Promise<string>;
   cwd?: string;
   /** `tesseract --get`: interrupts the wait, and how often and how long it polls. */
   signal?: AbortSignal;
@@ -222,7 +220,7 @@ export async function runCli(argv: string[], io: CliIo = {}): Promise<number | n
   if (command === "hook") return hook(io.env ?? process.env, io.readStdin ?? readProcessStdin);
   if (command === "guard") return guard(rest, io.env ?? process.env, io.readStdin ?? readProcessStdin, output);
   try {
-    if (command === "host") return await hostCli(rest, { env: io.env ?? process.env, output, readStdin: io.readStdin ?? readProcessStdin, readSecret: io.readSecret, cwd: io.cwd });
+    if (command === "host") return await hostCli(rest, { env: io.env ?? process.env, output, readStdin: io.readStdin ?? readProcessStdin, cwd: io.cwd });
     const config = loadConfig(io.env ?? process.env);
     switch (command) {
       case "serve":

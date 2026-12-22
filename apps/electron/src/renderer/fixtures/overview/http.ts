@@ -3,7 +3,7 @@ import { sampleHealth } from "@tesseract/protocol/fixtures";
 import { currentScenario } from "../scenario";
 import { defineHttpFixtures, reply } from "../types";
 import { isGtkParity } from "../shell/parity";
-import { OVERVIEW_DEVICES, overviewStatus } from "./data";
+import { OVERVIEW_DEVICES, overviewLimits, overviewStatus } from "./data";
 import { parityStatus } from "./gtk-parity";
 
 export const SCENARIOS = {
@@ -26,6 +26,7 @@ function failure() {
 export default defineHttpFixtures([
   { method: "GET", path: rest.health, respond: () => failure() ?? sampleHealth },
   { method: "GET", path: rest.authDevices, respond: () => failure() ?? { devices: OVERVIEW_DEVICES } },
+  { method: "GET", path: rest.claudeLimits, respond: () => failure() ?? (isGtkParity() ? { ...overviewLimits(), accounts: [] } : overviewLimits()) },
   {
     method: "GET",
     path: rest.status,

@@ -9,7 +9,15 @@ if [[ "${1:-}" == "--version" ]]; then
   exit 0
 fi
 
-prompt="$(cat)"
+# Runs get one stream-json user message and keep stdin open; other calls get plain text.
+if [[ " $* " == *" --input-format stream-json "* ]]; then
+  IFS= read -r line
+  prompt="${line#*\"content\":\"}"
+  prompt="${prompt%\"\}\}}"
+  prompt="${prompt//\\n/$'\n'}"
+else
+  prompt="$(cat)"
+fi
 session="sess-issue-1"
 args="$*"
 args="${args//\"/}"
@@ -18,7 +26,7 @@ emit() { printf '%s\n' "$1"; }
 say() { emit '{"type":"assistant","message":{"content":[{"type":"text","text":"'"$1"'"}]},"session_id":"'"$session"'"}'; }
 
 emit '{"type":"system","subtype":"init","session_id":"'"$session"'","cwd":"'"$PWD"'","model":"claude-test","tools":["Bash"]}'
-say "args: ${args:0:200}"
+say "args: ${args:0:400}"
 say "issue: ${TESSERACT_ISSUE_ID:-none}"
 say "cwd: $PWD"
 

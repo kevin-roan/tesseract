@@ -24,7 +24,7 @@ export function SettingsGroup({ title, description, headerSuffix, actions, listR
       {hasHeader ? (
         <header className={styles.groupHeader}>
           <div className={styles.groupText}>
-            {title ? <h3 className={styles.groupTitle}>{title}</h3> : null}
+            {title ? <h3 className={styles.groupTitle} data-setting-title="">{title}</h3> : null}
             {description ? <p className={styles.groupDescription}>{description}</p> : null}
           </div>
           {headerSuffix ? <div className={styles.groupSuffix}>{headerSuffix}</div> : null}

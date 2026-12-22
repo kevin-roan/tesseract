@@ -15,7 +15,7 @@ All strings below are quoted verbatim; `…` is the single Unicode ellipsis (U+2
 
 | Trigger | Opens on page |
 |---|---|
-| App action `preferences` (main menu "Preferences", `Ctrl+,` in the GTK app) | first page (`connection`) |
+| App action `preferences` (main menu "Preferences", `Ctrl+,` in the GTK app) | first page (`appearance`) |
 | Sidebar footer status button (tooltip "Connection settings") | `connection` |
 | Connection banner buttons "Set Up" / "Fix Connection" / "Details" | `connection` |
 | Overview page "set up" action | `connection` |
@@ -24,16 +24,33 @@ All strings below are quoted verbatim; `…` is the single Unicode ellipsis (U+2
 API: `openPreferences(pageId?: PageId)`. Unknown ids fall back to the first page. Only one instance should exist; the
 GTK app actually creates a new dialog per call (quirk — do not copy: focus the existing one and switch page instead).
 
-Page registry (sorted by `order`, then id). Pages are discovered dynamically in GTK; in React use a static array.
+Page registry (`sections/*/section.ts`, sorted by `order`; the first page is `appearance`). The sidebar shows the pages
+under their `group`: `general` (no heading), "Connections", "Devices" and "Sandbox" (only with the sandbox UI).
 
-| order | id | Title (nav + breadcrumb) | Icon key | Lucide icon |
+| order | id | Title (nav + breadcrumb) | Group | Icon key |
 |---|---|---|---|---|
-| 0 | `connection` | "Connection" | `connection` | `plug` |
-| 2 | `account` | "Account" | `assignee` | — |
-| 5 | `appearance` | "Appearance" | `appearance` | `sun-moon` |
-| 10 | `claude` | "Claude" | `agents` | `mouse-pointer-2` |
-| 15 | `host-shell` | "Host shell" | `host` | `monitor` |
-| 20 | `stt` | "Speech-to-text" | `microphone` | `mic` |
+| 0 | `appearance` | "Appearance" | `general` | `appearance` |
+| 10 | `keybindings` | "Keybindings" | `general` | `keyboard` |
+| 20 | `claude` | "Claude" | `general` | `agents` |
+| 30 | `stt` | "Speech-to-text" | `general` | `microphone` |
+| 40 | `about` | "About" | `general` | `info` |
+| 100 | `connection` | "Connection" | `connections` | `connection` |
+| 110 | `account` | "Account" | `connections` | `assignee` |
+| 120 | `host-shell` | "Host shell" | `connections` | `terminal` |
+| 130 | `remote-desktop` | "Remote desktop" | `connections` | `display` |
+| 200 | `android` | "Android" | `devices` | `smartphone` |
+| 210 | `dynamic-island` | "Dynamic Island" | `devices` | `activity` |
+| 300 | `containers` | "Containers" | `sandbox` | `server` |
+| 310 | `sandbox` | "Sandbox" | `sandbox` | `sandbox` |
+
+Current layout (replaces the GTK measurements in §2.1–2.3 where they differ): sheet 1040 × 720; a 232px sidebar on
+`surface` with a right divider (search, grouped pages, profile button) and the page on `background`, edge to edge, with
+a "Settings / <page>" breadcrumb and a 680px column. Group titles are 15px/600, inset to the row padding.
+
+Search: `/` focuses it. It matches page titles, page `keywords` and the group and row titles on the pages (read from
+the mounted panes, without `data-private` names). Results replace the page list; picking a setting opens its page,
+scrolls to it and flashes it. Enter opens the first result, Up/Down move through them, Escape clears the search and
+then closes the dialog.
 
 ---
 
@@ -509,7 +526,7 @@ Description: "Accounts linked into the sandbox. The default is used by projects 
 
 Reference: `preferences-host-shell.png`, `-light.png` — live data: the user's host daemon on 7701 is running outside the
 app, so status is "Running outside Tesseract · https://workstation.tail1234.ts.net:8443", the Serve switch is on but
-disabled, PIN set, autostart off, Log collapsed.
+disabled, autostart off, Log collapsed.
 
 ### Group 1 — "Server" (header suffix: refresh icon button "Refresh" → probe)
 Description: "Lets paired phones open a terminal on this computer over Tailscale or the Tesseract Network. Tesseract runs
@@ -543,7 +560,9 @@ with stdin piped for the `login` / `logout` commands.
 - Control `tailscale` (default): no login server and no key; a fresh node reports `needs_login` with `authUrl`
   (Tailscale's login page), which `tailnet.signIn()` opens in the browser. `HostTailnetState` carries `control`,
   `authUrl` (only in `needs_login`), `user` (`selfUser`), `keyExpiry`, `taildropDir` and `received` (from the
-  `taildrop: received <path>` stderr lines). Sign out writes `logout`, waits for the exit, wipes the state and starts
+  `taildrop: received <path>` stderr lines). `tailnet.avatar()` loads `user.profilePicUrl` in the main process as a
+  `data:` URL (the renderer's CSP blocks remote images); Settings shows it at the bottom left of its sidebar, with
+  initials when there is no photo and an account icon when signed out; it opens Settings › Account. Sign out writes `logout`, waits for the exit, wipes the state and starts
   again.
 - Control `account` (signed in to an explicitly configured Tesseract account, ADR 0014/0016): the first run fetches a
   `desktop` device key and passes `--login-server`; a `needs_login` status from a keyless run fetches a fresh key once.
@@ -560,8 +579,6 @@ workspace restarts. `host pair --json` then also prints `localUrl` (`http://127.
 there and shows the link's URL.
 
 ### Group 2 — "Security"
-- "PIN" row: subtitle "Set · phones unlock with it" / "Not set · phones can't unlock the shell"; suffix secondary
-  button "Change…" / "Set PIN…" → Host PIN dialog (§8.1).
 - "Host token" row, subtitle "Paired phones use it to reach this computer", button "Rotate…" (secondary) → confirm
   dialog (§8.2).
 
@@ -573,7 +590,7 @@ there and shows the link's URL.
   "No output yet". (Service keeps 200 lines.) Auto-update while open; in Electron keep scroll pinned to bottom.
 
 ### Service semantics (main process)
-- Probe = run `<controller> host pair --json` (30s timeout), parse the last `{…}` line `{link,url,name,pinSet,localUrl?}`
+- Probe = run `<controller> host pair --json` (30s timeout), parse the last `{…}` line `{link,url,name,localUrl?}`
   (with `localUrl` the app uses it and keeps `url` as the displayed public URL), then if
   not owned: `GET <url>/v1/health` (1.5s) and treat `{ok:true, service:"host-shell"}` as `external`.
 - `<controller>` = `TESSERACT_CONTROLLER_COMMAND` (shell-split) or `bun apps/controller/src/index.ts` from the checkout;
@@ -582,15 +599,10 @@ there and shows the link's URL.
 - Starting → `running` when a stdout line contains "host shell listening", then re-probe. Exit code ≠ 0 while not
   stopping → `failed` with the last error line. On app quit: SIGTERM, wait 3s, SIGKILL. Linux: wrap with
   `setpriv --pdeathsig TERM --` when available.
-- Re-probe after PIN set and token rotation.
+- Re-probe after token rotation.
 
-### 8.1 Host PIN dialog (opens above Settings, toasts go to Settings)
-Form dialog, width 400, breadcrumb context chip `[monitor] "This computer"` › title "Host shell PIN", subtitle
-"6 to 12 digits". Group description "Saving a new PIN ends every open phone session." Fields (password):
-"New PIN", "Repeat PIN". Footer: "Cancel" (flat, left) · "Save PIN" (primary pill, right).
-Validation on submit: `^[0-9]{6,12}$` else field error "The PIN must be 6 to 12 digits" on New PIN; mismatch →
-"The PINs do not match" on Repeat PIN. Busy while saving; runs `host pin --stdin` with `"<pin>\n"` on stdin (never argv).
-Success: close + Settings toast "Host shell PIN saved". Failure: inline error "Couldn't save the PIN: <error>".
+### 8.1 Host PIN dialog
+Removed with the host shell PIN (December 2026).
 
 ### 8.2 Rotate confirm
 Confirm dialog width 420, heading "Rotate the host token?", body "Every paired phone stops working until you pair it
@@ -684,5 +696,5 @@ the Settings sheet is still its real 882 × 622 at (71, 73).
 | `docs/electron/reference/preferences-connection.png` / `-light.png` | Connection page, live: API URL `http://172.22.0.2:7700`, masked token, name `tesseract-sandbox`, Rediscover + Save & connect, pairing URL (tailnet), status Online badge, Source: Docker discovery, config path `/tmp/tesseract-test-prefs-cfg/config.json`; Forget row below the fold |
 | `preferences-appearance.png` / `-light.png` | Theme group with 3 radio rows, Dark checked; large empty area below |
 | `preferences-claude.png` / `-light.png` | Synthetic host accounts (`claude` expanded with 5 property rows, `claude-work` collapsed), Sandbox group header with refresh + live configDir, first Status row cut off |
-| `preferences-host-shell.png` / `-light.png` | Server (Serve on+disabled, external), Security (PIN Change…, Host token Rotate…), Pairing (Show QR…, Log collapsed) |
+| `preferences-host-shell.png` / `-light.png` | Server (Serve on+disabled, external), Security (Host token Rotate…), Pairing (Show QR…, Log collapsed) |
 | `preferences-stt.png` / `-light.png` | Resource usage radios (Eco checked, model details lines), Gemini key row with Save, Status header at the bottom edge |

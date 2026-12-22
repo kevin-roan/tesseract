@@ -274,8 +274,8 @@ artifact, e.g. one shared with `tesseract-controller share`); the host reads it 
 
 1. reads `GET <sandboxUrl>/v1/artifacts/:id` (`.tar.gz`, `.tgz` or `.zip`, ≤ 2 GiB, else `result` error);
 2. creates an `IosInstallRequest` (`ins_…`). Unless its `sha256` is in `state.json` `iosApprovedBundles` it is
-   `pending` (`progress awaiting_confirmation`) until `POST /v1/ios/installs/:id {approve}` (session auth, i.e. the
-   PIN-unlocked phone or desktop) decides; after 10 min it is `expired`. Approving remembers the hash (≤ 100);
+   `pending` (`progress awaiting_confirmation`) until `POST /v1/ios/installs/:id {approve}` (token auth, i.e. a
+   paired phone or the desktop) decides; after 10 min it is `expired`. Approving remembers the hash (≤ 100);
 3. downloads `/v1/artifacts/:id/download` (the hash must match the approved one), unpacks it (`tar -xzf`, `ditto -x
    -k`), finds the first `.app` within 3 levels, reads `CFBundleIdentifier` (`plutil`) and runs `simctl install`;
    the request ends `installed` with `bundleId`, or `failed`.

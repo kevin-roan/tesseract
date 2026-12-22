@@ -1,6 +1,7 @@
 import { Platform } from "react-native";
-import type { InputMode, SttProfile, SttProvider } from "@tesseract/protocol";
+import { STT_PROVIDERS, type InputMode, type SttProfile, type SttProvider } from "@tesseract/protocol";
 import {
+  AppleLogoIcon,
   ArrowDownLeftIcon,
   ArrowDownRightIcon,
   ArrowUpLeftIcon,
@@ -16,9 +17,10 @@ import {
   type Icon,
 } from "phosphor-react-native";
 
+import type { Segment } from "@/components/ui/segmented-control";
 import type { IslandPlacement } from "@/features/island/types";
 
-import type { AppearancePreference, ChoiceOption } from "../types";
+import type { AppearancePreference, ChoiceOption, SpeechEngine } from "../types";
 
 export const SETTINGS_STORE_NAME = "tesseract.settings";
 export const SETTINGS_STORE_VERSION = 1;
@@ -26,7 +28,9 @@ export const DEFAULT_STT_PROVIDER: SttProvider = "gemini";
 export const DEFAULT_APPEARANCE: AppearancePreference = "dark";
 export const APPEARANCE_PREFERENCES = ["system", "light", "dark"] as const satisfies readonly AppearancePreference[];
 
-export const STT_PROVIDER_ICONS: Record<SttProvider, Icon> = { gemini: CloudIcon, native: CpuIcon };
+export const SPEECH_ENGINES = [...STT_PROVIDERS, "apple"] as const satisfies readonly SpeechEngine[];
+
+export const STT_PROVIDER_ICONS: Record<SpeechEngine, Icon> = { gemini: CloudIcon, native: CpuIcon, apple: AppleLogoIcon };
 
 export const STT_PROFILE_LABELS: Record<SttProfile, string> = {
   off: "Off",
@@ -35,11 +39,11 @@ export const STT_PROFILE_LABELS: Record<SttProfile, string> = {
   performance: "Performance",
 };
 
-export const APPEARANCE_OPTIONS: ChoiceOption[] = [
-  { id: "system", label: "System", icon: DeviceMobileIcon },
-  { id: "light", label: "Light", icon: SunIcon },
-  { id: "dark", label: "Dark", icon: MoonIcon },
-] satisfies (ChoiceOption & { id: AppearancePreference })[];
+export const APPEARANCE_SEGMENTS: readonly Segment<AppearancePreference>[] = [
+  { value: "system", label: "System", icon: DeviceMobileIcon },
+  { value: "light", label: "Light", icon: SunIcon },
+  { value: "dark", label: "Dark", icon: MoonIcon },
+];
 
 export const INPUT_MODE_OPTIONS: ChoiceOption[] = [
   { id: "trackpad", label: "Trackpad", icon: CursorClickIcon },
@@ -63,12 +67,13 @@ export const SETTINGS_COPY = {
   sttTitle: "Speech to text",
   sttSubtitle: "Engine for voice messages",
   sttEngineTitle: "Engine",
-  sttProviderLabels: { gemini: "Gemini", native: "Native" } satisfies Record<SttProvider, string>,
+  sttProviderLabels: { gemini: "Gemini", native: "Native", apple: "Apple dictation" } satisfies Record<SpeechEngine, string>,
   providerFootnote: "Saved on this device. Every voice message you record uses this engine.",
   geminiDetail: (model: string) =>
     `Cloud transcription via ${model}. Falls back to the computer's whisper.cpp if the key is missing, expired or out of quota.`,
   geminiNoKey: "No key",
   nativeDetail: "whisper.cpp on the computer. Private, runs on its CPU.",
+  appleDetail: "Shows your words as you speak, using the speech recognition built into this device. No recording is attached.",
   geminiMissingTitle: "Gemini isn't set up",
   geminiMissing: "Add a Gemini API key below, otherwise voice messages use Native transcription.",
   geminiKeyLabel: "Gemini API key",
@@ -93,12 +98,24 @@ export const SETTINGS_COPY = {
   sttFailed: "Couldn't load the speech-to-text settings",
   retry: "Try again",
   appearanceTitle: "Appearance",
-  appearanceLabel: "Theme",
+  appearanceModeTitle: "Mode",
   appearanceFootnote: "System follows the light or dark setting of this device.",
+  darkThemeTitle: "Dark theme",
+  darkThemeFootnote: "Used in dark mode, or when this device is dark.",
+  lightThemeTitle: "Light theme",
+  lightThemeFootnote: "Used in light mode, or when this device is light.",
   inputModeLabel: "Display input",
   inputModeFootnote: "How touches drive a remote screen.",
-  islandPlacementLabel: "Work indicator",
-  islandPlacementFootnote: "Where the work indicator starts in the app. Drag it anywhere and it docks to the nearest edge.",
+  islandPlacementLabel: "Chat button",
+  islandPlacementFootnote: "Where the floating chat button starts in the app. Drag it anywhere and it docks to the nearest edge.",
+  floatingChatTitle: "Floating chat",
+  floatingChatFootnote:
+    Platform.OS === "ios"
+      ? "iOS only lets the chat float inside Tesseract. Over other apps, use the Dynamic Island, or the Ask Tesseract shortcut with Back Tap or the Action button."
+      : "The bubble opens the chat over any app. Android asks once for permission to display over other apps.",
+  shakeToChatLabel: "Shake to open chat",
+  floatOverAppsLabel: "Float over other apps",
+  floatOverAppsDenied: "Allow Tesseract to display over other apps, then turn this on again.",
   liveActivityLabel: Platform.OS === "ios" ? "Live Activity" : "Ongoing notification",
   liveActivityFootnote: `Shows runs and commands in the ${SYSTEM_ACTIVITY} and on the lock screen.`,
 } as const;
@@ -142,6 +159,14 @@ export const ABOUT_COPY = {
   developerTitle: "Developer",
   website: "Website",
   github: "GitHub",
+  diagnosticsTitle: "Diagnostics",
+  diagnosticsFootnote: "The log covers this session and the one before the last launch: app state, connections to your computer, the Tesseract Network and warnings.",
+  logsSend: "Send logs to computer",
+  logsSendSubtitle: (name: string) => `To ${name} with Taildrop, in Downloads/Tesseract`,
+  logsNoComputer: "Connect to a computer on the Tesseract Network to send logs",
+  logsSent: (file: string, name: string) => `Sent ${file} to ${name}`,
+  logsShare: "Share logs",
+  logsShareSubtitle: "Save or send the log file with another app",
 } as const;
 
 export const DEVELOPER = {

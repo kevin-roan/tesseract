@@ -20,17 +20,15 @@ import { bytesToBase64 } from "../../lib/base64";
 
 export const HOST_FIXTURE_URL = "http://127.0.0.1:7701";
 export const HOST_SHELL_ID = "trm_host_fixture";
-const SESSION_MS = 15 * 60_000;
 const HOUR_MS = 3_600_000;
 
 export function hostFixtureState(patch: Partial<HostShellState> = {}): HostShellState {
   return {
     status: "running",
-    pairing: { link: "tesseract://host?url=fixture", url: HOST_FIXTURE_URL, name: "workstation", pinSet: true },
+    pairing: { link: "tesseract://host?url=fixture", url: HOST_FIXTURE_URL, name: "workstation" },
     error: null,
     log: [],
     autostart: true,
-    sessionExpiresAt: Date.now() + SESSION_MS,
     ...patch,
   };
 }

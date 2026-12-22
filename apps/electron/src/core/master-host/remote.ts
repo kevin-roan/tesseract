@@ -6,7 +6,7 @@ import { HostShellService, type HostShellDeps } from "../host/service";
 import { MASTER_HOST_LABELS } from "./labels";
 import { masterHostLink, type SavedMasterHost } from "./model";
 
-export type RemoteHostDeps = Pick<HostShellDeps, "onChange" | "fetch" | "now" | "autostart">;
+export type RemoteHostDeps = Pick<HostShellDeps, "onChange" | "fetch" | "autostart">;
 
 export class RemoteHostShell extends HostShellService {
   constructor(
@@ -24,10 +24,6 @@ export class RemoteHostShell extends HostShellService {
     return this.refresh();
   }
 
-  override setPin(): Promise<HostShellState> {
-    return Promise.reject(new HostShellError(MASTER_HOST_LABELS.remoteManaged, "invalid_argument"));
-  }
-
   override rotateToken(): Promise<HostShellState> {
     return Promise.reject(new HostShellError(MASTER_HOST_LABELS.remoteManaged, "invalid_argument"));
   }
@@ -38,7 +34,7 @@ export class RemoteHostShell extends HostShellService {
       this.set({ status: "external", pairing: null, error: MASTER_HOST_LABELS.unlinked });
       return this.state();
     }
-    const pairing = { link: masterHostLink(target), url: target.url, name: target.name ?? "", pinSet: false };
+    const pairing = { link: masterHostLink(target), url: target.url, name: target.name ?? "" };
     const client = new HostShellClient({
       baseUrl: target.url,
       token: target.token,
@@ -46,10 +42,9 @@ export class RemoteHostShell extends HostShellService {
       fetch: this.deps.fetch,
     });
     try {
-      const lock = await client.lockStatus();
-      this.set({ status: "external", pairing: { ...pairing, pinSet: lock.pinSet }, error: null });
+      await client.listTerminals();
+      this.set({ status: "external", pairing, error: null });
     } catch (error) {
-      this.forgetSession();
       this.set({ status: "failed", pairing, error: describeHostError(error, target.url) });
     }
     return this.state();

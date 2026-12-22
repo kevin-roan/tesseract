@@ -1,5 +1,6 @@
 import { useEffect, useRef } from "react";
 import { useScheme } from "../../../app/scheme";
+import { useSettings } from "../../../app/settings";
 import { ipc } from "../../../lib/ipc";
 import { useTerminalsScope } from "../scope";
 
@@ -12,11 +13,12 @@ export function useSessionContext(): boolean {
   const { sessions } = scope;
   const client = scope.useClient();
   const scheme = useScheme();
+  const { codeFont } = useSettings();
   const online = scope.useOnline();
 
   useEffect(() => {
-    if (client) sessions.configure({ client, scheme, openLink, readClipboard, writeClipboard });
-  }, [sessions, client, scheme]);
+    if (client) sessions.configure({ client, scheme, codeFont, openLink, readClipboard, writeClipboard });
+  }, [sessions, client, scheme, codeFont]);
 
   const wasOnline = useRef(online);
   useEffect(() => {

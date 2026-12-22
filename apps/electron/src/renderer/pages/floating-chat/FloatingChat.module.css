@@ -6,8 +6,8 @@
   background: var(--to-surface);
 }
 
-.title {
-  padding-left: 12px;
+.window[hidden] {
+  display: none;
 }
 
 .body {
@@ -21,10 +21,17 @@
 .newView {
   display: flex;
   flex-direction: column;
-  justify-content: flex-end;
   gap: 8px;
   height: 100%;
   min-width: 0;
-  padding: 12px;
+  padding: 4px 12px 12px;
   overflow: hidden;
+}
+
+.composer {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
 }

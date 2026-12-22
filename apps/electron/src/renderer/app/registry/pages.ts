@@ -1,4 +1,4 @@
-import { PAGE_IDS, PAGE_SECTIONS, type PageId } from "../../../shared/routes";
+import { PAGE_IDS, PAGE_SECTIONS } from "../../../shared/routes";
 import { pageEnabled, type FeatureFlags } from "../../../shared/features";
 import type { PageDefinition } from "../define";
 import { runtime } from "../runtime";
@@ -21,20 +21,19 @@ export function featurePages(features: FeatureFlags): readonly PageDefinition[] 
 
 export const PAGES: readonly PageDefinition[] = featurePages(runtime.features);
 
+const SANDBOX_PAGES: readonly PageDefinition[] = featurePages({ ...runtime.features, sandbox: true });
+
+/** Any page this build has, also one the active machine does not offer (see `pagesFor`). */
 export function findPage(id: string): PageDefinition | undefined {
-  return PAGES.find((page) => page.id === id);
+  return REGISTERED.find((page) => page.id === id);
 }
 
-export function pagesFor(hostRuntime: boolean): readonly PageDefinition[] {
-  return hostRuntime ? PAGES.filter((page) => !page.sandboxOnly) : PAGES;
+export function pagesFor(hostRuntime: boolean, sandboxUi = false): readonly PageDefinition[] {
+  const pages = sandboxUi ? SANDBOX_PAGES : PAGES;
+  return hostRuntime ? pages.filter((page) => !page.sandboxOnly) : pages;
 }
 
-export function pagesBySection(hostRuntime = false): { section: PageDefinition["section"]; pages: PageDefinition[] }[] {
-  return PAGE_SECTIONS.map((section) => ({ section, pages: pagesFor(hostRuntime).filter((page) => page.section === section) })).filter(
-    (group) => group.pages.length > 0,
-  );
-}
-
-export function isRegisteredPage(id: string): id is PageId {
-  return PAGES.some((page) => page.id === id);
+export function pagesBySection(hostRuntime = false, sandboxUi = false): { section: PageDefinition["section"]; pages: PageDefinition[] }[] {
+  const pages = pagesFor(hostRuntime, sandboxUi);
+  return PAGE_SECTIONS.map((section) => ({ section, pages: pages.filter((page) => page.section === section) })).filter((group) => group.pages.length > 0);
 }

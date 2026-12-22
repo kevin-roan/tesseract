@@ -49,18 +49,19 @@ function IssuesContent({ page }: { page: IssuesPageModel }) {
 
 export default function IssuesPage() {
   const page = useIssuesPage();
-  const { refresh, openCreate, retryFailed, retryCount } = page;
+  const { refresh, openCreate, retryFailed, retryCount, archiveClosed, closedCount } = page;
   const actions = useMemo(
     () => (
       <HeaderActions
         items={[
           ...(retryCount > 0 ? [{ id: "retry", icon: "play" as const, label: L.retryFailed, onClick: () => void retryFailed() }] : []),
+          ...(closedCount > 0 ? [{ id: "archive", icon: "archive" as const, label: L.archiveClosed, onClick: () => void archiveClosed() }] : []),
           { id: "refresh", icon: "refresh", label: L.refresh, onClick: refresh },
           { id: "create", icon: "add", label: L.newIssue, onClick: () => openCreate() },
         ]}
       />
     ),
-    [refresh, openCreate, retryFailed, retryCount],
+    [refresh, openCreate, retryFailed, retryCount, archiveClosed, closedCount],
   );
   usePageHeader({ title: L.title, actions });
   return (

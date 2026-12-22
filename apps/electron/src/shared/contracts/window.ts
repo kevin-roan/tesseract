@@ -7,6 +7,8 @@ export interface WindowState {
   fullscreen: boolean;
   focused: boolean;
   visible: boolean;
+  /** The floating chat is minimized to its capsule. */
+  collapsed: boolean;
   zoom: number;
   systemDark: boolean;
 }
@@ -30,13 +32,19 @@ export type WindowContract = DefineContract<{
     openInMain(runId: string): void;
     /** The floating quick chat: always on top, on every workspace. Focuses it when open; `runId` shows that conversation. */
     openFloating(runId?: string): void;
-    /** Quick chat only: shrink the window to its titlebar, or restore the size it had. */
-    collapseFloating(on: boolean): void;
+    /** Minimizes the calling floating chat to a capsule, or opens it back up. */
+    setFloatingCollapsed(collapsed: boolean): void;
+    /** Shows a conversation, read-only, in the free space next to the calling floating chat; null lets it close. */
+    previewChat(runId: string | null): void;
+    /** Keeps the calling preview open while the pointer is in it. */
+    holdPreview(held: boolean): void;
     fitDevice(size: DeviceWindowSize): void;
     saveDeviceScreenshot(png: string): string;
     setAccelGuard(active: boolean): void;
   };
   events: {
     state: WindowState;
+    /** The conversation the preview window should show. */
+    preview: string | null;
   };
 }>;

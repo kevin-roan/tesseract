@@ -22,12 +22,33 @@ describe("settings", () => {
     expect(settingsFromConfig(data)).toMatchObject({ appearance: "light", hostShellAutostart: true, zoom: 1 });
   });
 
+  it("stores the interface and code fonts and falls back on unknown ids", () => {
+    expect(settingsFromConfig({})).toMatchObject({ interfaceFont: "google-sans-flex", codeFont: "geist-mono" });
+    const data = applySettingsPatch({}, { interfaceFont: "inter", codeFont: "fira-code" });
+    expect(data).toEqual({ interfaceFont: "inter", codeFont: "fira-code" });
+    expect(settingsFromConfig(data)).toMatchObject({ interfaceFont: "inter", codeFont: "fira-code" });
+    expect(settingsFromConfig({ interfaceFont: "comic", codeFont: 4 })).toMatchObject({ interfaceFont: "google-sans-flex", codeFont: "geist-mono" });
+  });
+
   it("stores Claude chat titles as a boolean that defaults to on", () => {
     expect(settingsFromConfig({}).claudeChatTitles).toBe(true);
     expect(settingsFromConfig({ claudeChatTitles: "no" }).claudeChatTitles).toBe(true);
     const data = applySettingsPatch({}, { claudeChatTitles: false });
     expect(data).toEqual({ claudeChatTitles: false });
     expect(settingsFromConfig(data).claudeChatTitles).toBe(false);
+  });
+
+  it("stores Vim mode and the keymap, dropping malformed bindings", () => {
+    expect(settingsFromConfig({})).toMatchObject({ vimMode: false, vimEscape: "jk", keyPrefix: "Ctrl+N", keyLeader: "Space", keybindings: {} });
+    const data = applySettingsPatch({}, { vimMode: true, vimEscape: "", keyPrefix: "", keybindings: { palette: [{ keys: "Alt+P", when: "" }], refresh: [] } });
+    expect(settingsFromConfig(data)).toMatchObject({ vimMode: true, vimEscape: "", keyPrefix: "", keybindings: { palette: [{ keys: "Alt+P", when: "" }], refresh: [] } });
+    expect(settingsFromConfig({ vimEscape: "j", keyPrefix: "Ctrl+N x", keyLeader: 3, keybindings: { palette: [{ keys: "  Prefix   p " }, { when: "x" }, 4], quit: "Q" } })).toMatchObject({
+      vimEscape: "jk",
+      keyPrefix: "Ctrl+N",
+      keyLeader: "Space",
+      keybindings: { palette: [{ keys: "Prefix p", when: "" }] },
+    });
+    expect(settingsFromConfig({ keybindings: [] }).keybindings).toEqual({});
   });
 
   it("stores incognito as a boolean that defaults to off", () => {

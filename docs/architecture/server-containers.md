@@ -30,8 +30,7 @@ Server containers live on the machine of the **active Tesseract**. With a sandbo
 computer, the app runs `docker` locally as described below. With a remote Tesseract server
 active, every container command goes to that server's linked host shell instead
 (`POST /v1/host/docker`, blueprint §7.2), and container shells are host terminals with
-`container` set. The app needs an unlocked host session (the Containers page asks for the
-host PIN), and refuses with "isn't linked yet" while the server's host shell isn't linked.
+`container` set. The app refuses with "isn't linked yet" while the server's host shell isn't linked.
 
 - Image builds pack `infra/docker/server` into a gzip tar here and send it as the build
   context (`docker build -`); deploy bundles are streamed to `docker exec -i` the same way.

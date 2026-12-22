@@ -44,6 +44,8 @@ type Status struct {
 type User struct {
 	LoginName   string `json:"loginName"`
 	DisplayName string `json:"displayName"`
+	// ProfilePicURL is the login provider's photo, omitted when it has none.
+	ProfilePicURL string `json:"profilePicUrl,omitempty"`
 }
 
 // Peer mirrors TailnetPeerSchema.
@@ -152,7 +154,7 @@ func ownerLogin(st *ipnstate.Status, p *ipnstate.PeerStatus) (User, bool) {
 	if display == "" {
 		display = up.LoginName
 	}
-	return User{LoginName: up.LoginName, DisplayName: display}, true
+	return User{LoginName: up.LoginName, DisplayName: display, ProfilePicURL: up.ProfilePicURL}, true
 }
 
 // buildStatus converts an ipnstate.Status into a protocol Status.

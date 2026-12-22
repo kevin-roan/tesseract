@@ -54,3 +54,11 @@
 .placeholder > div > svg {
   margin-right: 1px;
 }
+
+.paneRight {
+  box-shadow: inset 1px 0 0 var(--to-divider);
+}
+
+.paneBelow {
+  box-shadow: inset 0 1px 0 var(--to-divider);
+}

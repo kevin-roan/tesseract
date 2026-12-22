@@ -1,18 +1,22 @@
 import type { TerminalInfo } from "@tesseract/protocol";
-import { useCallback, useMemo, useRef } from "react";
+import { useCallback, useMemo, useRef, useState } from "react";
 import { useScheme } from "../../../app/scheme";
 import { bannerFor, kindIcon, runningCount, stateBadge } from "../model";
 import { useTerminalsScope } from "../scope";
-import type { BannerAction, LiveSession, SessionRowModel } from "../types";
+import type { BannerAction, CloseTarget, LiveSession, SessionRowModel } from "../types";
 import { xtermTheme } from "../xterm-options";
+import { listTabs, type PanelSplit } from "../panel-model";
 import { useElementSize } from "./use-element-size";
 import { useNow } from "./use-now";
+import { usePaneFocus } from "./use-pane-focus";
+import { usePaneGroups } from "./use-pane-groups";
 import { useSessionContext } from "./use-session-context";
 import { useSplitLayout } from "./use-split-layout";
 import { useTerminalActions } from "./use-terminal-actions";
 import { useTerminalMenus } from "./use-terminal-menus";
 import { useTerminalsList } from "./use-terminals-list";
 import { useTerminalsParams } from "./use-terminals-params";
+import { useWorkspaceCommands } from "./use-workspace-commands";
 
 export interface TerminalsWorkspaceOptions {
   titleOf(info: TerminalInfo): string;
@@ -34,14 +38,16 @@ const placeholderInfo = (id: string): TerminalInfo => ({
 });
 
 export function useTerminalsWorkspace({ titleOf, rowOf }: TerminalsWorkspaceOptions) {
-  const { ui } = useTerminalsScope();
+  const { ui, groupsKey } = useTerminalsScope();
   const ready = useSessionContext();
   const list = useTerminalsList();
   const now = useNow();
   const scheme = useScheme();
-  const layout = useSplitLayout();
 
   const selectedId = ui((state) => state.selectedId);
+  const [zoomRequested, setZoomed] = useState(false);
+  const zoomed = zoomRequested && selectedId !== null;
+  const layout = useSplitLayout(zoomed);
   const attached = ui((state) => state.attached);
   const live = ui((state) => state.live);
   const creating = ui((state) => state.creating);
@@ -50,14 +56,26 @@ export function useTerminalsWorkspace({ titleOf, rowOf }: TerminalsWorkspaceOpti
   const diffOpen = ui((state) => state.diffOpen);
   const setDiffOpen = ui((state) => state.setDiffOpen);
 
-  const [stageRef, stageSize] = useElementSize<HTMLDivElement>();
+  const [stageRef, stageSize, stage] = useElementSize<HTMLDivElement>();
   const stageSizeRef = useRef(stageSize);
   stageSizeRef.current = stageSize;
-  const actions = useTerminalActions(list.sessions, () => stageSizeRef.current);
+  const measureStage = useCallback(() => stageSizeRef.current, []);
+  const actions = useTerminalActions(list.sessions, measureStage);
   useTerminalsParams(actions, ready);
 
   const sessions = list.sessions;
   const rows = useMemo(() => sessions?.map((info) => rowOf(info, now, live[info.id])) ?? null, [sessions, rowOf, now, live]);
+  const tabs = useMemo(() => listTabs(sessions), [sessions]);
+  const panes = usePaneGroups({
+    storageKey: groupsKey,
+    tabs,
+    activeId: selectedId,
+    attachPanes: ready && selectedId !== null && attached.includes(selectedId),
+    actions,
+    measureStage,
+    requestFor: (anchor) => ({ kind: anchor?.kind ?? "shell", projectId: sessions?.find((info) => info.id === anchor?.id)?.projectId ?? null }),
+  });
+  const { focusTerminal } = usePaneFocus(selectedId && attached.includes(selectedId) ? selectedId : null);
   const count = sessions ? runningCount(sessions) : 0;
 
   const selectedLive = selectedId ? (live[selectedId] ?? null) : null;
@@ -87,8 +105,42 @@ export function useTerminalsWorkspace({ titleOf, rowOf }: TerminalsWorkspaceOpti
 
   const confirmInfo = confirmId ? (sessions?.find((info) => info.id === confirmId) ?? placeholderInfo(confirmId)) : null;
 
+  const goTo = useCallback(
+    (id: string) => {
+      if (id !== ui.getState().selectedId) actions.select(id);
+      focusTerminal(id);
+    },
+    [actions, focusTerminal, ui],
+  );
+  const launchShell = async () => {
+    const id = await actions.launch({ kind: "shell", projectId: null });
+    if (id) focusTerminal(id);
+  };
+  const split = async (direction: PanelSplit) => {
+    setZoomed(false);
+    const id = await panes.split(direction);
+    if (id) focusTerminal(id);
+  };
+  const removePanes = async (ids: readonly string[]) => {
+    setZoomed(false);
+    await panes.remove(ids);
+  };
+
+  useWorkspaceCommands({ ready, sessions, stage, selectedId, panes, zoomed, setZoomed, goTo, launchShell, split, close: actions.requestClose });
+
   return {
     layout,
+    stageLayout: zoomed ? null : panes.layout,
+    canSplit: panes.canSplit,
+    split: (direction: PanelSplit) => void split(direction),
+    zoomed,
+    activate: (id: string) => {
+      if (id !== selectedId) actions.select(id);
+    },
+    unzoom: () => {
+      setZoomed(false);
+      focusTerminal();
+    },
     rows,
     count,
     creating,
@@ -103,8 +155,12 @@ export function useTerminalsWorkspace({ titleOf, rowOf }: TerminalsWorkspaceOpti
     background: xtermTheme(scheme).background ?? "",
     stageRef,
     actions,
-    confirm: confirmInfo ? { id: confirmInfo.id, title: titleOf(confirmInfo) } : null,
-    cancelConfirm: () => setConfirmId(null),
+    confirm: panes.closingOthers ?? (confirmInfo ? ({ ids: [confirmInfo.id], title: titleOf(confirmInfo) } satisfies CloseTarget) : null),
+    confirmClose: (ids: readonly string[]) => void removePanes(ids),
+    cancelConfirm: () => {
+      setConfirmId(null);
+      panes.cancelClosing();
+    },
   };
 }
 

@@ -51,6 +51,7 @@ const isTruthy = (flag: InboxQuery["unread"]) => flag === "1" || flag === "true"
  */
 export class InboxService {
   private readonly runningRuns = new Set<string>();
+  private readonly askedQuestions = new Map<string, string>();
 
   constructor(
     private readonly repos: Repositories,
@@ -115,18 +116,40 @@ export class InboxService {
   }
 
   /**
-   * Adds `completed`/`failed` when a run seen running ends; a cancelled run only clears attention.
+   * Adds `needs_input` while a run waits for an answer, and `completed`/`failed` when a run seen running ends; a cancelled run only clears attention.
    * Later updates of finished runs (archiving) are ignored.
    */
   follow(hub: EventHub): () => void {
     return hub.subscribe((event) => {
       if (event.type !== "agent.updated") return;
-      if (event.run.state === "running") this.runningRuns.add(event.run.id);
-      else if (this.runningRuns.delete(event.run.id)) this.agentRunEnded(event.run);
+      if (event.run.state === "running") {
+        this.runningRuns.add(event.run.id);
+        this.questionChanged(event.run);
+      } else if (this.runningRuns.delete(event.run.id)) this.agentRunEnded(event.run);
+    });
+  }
+
+  private questionChanged(run: AgentRun): void {
+    const question = run.pendingQuestion ?? null;
+    if ((question?.id ?? null) === (this.askedQuestions.get(run.id) ?? null)) return;
+    const link: InboxLink = { sessionId: run.sessionId, agentRunId: run.id };
+    if (!question) {
+      this.askedQuestions.delete(run.id);
+      this.clearAttention(link);
+      return;
+    }
+    this.askedQuestions.set(run.id, question.id);
+    this.add({
+      kind: "needs_input",
+      title: "Claude has a question",
+      body: snippet(question.questions.map((item) => item.question).join(" ")),
+      projectId: run.projectId,
+      ...link,
     });
   }
 
   private agentRunEnded(run: AgentRun): void {
+    this.askedQuestions.delete(run.id);
     const link: InboxLink = { sessionId: run.sessionId, agentRunId: run.id };
     this.clearAttention(link);
     if (run.state === "cancelled") return;

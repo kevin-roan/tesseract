@@ -22,6 +22,7 @@ const fakeHost = (): TerminalHost => ({
   reset: vi.fn(),
   setInputEnabled: vi.fn(),
   setScheme: vi.fn(),
+  setCodeFont: vi.fn(),
   run: vi.fn(),
   hasSelection: () => false,
   mouseTracking: () => false,
@@ -46,7 +47,7 @@ describe("project terminal dock", () => {
   afterEach(() => {
     projectTerminalSessions.reset();
     useProjectTerminalsUi.getState().reset();
-    useTerminalPanelStore.setState({ openProjects: [], placement: "bottom" });
+    useTerminalPanelStore.setState({ openProjects: [], placement: "bottom", groups: {} });
     restore();
     resetFixtureTerminals();
   });
@@ -64,6 +65,12 @@ describe("project terminal dock", () => {
     fireEvent.click(within(panel).getByRole("button", { name: "Move panel to the right" }));
     expect(useTerminalPanelStore.getState().placement).toBe("right");
     expect(within(panel).getByRole("tab", { name: "Shell" })).toBeTruthy();
+
+    fireEvent.click(within(panel).getByRole("button", { name: "Split stacked" }));
+    const group = await within(panel).findByRole("group", { name: "Stacked" });
+    await waitFor(() => expect(within(group).getByRole("tab", { name: "Shell 2" }).getAttribute("aria-selected")).toBe("true"));
+    expect(within(group).getByRole("tab", { name: "Shell" })).toBeTruthy();
+    await waitFor(() => expect(useProjectTerminalsUi.getState().attached).toHaveLength(2));
 
     fireEvent.click(within(panel).getByRole("button", { name: "Hide panel" }));
     await waitFor(() => expect(screen.queryByRole("complementary", { name: "Project terminals" })).toBeNull());

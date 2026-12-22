@@ -168,7 +168,7 @@ export default defineService(
 - Events: `serviceEmitter("<service>").emit(event, payload)` broadcasts to every window. State-style events carry
   the full snapshot (e.g. `onboarding:state`, `hostShell:state`), not diffs.
 - Untrusted senders (anything but `file://` and the dev server origin) get `forbidden`.
-- Secrets (sandbox token is the exception the renderer needs; host token, PIN, PIN session, `TS_AUTHKEY`) never go
+- Secrets (sandbox token is the exception the renderer needs; host token, `TS_AUTHKEY`) never go
   to the renderer, logs or events. Use `redact()`/`LogRing` from `src/core/log`.
 
 ### 4.3 Renderer usage (`src/renderer/lib/ipc.ts`)
@@ -199,14 +199,14 @@ Wrap calls in hooks (react-query `useQuery`/`useMutation`, or a zustand store fe
 | `syncback` | state, submit, links, snapshots, hostChanges, diff | `state` |
 | `attachments` | pick(kind), read(path) (only paths from the last `pick`), clipboardHasImage, clipboardHasText, pasteImage | — |
 | `files` | download(id, req) (native save dialog, streamed to a part file, SHA-256 checked, then renamed), saveBytes(name, base64), cancel(id), readClipboard, writeClipboard | `progress` ({ id, received, total }) |
-| `hostShell` | state, start, stop, refresh, setPin, rotateToken, setAutostart, unlock, lock, androidStatus, startEmulator, stopEmulator(signal? `SIGTERM`\|`SIGKILL`), linkSandbox, iosStatus, bootSimulator(udid), shutdownSimulator(signal? `SIGTERM`\|`SIGKILL`), linkIosSandbox, openEmulatorViewer, openTerminal, request(id, req) / abort(id) (session-authenticated proxy to the host daemon; every call goes to the active machine's host, see [page-host.md](spec/page-host.md)) | `state` |
+| `hostShell` | state, start, stop, refresh, rotateToken, setAutostart, localState, androidStatus, startEmulator, stopEmulator(signal? `SIGTERM`\|`SIGKILL`), linkSandbox, iosStatus, bootSimulator(udid), shutdownSimulator(signal? `SIGTERM`\|`SIGKILL`), linkIosSandbox, openEmulatorViewer, openTerminal, request(id, req) / abort(id) (proxy to the host daemon that adds the host token; every call goes to the active machine's host, see [page-host.md](spec/page-host.md)) | `state` |
 | `claude` | hostAccounts, ensureConfigDir | — |
 | `stt` | microphone, requestMicrophone | — |
 | `metrics` | load, save (`metrics.json`) | — |
 
 The `onboarding` controller composes `src/core/{docker,sandbox,android,claude}`; the standalone `docker`,
 `sandbox`, `android` services expose the same core for Settings, the project page and the CLI. Talking to the
-**host daemon's** Android API (PIN session) is `hostShell`; running a local emulator without the daemon
+**host daemon's** Android API is `hostShell`; running a local emulator without the daemon
 (e.g. a test boot from the wizard) is `android`.
 
 ---
@@ -237,7 +237,7 @@ The `onboarding` controller composes `src/core/{docker,sandbox,android,claude}`;
 | Route | Shows |
 |---|---|
 | `#/<pageId>[/<sub…>]` | Shell + page. Page ids (`PAGE_IDS` order): sandbox `overview`, `agents`, `projects`, `files`, `terminals`, `display`, `processes`; host `containers`, `domains`, `shell`, `emulator` |
-| `#/<pageId>?preferences=<section>` | Shell + Settings dialog. Sections (`PREFERENCES_SECTION_IDS`): `connection`, `appearance`, `claude`, `host-shell`, `stt`, `sandbox`, `android`, `about` |
+| `#/<pageId>?preferences=<section>` | Shell + Settings dialog. Sections (`PREFERENCES_SECTION_IDS`): `connection`, `appearance`, `claude`, `host-shell`, `remote-desktop`, `stt`, `sandbox`, `android`, `about` |
 | `#/onboarding/<step>` | Setup wizard window. Steps (Docker and Sandbox only on the sandbox track): `welcome`, `docker`, `claude`, `sandbox`, `build`, `android`, `pair`, `finish` |
 | `#/gallery[/<entryId>]` | Component gallery (all entries, or one entry alone for snapshots) |
 

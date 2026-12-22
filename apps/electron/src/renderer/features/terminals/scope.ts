@@ -7,6 +7,8 @@ import { terminalSessions, type TerminalSessions } from "./sessions";
 import { useTerminalsUi, type TerminalsUiStore } from "./store";
 
 export interface TerminalsScope {
+  /** Remembers the splits of this list of terminals. */
+  groupsKey: string;
   sessions: TerminalSessions;
   ui: TerminalsUiStore;
   useClient(): TesseractClient | null;
@@ -19,6 +21,7 @@ function useSandboxTerminalUpdates(onInfo: (info: TerminalInfo) => void): void {
 }
 
 export const SANDBOX_TERMINALS: TerminalsScope = {
+  groupsKey: "@terminals",
   sessions: terminalSessions,
   ui: useTerminalsUi,
   useClient: useApiClient,

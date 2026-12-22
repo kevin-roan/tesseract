@@ -12,6 +12,7 @@ import {
   fileIcon,
   filterArtifacts,
   filterOutputs,
+  filterReceived,
   findArtifact,
   isFileView,
   isMissing,
@@ -25,6 +26,8 @@ import {
   resolveOption,
   safeFileName,
   sharedEmptyCopy,
+  sharedGroups,
+  sharedItemKey,
   sourceBadge,
   sourceOf,
   sourceOptions,
@@ -91,9 +94,22 @@ describe("files model", () => {
       ["gone", "gone"],
       ["web", "Website"],
     ]);
-    expect(sourceOptions().map((option) => option.id)).toEqual([ALL, "build", "agent"]);
+    expect(sourceOptions().map((option) => option.id)).toEqual([ALL, "build", "agent", "received"]);
     expect(resolveOption(options, "web")).toBe("web");
     expect(resolveOption(options, "deleted")).toBe(ALL);
+  });
+
+  it("puts received files in their own group and hides them behind other filters", () => {
+    const file = { name: "photo.png", path: "/dl/photo.png", sizeBytes: 2048, receivedAt: "2026-09-28T11:00:00Z" };
+    const groups = sharedGroups([file], [artifact("a")], { app: "App" });
+    expect(groups.map((group) => [group.title, group.items.map(sharedItemKey)])).toEqual([
+      ["Received on this computer", ["/dl/photo.png"]],
+      ["App", ["a"]],
+    ]);
+    expect(filterReceived([file], ALL, "received")).toEqual([file]);
+    expect(filterReceived([file], "app")).toEqual([]);
+    expect(filterReceived([file], ALL, "agent")).toEqual([]);
+    expect(filterArtifacts([artifact("a")], ALL, "received")).toEqual([]);
   });
 
   it("lists online Taildrop targets", () => {
@@ -160,7 +176,7 @@ describe("files model", () => {
   it("describes views, tabs and empty states", () => {
     expect(isFileView("builds")).toBe(true);
     expect(isFileView("other")).toBe(false);
-    expect(viewTabs([artifact("a")], null).map((tab) => [tab.id, tab.count])).toEqual([
+    expect(viewTabs(1, null).map((tab) => [tab.id, tab.count])).toEqual([
       ["shared", 1],
       ["builds", null],
     ]);

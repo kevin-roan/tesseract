@@ -2,7 +2,6 @@ import { useState } from "react";
 import { EmptyState } from "../../../../components/EmptyState";
 import { Notice } from "../../../../components/Notice";
 import { useHostGate } from "../../../../features/host-shell/hooks/use-host-gate";
-import { HostUnlock } from "../../../shell/HostUnlock";
 import { PreferencesPage } from "../../shared/PreferencesPage";
 import { usePreferencesToast } from "../../shared/use-preferences-toast";
 import { REMOTE_ANDROID_LABELS as L } from "./labels";
@@ -37,7 +36,6 @@ export default function RemoteAndroidPreferences() {
           secondaryLabel={gate.secondaryLabel ?? undefined}
           onSecondary={gate.secondary ? host.onSecondary : undefined}
         />
-        <HostUnlock dialog={host.unlockDialog} />
       </PreferencesPage>
     );
   }
@@ -90,7 +88,6 @@ export default function RemoteAndroidPreferences() {
       {model.loading ? <EmptyState icon="smartphone" loading title={L.loading} /> : null}
       {group("android")}
       {group("java")}
-      <HostUnlock dialog={host.unlockDialog} />
     </PreferencesPage>
   );
 }

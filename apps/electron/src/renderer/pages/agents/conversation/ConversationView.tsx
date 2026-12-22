@@ -1,8 +1,10 @@
+import { useIsPresent } from "motion/react";
 import { useMemo, useState } from "react";
 import { useScopedClient } from "../../../app/data";
 import { ConfirmDialog } from "../../../components/ConfirmDialog";
 import { EmptyState } from "../../../components/EmptyState";
 import { Crossfade } from "../../../components/Presence";
+import { useFileMentions } from "../../../features/agents/hooks/use-file-mentions";
 import { useSlashCommands } from "../../../features/agents/hooks/use-slash-commands";
 import { CONVERSATION_LABELS } from "../../../features/agents/labels";
 import { withAppCommands } from "../../../features/agents/slash-commands";
@@ -13,13 +15,16 @@ import { PROJECT_TERMINALS } from "../../../features/terminals/project-scope";
 import { useProjectTerminalPanel } from "../../../features/terminals/hooks/use-project-terminal-panel";
 import { TerminalDock } from "../../projects/detail/TerminalDock";
 import { RunTimeline } from "../timeline";
+import { AccountCarryDialog } from "./AccountCarryDialog";
 import { AgentShells } from "./AgentShells";
 import { ConversationHeader } from "./ConversationHeader";
 import { ConversationNotices } from "./ConversationNotices";
 import { FollowUpComposer } from "./FollowUpComposer";
+import { QuestionCard } from "./QuestionCard";
 import { RunningWork } from "./RunningWork";
 import type { ConversationViewProps } from "./types";
 import { useConversation } from "./use-conversation";
+import { useConversationCommands } from "./use-conversation-commands";
 import styles from "./Conversation.module.css";
 
 export function ConversationView(props: ConversationViewProps) {
@@ -31,15 +36,19 @@ export function ConversationView(props: ConversationViewProps) {
 }
 
 function ConversationViewInner(props: ConversationViewProps) {
-  const { runs, compact = false, active = true, renderSync, className } = props;
+  const { runs, compact = false, active = true, autoFocus, renderSync, className } = props;
+  const onScreen = useIsPresent() && active;
   const model = useConversation(props);
   const scoped = useScopedClient() !== null;
-  const { run, header, composer, stopDialog } = model;
+  const { run, header, composer, stopDialog, question } = model;
+  const fileMentions = useFileMentions(run?.projectId);
   const claudeCommands = useSlashCommands(run?.projectId);
   const slashCommands = useMemo(() => withAppCommands(claudeCommands, true), [claudeCommands]);
   const [diffOpen, setDiffOpen] = useState(false);
   const diffProject = run?.projectId ?? null;
-  const terminalPanel = useProjectTerminalPanel(diffProject ?? "");
+  const terminalPanel = useProjectTerminalPanel(diffProject ?? "", onScreen && !scoped);
+  const diff = diffProject ? { open: diffOpen, setOpen: setDiffOpen } : null;
+  useConversationCommands({ model, panel: terminalPanel, diff, scoped, enabled: onScreen });
   const shell = !scoped && diffProject ? { tooltip: CONVERSATION_LABELS.openShellTooltip, busy: terminalPanel.creating, open: () => terminalPanel.openKind("shell") } : null;
   const sync =
     run?.projectId && renderSync
@@ -62,15 +71,15 @@ function ConversationViewInner(props: ConversationViewProps) {
         shell={shell}
         onManage={header.manage}
         onBack={props.onBack}
-        diff={diffProject ? { open: diffOpen, setOpen: setDiffOpen } : null}
+        diff={diff}
       />
       <TerminalDock panel={terminalPanel}>
       <div className={styles.content}>
       {diffProject && diffOpen ? <DiffPanel key={`${diffProject}:${run?.id}`} projectId={diffProject} runId={run?.id} onClose={() => setDiffOpen(false)} /> : null}
       <ConversationNotices notices={model.notices} />
       <Crossfade id={model.body} className={styles.body} layerClassName={styles.bodyLayer}>
-        {model.cleared ? null : model.body === "timeline" && run ? (
-          <RunTimeline run={run} events={model.events} runs={runs} now={model.now} />
+        {model.blank ? null : model.body === "timeline" && run ? (
+          <RunTimeline run={run} events={model.events} runs={model.cleared ? undefined : runs} now={model.now} />
         ) : model.body === "error" ? (
           <EmptyState
             title={CONVERSATION_LABELS.loadFailedTitle}
@@ -84,7 +93,9 @@ function ConversationViewInner(props: ConversationViewProps) {
         )}
       </Crossfade>
       {scoped ? null : <RunningWork projectId={run?.projectId} />}
+      {question.pending ? <QuestionCard key={question.pending.id} question={question.pending} busy={question.busy} onAnswer={question.answer} /> : null}
       <FollowUpComposer
+        autoFocus={autoFocus}
         value={composer.value}
         onChange={composer.onChange}
         onSubmit={composer.onSubmit}
@@ -100,7 +111,10 @@ function ConversationViewInner(props: ConversationViewProps) {
         mode={composer.mode}
         onModeChange={composer.onModeChange}
         onStop={composer.onStop}
+        onClear={composer.onClear}
+        canClear={onScreen && composer.canClear}
         slashCommands={slashCommands}
+        fileMentions={fileMentions}
         projectId={run?.projectId ?? null}
       />
       <AgentShells key={run?.id} runId={run?.id ?? null} running={model.running} active={active} />
@@ -113,6 +127,7 @@ function ConversationViewInner(props: ConversationViewProps) {
         onConfirm={stopDialog.confirm}
         onClose={stopDialog.close}
       />
+      <AccountCarryDialog carry={model.carry} />
       </div>
       </TerminalDock>
     </section>

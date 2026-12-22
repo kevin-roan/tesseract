@@ -1,5 +1,6 @@
 import type { TesseractClient } from "@tesseract/client";
 import type { TerminalInfo } from "@tesseract/protocol";
+import type { CodeFontId } from "../../../shared/fonts";
 import type { ThemeId } from "../../../shared/themes";
 import { MAX_ATTACHED, RECONNECT_DELAY_MS } from "./constants";
 import { TerminalLink } from "./link";
@@ -11,6 +12,7 @@ import { createXtermHost, type TerminalHost, type TerminalHostFactory } from "./
 export interface SessionContext {
   client: TesseractClient;
   scheme: ThemeId;
+  codeFont: CodeFontId;
   openLink(url: string): void;
   readClipboard(): Promise<string>;
   writeClipboard(text: string): Promise<void>;
@@ -30,7 +32,7 @@ export class AttachedSession {
   ) {
     const patch = store.getState().patchLive;
     patch(id, INITIAL_LIVE);
-    this.host = factory(context.scheme, {
+    this.host = factory(context.scheme, context.codeFont, {
       onInput: (data) => this.link.input(data),
       onGrid: (grid) => {
         patch(id, grid);
@@ -76,8 +78,10 @@ export function createTerminalSessions(store: TerminalsUiStore) {
     configure(next: SessionContext): void {
       if (context && context.client !== next.client) this.disposeAll();
       const schemeChanged = context?.scheme !== next.scheme;
+      const fontChanged = context?.codeFont !== next.codeFont;
       context = next;
       if (schemeChanged) sessions.forEach((session) => session.host.setScheme(next.scheme));
+      if (fontChanged) sessions.forEach((session) => session.host.setCodeFont(next.codeFont));
     },
 
     get(id: string | null | undefined): AttachedSession | undefined {

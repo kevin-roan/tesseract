@@ -16,7 +16,6 @@ export interface HostShellActions {
   setServe(on: boolean): void;
   setAutostart(enabled: boolean): void;
   refresh(): void;
-  savePin(pin: string): Promise<void>;
   rotateToken(): void;
 }
 
@@ -48,13 +47,6 @@ export function useHostShell(): HostShellActions {
   const setAutostart = useCallback((enabled: boolean) => void run(() => ipc.hostShell.setAutostart(enabled), L.errors.autostart), [run]);
   const refresh = useCallback(() => void run(() => ipc.hostShell.refresh(), L.errors.refresh), [run]);
 
-  const savePin = useCallback(
-    async (pin: string) => {
-      queryClient.setQueryData(HOST_SHELL_STATE_KEY, await ipc.hostShell.setPin(pin));
-    },
-    [queryClient],
-  );
-
   const rotateToken = useCallback(() => {
     ipc.hostShell
       .rotateToken()
@@ -65,5 +57,5 @@ export function useHostShell(): HostShellActions {
       .catch((error: unknown) => toast(L.rotate.failed(errorMessage(error)), true));
   }, [queryClient, toast]);
 
-  return { state, busy, setServe, setAutostart, refresh, savePin, rotateToken };
+  return { state, busy, setServe, setAutostart, refresh, rotateToken };
 }

@@ -85,6 +85,24 @@
   transform: none;
 }
 
+.checkbox {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 16px;
+  height: 16px;
+  border: 1px solid var(--to-border-strong);
+  border-radius: var(--to-radius-xs);
+  color: #ffffff;
+  transition: var(--to-state-transition);
+}
+
+.item[data-selected] .checkbox {
+  border-color: var(--to-accent);
+  background: var(--to-accent);
+}
+
 .separator {
   flex: none;
   height: 1px;

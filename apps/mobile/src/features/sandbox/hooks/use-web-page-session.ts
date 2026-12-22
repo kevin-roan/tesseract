@@ -150,7 +150,8 @@ export function useWebPageSession(
       }
       cancelRetry();
       state.attempts = 0;
-      sendTicket(refresh);
+      // The desktop page asks again on resume, often before the network is back; it keeps its state while the ticket is retried.
+      sendTicket(page === "desktop" ? scheduleReconnect : refresh);
     },
     [page, update, scheduleReconnect, cancelRetry, sendTicket, refresh],
   );

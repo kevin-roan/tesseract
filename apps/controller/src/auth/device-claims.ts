@@ -231,10 +231,6 @@ export class DeviceClaims {
     return publicDevice(match);
   }
 
-  has(id: string): boolean {
-    return this.owned().some((device) => device.id === id);
-  }
-
   list(): ControllerDeviceList {
     return { devices: this.store.devices().map(publicDevice) };
   }

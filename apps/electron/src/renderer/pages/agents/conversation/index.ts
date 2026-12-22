@@ -1,4 +1,5 @@
 export { ConversationPane } from "./ConversationPane";
+export { ConversationPreview } from "./ConversationPreview";
 export { ConversationView } from "./ConversationView";
 export type { ConversationSyncContext, ConversationViewProps } from "./types";
 export type { ManageAction, SyncReport } from "./model";

@@ -111,6 +111,6 @@ export function emulatorActionFor(entries: readonly AppRunEntry[]): EmulatorActi
   return first ? { kind: "setup", entry: first, reason: first.info?.reason ?? null } : null;
 }
 
-/** The emulator screen once a run exists or is started, the host screen (pair, unlock, start, link) otherwise. */
+/** The emulator screen once a run exists or is started, the host screen (pair, start, link) otherwise. */
 export const emulatorDestination = (action: EmulatorAction): EmulatorDestination =>
   action.kind === "setup" ? "host" : "android";

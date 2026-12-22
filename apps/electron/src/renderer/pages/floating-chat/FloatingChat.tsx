@@ -1,139 +1,61 @@
-import { useEffect, useMemo, useState } from "react";
-import { useParams } from "react-router";
+import { ROUTE } from "../../../shared/routes";
+import { APP_NAME } from "../../../shared/runtime";
 import { GlobalLayer } from "../../app/feedback";
-import { useIncognitoRoot } from "../../app/incognito";
-import { ActionButton } from "../../components/ActionButton";
-import { ConversationPane } from "../agents/conversation";
+import { BrandWordmark } from "../../components/BrandWordmark";
 import { IconButton } from "../../components/IconButton";
-import { Text } from "../../components/Text";
+import { IncognitoButton } from "../../components/IncognitoButton";
 import { Titlebar } from "../../components/Titlebar";
 import { ToastHost } from "../../components/Toast";
-import { useAgentEvents } from "../../features/agents/hooks/use-agent-events";
-import { useAgentAttachments } from "../../features/agents/hooks/use-attachments";
-import { useConversationList } from "../../features/agents/hooks/use-conversation-list";
-import { useSlashCommands } from "../../features/agents/hooks/use-slash-commands";
-import { useStartRun } from "../../features/agents/hooks/use-start-run";
-import { projectOptions, runAgentModel } from "../../features/agents/model";
-import { withAppCommands } from "../../features/agents/slash-commands";
-import { useAgentsUi } from "../../features/agents/store";
-import { useVoiceHost } from "../../features/voice";
-import { ipc } from "../../lib/ipc";
+import { WindowControls } from "../../components/WindowControls";
+import { useMachineSwitch } from "../../shell/hooks/use-machine-switch";
+import { ConversationPane } from "../agents/conversation";
 import { DeleteConfirmHost } from "../agents/DeleteConfirmHost";
+import { ChatCapsule } from "./ChatCapsule";
 import { FloatingNew } from "./FloatingNew";
 import { FLOATING_CHAT_LABELS } from "./labels";
+import { QuickRunList } from "./QuickRunList";
+import { useFloatingChat } from "./use-floating-chat";
 import styles from "./FloatingChat.module.css";
 
-/** The Agents chat in a small always-on-top window: the one-composer new conversation and the conversation, minimizable to its titlebar. */
+const floatingHome = () => ROUTE.float();
+
+/** A small always-on-top window to send prompt after prompt; each one becomes a card that opens in the main window. */
 export default function FloatingChat() {
-  const { runId } = useParams();
-  const [collapsed, setCollapsed] = useState(false);
-  const ui = useAgentsUi();
-  const model = useConversationList();
-  const runner = useStartRun();
-  const attachments = useAgentAttachments();
-  useAgentEvents();
-  useIncognitoRoot();
-  useVoiceHost();
+  return <FloatingChatContent key={useMachineSwitch(floatingHome)} />;
+}
 
-  useEffect(() => {
-    const state = useAgentsUi.getState();
-    if (runId) state.select(runId);
-    else if (state.view !== "conversation") state.openNew();
-  }, [runId]);
-
-  const claudeCommands = useSlashCommands(ui.draft.projectId);
-  const slashCommands = useMemo(
-    () => withAppCommands(claudeCommands),
-    [claudeCommands],
-  );
-
-  const submit = async (text: string) => {
-    const run = await runner.start({
-      prompt: attachments.prompt(text),
-      projectId: ui.draft.projectId,
-      attachmentIds: attachments.uploadIds,
-      agent: ui.draft.agent,
-      model: runAgentModel(ui.draft.agent, ui.draft.model),
-    });
-    if (run) attachments.clear();
-  };
-
-  const toggle = () => {
-    const next = !collapsed;
-    setCollapsed(next);
-    void ipc.window.collapseFloating(next);
-  };
-
-  const conversation = ui.view === "conversation" && ui.selectedRunId;
-
-  const moveToMain = () => {
-    const id = ui.selectedRunId;
-    if (!id) return;
-    void ipc.window.openInMain(id);
-    ui.openNew();
-  };
-
-  const newView = (
-    <FloatingNew
-      draft={ui.draft}
-      options={projectOptions(model.projects)}
-      attachments={attachments}
-      busy={runner.busy}
-      error={runner.error}
-      focusToken={ui.focusToken}
-      slashCommands={slashCommands}
-      onDraft={ui.setDraft}
-      onSubmit={(prompt) => void submit(prompt)}
-    />
-  );
-
+function FloatingChatContent() {
+  const chat = useFloatingChat();
   return (
-    <div className={styles.window}>
-      <Titlebar
-        start={
-          <Text variant="label" color="text-secondary" className={styles.title}>
-            {FLOATING_CHAT_LABELS.title}
-          </Text>
-        }
-        end={
-          <>
-            {conversation ? (
-              <ActionButton
-                variant="link"
-                icon="external"
-                label={FLOATING_CHAT_LABELS.moveToMain}
-                onClick={moveToMain}
-              />
-            ) : null}
-            <IconButton
-              icon={collapsed ? "caret-right" : "caret-down"}
-              label={
-                collapsed
-                  ? FLOATING_CHAT_LABELS.expand
-                  : FLOATING_CHAT_LABELS.collapse
-              }
-              onClick={toggle}
-            />
-          </>
-        }
-        divider={!collapsed}
-      />
-      {collapsed ? null : (
+    <>
+      {chat.collapsed ? <ChatCapsule hasDraft={chat.hasDraft} onOpen={chat.restore} /> : null}
+      <div className={styles.window} hidden={chat.collapsed}>
+        <Titlebar
+          trafficLightInset
+          start={<BrandWordmark name={APP_NAME} />}
+          controls={
+            <>
+              <IncognitoButton size={24} />
+              <IconButton icon="minus" label={FLOATING_CHAT_LABELS.minimize} size={24} onClick={chat.minimize} />
+              <IconButton icon="fullscreen" label={FLOATING_CHAT_LABELS.expand} size={24} onClick={chat.expand} />
+              <WindowControls closeOnly />
+            </>
+          }
+        />
         <main className={styles.body}>
-          {conversation ? (
-            <ConversationPane
-              runId={ui.selectedRunId!}
-              compact
-              onClose={ui.openNew}
-            />
+          {chat.conversationId ? (
+            <ConversationPane runId={chat.conversationId} compact onClose={chat.closeConversation} />
           ) : (
-            newView
+            <div className={styles.newView}>
+              <QuickRunList />
+              <FloatingNew {...chat.composer} />
+            </div>
           )}
         </main>
-      )}
-      <DeleteConfirmHost />
-      <GlobalLayer />
-      <ToastHost />
-    </div>
+        <DeleteConfirmHost />
+        {chat.collapsed ? null : <GlobalLayer />}
+        <ToastHost />
+      </div>
+    </>
   );
 }

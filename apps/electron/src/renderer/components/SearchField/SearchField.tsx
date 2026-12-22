@@ -1,5 +1,5 @@
 import { AnimatePresence, motion } from "motion/react";
-import type { Ref } from "react";
+import type { ReactNode, Ref } from "react";
 import { popover } from "../../theme/motion";
 import { Icon } from "../Icon";
 import { IconButton } from "../IconButton";
@@ -16,6 +16,8 @@ export interface SearchFieldProps
   onStop?(): void;
   debounceMs?: number;
   inputRef?: Ref<HTMLInputElement>;
+  /** Shown at the end while the field is empty, e.g. the key that focuses it. */
+  hint?: ReactNode;
 }
 
 export function SearchField({
@@ -28,6 +30,7 @@ export function SearchField({
   placeholder,
   disabled,
   inputRef,
+  hint,
   ...rest
 }: SearchFieldProps) {
   const search = useSearchField({ value, onChange, onSearch, onStop, debounceMs });
@@ -47,13 +50,16 @@ export function SearchField({
       onKeyDown={search.onKeyDown}
       leading={<Icon name="search" size={SEARCH_ICON_SIZE} className={styles.glyph} />}
       trailing={
-        <AnimatePresence initial={false}>
-          {search.hasValue ? (
-            <motion.span key="clear" className={styles.clear} variants={popover} initial="initial" animate="animate" exit="exit">
-              <IconButton icon="close" label={SEARCH_FIELD_LABELS.clear} size={22} disabled={disabled} onClick={search.clear} />
-            </motion.span>
-          ) : null}
-        </AnimatePresence>
+        <>
+          {hint && !search.hasValue ? hint : null}
+          <AnimatePresence initial={false}>
+            {search.hasValue ? (
+              <motion.span key="clear" className={styles.clear} variants={popover} initial="initial" animate="animate" exit="exit">
+                <IconButton icon="close" label={SEARCH_FIELD_LABELS.clear} size={22} disabled={disabled} onClick={search.clear} />
+              </motion.span>
+            ) : null}
+          </AnimatePresence>
+        </>
       }
     />
   );

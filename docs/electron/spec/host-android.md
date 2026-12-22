@@ -1,5 +1,8 @@
 # Spec: host shell daemon, host Android emulator, Speech-to-text, Claude accounts
 
+> **Removed (December 2026):** the host shell PIN, its dialogs (Host PIN, Host Unlock), `host pin`, `/v1/host/lock` and
+> `/v1/host/unlock`. The host token alone opens the host shell; ignore the PIN, unlock and session steps below.
+
 Scope: everything the GTK app (`apps/desktop`, "Tesseract") does with **this computer** rather than
 the sandbox: running and controlling the host shell daemon (`tesseract-controller host …`), preparing the
 host Android emulator for a project's Android run target, and the three settings pages

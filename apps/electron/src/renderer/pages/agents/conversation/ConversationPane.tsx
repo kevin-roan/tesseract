@@ -14,7 +14,7 @@ import { ConversationSyncSlot } from "./ConversationSyncSlot";
 import { ConversationView } from "./ConversationView";
 import type { ManageAction, SyncReport } from "./model";
 
-export function ConversationPane({ runId, compact }: ConversationPaneProps) {
+export function ConversationPane({ runId, compact, autoFocus = false }: ConversationPaneProps) {
   const { runs } = useAgentRuns();
   const archived = useArchivedRuns(false).runs;
   const { names } = useAgentProjects();
@@ -24,6 +24,7 @@ export function ConversationPane({ runId, compact }: ConversationPaneProps) {
   const runActions = useRunActions();
   const attention = useAttentionActions();
   const select = useAgentsUi((state) => state.select);
+  const started = useAgentsUi((state) => state.startedRunId === runId);
   const back = useBackToOrigin();
 
   const known = useMemo(() => [...(runs ?? []), ...(archived ?? [])], [runs, archived]);
@@ -59,6 +60,7 @@ export function ConversationPane({ runId, compact }: ConversationPaneProps) {
       sessions={details.sessions}
       inboxItems={details.items}
       compact={compact}
+      autoFocus={autoFocus || started}
       discard={discard}
       syncReport={syncReport}
       onSyncReport={setSyncReport}
