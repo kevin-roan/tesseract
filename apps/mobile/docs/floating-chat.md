@@ -9,7 +9,7 @@ The phone's version of the desktop quick chat (`apps/electron/src/renderer/pages
 | Window over Tesseract | yes | yes |
 | Window over other apps | no: iOS has no overlay API | yes, with "Display over other apps" |
 | Shake over other apps | no: motion only reaches the app in front | yes, from the overlay service |
-| Typing inside the island / notification | no text input in Live Activities | inline reply |
+| Typing inside the island / notification | no: Live Activities cannot hold a text input, so the island shows buttons only | inline reply |
 | Voice from the island | yes, iOS 18+ (`AudioRecordingIntent`), opens the app before that | opens the window |
 | Dropping onto the island | no | no |
 | Dropping onto the chat window from another app | yes | yes |

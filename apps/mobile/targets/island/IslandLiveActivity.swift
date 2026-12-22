@@ -114,7 +114,7 @@ extension IslandAttributes.ContentState {
     return usage.runsToday == 1 ? "1 run today" : "\(usage.runsToday) runs today"
   }
 
-  /// An idle island is only the chat box, so tapping it starts typing.
+  /// With nothing running, tapping the island opens the chat.
   var openURL: URL {
     guard let item = focused else { return IslandLinks.chat }
     return runningRuns.contains(where: { $0.id == item.id }) ? IslandLinks.run(item.id) : IslandLinks.open
@@ -169,7 +169,7 @@ struct IslandStatus: View {
   }
 }
 
-/// The chat box under the header: the task or its question, then the composer.
+/// Under the header: the task or its question, then the action buttons.
 struct IslandChat: View {
   let state: IslandAttributes.ContentState
 
@@ -182,7 +182,7 @@ struct IslandChat: View {
         if let dictation = state.activeDictation {
           IslandDictationRow(dictation: dictation)
         } else {
-          IslandComposer(state: state)
+          IslandActions(state: state)
         }
       }
     }
@@ -260,8 +260,8 @@ struct IslandRoundIcon: View {
   }
 }
 
-/// Live Activities cannot hold a text field; the pill looks like one and opens the real one.
-struct IslandComposer: View {
+/// Buttons only: Live Activities cannot hold a text field, so nothing here may look like one.
+struct IslandActions: View {
   let state: IslandAttributes.ContentState
 
   var body: some View {
@@ -270,18 +270,8 @@ struct IslandComposer: View {
         IslandRoundIcon(symbol: "photo")
       }
       .accessibilityLabel("Attach a photo")
-      Link(destination: IslandLinks.chat) {
-        Text("Ask anything…")
-          .font(IslandFont.regular(14))
-          .foregroundStyle(IslandTheme.secondary)
-          .lineLimit(1)
-          .padding(.horizontal, 14)
-          .frame(maxWidth: .infinity, alignment: .leading)
-          .frame(height: 36)
-          .background(IslandTheme.button, in: Capsule())
-          .overlay(Capsule().strokeBorder(IslandTheme.hairline, lineWidth: 0.5))
-      }
       IslandMicButton()
+      Spacer(minLength: 0)
       if let item = state.focused {
         Button(intent: StopRunIntent(runId: item.id)) {
           IslandRoundIcon(symbol: "stop.fill")
