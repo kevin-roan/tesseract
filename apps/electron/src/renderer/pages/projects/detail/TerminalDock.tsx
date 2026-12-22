@@ -4,12 +4,20 @@ import { ResizeHandle } from "../../../components/ResizeHandle";
 import type { ProjectTerminalPanel } from "../../../features/terminals/hooks/use-project-terminal-panel";
 import { PANEL_LABELS } from "../../../features/terminals/labels";
 import { PANEL_SIZE, PROJECT_PANEL_PLACEHOLDER as PLACEHOLDER } from "../../../features/terminals/constants";
+import { PANEL_PLACEMENTS, type PanelPlacement } from "../../../features/terminals/panel-model";
+import type { IconName } from "../../../theme/icons";
 import { useShortcutKeys } from "../../../app/shortcuts/use-keymap";
 import { DeleteSessionDialog } from "../../terminals/DeleteSessionDialog";
 import { TerminalStage } from "../../terminals/TerminalStage";
 import { ZoomBadge } from "../../terminals/ZoomBadge";
 import { TerminalList } from "./TerminalList";
 import styles from "./TerminalDock.module.css";
+
+const PLACEMENT_ICONS: Record<PanelPlacement, IconName> = {
+  left: "panelLeft",
+  bottom: "panelBottom",
+  right: "panelRight",
+};
 
 export interface TerminalDockProps {
   panel: ProjectTerminalPanel;
@@ -29,18 +37,18 @@ export function TerminalDock({ panel, children }: TerminalDockProps) {
 }
 
 function TerminalPanel({ panel }: { panel: ProjectTerminalPanel }) {
-  const right = panel.placement === "right";
-  const { actions, activeGroup } = panel;
-  const size = right ? { width: panel.size } : { height: panel.size };
+  const { placement, actions, activeGroup } = panel;
+  const side = placement !== "bottom";
+  const size = side ? { width: panel.size } : { height: panel.size };
   const shortcut = useShortcutKeys();
   return (
     <aside className={styles.panel} style={panel.zoom === "terminal" ? undefined : size} aria-label={PANEL_LABELS.region}>
       <ResizeHandle
         width={panel.size}
         bounds={panel.bounds}
-        defaultWidth={PANEL_SIZE[panel.placement].default}
-        axis={right ? "x" : "y"}
-        reverse
+        defaultWidth={PANEL_SIZE[placement].default}
+        axis={side ? "x" : "y"}
+        reverse={placement !== "left"}
         label={PANEL_LABELS.resize}
         onResize={panel.setSize}
         onCommit={panel.setSize}
@@ -67,12 +75,9 @@ function TerminalPanel({ panel }: { panel: ProjectTerminalPanel }) {
             <IconButton icon="splitDown" label={PANEL_LABELS.splitDown} shortcut={shortcut("splitDown")} size={24} disabled={!panel.canSplit} onClick={() => panel.split("column")} />
             <IconButton icon="add" label={PANEL_LABELS.newShell} shortcut={shortcut("shellNew")} size={24} disabled={panel.creating} onClick={() => panel.launch("shell")} />
             <IconButton icon="delete" label={PANEL_LABELS.kill} shortcut={shortcut("paneClose")} size={24} disabled={!panel.activeId} onClick={panel.kill} />
-            <IconButton
-              icon={right ? "panelBottom" : "panelRight"}
-              label={right ? PANEL_LABELS.dockBottom : PANEL_LABELS.dockRight}
-              size={24}
-              onClick={() => panel.setPlacement(right ? "bottom" : "right")}
-            />
+            {PANEL_PLACEMENTS.filter((next) => next !== placement).map((next) => (
+              <IconButton key={next} icon={PLACEMENT_ICONS[next]} label={PANEL_LABELS.dock[next]} size={24} onClick={() => panel.setPlacement(next)} />
+            ))}
             <IconButton icon="close" label={PANEL_LABELS.hide} shortcut={shortcut("terminalToggle")} size={24} onClick={panel.hide} />
           </div>
           <TerminalList

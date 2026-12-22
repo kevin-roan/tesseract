@@ -103,8 +103,11 @@ export const PANEL_LABELS = {
   split: "Split",
   stacked: "Stacked",
   closeTab: (label: string) => `Close ${label}`,
-  dockRight: "Move panel to the right",
-  dockBottom: "Move panel to the bottom",
+  dock: {
+    left: "Move panel to the left",
+    bottom: "Move panel to the bottom",
+    right: "Move panel to the right",
+  },
   hide: "Hide panel",
   zoomed: "Zoomed",
   unzoom: "Show the other panes",

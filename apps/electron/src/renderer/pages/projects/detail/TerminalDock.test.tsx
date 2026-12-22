@@ -52,7 +52,7 @@ describe("project terminal dock", () => {
     resetFixtureTerminals();
   });
 
-  it("opens the shell in a panel without leaving the project, and can dock it right", async () => {
+  it("opens the shell in a panel without leaving the project, and can dock it right or left", async () => {
     renderRoutes([{ path: "/:pageId/*", element: <Page /> }], "/projects/tesseract");
     const sandbox = await screen.findByRole("group", { name: "Sandbox" });
     fireEvent.click(within(sandbox).getByRole("button", { name: "Shell" }));
@@ -71,6 +71,10 @@ describe("project terminal dock", () => {
     await waitFor(() => expect(within(group).getByRole("tab", { name: "Shell 2" }).getAttribute("aria-selected")).toBe("true"));
     expect(within(group).getByRole("tab", { name: "Shell" })).toBeTruthy();
     await waitFor(() => expect(useProjectTerminalsUi.getState().attached).toHaveLength(2));
+
+    fireEvent.click(within(panel).getByRole("button", { name: "Move panel to the left" }));
+    expect(useTerminalPanelStore.getState().placement).toBe("left");
+    expect(within(panel).getByRole("button", { name: "Move panel to the bottom" })).toBeTruthy();
 
     fireEvent.click(within(panel).getByRole("button", { name: "Hide panel" }));
     await waitFor(() => expect(screen.queryByRole("complementary", { name: "Project terminals" })).toBeNull());

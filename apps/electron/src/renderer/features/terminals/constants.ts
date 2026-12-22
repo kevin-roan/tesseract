@@ -44,6 +44,7 @@ export const PROJECT_PANEL_PLACEHOLDER: PlaceholderModel = {
 
 export const PANEL_SIZE = {
   bottom: { default: 320, min: 140, minContent: 160 },
+  left: { default: 560, min: 280, minContent: 320 },
   right: { default: 560, min: 280, minContent: 320 },
 } as const;
 

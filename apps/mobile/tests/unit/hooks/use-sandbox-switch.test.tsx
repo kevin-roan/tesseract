@@ -6,7 +6,7 @@ import { useSandboxSwitch } from "@/hooks/use-sandbox-switch";
 
 import { TEST_SANDBOX, TEST_TOKEN, resetSandboxState, seedActiveSandbox } from "../sandbox/helpers";
 
-const mockRouter = { dismissAll: jest.fn(), canDismiss: jest.fn(() => true), push: jest.fn() };
+const mockRouter = { dismissAll: jest.fn(), canDismiss: jest.fn(() => true), canGoBack: jest.fn(() => false), dismissTo: jest.fn(), push: jest.fn() };
 
 jest.mock("expo-router", () => ({
   get router() {
@@ -29,6 +29,7 @@ beforeEach(() => {
   useFloatingChatStore.getState().reset();
   Object.values(mockRouter).forEach((fn) => fn.mockClear());
   mockRouter.canDismiss.mockReturnValue(true);
+  mockRouter.canGoBack.mockReturnValue(false);
 });
 
 describe("useSandboxSwitch", () => {

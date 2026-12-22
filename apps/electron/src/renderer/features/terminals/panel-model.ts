@@ -3,7 +3,9 @@ import type { WidthBounds } from "../../components/ResizeHandle";
 import { MIN_PANE_SHARE, PANEL_SIZE } from "./constants";
 import { kindLabel } from "./model";
 
-export type PanelPlacement = "bottom" | "right";
+export type PanelPlacement = "bottom" | "left" | "right";
+
+export const PANEL_PLACEMENTS: readonly PanelPlacement[] = ["left", "bottom", "right"];
 
 export interface PanelTab {
   id: string;

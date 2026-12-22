@@ -13,6 +13,10 @@
   flex-direction: row;
 }
 
+.dock[data-placement="left"] {
+  flex-direction: row-reverse;
+}
+
 .main {
   display: grid;
   grid-template: minmax(0, 1fr) / minmax(0, 1fr);
@@ -39,6 +43,11 @@
 .dock[data-placement="right"] .panel {
   border-top: none;
   border-left: 1px solid var(--to-divider);
+}
+
+.dock[data-placement="left"] .panel {
+  border-top: none;
+  border-right: 1px solid var(--to-divider);
 }
 
 .body {

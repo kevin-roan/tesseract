@@ -17,7 +17,11 @@ export function isSandboxSwitch(state: SandboxStore, previous: SandboxStore): bo
 /** Screens stacked over the tabs hold ids from the sandbox that was active, so they are closed rather than refetched against the new one. */
 export function leaveSandbox(): void {
   useFloatingChatStore.getState().select(null);
-  if (router.canDismiss()) router.dismissAll();
+  if (router.canDismiss()) {
+    router.dismissAll();
+    return;
+  }
+  if (router.canGoBack()) router.dismissTo("/");
 }
 
 /**

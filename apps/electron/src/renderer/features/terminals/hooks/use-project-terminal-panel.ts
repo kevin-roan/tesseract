@@ -1,6 +1,7 @@
 import type { TerminalKind } from "@tesseract/protocol";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useScheme } from "../../../app/scheme";
+import { PANEL_SIZE } from "../constants";
 import { bannerFor } from "../model";
 import { focusedTerminal, ownsKeyboard } from "../pane-dom";
 import { clampPanelSize, panelBounds, panelTabs, type PanelPlacement, type PanelSplit } from "../panel-model";
@@ -28,7 +29,8 @@ export function useProjectTerminalPanel(projectId: string, active = true) {
 
   const open = useTerminalPanelStore((state) => state.openProjects.includes(projectId));
   const placement = useTerminalPanelStore((state) => state.placement);
-  const storedSize = useTerminalPanelStore((state) => state.sizes[state.placement]);
+  // Sizes persisted before a placement existed have no entry for it.
+  const storedSize = useTerminalPanelStore((state) => state.sizes[state.placement] ?? PANEL_SIZE[state.placement].default);
   const setOpen = useTerminalPanelStore((state) => state.setOpen);
   const setStoredPlacement = useTerminalPanelStore((state) => state.setPlacement);
   const setStoredSize = useTerminalPanelStore((state) => state.setSize);
@@ -153,7 +155,7 @@ export function useProjectTerminalPanel(projectId: string, active = true) {
     [focusTerminal, splitPane],
   );
 
-  const available = dockSize ? (placement === "right" ? dockSize.width : dockSize.height) : null;
+  const available = dockSize ? (placement !== "bottom" ? dockSize.width : dockSize.height) : null;
   const bounds = panelBounds(placement, available);
   const size = clampPanelSize(storedSize, bounds);
   const setSize = useCallback((next: number) => setStoredSize(placement, next), [placement, setStoredSize]);

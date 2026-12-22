@@ -1,7 +1,8 @@
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 
 import { useInbox } from "@/features/inbox/hooks/use-inbox";
 import { useProjectFrameworks } from "@/features/sandbox/hooks/use-project-frameworks";
+import { useActiveSandbox } from "@/features/sandbox/hooks/use-sandbox-client";
 import { useAgentRuns, useProjects } from "@/features/sandbox/hooks/use-sandbox-queries";
 import { useNow } from "@/hooks/use-now";
 
@@ -27,6 +28,7 @@ type ConversationsOptions = {
 
 /** The chat list of the active machine with its search, filters and grouping. */
 export function useConversations({ onProjectChange }: ConversationsOptions = {}) {
+  const sandbox = useActiveSandbox();
   const sessions = useSessions({ limit: CHAT_LIST_LIMIT });
   const runs = useAgentRuns();
   const inbox = useInbox();
@@ -47,6 +49,15 @@ export function useConversations({ onProjectChange }: ConversationsOptions = {})
     },
     [onProjectChange],
   );
+
+  useEffect(() => {
+    setFilter("all");
+    setGrouping("project");
+    setChosenProjectId(null);
+    setQuery("");
+    setSearching(false);
+    setOptionsOpen(false);
+  }, [sandbox?.id]);
 
   const names = useMemo(() => projectNames(projects.data), [projects.data]);
   const projectName = useCallback((id: string | null) => projectLabel(id, names), [names]);

@@ -18,7 +18,7 @@ export const useTerminalPanelStore = create<TerminalPanelState>()(
   persist(
     (set) => ({
       placement: "bottom",
-      sizes: { bottom: PANEL_SIZE.bottom.default, right: PANEL_SIZE.right.default },
+      sizes: { bottom: PANEL_SIZE.bottom.default, left: PANEL_SIZE.left.default, right: PANEL_SIZE.right.default },
       openProjects: [],
       groups: {},
       setOpen: (projectId, open) =>

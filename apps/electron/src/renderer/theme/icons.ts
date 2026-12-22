@@ -209,6 +209,7 @@ export const ICONS = {
   "chevron-left": ChevronLeft,
   sidebar: PanelLeft,
   panelBottom: PanelBottom,
+  panelLeft: PanelLeft,
   panelRight: PanelRight,
   splitRight: SquareSplitHorizontal,
   splitDown: SquareSplitVertical,
