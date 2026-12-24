@@ -235,6 +235,7 @@ export const footer = {
     { label: "Support", href: "/support" },
     { label: "Terms", href: "/terms" },
     { label: "Privacy", href: "/privacy" },
+    { label: "Delete account", href: "/delete-account" },
   ],
   note: "Claude is a trademark of Anthropic.",
 };

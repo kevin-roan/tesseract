@@ -14,6 +14,7 @@ bun run typecheck
 - Copy, sections, downloads: `src/content/site.ts`
 - Terms of Use: `src/content/terms.ts` (bump `updated` when editing)
 - Privacy Policy: `src/content/privacy.ts` (bump `updated` when editing)
+- Account deletion: `src/content/delete-account.ts`, served at `/delete-account`
 - Phone screenshots: `public/screens/*.png`, real 1206×2622 iPhone captures. The status bar (top 172 px) is filled with the screen background and redrawn as a clean 9:41 bar by `components/device.tsx`. The tailnet IP on `projects-dark.png` is blurred.
 - To swap a screenshot, replace the PNG (same size) and fill its top 172 px: `magick in.png -fill "#0d0d0d" -draw "rectangle 0,0 1205,172" out.png`
 

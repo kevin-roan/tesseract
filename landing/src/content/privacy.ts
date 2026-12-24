@@ -2,7 +2,7 @@ import type { LegalDoc } from "@/components/legal-document";
 
 export const privacy = {
   title: "Privacy Policy",
-  updated: "December 20, 2026",
+  updated: "December 24, 2026",
   lead: "Tesseract is self-hosted, so the short version is: your code, prompts and credentials stay on the server you run. This page explains the details.",
   sections: [
     {
@@ -78,7 +78,7 @@ export const privacy = {
       id: "deletion",
       title: "Deleting your data",
       body: [
-        "Because your data lives on your infrastructure, you can delete it yourself at any time: remove the sandbox container and its volumes, and uninstall the apps. Data held by third-party services you connected is managed through those services.",
+        "Because your data lives on your infrastructure, you can delete it yourself at any time: remove the sandbox container and its volumes, and uninstall the apps. Data held by third-party services you connected is managed through those services. To delete an account, see /delete-account.",
       ],
     },
     {
