@@ -32,7 +32,7 @@ cd "$MODULE_DIR" || exit 1
 gomobile bind \
   -target android \
   -androidapi "${ANDROID_API:-24}" \
-  -ldflags "-s -w" \
+  -ldflags "-s -w -extldflags=-Wl,-z,max-page-size=16384" \
   -o "$out_dir/tailnet.aar" \
   .
 echo "wrote ${out_dir#"$REPO_ROOT/"}/tailnet.aar" >&2
