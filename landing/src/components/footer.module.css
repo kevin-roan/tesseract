@@ -1,0 +1,124 @@
+.root {
+  border-top: 1px solid var(--line);
+  padding: 56px 0 40px;
+  font-size: 13.5px;
+}
+
+.inner {
+  display: grid;
+  grid-template-columns: 1.8fr 1fr 1fr 1fr;
+  gap: 40px;
+}
+
+.brand {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  color: var(--text-3);
+}
+
+.author {
+  font-size: 13.5px;
+  color: var(--text-2);
+}
+
+.authorLink {
+  color: var(--text);
+  font-weight: 590;
+  text-decoration: none;
+  transition: color 0.16s ease;
+}
+
+.authorLink:hover {
+  color: #fff;
+  text-decoration: underline;
+}
+
+.coffeeBtn {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 14px;
+  border-radius: 8px;
+  background: #ffdd00;
+  color: #000000;
+  font-weight: 600;
+  font-size: 13px;
+  text-decoration: none;
+  width: fit-content;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.3);
+  transition:
+    transform 0.16s ease,
+    filter 0.16s ease;
+}
+
+.coffeeBtn:hover {
+  filter: brightness(1.08);
+  transform: translateY(-1px);
+}
+
+.coffeeBtn svg {
+  color: #000000;
+}
+
+.column {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.column h4 {
+  font-size: 13.5px;
+  font-weight: 510;
+  letter-spacing: -0.01em;
+  margin-bottom: 6px;
+}
+
+.column a {
+  color: var(--text-2);
+  transition: color 0.16s;
+  text-decoration: none;
+}
+
+.column a:hover {
+  color: var(--text);
+}
+
+.bottom {
+  margin-top: 56px;
+  padding-top: 24px;
+  border-top: 1px solid var(--line-2);
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  color: var(--text-3);
+  font-size: 12.5px;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.bottom a {
+  color: var(--text-2);
+  text-decoration: none;
+  transition: color 0.16s ease;
+}
+
+.bottom a:hover {
+  color: var(--text);
+}
+
+.legal {
+  display: flex;
+  gap: 20px;
+}
+
+@media (max-width: 900px) {
+  .inner {
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .brand {
+    grid-column: 1 / -1;
+    margin-bottom: 12px;
+  }
+}

@@ -1,0 +1,729 @@
+.split {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  height: 620px;
+}
+
+.reverse > :first-child {
+  order: 2;
+}
+
+.cardCol {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 0;
+  padding: 48px;
+}
+
+.cardCol > * {
+  width: 100%;
+  max-width: 440px;
+}
+
+.phoneCol {
+  position: relative;
+}
+
+.phoneFront,
+.phoneBack,
+.phoneSolo {
+  position: absolute;
+  top: 56px;
+}
+
+.phoneFront {
+  width: 300px;
+  left: 50%;
+  margin-left: -60px;
+  z-index: 2;
+}
+
+.phoneBack {
+  width: 270px;
+  left: 50%;
+  margin-left: -230px;
+  top: 96px;
+  filter: blur(2.5px) brightness(0.85);
+  transform-origin: bottom;
+}
+
+.phoneSolo {
+  width: 310px;
+  left: 50%;
+  margin-left: -155px;
+}
+
+.prompt {
+  margin: 4px 4px 10px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid var(--line);
+  color: var(--text);
+  line-height: 1.5;
+}
+
+.rows {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: 40px;
+  padding: 0 10px;
+  border-radius: 8px;
+}
+
+.row:hover {
+  background: rgba(255, 255, 255, 0.03);
+}
+
+.row strong {
+  font-weight: 510;
+  color: var(--text);
+}
+
+.row code {
+  font-size: 12px;
+  color: var(--text-2);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.ok,
+.pending,
+.time {
+  margin-left: auto;
+  font-family: var(--font-mono);
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+.ok {
+  color: var(--green);
+}
+
+.pending {
+  color: var(--amber);
+}
+
+.time {
+  color: var(--text-3);
+}
+
+.dim {
+  color: var(--text-3) !important;
+}
+
+.progress {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 10px 4px;
+}
+
+.progress code {
+  font-size: 12px;
+  color: var(--text-2);
+}
+
+.track {
+  position: relative;
+  flex: 1;
+  display: block;
+  height: 4px;
+  border-radius: 4px;
+  background: rgba(255, 255, 255, 0.07);
+  overflow: hidden;
+}
+
+.track span {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: linear-gradient(90deg, var(--accent), #9ba3ff);
+  transform-origin: left;
+}
+
+.artifact {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 10px 4px 4px;
+  padding: 12px;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.03);
+  border: 1px solid var(--line);
+  color: var(--text-2);
+}
+
+.artifact div {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.artifact strong {
+  font-weight: 510;
+  color: var(--text);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.artifact code {
+  font-size: 11.5px;
+  color: var(--text-3);
+}
+
+.download {
+  margin-left: auto;
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
+  background: #e6e6e6;
+  color: #08090a;
+  flex-shrink: 0;
+}
+
+.inbox {
+  position: relative;
+  height: 640px;
+  display: grid;
+  grid-template-columns: 1fr 320px 1fr;
+  gap: 40px;
+  padding: 0 40px;
+}
+
+.inboxPhone {
+  padding-top: 56px;
+}
+
+.banners {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 10px;
+}
+
+.banner {
+  display: flex;
+  gap: 12px;
+  align-items: flex-start;
+  padding: 12px 14px;
+  border-radius: 20px;
+  background: rgba(38, 38, 42, 0.75);
+  backdrop-filter: blur(40px) saturate(190%);
+  -webkit-backdrop-filter: blur(40px) saturate(190%);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  box-shadow:
+    0 14px 36px -10px rgba(0, 0, 0, 0.65),
+    0 4px 12px -2px rgba(0, 0, 0, 0.35),
+    inset 0 1px 0 rgba(255, 255, 255, 0.12);
+  font-size: 13px;
+  line-height: 1.35;
+}
+
+.bannerIcon {
+  width: 38px;
+  height: 38px;
+  border-radius: 9px;
+  flex-shrink: 0;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.45);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  object-fit: cover;
+}
+
+.bannerContent {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  flex: 1;
+}
+
+.bannerHeader {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 2px;
+}
+
+.appName {
+  font-size: 11px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: rgba(235, 235, 245, 0.6);
+}
+
+.time {
+  font-size: 11.5px;
+  font-weight: 400;
+  color: rgba(235, 235, 245, 0.45);
+}
+
+.bannerTitle {
+  font-size: 13.5px;
+  font-weight: 600;
+  color: #ffffff;
+  letter-spacing: -0.01em;
+  margin-bottom: 2px;
+  display: block;
+}
+
+.bannerBody {
+  margin: 0;
+  font-size: 12.5px;
+  line-height: 1.38;
+  color: rgba(235, 235, 245, 0.85);
+}
+
+.activityCol {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  gap: 18px;
+}
+
+.tracker {
+  width: 100%;
+  max-width: 310px;
+  padding: 14px 16px 12px;
+  border-radius: 28px;
+  background: #000;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  box-shadow:
+    0 16px 36px -8px rgba(0, 0, 0, 0.75),
+    0 0 0 1px rgba(255, 255, 255, 0.05);
+  color: #fff;
+}
+
+.trackerHead {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.trackerTitle {
+  font-size: 14px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+
+.trackerSub {
+  font-size: 12.5px;
+  color: rgba(235, 235, 245, 0.6);
+  font-variant-numeric: tabular-nums;
+}
+
+.trackerRail {
+  position: relative;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  height: 40px;
+  margin: 12px 0 10px;
+}
+
+.trackerLine {
+  position: absolute;
+  left: 16px;
+  right: 16px;
+  top: 50%;
+  height: 4px;
+  margin-top: -2px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.1);
+  overflow: hidden;
+}
+
+.trackerLine span {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: #7c85e6;
+  transform-origin: left;
+}
+
+.trackerNode {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  background: #1c1c1e;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  color: rgba(235, 235, 245, 0.35);
+  transition: color 0.6s var(--ease), background 0.6s var(--ease);
+}
+
+.trackerNode svg {
+  width: 16px;
+  height: 16px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.trackerNode[data-state="done"] {
+  color: #fff;
+  background: linear-gradient(135deg, #7c85e6 0%, #5e6ad2 100%);
+  border-color: transparent;
+}
+
+.trackerNode[data-state="running"] {
+  color: #fff;
+  background: linear-gradient(135deg, #7c85e6 0%, #5e6ad2 100%);
+  border-color: transparent;
+  animation: nodePulse 1.6s ease-out infinite;
+}
+
+.trackerFoot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.trackerWho {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12.5px;
+  color: rgba(235, 235, 245, 0.85);
+}
+
+.trackerAvatar {
+  width: 22px;
+  height: 22px;
+  border-radius: 6px;
+  object-fit: cover;
+}
+
+.trackerActions {
+  display: flex;
+  gap: 8px;
+}
+
+.trackerActions i {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 28px;
+  border-radius: 999px;
+  background: #3a3a3d;
+}
+
+.trackerActions i:last-child {
+  background: #2c2c2e;
+}
+
+.trackerActions svg {
+  width: 14px;
+  height: 14px;
+  fill: none;
+  stroke: #fff;
+  stroke-width: 2.4;
+  stroke-linecap: round;
+}
+
+.trackerActions rect {
+  fill: #fff;
+  stroke: none;
+}
+
+@keyframes nodePulse {
+  0% {
+    box-shadow: 0 0 0 0 rgba(155, 163, 255, 0.55);
+  }
+  70%,
+  100% {
+    box-shadow: 0 0 0 9px rgba(155, 163, 255, 0);
+  }
+}
+
+.activity {
+  width: 100%;
+  max-width: 310px;
+  padding: 15px 16px;
+  border-radius: 24px;
+  background: #000;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  box-shadow:
+    0 20px 48px -12px rgba(0, 0, 0, 0.75),
+    0 0 0 1px rgba(255, 255, 255, 0.05);
+  display: flex;
+  flex-direction: column;
+  gap: 13px;
+}
+
+.activityTop {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.activityIcon {
+  width: 40px;
+  height: 40px;
+  border-radius: 9px;
+  flex-shrink: 0;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.45);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  object-fit: cover;
+}
+
+.activityInfo {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-width: 0;
+  gap: 2px;
+}
+
+.activityTitle {
+  font-size: 13.5px;
+  font-weight: 600;
+  color: #ffffff;
+  letter-spacing: -0.01em;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.activityMeta {
+  font-size: 12px;
+  color: rgba(235, 235, 245, 0.6);
+}
+
+.activityProgress {
+  font-style: normal;
+  font-family: var(--font-mono);
+  font-size: 13.5px;
+  font-weight: 600;
+  color: #9ba3ff;
+}
+
+.activityTrack {
+  position: relative;
+  display: block;
+  height: 5px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.1);
+  overflow: hidden;
+}
+
+.activityTrack span {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: linear-gradient(90deg, #6366f1, #9ba3ff);
+  box-shadow: 0 0 12px rgba(155, 163, 255, 0.5);
+  transform-origin: left;
+}
+
+.activityTrack span::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.45), transparent);
+  transform: translateX(-100%);
+  animation: shimmer 2.2s var(--ease) infinite;
+}
+
+@keyframes shimmer {
+  to {
+    transform: translateX(100%);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .activityTrack span::after,
+  .trackerNode[data-state="running"] {
+    animation: none;
+  }
+}
+
+.diagram {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.fig {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  letter-spacing: 0.06em;
+  fill: var(--text-4);
+}
+
+.boundary {
+  fill: rgba(255, 255, 255, 0.01);
+  stroke: var(--line-strong);
+  stroke-dasharray: 4 6;
+}
+
+.nodeLine path {
+  stroke: rgba(237, 239, 242, 0.5);
+  stroke-width: 1;
+  fill: none;
+}
+
+.wire {
+  fill: none;
+  stroke: none;
+}
+
+.packet {
+  fill: rgba(237, 239, 242, 0.95);
+}
+
+.node > rect,
+.node > circle {
+  fill: var(--panel);
+  stroke: var(--line-strong);
+}
+
+.ring {
+  fill: none !important;
+  stroke: var(--line) !important;
+  stroke-dasharray: 2 5;
+  animation: rotate 30s linear infinite;
+  transform-origin: 510px 250px;
+}
+
+@keyframes rotate {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.glyph {
+  fill: none !important;
+  stroke: var(--text-2) !important;
+  stroke-width: 1.5;
+}
+
+.nodeLabel {
+  font-size: 15px;
+  font-weight: 590;
+  fill: var(--text);
+}
+
+.nodeDetail {
+  font-size: 12.5px;
+  fill: var(--text-2);
+}
+
+.chip {
+  fill: rgba(255, 255, 255, 0.03);
+  stroke: var(--line);
+}
+
+.chipDot {
+  fill: rgba(237, 239, 242, 0.9);
+  animation: pulse 2.4s ease-in-out infinite;
+}
+
+@keyframes pulse {
+  0%,
+  100% {
+    opacity: 0.3;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+
+.chipText {
+  font-size: 12.5px;
+  fill: var(--text);
+}
+
+.blocked path {
+  stroke: var(--text-4);
+  stroke-dasharray: 3 4;
+}
+
+.blocked .cross {
+  stroke: rgba(237, 239, 242, 0.8);
+  stroke-dasharray: none;
+  stroke-width: 1.2;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ring,
+  .chipDot {
+    animation: none;
+  }
+}
+
+@media (max-width: 900px) {
+  .split {
+    grid-template-columns: minmax(0, 1fr);
+    height: auto;
+  }
+
+  .reverse > :first-child {
+    order: 0;
+  }
+
+  .cardCol {
+    padding: 24px;
+  }
+
+  .phoneCol {
+    height: 460px;
+  }
+
+  .phoneFront {
+    width: 230px;
+    margin-left: -50px;
+  }
+
+  .phoneBack {
+    width: 210px;
+    margin-left: -180px;
+  }
+
+  .phoneSolo {
+    width: 240px;
+    margin-left: -120px;
+  }
+
+  .inbox {
+    grid-template-columns: 1fr;
+    height: auto;
+    padding: 32px 20px 0;
+    gap: 28px;
+  }
+
+  .inboxPhone {
+    order: 3;
+    width: 240px;
+    margin: 0 auto;
+    padding-top: 0;
+    height: 380px;
+  }
+}
+
+.activity .track {
+  flex: none;
+}

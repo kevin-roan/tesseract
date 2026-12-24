@@ -1,0 +1,31 @@
+.svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  overflow: visible;
+}
+
+.face,
+.line,
+.dim,
+.hi {
+  fill: none;
+  stroke: rgba(237, 239, 242, 0.5);
+  stroke-width: 1;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+  vector-effect: non-scaling-stroke;
+}
+
+.face {
+  fill: var(--bg);
+}
+
+.dim {
+  stroke: rgba(237, 239, 242, 0.2);
+}
+
+.hi {
+  fill: var(--bg);
+  stroke: rgba(237, 239, 242, 0.95);
+}

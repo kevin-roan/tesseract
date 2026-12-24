@@ -1,0 +1,80 @@
+.root {
+  position: fixed;
+  inset: 0 0 auto 0;
+  z-index: 50;
+  background: rgba(8, 9, 10, 0.6);
+  backdrop-filter: blur(20px) saturate(180%);
+  border-bottom: 1px solid var(--line-2);
+  transition:
+    background 0.3s,
+    border-color 0.3s;
+}
+
+.scrolled {
+  background: rgba(8, 9, 10, 0.8);
+  border-bottom-color: var(--line);
+}
+
+.inner {
+  max-width: 1440px;
+  margin: 0 auto;
+  padding: 0 var(--gutter);
+  height: 64px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.end {
+  display: flex;
+  align-items: center;
+  gap: 20px;
+}
+
+.links {
+  display: flex;
+  gap: 4px;
+}
+
+.links a {
+  padding: 6px 10px;
+  font-size: 14px;
+  font-weight: 450;
+  color: var(--text-2);
+  transition: color 0.16s;
+}
+
+.links a:hover {
+  color: var(--text);
+}
+
+.divider {
+  width: 1px;
+  height: 18px;
+  background: var(--line-strong);
+}
+
+.cta {
+  display: inline-flex;
+  align-items: center;
+  height: 34px;
+  padding: 0 16px;
+  border-radius: 999px;
+  background: #e6e6e6;
+  color: #08090a;
+  font-size: 14px;
+  font-weight: 510;
+  letter-spacing: -0.01em;
+  transition: background 0.16s;
+}
+
+.cta:hover {
+  background: #ffffff;
+}
+
+@media (max-width: 760px) {
+  .links,
+  .divider {
+    display: none;
+  }
+}

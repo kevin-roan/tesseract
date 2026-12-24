@@ -1,0 +1,153 @@
+.root {
+  position: relative;
+  padding-top: clamp(120px, 18vh, 176px);
+  overflow: hidden;
+}
+
+.copy {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+}
+
+.title {
+  font-size: clamp(42px, 6.6vw, 80px);
+  line-height: 1.02;
+  letter-spacing: -0.04em;
+  font-weight: 510;
+  max-width: 980px;
+}
+
+.lead {
+  margin-top: 24px;
+  max-width: 560px;
+  font-size: clamp(16px, 1.5vw, 18px);
+  line-height: 1.55;
+  color: var(--text-2);
+}
+
+.actions {
+  margin-top: 36px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.visual {
+  position: relative;
+  margin-top: clamp(56px, 8vw, 96px);
+}
+
+.frame {
+  position: relative;
+  overflow: hidden;
+  border-radius: 12px;
+  border: 1px solid var(--line-strong);
+  background: var(--bg-2);
+  box-shadow: 0 40px 120px -40px rgba(94, 106, 210, 0.35);
+}
+
+.frame::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(180deg, transparent 45%, var(--bg) 100%);
+  pointer-events: none;
+}
+
+.image {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.phone {
+  position: absolute;
+  right: clamp(12px, 4%, 48px);
+  bottom: 6%;
+  z-index: 3;
+  width: clamp(120px, 22%, 260px);
+  container-type: inline-size;
+}
+
+/* Bezel recipe matches device.tsx so the hero and feature phones read as one set */
+.bezel {
+  position: relative;
+  padding: 3.6cqw;
+  border-radius: 17cqw;
+  background: #050505;
+  box-shadow:
+    inset 0 0 0 0.45cqw #2b2b2d,
+    inset 0 0 0 0.9cqw #0b0b0c,
+    inset 0 1cqw 1.4cqw rgba(255, 255, 255, 0.06),
+    0 0 0 0.35cqw #3d3d40,
+    0 0 0 0.6cqw #19191a,
+    0 4cqw 10cqw -2cqw rgba(0, 0, 0, 0.55),
+    0 12cqw 30cqw -6cqw rgba(0, 0, 0, 0.7);
+}
+
+.button {
+  position: absolute;
+  width: 0.9cqw;
+  border-radius: 0.5cqw;
+  background: linear-gradient(90deg, #2a2a2c, #48484b 60%, #2a2a2c);
+}
+
+.action {
+  left: -1.1cqw;
+  top: 21%;
+  height: 6%;
+}
+
+.volUp {
+  left: -1.1cqw;
+  top: 30%;
+  height: 10%;
+}
+
+.volDown {
+  left: -1.1cqw;
+  top: 42%;
+  height: 10%;
+}
+
+.power {
+  right: -1.1cqw;
+  top: 32%;
+  height: 15%;
+}
+
+.screen {
+  position: relative;
+  border-radius: 13.4cqw;
+  overflow: hidden;
+  background: #000;
+  isolation: isolate;
+}
+
+.island {
+  position: absolute;
+  left: 50%;
+  top: 3cqw;
+  width: 30cqw;
+  height: 8.8cqw;
+  transform: translateX(-50%);
+  border-radius: 6cqw;
+  background: #000;
+  z-index: 1;
+}
+
+.phoneImage {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+@media (max-width: 640px) {
+  .phone {
+    display: none;
+  }
+}
