@@ -111,7 +111,7 @@ version; it must match the one `eas update` prints for iOS.
 ## Push notifications on iOS
 
 Inbox pushes go through Expo, which needs an APNs key of the `TEAM_ID` team for each bundle id. Builds made
-on the Mac do not upload one, so add it once: `eas-northwind credentials --platform ios` from `apps/mobile`
+on the Mac do not upload one, so add it once: `eas credentials --platform ios` from `apps/mobile`
 (with `APP_VARIANT=development` for `com.kevinroan.tesseract.dev`), or expo.dev > the project > Credentials.
 The Live Activity key works if it is not limited to Sandbox. No new app build is needed.
 

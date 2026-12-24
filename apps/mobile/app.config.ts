@@ -1,4 +1,4 @@
-import { existsSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import type { ConfigContext, ExpoConfig } from 'expo/config';
 
 /**
@@ -21,9 +21,16 @@ const LOCAL_GOOGLE_SERVICES = './google-services.json';
 const googleServicesFile =
   process.env.GOOGLE_SERVICES_JSON ?? (existsSync(LOCAL_GOOGLE_SERVICES) ? LOCAL_GOOGLE_SERVICES : undefined);
 
+/** The Expo account that owns the EAS project. Kept out of the repo: `EXPO_OWNER`, or `{ "owner": "..." }` in the git-ignored app.local.json. */
+const LOCAL_CONFIG = './app.local.json';
+
+const owner: string | undefined =
+  process.env.EXPO_OWNER ?? (existsSync(LOCAL_CONFIG) ? JSON.parse(readFileSync(LOCAL_CONFIG, 'utf8')).owner : undefined);
+
 export default ({ config }: ConfigContext): ExpoConfig => ({
   ...(config as ExpoConfig),
   name: IS_DEV ? `${config.name} Dev` : (config.name ?? 'Tesseract'),
+  ...(owner ? { owner } : {}),
   ios: {
     ...config.ios,
     bundleIdentifier: IS_DEV ? `${BASE_ID}.dev` : BASE_ID,

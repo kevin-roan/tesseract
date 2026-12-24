@@ -18,8 +18,13 @@
 - Build iOS `development` and `preview` with `scripts/ios-build.sh <development|preview> [--install]`, and upload to TestFlight with `scripts/ios-build.sh production`. Do not use `eas build` for them: it runs into the EAS build limits.
 - Only when the user asks for a build; `--install` (puts it on their iPhone) only when they ask for that too. Details: `docs/runbooks/mobile-updates.md`.
 
+# Private details stay out of the repo
+
+- This repo is public. Never commit real project or client names, tailnet names, IP addresses, host names, account names, home paths, pairing QR codes or screenshots of a real workspace.
+- In fixtures, tests and docs use the existing placeholders: `northwind`, `retail-app`, `store-production`, `tail1234.ts.net`, `100.64.0.x`, `workstation`, `/home/me/...`.
+
 # EAS (mobile OTA updates and builds)
 
-- The EAS project is owned by `northwind`. Run EAS as that account: `eas-northwind <args>` (a zsh function that sets `EXPO_TOKEN` from `~/.config/eas/northwind.token`). The default `eas` login (`kevinroan`) has no access.
-- The global `eas` is too old for `eas.json` (needs >= 20.2.0), so without updating it run: `EXPO_TOKEN="$(<~/.config/eas/northwind.token)" npx -y eas-cli@latest <args>`.
+- The EAS account, its login command and token path are in `CLAUDE.local.md` (not committed).
+- `eas.json` needs `eas-cli` >= 20.2.0; without updating a global install, run `npx -y eas-cli@latest <args>` with `EXPO_TOKEN` set.
 - Preview OTA, from `apps/mobile`: `APP_VARIANT=production <eas> update --channel preview --environment preview --message "<summary>" --non-interactive`. Only when the user asks.

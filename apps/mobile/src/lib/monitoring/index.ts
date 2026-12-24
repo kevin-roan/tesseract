@@ -15,7 +15,7 @@ export function initMonitoring(): void {
     enableAutoSessionTracking: true,
     enableAppHangTracking: true,
     enableWatchdogTerminationTracking: true,
-    attachScreenshot: true,
+    attachScreenshot: false,
     tracesSampleRate: __DEV__ ? 1 : 0.2,
     integrations: [navigationIntegration],
   });

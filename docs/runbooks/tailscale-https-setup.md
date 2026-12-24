@@ -31,7 +31,7 @@ URL: `tailscale` mode serves the sandbox at
    Check it took effect: `tailscale status --json | grep -A2 CertDomains`
    should not be empty.
 2. **Find the tailnet name** (same page, "Tailnet name"), or run
-   `tailscale status --json | grep MagicDNSSuffix`. Ours: `tail1234.ts.net`.
+   `tailscale status --json | grep MagicDNSSuffix`. For example `tail1234.ts.net`.
 3. **Create an auth key**: https://login.tailscale.com/admin/settings/keys →
    **Generate auth key** (not ephemeral, not reusable; a tag is optional).
 

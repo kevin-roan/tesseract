@@ -41,7 +41,7 @@ describe("Claude account discovery", () => {
     const root = home({ ".claude-northwind": {}, ".claude-personal": {} });
     expect(isAutoAccounts(undefined)).toBe(true);
     expect(isAutoAccounts(" Auto ")).toBe(true);
-    expect(resolveClaudeAccounts("", root).map(({ name }) => name)).toEqual(["personal", "northwind"]);
+    expect(resolveClaudeAccounts("", root).map(({ name }) => name)).toEqual(["northwind", "personal"]);
     expect(resolveClaudeAccounts("work", root)).toEqual([{ name: "work", path: `${root}/.claude-work` }]);
     // The host workspace controller finds them itself (again on each request), so new logins need no restart.
     expect(workspaceAccounts("auto", root)).toBe("auto");

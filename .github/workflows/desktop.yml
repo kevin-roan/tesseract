@@ -43,10 +43,6 @@ jobs:
       # APPLE_API_* secrets are missing instead of shipping an app Gatekeeper blocks.
       TESSERACT_NOTARIZE: "1"
       CSC_IDENTITY_AUTO_DISCOVERY: "false"
-      MAC_CERT_P12_BASE64: ${{ secrets.MAC_CERT_P12_BASE64 }}
-      MAC_CERT_PASSWORD: ${{ secrets.MAC_CERT_PASSWORD }}
-      APPLE_API_KEY_ID: ${{ secrets.APPLE_API_KEY_ID }}
-      APPLE_API_ISSUER: ${{ secrets.APPLE_API_ISSUER }}
     steps:
       - uses: actions/checkout@v5
 
@@ -80,8 +76,13 @@ jobs:
 
       # Not CSC_LINK: electron-builder 26 unlocks its own keychain with the .p12 password
       # (set-key-partition-list -k), which fails. Build the keychain here and point it at the identity.
-      - if: matrix.platform == 'mac' && env.MAC_CERT_P12_BASE64 != ''
+      # Secrets are set per step, so installs and third-party actions never see them.
+      - if: matrix.platform == 'mac'
+        env:
+          MAC_CERT_P12_BASE64: ${{ secrets.MAC_CERT_P12_BASE64 }}
+          MAC_CERT_PASSWORD: ${{ secrets.MAC_CERT_PASSWORD }}
         run: |
+          [ -n "$MAC_CERT_P12_BASE64" ] || exit 0
           keychain="$RUNNER_TEMP/signing.keychain-db"
           password=$(openssl rand -base64 32)
           cert="$RUNNER_TEMP/cert.p12"
@@ -105,15 +106,20 @@ jobs:
           echo "CSC_NAME=$identity" >> "$GITHUB_ENV"
 
       # notarytool wants the App Store Connect key as a file, so write the secret to one.
-      - if: matrix.platform == 'mac' && env.APPLE_API_KEY_ID != ''
+      - if: matrix.platform == 'mac'
         env:
+          APPLE_API_KEY_ID: ${{ secrets.APPLE_API_KEY_ID }}
           APPLE_API_KEY_P8: ${{ secrets.APPLE_API_KEY_P8 }}
         run: |
+          [ -n "$APPLE_API_KEY_ID" ] || exit 0
           key="$RUNNER_TEMP/AuthKey_${APPLE_API_KEY_ID}.p8"
           printf '%s\n' "$APPLE_API_KEY_P8" > "$key"
           echo "APPLE_API_KEY=$key" >> "$GITHUB_ENV"
 
       - run: bun run electron:dist --platform ${{ matrix.platform }}
+        env:
+          APPLE_API_KEY_ID: ${{ matrix.platform == 'mac' && secrets.APPLE_API_KEY_ID || '' }}
+          APPLE_API_ISSUER: ${{ matrix.platform == 'mac' && secrets.APPLE_API_ISSUER || '' }}
 
       - uses: actions/upload-artifact@v5
         with:

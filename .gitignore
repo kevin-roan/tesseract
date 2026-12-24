@@ -30,9 +30,31 @@ yarn-error.*
 .DS_Store
 *.pem
 
-# local env files
+# local env files and the backups the scripts make of them
 .env
-.env*.local
+.env.*
+!.env.example
+!apps/mobile/.env.development
+.dev.vars
+
+# credentials
+*.keystore
+key.properties
+credentials.json
+.credentials.json
+service-account*.json
+*-service-account.json
+sentry.properties
+.netrc
+*.token
+
+# personal settings
+.claude/settings.local.json
+CLAUDE.local.md
+apps/mobile/app.local.json
+
+# captures of a real workspace (they hold project names and pairing codes)
+docs/electron/reference/*.png
 
 # firebase native configs (uploaded to EAS as file env vars)
 google-services.json
