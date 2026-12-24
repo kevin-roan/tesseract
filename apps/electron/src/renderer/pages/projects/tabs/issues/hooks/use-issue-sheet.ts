@@ -1,4 +1,4 @@
-import type { DispatchIssue, Issue, IssuePriority, IssueStatus } from "@tesseract/protocol";
+import type { AgentRunChoice, DispatchIssue, Issue, IssuePriority, IssueStatus } from "@tesseract/protocol";
 import { useCallback, useMemo, useState } from "react";
 import { assigneeUpdate } from "../../../../../features/issues/model";
 import type { AssigneeValue } from "../../../../../features/issues/types";
@@ -23,6 +23,7 @@ export function useIssueSheet(issue: Issue | null, actions: IssueActions, onClos
       status: (status: IssueStatus) => update({ status }),
       priority: (priority: IssuePriority) => update({ priority }),
       assignee: (value: AssigneeValue) => update(assigneeUpdate(value)),
+      runWith: (runWith: AgentRunChoice) => update({ runWith }),
       labels: (labels: string[]) => update({ labels }),
       project: (projectId: string | null) => update({ projectId }),
     };

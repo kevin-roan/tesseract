@@ -1,12 +1,12 @@
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useMemo } from "react";
 import { ApiError } from "@tesseract/client";
-import type { Issue, UpdateIssue } from "@tesseract/protocol";
+import type { AgentRunChoice, Issue, UpdateIssue } from "@tesseract/protocol";
 
 import type { HeaderAction } from "@/components/ui/header";
 import { useSandboxNavigation } from "@/features/sandbox/hooks/use-sandbox-navigation";
 import { useSandboxRefresh } from "@/features/sandbox/hooks/use-sandbox-refresh";
 import { describeError } from "@/features/sandbox/utils/errors";
-import { useComposerAgent } from "@/features/chat/hooks/use-composer-agent";
+import { useRunChoice } from "@/features/chat/hooks/use-run-choice";
 import { confirm } from "@/lib/confirm";
 
 import { DELETE_ISSUE_CONFIRM, ISSUE_ACTIONS, ISSUE_DETAIL_COPY } from "../utils/content";
@@ -69,13 +69,14 @@ export function useIssueDetailScreen(issueId: string) {
     [save],
   );
 
-  const picker = useComposerAgent({});
-  const [pickerSheet, setPickerSheet] = useState<"agent" | "model" | null>(null);
-  const { id: agentId } = picker.agent;
-  const modelValue = picker.model.value;
+  /** Not reported when it fails: an older controller can't keep the choice, and running still sends it. */
+  const { mutate: mutateChoice } = useUpdateIssue();
+  const saveChoice = useCallback((runWith: AgentRunChoice) => mutateChoice({ id: issueId, runWith }), [mutateChoice, issueId]);
+  const choice = useRunChoice(issue?.runWith, saveChoice);
+  const { request } = choice;
   const runNow = useCallback(
-    () => mutateDispatch({ issueId, agent: agentId, ...(modelValue ? { model: modelValue } : {}) }),
-    [mutateDispatch, issueId, agentId, modelValue],
+    () => mutateDispatch({ issueId, ...request }),
+    [mutateDispatch, issueId, request],
   );
 
   const agentRunId = issue?.agentRunId ?? null;
@@ -122,17 +123,13 @@ export function useIssueDetailScreen(issueId: string) {
     claude: {
       running: issue ? isIssueRunning(issue) : false,
       agentState: issue?.agentState ?? null,
-      canRun: issue ? canDispatch(issue) && !dispatch.isPending : false,
+      canRun: issue ? canDispatch(issue) && !dispatch.isPending && !choice.waiting && !choice.problem?.blocks : false,
       dispatching: dispatch.isPending,
       runLabel: agentRunId ? ISSUE_DETAIL_COPY.rerun : ISSUE_DETAIL_COPY.runNow,
       hint: issue ? claudeHint(issue) : null,
       runNow,
       viewRun,
-      agent: picker.agent,
-      model: picker.model,
-      sheet: pickerSheet,
-      openSheet: setPickerSheet,
-      closeSheet: () => setPickerSheet(null),
+      choice,
     },
     comments: detail.data?.comments ?? null,
     commentsLoading: detail.isLoading,

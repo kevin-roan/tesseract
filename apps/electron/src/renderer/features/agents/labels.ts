@@ -102,7 +102,7 @@ export const NEW_LABELS = {
   send: "Start conversation",
   close: "Close",
   project: "Project",
-  failed: "Couldn't start Claude: {error}",
+  failed: "Couldn't start the chat: {error}",
 } as const;
 
 export const ACCOUNT_PICKER_LABELS = {
@@ -134,23 +134,46 @@ export const MODEL_LABELS = {
   haiku: "Haiku",
 } as const;
 
-export const AGENT_MODEL_PICKER_LABELS = {
-  picker: "Agent and model",
-  agents: "Agents",
-  search: "Search models...",
-  empty: "No models match",
+export const EFFORT_LABELS = {
+  effort: "Effort: how much the model thinks before it answers",
+  needsModel: "Pick a model to set its effort",
+  default: "Default effort",
+  levels: { xhigh: "Extra high" } as Readonly<Record<string, string>>,
 } as const;
 
-export const AGENT_LABELS = {
-  agent: "Agent",
-  fixed: "A chat keeps the agent it started with",
-  claude: "Claude",
-  opencode: "opencode",
-  opencodeDefault: "Default model",
+export const AGENT_MODEL_PICKER_LABELS = {
+  picker: "Provider and model",
+  fixed: "A chat keeps the provider it started with",
+  providers: "Providers",
+  favorites: "Favorites",
+  search: "Search models...",
+  empty: "No models match",
+  manage: "Provider settings",
+  none: "No provider",
+  noneMessage: "Every provider is turned off.",
+  trigger: (provider: string, model: string) => `${provider} · ${model}`,
+} as const;
+
+export const PROVIDER_LABELS = {
+  states: {
+    not_installed: "Its CLI is not installed.",
+    signed_out: "It is not signed in.",
+    disabled: "It is turned off.",
+    error: "Its CLI does not work.",
+  },
+  allOff: "Turn on a provider to start a chat",
+  off: {
+    short: (name: string) => `${name} is turned off`,
+    message: (name: string) => `${name} is turned off. Turn it on to continue this chat, or start a new one.`,
+  },
+  removed: {
+    short: (name: string) => `${name} was removed`,
+    message: (name: string) => `The provider of this chat, ${name}, was removed. Start a new chat to go on.`,
+  },
 } as const;
 
 export const MODE_LABELS = {
-  mode: "Mode: how much Claude can do before it stops to ask you",
+  mode: "Mode: how much the agent can do before it stops to ask you",
   plan: "Plan",
   acceptEdits: "Edit",
   bypassPermissions: "Auto",
@@ -165,7 +188,7 @@ export const SUGGESTIONS: readonly { label: string; prompt: string }[] = [
 ];
 
 export const QUESTION_LABELS = {
-  title: "Claude has a question",
+  title: (name: string) => `${name} has a question`,
   tabs: "Questions",
   other: "Type something else",
   otherPlaceholder: "Your answer",
@@ -180,7 +203,6 @@ export const CONVERSATION_LABELS = {
   back: "Back",
   session: "Session {id}",
   you: "You",
-  claude: "Claude",
   copySession: "Copy session id",
   more: "More actions",
   copied: "Session id copied",
@@ -199,12 +221,11 @@ export const CONVERSATION_LABELS = {
   loadFailedTitle: "Couldn't load this conversation",
   retry: "Try again",
   dismiss: "Dismiss",
-  waiting: "Claude is thinking…",
   jump: "Jump to latest",
   continues: "Continues “{title}”",
   followUpPlaceholder: "Ask anything. @ files, $ skills, / commands",
-  followUpRunning: "Claude is still working. You can reply when this run ends.",
-  followUpNoSession: "This run has no Claude session to continue. Start a new conversation instead.",
+  followUpRunning: (name: string) => `${name} is still working. You can reply when this run ends.`,
+  followUpNoSession: "This run has no session to continue. Start a new conversation instead.",
   stoppedNotice: "This run was stopped.",
   failedNotice: "This run failed.",
   editRerun: "Edit and rerun",
@@ -219,7 +240,7 @@ export const CONVERSATION_LABELS = {
   reconnecting: "Live output dropped. Reconnecting…",
   polling: "Live output unavailable here; refreshing every few seconds.",
   cancelFailed: "Couldn't stop the run: {error}",
-  cancelConfirmTitle: "Stop Claude?",
+  cancelConfirmTitle: (name: string) => `Stop ${name}?`,
   cancelConfirmBody: "The run is cancelled. Work already written to the project stays.",
   cancelConfirmYes: "Stop run",
   cancelConfirmNo: "Keep running",
@@ -270,7 +291,7 @@ export const RUNNING_WORK_LABELS = {
   hide: "Hide running tasks",
   openLogs: "Open logs",
   stopTitle: (name: string) => `Stop ${name}?`,
-  stopBody: "It keeps running after Claude finishes until you stop it.",
+  stopBody: "It keeps running after the run finishes until you stop it.",
   stopConfirm: "Stop",
   cancel: "Cancel",
   stopped: (name: string) => `Stopped ${name}`,
@@ -280,6 +301,14 @@ export const NEW_WINDOW_LABELS = {
   description: "Start a chat with the rest of this message in a new window",
   opened: "Opened the new chat in its own window",
   openFailed: (error: string) => `Couldn't open the chat window: ${error}`,
+} as const;
+
+export const FORK_LABELS = {
+  reply: "Fork chat from here",
+  menu: "Fork chat",
+  notice: "New chat forked from here. The original stays unchanged; your next message starts the fork.",
+  cancel: "Cancel",
+  origin: (title: string) => `Forked from “${title}”`,
 } as const;
 
 export const CLEAR_LABELS = {

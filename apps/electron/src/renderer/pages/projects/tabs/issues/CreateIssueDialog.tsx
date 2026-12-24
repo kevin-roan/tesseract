@@ -71,7 +71,7 @@ export function CreateIssueDialog({
           onChange={(event) => set.description(event.target.value)}
         />
       </FieldGroup>
-      <ClaudeCallout assigned={draft.assignee.assignee === "claude"} hint={form.hint} onChange={set.claude} />
+      <ClaudeCallout assigned={draft.assignee.assignee === "claude"} hint={form.hint} choice={draft.choice} onChange={set.claude} onChoice={set.choice} />
       <div className={styles.properties}>
         {projects ? <ProjectPicker projects={projects} value={draft.projectId} onChange={set.project} /> : null}
         <IssuePickers

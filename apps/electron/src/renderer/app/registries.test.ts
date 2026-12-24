@@ -12,7 +12,7 @@ describe("registries", () => {
 
   it("shows only the host pages and the emulator by default", () => {
     expect(PAGES.map((page) => page.id)).toEqual(featurePages(DEFAULT_FEATURES).map((page) => page.id));
-    expect(PAGES.map((page) => page.id)).toEqual(["overview", "agents", "chats", "verdicts", "projects", "issues", "files", "terminals", "processes", "shell", "emulator", "host-run"]);
+    expect(PAGES.map((page) => page.id)).toEqual(["overview", "inbox", "agents", "chats", "verdicts", "projects", "issues", "files", "terminals", "processes", "shell", "emulator", "host-run"]);
   });
 
   it("adds containers, domains, display and their settings while a sandbox is active", () => {
@@ -36,6 +36,6 @@ describe("registries", () => {
   });
 
   it("hides the containers and sandbox preferences by default", () => {
-    expect(PREFERENCES_SECTIONS.map((section) => section.id)).toEqual(["appearance", "keybindings", "claude", "stt", "about", "connection", "account", "host-shell", "remote-desktop", "android", "dynamic-island"]);
+    expect(PREFERENCES_SECTIONS.map((section) => section.id)).toEqual(["appearance", "keybindings", "providers", "claude", "stt", "read-aloud", "about", "connection", "account", "host-shell", "remote-desktop", "android", "dynamic-island"]);
   });
 });

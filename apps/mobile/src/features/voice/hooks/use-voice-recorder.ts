@@ -2,6 +2,8 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react
 import { requestRecordingPermissionsAsync, setAudioModeAsync, useAudioRecorder } from "expo-audio";
 
 import { describeError } from "@/features/sandbox/utils/errors";
+import { speechPlayer } from "@/features/speech/services/speech-player";
+import { setMicrophoneBusy } from "@/features/speech/store/microphone-store";
 import { playHaptic } from "@/lib/haptics";
 
 import type { RecordedClip } from "../types";
@@ -32,6 +34,7 @@ export function useVoiceRecorder({ onFinished }: VoiceRecorderOptions) {
       const uri = recorder.uri;
       return uri ? { uri, durationMs: durationMillis, levels: historyRef.current } : null;
     } finally {
+      setMicrophoneBusy(false);
       stoppingRef.current = false;
     }
   }, [recorder]);
@@ -61,6 +64,8 @@ export function useVoiceRecorder({ onFinished }: VoiceRecorderOptions) {
         setError("Allow microphone access in Settings to send voice messages.");
         return false;
       }
+      speechPlayer.stop();
+      setMicrophoneBusy(true);
       await setAudioModeAsync({ allowsRecording: true, playsInSilentMode: true });
       await recorder.prepareToRecordAsync();
       recorder.record();
@@ -70,6 +75,7 @@ export function useVoiceRecorder({ onFinished }: VoiceRecorderOptions) {
       setRecording(true);
       return true;
     } catch (cause) {
+      setMicrophoneBusy(false);
       setError(describeError(cause));
       return false;
     }
@@ -96,6 +102,7 @@ export function useVoiceRecorder({ onFinished }: VoiceRecorderOptions) {
   useLayoutEffect(
     () => () => {
       if (!recordingRef.current) return;
+      setMicrophoneBusy(false);
       try {
         void recorder.stop().catch(() => undefined);
       } catch {}

@@ -1,13 +1,14 @@
 import type { AgentRunMode, BuildProfile, BuildTarget, ProjectGitAction, VerdictNotify } from "@tesseract/protocol";
-import type { ModelKey } from "../agents/model";
+import type { AgentChoice } from "../agents/providers";
 
 export type ActionPreset = "commit" | "push" | "pull" | "build" | "command" | "prompt";
 
+/** A prompt without a `choice` uses the default provider. */
 export type ActionDraft =
   | { key: string; kind: "git"; action: ProjectGitAction; message: string }
   | { key: string; kind: "build"; target: BuildTarget | null; profile: BuildProfile }
   | { key: string; kind: "command"; command: string }
-  | { key: string; kind: "prompt"; prompt: string; mode: AgentRunMode; model: ModelKey };
+  | { key: string; kind: "prompt"; prompt: string; mode: AgentRunMode; choice: AgentChoice | null };
 
 export type NotifyKey = keyof VerdictNotify;
 

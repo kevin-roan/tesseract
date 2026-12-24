@@ -1,0 +1,69 @@
+.details {
+  --to-pref-entry-width: 230px;
+  --to-pref-row-padding-x: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+  min-width: 0;
+  scroll-margin-top: 16px;
+}
+
+.block {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+  padding: 10px var(--to-pref-row-padding-x);
+}
+
+.blockTitle {
+  color: var(--to-text);
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 16px;
+}
+
+.hint {
+  color: var(--to-text-secondary);
+  font-size: 12px;
+  line-height: 15px;
+}
+
+.error {
+  color: var(--to-danger);
+  font-size: 12px;
+  line-height: 15px;
+}
+
+.command {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 4px 4px 10px;
+  border-radius: var(--to-radius-sm);
+  background: var(--to-code-background);
+}
+
+.code {
+  flex: 1;
+  min-width: 0;
+  font: 400 12px/18px var(--to-font-mono);
+  overflow-wrap: anywhere;
+  user-select: text;
+}
+
+.envFields {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+  gap: 8px;
+}
+
+.envOptions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.compact {
+  --to-pref-entry-width: 230px;
+}

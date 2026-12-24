@@ -10,6 +10,7 @@ import { openDatabase } from "../src/db/database";
 import { Repositories } from "../src/db/repositories";
 import { ApnsTokenSigner, createApnsJwt, loadApnsKey, type ApnsRequest, type ApnsTransport } from "../src/services/apns";
 import { LiveActivityService, runTitle, type IslandSources } from "../src/services/live-activity";
+import { REGISTRATION_LEASE_MS } from "../src/services/push";
 import { makeTempDir, removeTempDirs, startTestController, waitFor, type TestController } from "./helpers";
 
 const ACTIVITY = "a1".repeat(32);
@@ -44,7 +45,7 @@ function apnsEnv(dir: string): { TESSERACT_APNS_KEY_FILE: string; TESSERACT_APNS
   return { TESSERACT_APNS_KEY_FILE: keyFile, TESSERACT_APNS_KEY_ID: "ABC123DEF4", TESSERACT_APNS_TEAM_ID: "TEAM123456" };
 }
 
-type Fakes = { replies: Record<string, string>; runs: AgentRun[]; processes: ProcessInfo[]; builds: BuildJob[]; usageFails: boolean };
+type Fakes = { progress: { steps?: number; step?: string }; replies: Record<string, string>; runs: AgentRun[]; processes: ProcessInfo[]; builds: BuildJob[]; usageFails: boolean };
 
 function makeService(options: { apns?: boolean; transport?: ApnsTransport; fakes?: Partial<Fakes>; env?: Record<string, string>; now?: () => number } = {}) {
   const dir = makeTempDir("island");
@@ -54,11 +55,12 @@ function makeService(options: { apns?: boolean; transport?: ApnsTransport; fakes
     ...(options.apns === false ? {} : apnsEnv(dir)),
     ...options.env,
   });
-  const fakes: Fakes = { replies: {}, runs: [], processes: [], builds: [], usageFails: false, ...options.fakes };
+  const fakes: Fakes = { progress: {}, replies: {}, runs: [], processes: [], builds: [], usageFails: false, ...options.fakes };
   const repos = new Repositories(openDatabase(":memory:"));
   const sources: IslandSources = {
     runs: () => fakes.runs,
     reply: (id) => fakes.replies[id] ?? null,
+    progress: () => fakes.progress,
     processes: () => fakes.processes,
     builds: () => fakes.builds,
     usage: async () => {
@@ -240,7 +242,7 @@ describe("live activity pushes", () => {
 
     fakes.processes = [];
     await service.refresh();
-    expect(apns.sent[2]?.json.aps).toMatchObject({ event: "end", "dismissal-date": Math.floor(NOW / 1000) + 300 });
+    expect(apns.sent[2]?.json.aps).toMatchObject({ event: "end", "dismissal-date": Math.floor(NOW / 1000) });
     expect(apns.sent[2]?.json.aps["stale-date"]).toBeUndefined();
     expect(service.list().map((record) => record.kind)).toEqual(["push-to-start"]);
   });
@@ -291,6 +293,18 @@ describe("live activity pushes", () => {
     }
   });
 
+  test("carries the steps, which are throttled like replies", async () => {
+    const apns = fakeApns();
+    const { service, repos, fakes } = makeService({ transport: apns.transport, fakes: { runs: [sampleAgentRun] } });
+    repos.saveLiveActivityToken(token("activity", ACTIVITY));
+    await service.refresh();
+    fakes.progress = { steps: 3, step: "Editing index.ts" };
+    const state = IslandStateSchema.parse(await service.refresh());
+    expect(state.runs[0]).toMatchObject({ steps: 3, step: "Editing index.ts" });
+    expect(apns.sent).toHaveLength(1);
+    await service.stop();
+  });
+
   test("reply-only changes are throttled and sent at low priority", async () => {
     let now = NOW;
     const apns = fakeApns();
@@ -318,6 +332,19 @@ describe("live activity pushes", () => {
     await service.refresh();
     expect(Buffer.byteLength(apns.sent[0]!.body)).toBeLessThanOrEqual(4_000);
     expect(IslandStateSchema.parse(apns.sent[0]!.json.aps["content-state"]).runs[0]).toMatchObject({ id: "run_0", reply: "é".repeat(140) });
+  });
+
+  test("a phone that has not registered again gets no start push", async () => {
+    let now = NOW;
+    const apns = fakeApns();
+    const { service, repos, fakes } = makeService({ transport: apns.transport, now: () => now });
+    repos.saveLiveActivityToken(token("push-to-start", STARTER));
+    now += REGISTRATION_LEASE_MS + 1;
+    fakes.runs = [sampleAgentRun];
+    await service.refresh();
+    expect(apns.sent).toHaveLength(0);
+    expect(repos.liveActivityTokens()).toEqual([]);
+    await service.stop();
   });
 
   test("a pinned activity is updated instead of ended until it is unpinned", async () => {

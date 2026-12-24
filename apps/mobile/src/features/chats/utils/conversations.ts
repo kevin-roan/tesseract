@@ -1,4 +1,4 @@
-import type { AgentRun, ClaudeSession, InboxItem } from "@tesseract/protocol";
+import { chatOrigins, isRecentChat, type AgentRun, type ChatRange, type ClaudeSession, type InboxItem } from "@tesseract/protocol";
 
 import { latestTurns } from "@/features/chat/utils/messages";
 import { needsAttention } from "@/features/inbox/utils/group";
@@ -17,10 +17,14 @@ export type Conversation = {
   /** The folder Claude ran in, for chats that belong to no project. */
   cwd: string | null;
   state: ConversationState;
+  /** When the chat began. */
+  createdAt: string;
   updatedAt: string;
   tokens: number | null;
   attention: boolean;
   terminal: boolean;
+  /** Began as a copy of another chat. */
+  forked: boolean;
   searchText: string;
   target: SessionTarget;
   /** The chat's latest Claude run, which a verdict can watch; null for chats started outside Tesseract. */
@@ -68,6 +72,30 @@ export function promptTitle(prompt: string): string {
   return line.length > TITLE_LIMIT ? `${line.slice(0, TITLE_LIMIT - 1).trimEnd()}…` : line;
 }
 
+export type ChatRef = { agentRunId: string | null; sessionId: string | null };
+
+/** Finds the title the chat list shows for a run or session; null when neither is known. */
+export function chatTitleLookup(sessions: readonly ClaudeSession[] = [], runs: readonly AgentRun[] = []): (ref: ChatRef) => string | null {
+  const bySession = new Map<string, string>();
+  const byRun = new Map<string, string>();
+  const oldestFirst = [...runs].sort((a, b) => a.startedAt.localeCompare(b.startedAt));
+  for (const run of oldestFirst) {
+    const chat = run.resumedSessionId ?? run.sessionId;
+    const title = run.title?.trim() || (chat ? bySession.get(chat) : undefined) || promptTitle(run.prompt);
+    if (!title) continue;
+    byRun.set(run.id, title);
+    if (run.sessionId) bySession.set(run.sessionId, title);
+  }
+  for (const session of sessions) {
+    const title = session.title?.trim();
+    if (!title) continue;
+    bySession.set(session.sessionId, title);
+    if (session.agentRunId) byRun.set(session.agentRunId, title);
+  }
+  return ({ agentRunId, sessionId }) =>
+    (sessionId ? bySession.get(sessionId) : undefined) ?? (agentRunId ? byRun.get(agentRunId) : undefined) ?? null;
+}
+
 type AttentionItem = Pick<InboxItem, "kind" | "readAt" | "agentRunId" | "sessionId">;
 
 type ConversationSources = {
@@ -76,8 +104,25 @@ type ConversationSources = {
   inbox?: readonly AttentionItem[];
 };
 
+const earliest = (a: string, b: string | undefined) => (b && b < a ? b : a);
+
+/** Older chats stay listed while they run or wait for you. */
+export function inChatRange(items: Conversation[], range: ChatRange, now: number): Conversation[] {
+  if (range === "all") return items;
+  return items.filter((item) => item.state === "running" || item.attention || isRecentChat(item.createdAt, now));
+}
+
 function runTokens(run: AgentRun): number | null {
   return run.usage?.totalTokens ?? null;
+}
+
+/** Sessions of chats that began as a fork, also when a reply moved the chat to a new session id. */
+function forkedSessions(runs: readonly AgentRun[]): Set<string> {
+  const forked = new Set<string>();
+  for (const run of [...runs].sort((a, b) => a.startedAt.localeCompare(b.startedAt))) {
+    if (run.sessionId && (run.forkedFromSessionId || (run.resumedSessionId && forked.has(run.resumedSessionId)))) forked.add(run.sessionId);
+  }
+  return forked;
 }
 
 /** One row per chat: Claude sessions enriched with their newest run, plus runs that have no session in the list. */
@@ -91,6 +136,8 @@ export function buildConversations({ sessions = [], runs = [], inbox = [] }: Con
   }
 
   const latest = latestTurns(runs);
+  const origins = chatOrigins(runs);
+  const forked = forkedSessions(runs);
   const bySession = new Map<string, AgentRun>();
   for (const run of latest) {
     if (!run.sessionId) continue;
@@ -122,6 +169,7 @@ export function buildConversations({ sessions = [], runs = [], inbox = [] }: Con
       projectId: session.projectId ?? run?.projectId ?? null,
       cwd: session.cwd ?? null,
       state: session.active || run?.state === "running" ? "running" : (run?.state ?? "idle"),
+      createdAt: earliest(session.startedAt, origins.bySession.get(session.sessionId) ?? (run ? origins.byRun.get(run.id) : undefined)),
       updatedAt: session.lastActiveAt,
       tokens: session.usage.totalTokens,
       attention:
@@ -129,6 +177,7 @@ export function buildConversations({ sessions = [], runs = [], inbox = [] }: Con
         (run !== undefined && waitingRuns.has(run.id)) ||
         (session.agentRunId !== null && waitingRuns.has(session.agentRunId)),
       terminal: session.terminalId !== null,
+      forked: forked.has(session.sessionId),
       searchText: [session.title, session.preview, run?.prompt].filter(Boolean).join(" ").toLowerCase(),
       target: run ? { kind: "agentRun", id: run.id } : sessionTarget(session),
       runId: run?.id ?? session.agentRunId,
@@ -145,10 +194,12 @@ export function buildConversations({ sessions = [], runs = [], inbox = [] }: Con
       projectId: run.projectId,
       cwd: null,
       state: run.state,
+      createdAt: origins.byRun.get(run.id) ?? run.startedAt,
       updatedAt: run.endedAt ?? run.startedAt,
       tokens: runTokens(run),
       attention: waitingRuns.has(run.id) || (run.sessionId !== null && waitingSessions.has(run.sessionId)),
       terminal: false,
+      forked: Boolean(run.forkedFromSessionId) || (run.sessionId !== null && forked.has(run.sessionId)),
       searchText: run.prompt.toLowerCase(),
       target: { kind: "agentRun", id: run.id },
       runId: run.id,

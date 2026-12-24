@@ -4,6 +4,7 @@ import type { Upload } from "@tesseract/protocol";
 
 import { useUploadSource } from "@/features/attachments/hooks/use-upload-source";
 import { describeError } from "@/features/sandbox/utils/errors";
+import { speechPlayer } from "@/features/speech/services/speech-player";
 
 import { useLocalClip } from "../store/local-audio-store";
 import { BUBBLE_LEVEL_COUNT, PLAYER_UPDATE_MS } from "../utils/constants";
@@ -31,6 +32,7 @@ export function useVoicePlayback(upload: Pick<Upload, "id">) {
       return;
     }
     setError(null);
+    speechPlayer.stop();
     try {
       if (!loadedRef.current) {
         setResolving(true);

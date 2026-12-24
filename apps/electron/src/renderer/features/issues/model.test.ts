@@ -33,7 +33,7 @@ describe("assignees", () => {
   it("labels each kind of assignee", () => {
     expect(assigneeLabel(UNASSIGNED)).toBe("Unassigned");
     expect(assigneeLabel({ assignee: "me", name: null })).toBe("Me");
-    expect(assigneeLabel({ assignee: "claude", name: null })).toBe("Claude");
+    expect(assigneeLabel({ assignee: "claude", name: null })).toBe("Agent");
     expect(assigneeLabel({ assignee: "person", name: "Dana" })).toBe("Dana");
     expect(assigneeLabel({ assignee: "person", name: null })).toBe("Someone");
   });
@@ -64,8 +64,8 @@ describe("assignees", () => {
 
   it("offers known people plus the current one and a free-text entry", () => {
     const options = assigneeChoices(["Alex"], { assignee: "person", name: "Dana" });
-    expect(options.map((option) => option.label)).toEqual(["Unassigned", "Me", "Claude", "Alex", "Dana", "Someone else…"]);
-    expect(assigneeChoices(["Alex"]).map((option) => option.label)).toEqual(["Unassigned", "Me", "Claude", "Alex", "Someone else…"]);
+    expect(options.map((option) => option.label)).toEqual(["Unassigned", "Me", "Agent", "Alex", "Dana", "Someone else…"]);
+    expect(assigneeChoices(["Alex"]).map((option) => option.label)).toEqual(["Unassigned", "Me", "Agent", "Alex", "Someone else…"]);
   });
 
   it("compares and patches assignees", () => {

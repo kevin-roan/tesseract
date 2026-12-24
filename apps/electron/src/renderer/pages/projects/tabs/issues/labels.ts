@@ -14,11 +14,11 @@ export const ISSUES_LABELS = {
   archiveSelected: "Archive",
   deleteSelected: "Delete",
   deleteSelectedHeading: (count: number) => `Delete ${count} ${count === 1 ? "issue" : "issues"}?`,
-  deleteBody: "The issues and their activity are removed. Running Claude runs are cancelled.",
+  deleteBody: "The issues and their activity are removed. Running agent runs are cancelled.",
   deleteConfirm: "Delete",
   cancel: "Cancel",
   emptyTitle: "No issues yet",
-  emptyMessage: "Track work for this project here. Assign an issue to Claude and it starts on its own.",
+  emptyMessage: "Track work for this project here. Assign an issue to the agent and it starts on its own.",
   noMatches: "No issues match this filter.",
   emptyColumn: "No issues",
   board: "Issue board",
@@ -49,16 +49,16 @@ export { ASSIGNEE_FIELD_LABELS as ASSIGNEE_LABELS } from "../../../../features/i
 
 export const AUTHOR_LABELS: Record<IssueCommentAuthor, string> = {
   me: "You",
-  claude: "Claude",
+  claude: "Agent",
   system: "Tesseract",
 };
 
-export const SCOPE_LABELS: Record<IssueScope, string> = { all: "All", claude: "Claude", mine: "Mine" };
+export const SCOPE_LABELS: Record<IssueScope, string> = { all: "All", claude: "Agent", mine: "Mine" };
 export const LAYOUT_LABELS: Record<IssueLayout, string> = { board: "Board", list: "List" };
 
 export const AGENT_LABELS = {
-  running: "Claude is working",
-  failed: "Claude's last run failed",
+  running: "The agent is working",
+  failed: "The agent's last run failed",
 } as const;
 
 export const CREATE_LABELS = {
@@ -73,12 +73,13 @@ export const CREATE_LABELS = {
   priority: "Priority",
   assignee: "Assignee",
   labels: "Labels",
-  assignClaude: "Assign to Claude",
+  agent: "Agent",
+  assignTo: (name: string) => `Assign to ${name}`,
   claudeHints: {
-    starts: "Claude starts working as soon as the issue is created.",
-    waits: "Claude starts when the issue leaves Backlog.",
+    starts: (name: string) => `${name} starts working as soon as the issue is created.`,
+    waits: (name: string) => `${name} starts when the issue leaves Backlog.`,
   },
-  claudeOff: "Claude starts on its own once an issue is assigned to it and is not in Backlog.",
+  claudeOff: (name: string) => `${name} starts on its own once an issue is assigned to it and is not in Backlog.`,
   created: (identifier: string) => `Created ${identifier}`,
 } as const;
 
@@ -104,21 +105,21 @@ export const SHEET_LABELS = {
   priority: "Priority",
   assignee: "Assignee",
   labels: "Labels",
-  claude: "Claude",
-  runClaude: "Run Claude now",
-  runningClaude: "Claude is working on this issue.",
-  failedClaude: "Claude's last run failed.",
-  idleClaude: "Start a Claude run on this issue now.",
-  closedClaude: "Reopen the issue to run Claude on it.",
+  claude: "Agent",
+  runAgent: (name: string) => `Run ${name} now`,
+  running: (name: string) => `${name} is working on this issue.`,
+  failed: (name: string) => `${name}'s last run failed.`,
+  idle: (name: string) => `Start a ${name} run on this issue now.`,
+  closed: (name: string) => `Reopen the issue to run ${name} on it.`,
   viewRun: "View run",
   delete: "Delete issue",
   deleteHeading: (identifier: string) => `Delete ${identifier}?`,
-  deleteBody: "The issue and its activity are removed. A running Claude run is cancelled.",
+  deleteBody: "The issue and its activity are removed. A running agent run is cancelled.",
   deleteConfirm: "Delete",
   activity: "Activity",
   noActivity: "No activity yet.",
   comment: "Comment",
   commentPlaceholder: "Leave a comment…",
-  followUpPlaceholder: "Comment… Claude gets it as a follow-up and continues the work.",
+  followUpPlaceholder: "Comment… the agent gets it as a follow-up and continues the work.",
   loading: "Loading issue",
 } as const;

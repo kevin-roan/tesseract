@@ -1,6 +1,7 @@
 import type { IssuePriority, IssueStatus } from "@tesseract/protocol";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { UNASSIGNED } from "../../../../../features/issues/constants";
+import type { AgentChoice } from "../../../../../features/agents/providers";
 import type { AssigneeValue } from "../../../../../features/issues/types";
 import { EMPTY_DRAFT } from "../constants";
 import { canCreate, claudeHint, draftStatus } from "../model";
@@ -24,6 +25,7 @@ export function useIssueDraft(open: boolean, initialStatus: IssueStatus | null, 
       assignee: (value: AssigneeValue) => set("assignee", value),
       labels: (value: string[]) => set("labels", value),
       project: (value: string | null) => set("projectId", value),
+      choice: (value: AgentChoice) => set("choice", value),
       claude: (on: boolean) => set("assignee", on ? { assignee: "claude", name: null } : UNASSIGNED),
     }),
     [set],

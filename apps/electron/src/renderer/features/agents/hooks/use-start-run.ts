@@ -1,10 +1,11 @@
-import type { AgentKind, AgentModel, AgentRun, StartAgentRun } from "@tesseract/protocol";
+import type { AgentRun, StartAgentRun } from "@tesseract/protocol";
 import { useCallback, useState } from "react";
 import { describeError } from "../../../app/connection";
 import { useApiClient } from "../../../app/data";
 import { useSettings } from "../../../app/settings";
 import { showToast } from "../../../components/Toast";
 import { formatLabel, NEW_LABELS } from "../labels";
+import type { StartChoice } from "../providers";
 import { useAgentsUi } from "../store";
 import { useRefreshDetails } from "./use-agent-details";
 import { useRunsCache } from "./use-runs-cache";
@@ -15,29 +16,29 @@ export function isStartingRun(): boolean {
   return starting;
 }
 
-export interface StartRunInput {
+export interface StartRunInput extends StartChoice {
   prompt: string;
   projectId?: string | null;
   attachmentIds?: readonly string[];
   resumeSessionId?: string | null;
-  agent?: AgentKind;
-  model?: AgentModel;
   autoTitle?: boolean;
 }
 
 export interface StartRunOptions {
-  /** Off: the run starts in the background, and the draft clears but keeps its project and model. */
+  /** Off: the run starts in the background, and the draft clears but keeps its project, provider, model and effort. */
   open?: boolean;
 }
 
-export function startRunBody({ prompt, projectId, attachmentIds, resumeSessionId, agent, model, autoTitle }: StartRunInput): StartAgentRun {
+export function startRunBody({ prompt, projectId, attachmentIds, resumeSessionId, agent, providerId, model, effort, autoTitle }: StartRunInput): StartAgentRun {
   return {
     prompt,
-    ...(agent && agent !== "claude" ? { agent } : {}),
+    ...(agent ? { agent } : {}),
+    ...(providerId ? { providerId } : {}),
     ...(projectId ? { projectId } : {}),
     ...(attachmentIds && attachmentIds.length ? { attachmentIds: [...attachmentIds] } : {}),
     ...(resumeSessionId ? { resumeSessionId } : {}),
     ...(model ? { model } : {}),
+    ...(effort ? { effort } : {}),
     ...(autoTitle ? { autoTitle } : {}),
   };
 }

@@ -43,8 +43,6 @@ enum IslandLinks {
   static let open = URL(string: "tesseract://island/open")!
 
   static let chat = URL(string: "tesseract://island/chat")!
-  static let photos = URL(string: "tesseract://island/chat?attach=photos")!
-  static let voice = URL(string: "tesseract://island/chat?attach=voice")!
 
   static func run(_ id: String) -> URL {
     URL(string: "tesseract://island/run/\(id)") ?? open

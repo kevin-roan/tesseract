@@ -9,11 +9,18 @@ export function QuickRunList() {
   const preview = useRunPreview();
   return (
     <ul className={styles.list} aria-label={FLOATING_CHAT_LABELS.runs}>
-      {items.map(({ key, chat, agent }) => (
-        <li key={key} onPointerEnter={() => preview.show(chat.id)} onPointerLeave={preview.hide}>
+      {items.map(({ key, chat, agent, provider }) => (
+        <li
+          key={key}
+          onContextMenu={(event) => {
+            event.preventDefault();
+            preview.toggle(chat.id);
+          }}
+        >
           <QuickRunCard
             chat={chat}
             agent={agent}
+            provider={provider}
             machine={machine}
             onOpen={() => {
               preview.hide();

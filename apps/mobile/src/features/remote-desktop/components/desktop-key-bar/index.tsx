@@ -10,13 +10,13 @@ import type { DesktopKeyboardState } from "../../hooks/use-desktop-keyboard";
 import { DESKTOP_ICONS, DESKTOP_VIEW_COPY } from "../../utils/content";
 import createStyles from "./styles";
 
-export type DesktopKeyBarProps = Pick<DesktopKeyboardState, "modifiers" | "keys" | "press" | "hold" | "close"> & { bottomInset: number };
+export type DesktopKeyBarProps = Pick<DesktopKeyboardState, "modifiers" | "keys" | "press" | "hold" | "close">;
 
 /** Keys a phone keyboard lacks, above it. Held modifiers apply to the next key pressed here. */
-const DesktopKeyBar = ({ modifiers, keys, press, hold, close, bottomInset }: DesktopKeyBarProps) => {
+const DesktopKeyBar = ({ modifiers, keys, press, hold, close }: DesktopKeyBarProps) => {
   const { theme, styles } = useThemeStyles(createStyles);
   return (
-    <View style={[styles.bar, { paddingBottom: bottomInset }]} testID="desktop-key-bar">
+    <View style={styles.bar} testID="desktop-key-bar">
       <ScrollView
         horizontal
         keyboardShouldPersistTaps="always"

@@ -4,6 +4,7 @@ import MachineSwitcher, { MachineSheet } from "@/components/ui/machine-switcher"
 import Menu from "@/components/ui/menu";
 import Sheet from "@/components/ui/sheet";
 import TextField from "@/components/ui/text-field";
+import { NearbyComputers } from "@/features/account-devices";
 
 import { useMachineSwitcher } from "../../hooks/use-machine-switcher";
 import { MACHINE_COPY } from "../../utils/content";
@@ -25,7 +26,9 @@ const MachineHeader = ({ actions, testID }: MachineHeaderProps) => {
           onPress={machine.openSheet}
         />
       </Header>
-      <MachineSheet {...machine.sheet} />
+      <MachineSheet {...machine.sheet}>
+        <NearbyComputers onConnected={machine.sheet.onSelect} />
+      </MachineSheet>
       <Menu {...machine.menu} testID="machine-menu" />
       <Sheet
         visible={machine.rename.visible}

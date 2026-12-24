@@ -18,6 +18,8 @@ export const VERDICT_COPY = {
   missingMessage: "It was deleted on the computer.",
   chats: "Chats",
   actions: "Then",
+  ask: (agent: string) => `Ask ${agent}`,
+  askAgent: "Ask agent",
   noActions: "No follow-ups. You get notified when every chat finished.",
   runNow: "Run now",
   runNowHint: "Run the follow-ups without waiting for the chats",

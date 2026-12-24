@@ -13,7 +13,7 @@ import { useIssueNavigation } from "./use-issue-navigation";
 import { useAllIssues, useProjectIssues } from "./use-issue-queries";
 import { useIssueStatusSheet } from "./use-issue-status-sheet";
 
-/** One project's issues, or every project's when `projectId` is empty (the drawer's Issues entry). */
+/** One project's issues, or every project's when `projectId` is empty (the Issues tab). */
 export function useProjectIssuesScreen(projectId: string) {
   const everyProject = projectId.length === 0;
   const nav = useIssueNavigation();

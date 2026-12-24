@@ -10,8 +10,10 @@ const run = (overrides: Partial<AgentRun> = {}): AgentRun => ({
   prompt: "p",
   title: null,
   agent: "claude",
+  providerId: null,
   mode: null,
   model: null,
+  effort: null,
   attachments: [],
   sessionId: "s1",
   claudeAccountId: null,
@@ -51,8 +53,8 @@ describe("follow-up state", () => {
     expect(followUpState(run({ state: "running" }))).toBe("running");
     expect(followUpState(run({ sessionId: null }))).toBe("no_session");
     expect(followUpState(run())).toBe("ready");
-    expect(lockedReason("running")).toBe("Claude is still working. You can reply when this run ends.");
-    expect(lockedReason("ready")).toBeNull();
+    expect(lockedReason("running", "Claude")).toBe("Claude is still working. You can reply when this run ends.");
+    expect(lockedReason("ready", "Claude")).toBeNull();
   });
 });
 
@@ -74,29 +76,35 @@ describe("header actions", () => {
 });
 
 describe("notices", () => {
-  it("orders link, error, sync and inbox notices", () => {
-    const handlers = { dismissError: vi.fn(), dismissSync: vi.fn(), openItem: vi.fn(), markRead: vi.fn() };
-    const file = inbox({ id: "inb_2", kind: "file", artifactId: "art_1", title: "build.apk" });
+  it("orders link, error and sync notices", () => {
+    const handlers = { dismissError: vi.fn(), dismissSync: vi.fn() };
     const notices = buildNotices(
-      { link: "reconnecting", error: "boom", syncReport: { message: "Synced", tone: "success" }, items: [inbox({}), file] },
+      { link: "reconnecting", error: "boom", syncReport: { message: "Synced", tone: "success" } },
       handlers,
     );
     expect(notices.map((notice) => [notice.key, notice.tone, notice.actionLabel])).toEqual([
       ["link", "warning", undefined],
       ["error", "danger", undefined],
       ["sync", "success", undefined],
-      ["item-inb_1", "warning", "Mark as read"],
-      ["item-inb_2", "info", "Download"],
     ]);
     notices[1]?.onDismiss?.();
     notices[2]?.onDismiss?.();
     expect(handlers.dismissError).toHaveBeenCalled();
     expect(handlers.dismissSync).toHaveBeenCalled();
-    notices[4]?.onAction?.();
-    expect(handlers.openItem).toHaveBeenCalledWith(file);
-    expect(buildNotices({ link: "polling", error: null, syncReport: null, items: [] }, handlers)[0]?.message).toBe(
+    expect(buildNotices({ link: "polling", error: null, syncReport: null }, handlers)[0]?.message).toBe(
       "Live output unavailable here; refreshing every few seconds.",
     );
+  });
+
+  it("links a blocked provider to its settings", () => {
+    const manageProviders = vi.fn();
+    const input = { link: "live" as const, error: null, syncReport: null, blocked: "Codex is turned off." };
+    const handlers = { dismissError: vi.fn(), dismissSync: vi.fn() };
+    const [notice] = buildNotices(input, { ...handlers, manageProviders });
+    expect(notice).toMatchObject({ key: "provider", message: "Codex is turned off.", actionLabel: "Provider settings" });
+    notice?.onAction?.();
+    expect(manageProviders).toHaveBeenCalled();
+    expect(buildNotices(input, handlers)[0]?.actionLabel).toBeUndefined();
   });
 
   it("matches inbox items to the run", () => {

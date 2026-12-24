@@ -3,12 +3,14 @@ import type { AgentRun, ClaudeSession } from "@tesseract/protocol";
 
 import {
   buildConversations,
+  chatTitleLookup,
   conversationGroupKey,
   filterConversations,
   folderName,
   groupConversations,
   promptTitle,
 } from "@/features/chats/utils/conversations";
+import { conversationDetail } from "@/features/chats/utils/describe";
 
 const run = (patch: Partial<AgentRun>): AgentRun => ({ ...sampleAgentRun, sessionId: null, resumedSessionId: null, ...patch });
 const session = (patch: Partial<ClaudeSession>): ClaudeSession => ({ ...sampleClaudeSession, agentRunId: null, terminalId: null, active: false, ...patch });
@@ -41,6 +43,22 @@ describe("buildConversations", () => {
     expect(items.map((item) => item.id)).toEqual(["new"]);
   });
 
+  it("lists a fork beside its original, each with its own runs to delete", () => {
+    const items = buildConversations({
+      sessions: [session({ sessionId: "s1", lastActiveAt: "2026-11-25T09:00:00.000Z" }), session({ sessionId: "f1", lastActiveAt: "2026-11-25T11:00:00.000Z" })],
+      runs: [
+        run({ id: "run_a", sessionId: "s1", startedAt: "2026-11-25T09:00:00.000Z" }),
+        run({ id: "run_f", sessionId: "f1", forkedFromRunId: "run_a", forkedFromSessionId: "s1", startedAt: "2026-11-25T10:00:00.000Z" }),
+        run({ id: "run_g", sessionId: "f1", resumedSessionId: "f1", startedAt: "2026-11-25T11:00:00.000Z" }),
+      ],
+    });
+    expect(items.map(({ id, forked, removal }) => ({ id, forked, removal }))).toEqual([
+      { id: "f1", forked: true, removal: { sessionIds: ["f1"], runIds: ["run_g"] } },
+      { id: "s1", forked: false, removal: { sessionIds: ["s1"], runIds: ["run_a"] } },
+    ]);
+    expect(items.map((item) => conversationDetail(item, name))).toEqual([expect.stringMatching(/^Fork · /), expect.not.stringMatching(/^Fork/)]);
+  });
+
   it("keeps terminal and plain sessions openable", () => {
     const [live, plain] = buildConversations({
       sessions: [
@@ -57,6 +75,24 @@ describe("buildConversations", () => {
     const runs = [run({ id: "run_a" })];
     expect(buildConversations({ runs, inbox: [waiting] })[0]!.attention).toBe(true);
     expect(buildConversations({ runs, inbox: [{ ...waiting, readAt: "2026-11-25T10:00:00.000Z" }] })[0]!.attention).toBe(false);
+  });
+});
+
+describe("chatTitleLookup", () => {
+  it("prefers the session's title and names follow-ups after their chat", () => {
+    const titleOf = chatTitleLookup(
+      [session({ sessionId: "s1", title: "Dark mode" })],
+      [
+        run({ id: "run_2", sessionId: "new", resumedSessionId: "old", prompt: "commit it", startedAt: "2026-11-25T10:00:00.000Z" }),
+        run({ id: "run_1", sessionId: "old", prompt: "Fix login", startedAt: "2026-11-25T09:00:00.000Z" }),
+        run({ id: "run_3", sessionId: "s1", prompt: "Add a toggle" }),
+        run({ id: "run_4", title: "Ship the build", prompt: "ok do it" }),
+      ],
+    );
+    expect(titleOf({ sessionId: "s1", agentRunId: "run_3" })).toBe("Dark mode");
+    expect(titleOf({ sessionId: "new", agentRunId: "run_2" })).toBe("Fix login");
+    expect(titleOf({ sessionId: null, agentRunId: "run_4" })).toBe("Ship the build");
+    expect(titleOf({ sessionId: "gone", agentRunId: null })).toBeNull();
   });
 });
 

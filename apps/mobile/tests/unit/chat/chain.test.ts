@@ -49,4 +49,31 @@ describe("run chains", () => {
     expect(externalOrigin(runs, root)).toBeNull();
     expect(externalOrigin(runs, second)).toBeNull();
   });
+
+  describe("forks", () => {
+    const fork = { ...run("run_f", 12, "f1"), forkedFromRunId: "run_b", forkedFromSessionId: "s2" };
+    const reply = run("run_g", 14, "f1", "f1");
+    const all = [...runs, fork, reply];
+
+    it("shows the copied history above the fork, without the original's later turns", () => {
+      expect(earlierTurns(all, reply).map((turn) => turn.id)).toEqual(["run_a", "run_b", "run_f"]);
+    });
+
+    it("stays a chat of its own", () => {
+      expect(parentRun(all, fork)).toBeNull();
+      expect(latestTurnOf(all, root).id).toBe("run_c");
+      expect(latestTurnOf(all, fork).id).toBe("run_g");
+      expect(latestTurns(all).map((item) => item.id)).toEqual(["run_c", "run_x", "run_g"]);
+    });
+
+    it("goes back to the newest run of a session forked as a whole", () => {
+      const whole = { ...run("run_w", 12, "w1"), forkedFromRunId: null, forkedFromSessionId: "s1" };
+      expect(earlierTurns([...runs, whole], whole).map((turn) => turn.id)).toEqual(["run_a"]);
+    });
+
+    it("names the session it came from when the run is not listed", () => {
+      expect(externalOrigin([fork], fork)).toBe("s2");
+      expect(externalOrigin(all, fork)).toBeNull();
+    });
+  });
 });

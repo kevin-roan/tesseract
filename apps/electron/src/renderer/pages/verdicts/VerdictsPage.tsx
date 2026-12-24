@@ -1,5 +1,6 @@
 import type { Verdict } from "@tesseract/protocol";
 import { useMemo } from "react";
+import { ActionButton } from "../../components/ActionButton";
 import { ConfirmDialog } from "../../components/ConfirmDialog";
 import { EmptyState } from "../../components/EmptyState";
 import { ListGroup } from "../../components/GroupBand";
@@ -27,10 +28,13 @@ function VerdictGroup({ title, verdicts, page }: { title: string; verdicts: read
           <VerdictCard
             key={verdict.id}
             verdict={verdict}
+            expanded={page.expandedIds.has(verdict.id)}
             focused={page.focusId === verdict.id}
+            onToggle={page.toggleExpanded}
             onOpenChat={page.openChat}
             onRunNow={page.runNow}
             onCancel={page.cancel}
+            onChooseAgent={page.chooseAgent}
             onEdit={page.edit}
             onDelete={page.requestDelete}
           />
@@ -45,12 +49,10 @@ export default function VerdictsPage() {
   const { create, refresh } = page;
   const actions = useMemo(
     () => (
-      <HeaderActions
-        items={[
-          { id: "new", icon: "add", label: L.newVerdict, onClick: create },
-          { id: "refresh", icon: "refresh", label: L.refresh, onClick: refresh },
-        ]}
-      />
+      <>
+        <ActionButton size="sm" variant="flat" icon="add" label={L.newVerdict} onClick={create} />
+        <HeaderActions items={[{ id: "refresh", icon: "refresh", label: L.refresh, onClick: refresh }]} />
+      </>
     ),
     [create, refresh],
   );

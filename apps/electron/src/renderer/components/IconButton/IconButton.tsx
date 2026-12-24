@@ -2,7 +2,9 @@ import type { ButtonHTMLAttributes, Ref } from "react";
 import type { LucideIcon } from "lucide-react";
 import { cx } from "../../lib/cx";
 import type { IconName } from "../../theme/icons";
+import type { Tone } from "../../theme/colors";
 import { Icon } from "../Icon";
+import { ToneDot } from "../ToneDot";
 import { Tooltip, type TooltipPlacement } from "../Tooltip";
 import styles from "./IconButton.module.css";
 
@@ -22,6 +24,8 @@ export interface IconButtonProps extends Omit<ButtonHTMLAttributes<HTMLButtonEle
   tooltip?: string | null;
   shortcut?: string;
   tooltipPlacement?: TooltipPlacement;
+  /** Dot cut into the icon's top corner; say what it means in the label. */
+  dot?: Tone | null;
 }
 
 export function IconButton({
@@ -36,10 +40,12 @@ export function IconButton({
   tooltip,
   shortcut,
   tooltipPlacement,
+  dot,
   className,
   type = "button",
   ...rest
 }: IconButtonProps) {
+  const glyph = typeof icon === "string" ? <Icon name={icon} size={iconSize} /> : <Icon icon={icon} size={iconSize} />;
   const button = (
     <button
       {...rest}
@@ -49,7 +55,14 @@ export function IconButton({
       data-checked={checked || undefined}
       className={cx(styles.button, styles[variant], styles[`size${size}`], destructive && styles.danger, className)}
     >
-      {typeof icon === "string" ? <Icon name={icon} size={iconSize} /> : <Icon icon={icon} size={iconSize} />}
+      {dot ? (
+        <span className={styles.marked}>
+          {glyph}
+          <ToneDot tone={dot} size={6} className={styles.dot} />
+        </span>
+      ) : (
+        glyph
+      )}
     </button>
   );
   if (tooltip === null) return button;

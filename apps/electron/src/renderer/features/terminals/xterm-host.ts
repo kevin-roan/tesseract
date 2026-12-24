@@ -24,7 +24,8 @@ export interface TerminalHostCallbacks {
 export interface TerminalHost {
   readonly element: HTMLElement;
   mount(parent: HTMLElement): void;
-  unmount(): void;
+  /** Leaves `parent`; the terminal stays put if another view has taken it since. */
+  unmount(parent: HTMLElement): void;
   refit(): void;
   focus(): void;
   grid(): Grid;
@@ -45,6 +46,8 @@ class XtermHost implements TerminalHost {
   readonly element: HTMLDivElement;
   private readonly term: Terminal;
   private readonly fit = new FitAddon();
+  /** Views showing this terminal, newest last. Two overlap while one page fades into another. */
+  private parents: HTMLElement[] = [];
   private opened = false;
   private pendingFocus = false;
   private disposed = false;
@@ -93,6 +96,7 @@ class XtermHost implements TerminalHost {
 
   mount(parent: HTMLElement): void {
     if (this.disposed) return;
+    this.parents = [...this.parents.filter((candidate) => candidate !== parent), parent];
     if (this.element.parentElement !== parent) parent.appendChild(this.element);
     if (this.opened) {
       this.refit();
@@ -102,8 +106,12 @@ class XtermHost implements TerminalHost {
     void this.applyFont();
   }
 
-  unmount(): void {
+  unmount(parent: HTMLElement): void {
+    this.parents = this.parents.filter((candidate) => candidate !== parent);
+    if (this.element.parentElement !== parent) return;
     this.element.remove();
+    const previous = this.parents.at(-1);
+    if (previous) this.mount(previous);
   }
 
   refit(): void {
@@ -210,6 +218,7 @@ class XtermHost implements TerminalHost {
   dispose(): void {
     if (this.disposed) return;
     this.disposed = true;
+    this.parents = [];
     this.element.remove();
     this.term.dispose();
   }

@@ -1,7 +1,10 @@
-import type { AgentRun, ClaudeSession } from "@tesseract/protocol";
+import { isRecentChat, type AgentRun, type ClaudeSession } from "@tesseract/protocol";
+import { ActionButton } from "../../../../components/ActionButton";
 import { ListGroup } from "../../../../components/GroupBand";
 import { KeyedList } from "../../../../components/KeyedList";
 import { RecordRow } from "../../../../components/RecordRow";
+import { useChatRange } from "../../../../features/agents/chat-range";
+import { useSetChatRange } from "../../../../features/agents/hooks/use-chat-range";
 import { useConversationsTab } from "./hooks/use-conversations-tab";
 import { CONVERSATIONS_LABELS as L } from "./labels";
 import { sessionRow } from "./rows";
@@ -15,11 +18,15 @@ export interface ConversationsTabProps {
 
 export function ConversationsTab({ projectId, sessions, runs }: ConversationsTabProps) {
   const tab = useConversationsTab(projectId);
+  const range = useChatRange((state) => state.range);
+  const setRange = useSetChatRange();
+  const listed =
+    range === "all" ? sessions : (sessions?.filter((session) => session.active || isRecentChat(session.startedAt, Date.now())) ?? null);
   return (
     <ListGroup
       icon="agents"
       title={L.list}
-      count={sessions?.length ?? null}
+      count={listed?.length ?? null}
       actionLabel={L.newChat}
       onAction={tab.newChat}
       loading={sessions === null}
@@ -30,10 +37,13 @@ export function ConversationsTab({ projectId, sessions, runs }: ConversationsTab
       <KeyedList
         divided
         label={L.list}
-        items={sessions ?? []}
+        items={listed ?? []}
         getKey={(session) => session.sessionId}
         renderItem={(session) => <RecordRow {...sessionRow(session, runs, tab.openSession)} />}
       />
+      {sessions?.length ? (
+        <ActionButton size="sm" variant="flat" label={range === "all" ? L.showRecent : L.showAll} onClick={() => setRange(range === "all" ? "recent" : "all")} />
+      ) : null}
       {tab.transcript ? <SessionTranscriptDialog session={tab.transcript} onClose={tab.closeTranscript} /> : null}
     </ListGroup>
   );

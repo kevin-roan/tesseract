@@ -517,7 +517,8 @@ with both the production app and the dev client gets each push once, on the buil
 `completed`, `failed`, `needs_input`, `permission` or `file` item is POSTed to `TESSERACT_PUSH_URL`
 (Expo's push API, which delivers through FCM on Android and APNs on iOS) as one message per
 device, 100 per request, with channel `inbox` and `data` = `PushData { url: "/inbox", sandboxId,
-itemId, kind, artifactId }`. Every push is titled `Tesseract`; the item title (prefixed with the
+itemId, kind, artifactId, verdictId, sessionId, agentRunId, terminalId, projectId }`; a tap opens what the
+inbox row would (verdict, file, agent run, terminal, chat, project, in that order), else the inbox. Every push is titled `Tesseract`; the item title (prefixed with the
 project id) is the `subtitle` on iOS and leads the body (`<heading>: <body>`) on Android. The
 same item id is pushed at most once per 15 s, and the `completed`/`failed` outcome of an agent
 run once per run (6 h), so the Stop hook(s) and the run's end that bump one item send one push. Tokens whose ticket says `DeviceNotRegistered` are
@@ -540,7 +541,7 @@ changed, sends ActivityKit pushes straight to APNs (`services/apns.ts`, `node:ht
 session per host reused and reopened on close, 10 s per request):
 
 - every `activity` token gets `event: "update"` (always, when it was registered `pinned`), or `event: "end"` with a `dismissal-date`
-  5 min ahead when no run or command is left (those tokens are then deleted; the next activity
+  of now, so it leaves the lock screen at once, when no run or command is left (those tokens are then deleted; the next activity
   registers a new one);
 - with no `activity` token, a run that just started is sent as `event: "start"` to every
   `push-to-start` token with `attributes-type: "IslandAttributes"`, `attributes: { sandboxId,
@@ -548,13 +549,14 @@ session per host reused and reopened on close, 10 s per request):
   `body`: the run title).
 
 A run carries the agent's latest text as `reply` and, when one tap can answer it, its pending `question`
-(`islandReply` / `islandQuestion` in `@tesseract/protocol`). Changes to nothing but replies, tokens and
+(`islandReply` / `islandQuestion` in `@tesseract/protocol`), plus `steps` (tool calls so far) and `step`
+(the current one, without commands or other tool input; `islandProgress`). Changes to nothing but replies, steps, tokens and
 usage go out at most every 15 s with `apns-priority: 5`. Payloads are kept under 4000 bytes by dropping
 the replies of later runs, then commands, then runs.
 
 Headers: `authorization: bearer <JWT>` (ES256 over the `.p8` key, `iss` = team id, cached
 50 min), `apns-topic: <bundle id>.push-type.liveactivity`, `apns-push-type: liveactivity`,
-`apns-priority: 10` (5 for reply-only changes), `apns-expiration: 0`; body `{ aps: { timestamp, event, "content-state":
+`apns-priority: 10` (5 for reply- and step-only changes), `apns-expiration: 0`; body `{ aps: { timestamp, event, "content-state":
 IslandState, "stale-date" | "dismissal-date", … } }`. A `410`, or a `400` with reason
 `BadDeviceToken`, `Unregistered` or `ExpiredToken`, deletes the token; other errors are logged.
 Without `TESSERACT_APNS_KEY_FILE`, `TESSERACT_APNS_KEY_ID` and `TESSERACT_APNS_TEAM_ID` the routes still
@@ -706,3 +708,23 @@ the host; `projects/<id>` are links to real folders.
 - `POST /v1/claude/import` is 400 (it would overwrite the user's Claude config); sync writes are 400.
 - `serve` adds Homebrew, `~/.local/bin`, `~/.bun/bin` and `~/.claude/local` to `PATH`, because GUI apps and service
   managers start it with a short one. Without procfs (macOS), ports and per-process CPU/memory are empty.
+
+## Agent providers
+
+`services/providers` runs every agent through one flow (`AgentRunService.start`): `ProviderService.choose` picks the
+provider, its driver (`drivers/<agent>.ts`) builds the arguments and stdin and parses the output.
+
+- **Which provider:** `providerId`, else `agent`'s built-in one, else the chat's own for a follow-up, else Claude when
+  only a `model` is given, else the default selection. A chat never changes provider (400); one that is turned off or
+  deleted is refused (409).
+- **Environment:** the controller's, then the provider's variables and home folder, then `TESSERACT_AGENT_RUN_ID` and
+  the confidential settings. Confidential projects run with Claude only.
+- **Chat titles** (`run-titles.ts`): with `autoTitle` the chat's own provider writes the title, Claude with Haiku and the
+  others with the chat's model. That extra call stays in the other CLIs' own history.
+- **Storage:** settings are the `providers` entry of the `settings` table, each provider read by itself so a damaged one
+  does not lose the others. `providers.checks` has the last findings, so models show at once after a restart.
+- **Secrets:** secret variables are only in `<data dir>/provider-secrets.json` (0600, replaced atomically). They are
+  never returned, and are replaced by `***` in check errors and in the stderr a failed run reports.
+- **Cursor's** output parser was written from its CLI's code and not from a real run.
+- **Claude's models** are a list in `services/providers/claude-models.ts`, as Claude Code has no command for them: add new
+  ones there and drop retired ones. Others can be added per provider as custom models.

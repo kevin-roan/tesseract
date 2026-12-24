@@ -1,6 +1,7 @@
 import { useCallback, useState } from "react";
 import type { Issue, IssuePriority, IssueStatus } from "@tesseract/protocol";
 
+import { useRunChoice } from "@/features/chat/hooks/use-run-choice";
 import { describeError } from "@/features/sandbox/utils/errors";
 
 import { ISSUE_FORM_COPY } from "../utils/content";
@@ -29,9 +30,13 @@ export function useIssueForm(projectId: string | null, onCreated?: (issue: Issue
   const { mutate, reset } = create;
   const [visible, setVisible] = useState(false);
   const [picked, setPicked] = useState<string | null>(null);
-  const target = projectId ?? picked ?? (projects.length === 1 ? (projects[0]?.value ?? null) : null);
+  const known = projects.some(({ value }) => value === picked) ? picked : null;
+  const target = projectId ?? known ?? (projects.length === 1 ? (projects[0]?.value ?? null) : null);
   const [draft, setDraft] = useState<Draft>(EMPTY_DRAFT);
   const [invalid, setInvalid] = useState<string | null>(null);
+
+  const choice = useRunChoice(null);
+  const runWith = draft.claude ? choice.chosen : null;
 
   const assignee = draft.claude ? "claude" : assigneeFromChoice(draft.human);
   const status = draft.status ?? defaultStatusFor(assignee);
@@ -67,7 +72,7 @@ export function useIssueForm(projectId: string | null, onCreated?: (issue: Issue
     }
     const description = draft.description.trim();
     mutate(
-      { projectId: target, title, status, priority: draft.priority, assignee, ...(description ? { description } : {}) },
+      { projectId: target, title, status, priority: draft.priority, assignee, ...(description ? { description } : {}), ...(runWith ? { runWith } : {}) },
       {
         onSuccess: (issue) => {
           setVisible(false);
@@ -75,7 +80,7 @@ export function useIssueForm(projectId: string | null, onCreated?: (issue: Issue
         },
       },
     );
-  }, [create.isPending, draft, target, status, assignee, mutate, onCreated]);
+  }, [create.isPending, draft, target, status, assignee, runWith, mutate, onCreated]);
 
   return {
     open,
@@ -98,6 +103,7 @@ export function useIssueForm(projectId: string | null, onCreated?: (issue: Issue
       setPriority: (priority: IssuePriority) => patch({ priority }),
       claude: draft.claude,
       setClaude: (claude: boolean) => patch({ claude }),
+      choice,
       human: draft.human,
       setHuman: (human: HumanAssignee) => patch({ human }),
       claudeHint: draft.claude

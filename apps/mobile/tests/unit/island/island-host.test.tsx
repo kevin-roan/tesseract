@@ -1,3 +1,4 @@
+import { AppState, type AppStateStatus } from "react-native";
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react-native";
 import { sampleAgentRun, sampleProcess, sampleProject, sampleUsageReport } from "@tesseract/protocol/fixtures";
 import { TesseractClient } from "@tesseract/client";
@@ -98,12 +99,12 @@ describe("<IslandHost />", () => {
   it("minimizes into the button with the window still mounted, and closes for good", async () => {
     await openChat();
     await fireEvent.press(screen.getByLabelText("Minimize"));
-    expect(useFloatingChatStore.getState()).toMatchObject({ open: false, mounted: true, pinned: true });
+    expect(useFloatingChatStore.getState()).toMatchObject({ open: false, mounted: true });
     expect(screen.getByTestId("floating-window", { includeHiddenElements: true })).toBeTruthy();
 
     await fireEvent.press(screen.getByTestId("island-capsule"));
     await fireEvent.press(screen.getByLabelText("Close"));
-    expect(useFloatingChatStore.getState()).toMatchObject({ open: false, mounted: false, pinned: false });
+    await waitFor(() => expect(useFloatingChatStore.getState()).toMatchObject({ open: false, mounted: false }));
     expect(screen.queryByTestId("floating-window", { includeHiddenElements: true })).toBeNull();
   });
 
@@ -118,13 +119,14 @@ describe("<IslandHost />", () => {
     await openChat();
     await act(async () => useFloatingChatStore.getState().select(sampleAgentRun.id));
     await fireEvent.press(screen.getByLabelText("Open in Tesseract"));
-    expect(mockNav.agentRun).toHaveBeenCalledWith(sampleAgentRun.id);
+    await waitFor(() => expect(mockNav.agentRun).toHaveBeenCalledWith(sampleAgentRun.id));
     expect(useFloatingChatStore.getState()).toMatchObject({ open: false, runId: null });
 
     mockNav.agentRun.mockClear();
     mockPathname = `/sandbox/agent/${sampleAgentRun.id}`;
     await act(async () => useFloatingChatStore.getState().show({ runId: sampleAgentRun.id }));
     await fireEvent.press(screen.getByLabelText("Open in Tesseract"));
+    await waitFor(() => expect(useFloatingChatStore.getState()).toMatchObject({ open: false, runId: null }));
     expect(mockNav.agentRun).not.toHaveBeenCalled();
   });
 
@@ -155,6 +157,24 @@ describe("<IslandHost />", () => {
       jest.useRealTimers();
     });
     expect(startActivity).toHaveBeenCalledWith(expect.objectContaining({ sandboxId: "sbx_test", runs: [expect.objectContaining({ id: sampleAgentRun.id })] }));
+  });
+
+  it("tries a live activity that could not start again when the app returns", async () => {
+    const listeners: ((status: AppStateStatus) => void)[] = [];
+    jest.spyOn(AppState, "addEventListener").mockImplementation((_type, listener) => {
+      listeners.push(listener);
+      return { remove: () => undefined } as ReturnType<typeof AppState.addEventListener>;
+    });
+    const start = startActivity.getMockImplementation()!;
+    startActivity.mockRejectedValue(new Error("Target is not foreground"));
+    await renderHost();
+    await screen.findByText("2 tasks");
+    await waitFor(() => expect(startActivity).toHaveBeenCalled(), { timeout: 3000 });
+    await act(async () => new Promise((resolve) => setTimeout(resolve, 1500)));
+
+    startActivity.mockReset().mockImplementation(start);
+    await act(async () => listeners.forEach((listener) => listener("active")));
+    await waitFor(() => expect(startActivity).toHaveBeenCalledTimes(1), { timeout: 3000 });
   });
 
   it("replaces the live activity when another sandbox becomes active", async () => {

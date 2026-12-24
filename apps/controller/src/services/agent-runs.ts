@@ -3,12 +3,15 @@ import {
   AgentQuestionSchema,
   createId,
   DEFAULT_STOP_SIGNAL,
+  forkSupport,
+  islandProgress,
   LIMITS,
   type AgentQuestion,
   type AgentRun,
   type AgentRunBatchResult,
   type AgentRunDetail,
   type AgentRunEvent,
+  type AgentRunFork,
   type AgentShell,
   type AgentShellLog,
   type AnswerAgentQuestion,
@@ -19,8 +22,8 @@ import {
   type StopSignal,
   type Upload,
 } from "@tesseract/protocol";
-import { badRequest, conflict, notFound, unavailable } from "../core/errors";
-import { childEnv, resolveExecutable, type Env } from "../core/exec";
+import { badRequest, conflict, errorMessage, notFound, unavailable } from "../core/errors";
+import { childEnv } from "../core/exec";
 import { LineSplitter } from "../core/line-splitter";
 import { locateConfiguredProject } from "../core/paths";
 import { describeLeftovers, reapGroup, terminateGroup } from "../core/process-group";
@@ -33,22 +36,17 @@ import type { Config } from "../config";
 import { claudeAccountEnv, type ClaudeAccountResolver } from "./claude-accounts";
 import { claudeHookArgs } from "./claude-hook-settings";
 import { resumeLocation } from "./claude-sessions";
-import { CONFIDENTIAL_CLAUDE_ENV, confidentialClaudeArgs, redactSecrets, type ConfidentialProjects } from "./confidential";
+import { CONFIDENTIAL_CLAUDE_ENV, redactSecrets, type ConfidentialProjects } from "./confidential";
 import { discoverShells, readShellLog } from "./agent-shells";
-import { AgentStreamParser, ASK_TOOL, toEvent, type AgentEventBody, type AgentStreamResult, type AgentStreamUpdate, type ToolRequest } from "./agent-stream";
-import { OpencodeStreamParser } from "./opencode-stream";
-import { opencodeArgs, resolveOpencode } from "./opencode";
-import { generateRunTitle } from "./run-titles";
+import { ASK_TOOL, toEvent, type AgentEventBody, type AgentStreamResult, type ToolRequest } from "./agent-stream";
+import type { ProviderRuntime, ProviderService } from "./providers";
+import type { StreamParser } from "./providers/types";
+import { generateRunTitle, type RunTitleRequest } from "./run-titles";
 import type { GitService } from "./git";
+import { lastReplyId } from "./transcripts";
 import type { UploadService } from "./uploads";
 
 export type AgentEventListener = (event: AgentRunEvent) => void;
-
-type StreamParser = {
-  parseLine(line: string): AgentStreamUpdate | null;
-  /** For agents without a final result message: the result once the process exited. */
-  finish?(): { events: AgentEventBody[]; result: AgentStreamResult } | null;
-};
 
 type TrackedShell = AgentShell & { logPath: string };
 
@@ -64,6 +62,7 @@ type PendingQuestion = { question: AgentQuestion; input: ToolRequest["input"] };
 
 type LiveRun = ShellHost & {
   run: AgentRun;
+  runtime: ProviderRuntime;
   events: AgentRunEvent[];
   listeners: Set<AgentEventListener>;
   stderr: RingBuffer<string>;
@@ -89,59 +88,7 @@ const MAX_TRACKED_SHELLS = 32;
 const RESULT_EXIT_GRACE_MS = 3_000;
 /** How long stdin stays open after a result without turns, in case the prompt's own turn follows it. */
 const REPLAY_GRACE_MS = 1_000;
-/** Come with the stdio permission prompt; without a way to approve plans they would only fail. */
-const PLAN_TOOLS = ["EnterPlanMode", "ExitPlanMode"];
 const SKIPPED_MESSAGE = "The user skipped the question. Continue with your best judgement, or say what you still need to know.";
-
-export type ClaudeArgsOptions = {
-  resumeSessionId?: string;
-  model?: string;
-  attachments?: readonly Upload[];
-  uploadsDir?: string;
-  /** The pseudonym of a confidential project: adds `confidentialClaudeArgs`. */
-  confidential?: string;
-  /** Nobody is there to answer: Claude cannot ask questions. */
-  unattended?: boolean;
-};
-
-/** Audio is left out: its transcript already is the prompt, the recording is only kept for replay. */
-export function readableAttachments(attachments: readonly Upload[]): Upload[] {
-  return attachments.filter((upload) => upload.kind !== "audio");
-}
-
-export function attachmentBlock(attachments: readonly Upload[]): string {
-  if (attachments.length === 0) return "";
-  const lines = attachments.map((upload) => `- ${upload.path} (${upload.mimeType})`);
-  return `\n\nAttached files (read them with the Read tool):\n${lines.join("\n")}`;
-}
-
-/**
- * The prompt always goes to stdin: as an argument, a prompt such as "--mcp-config=…"
- * or "install" would be parsed by the claude CLI as an option or a subcommand.
- * It is a stream-json message, so stdin can stay open for answers to Claude's questions.
- */
-export function claudeArgs(prompt: string, permissionMode: string, options: ClaudeArgsOptions = {}): { argv: string[]; stdin: string } {
-  const readable = readableAttachments(options.attachments ?? []);
-  const argv = [
-    "-p",
-    "--output-format",
-    "stream-json",
-    "--input-format",
-    "stream-json",
-    "--permission-prompt-tool",
-    "stdio",
-    `--disallowedTools=${[...PLAN_TOOLS, ...(options.unattended ? [ASK_TOOL] : [])].join(",")}`,
-    "--verbose",
-    "--permission-mode",
-    permissionMode,
-    ...(options.model ? ["--model", options.model] : []),
-    ...(readable.length > 0 && options.uploadsDir ? ["--add-dir", options.uploadsDir] : []),
-    ...(options.confidential ? confidentialClaudeArgs(options.confidential) : []),
-    ...(options.resumeSessionId ? ["--resume", options.resumeSessionId] : []),
-  ];
-  const message = { type: "user", message: { role: "user", content: `${prompt}${attachmentBlock(readable)}` } };
-  return { argv, stdin: `${JSON.stringify(message)}\n` };
-}
 
 /**
  * Starts `argv` only once a line arrives on stdin: `launch` sends it with the prompt after the baseline snapshot.
@@ -152,8 +99,11 @@ export function gatedArgv(argv: readonly string[]): string[] {
   return ["/bin/sh", "-c", 'IFS= read -r _ || exit 1; exec "$@"', "sh", ...argv];
 }
 
+/** What a fork copies: `sessionId` up to and including the message `at`, or all of it. */
+type ForkSource = { sessionId: string; runId: string | null; at?: string };
+
 /** Internal start options, not part of the HTTP `StartAgentRun` body. */
-export type AgentRunStartOptions = { env?: Record<string, string>; unattended?: boolean };
+export type AgentRunStartOptions = { env?: Record<string, string>; unattended?: boolean; fork?: ForkSource };
 
 export class AgentRunService {
   private readonly live = new Map<string, LiveRun>();
@@ -167,6 +117,7 @@ export class AgentRunService {
     private readonly uploads: UploadService,
     private readonly projects: ConfidentialProjects,
     private readonly accounts: ClaudeAccountResolver,
+    private readonly providers: Pick<ProviderService, "choose">,
     private readonly logger: Logger,
     private readonly stopGraceMs: number = LIMITS.processStopGraceMs,
     private readonly git: GitService | null = null,
@@ -207,79 +158,45 @@ export class AgentRunService {
     throw notFound("Changes were not tracked for this chat");
   }
 
-  start(input: StartAgentRun, options: AgentRunStartOptions = {}): AgentRun {
-    if (input.agent === "opencode") return this.startOpencode(input, options);
-    if (input.resumeSessionId !== undefined && !AGENT_SESSION_ID_PATTERN.test(input.resumeSessionId)) {
-      throw badRequest("resumeSessionId must be a Claude session id (letters, digits, '.', '_' or '-')");
-    }
-    let cwd = this.config.workspace;
-    let projectId: string | null = null;
-    if (input.projectId !== undefined) {
-      const location = locateConfiguredProject(this.config, input.projectId);
-      if (!location.exists) throw notFound(`Project ${location.id} not found`);
-      cwd = location.path;
-      projectId = location.id;
-    }
-    if (input.resumeSessionId !== undefined) ({ cwd, projectId } = resumeLocation(this.config, input.resumeSessionId, cwd, projectId));
-    const attachments = this.uploads.resolve(input.attachmentIds ?? []);
-    const claude = resolveExecutable(this.config.claudeBin);
-    if (!claude) throw unavailable(`Claude Code (${this.config.claudeBin}) is not installed ${this.config.runtime === "host" ? "on this computer" : "in this sandbox"}`);
-    const account = this.accounts.resolve(projectId, input.resumeSessionId);
-    const confidential = projectId !== null && this.projects.isConfidential(projectId) ? projectId : null;
-
-    const run: AgentRun = {
-      id: createId("agentRun"),
-      projectId,
-      prompt: input.prompt,
-      title: input.resumeSessionId !== undefined ? this.repos.chatTitle(input.resumeSessionId) : null,
-      agent: "claude",
-      mode: input.mode ?? null,
-      model: input.model ?? null,
-      attachments,
-      sessionId: input.resumeSessionId ?? null,
-      resumedSessionId: input.resumeSessionId ?? null,
-      claudeAccountId: account.id,
-      state: "running",
-      startedAt: nowIso(),
-      endedAt: null,
-      usage: null,
-      result: null,
-      error: null,
-      pendingQuestion: null,
-      archivedAt: null,
-    };
-    const ready = this.baseline(run.id, cwd, input.resumeSessionId !== undefined);
-    const { argv, stdin } = claudeArgs(input.prompt, input.mode ?? this.config.claudePermissionMode, {
-      resumeSessionId: input.resumeSessionId,
-      model: input.model,
-      attachments,
-      uploadsDir: this.uploads.root,
-      confidential: confidential ?? undefined,
-      unattended: options.unattended,
-    });
-    const { CLAUDECODE: _nested, ...env } = childEnv();
-    let proc: LiveRun["proc"];
-    try {
-      proc = Bun.spawn(gatedArgv([claude, ...claudeHookArgs(this.config, undefined, confidential), ...argv]), {
-        cwd,
-        env: { ...claudeAccountEnv(account, env), ...options.env, ...(confidential ? CONFIDENTIAL_CLAUDE_ENV : {}), TESSERACT_AGENT_RUN_ID: run.id },
-        stdin: "pipe",
-        stdout: "pipe",
-        stderr: "pipe",
-        detached: true,
-      });
-    } catch (error) {
-      throw unavailable(`Could not start Claude Code: ${error instanceof Error ? error.message : String(error)}`);
-    }
-    const entry = this.launch(run, proc, stdin, new AgentStreamParser(), ready);
-    if (input.autoTitle && run.title === null) void this.writeTitle(run.id, claude, input.prompt, claudeAccountEnv(account, env), confidential !== null);
-    return { ...run };
+  /** Starts a run as `POST /v1/agent/runs` asks for it, looking up first what a `fork` copies. */
+  async request({ fork, ...input }: StartAgentRun): Promise<AgentRun> {
+    return this.start(input, fork ? { fork: await this.forkSource(fork, input) } : {});
   }
 
-  /** opencode keeps its own sessions and accounts: no Claude account, hooks or transcript lookup. */
-  private startOpencode(input: StartAgentRun, options: AgentRunStartOptions): AgentRun {
-    if (input.resumeSessionId !== undefined && !AGENT_SESSION_ID_PATTERN.test(input.resumeSessionId)) {
-      throw badRequest("resumeSessionId must be an opencode session id");
+  private async forkSource(fork: AgentRunFork, input: Omit<StartAgentRun, "fork">): Promise<ForkSource> {
+    const run = "runId" in fork ? (this.live.get(fork.runId)?.run ?? this.repos.agentRuns.get(fork.runId)) : null;
+    if ("runId" in fork && !run) throw notFound(`Agent run ${fork.runId} not found`);
+    if (run?.state === "running") throw conflict("This turn is still running; fork the chat once it ends");
+    const sessionId = "sessionId" in fork ? fork.sessionId : run?.sessionId;
+    if (!sessionId) throw conflict("This run has no session to fork");
+
+    const { runtime } = this.providers.choose({ ...input, resumeSessionId: sessionId });
+    const support = forkSupport(runtime.driver.agent);
+    if (!support) throw badRequest(`${runtime.name} chats cannot be forked`);
+    const turns = this.repos.agentRunsOfSession(sessionId).filter((turn) => turn.sessionId === sessionId);
+    const newest = !run || !turns.some((turn) => turn.id !== run.id && turn.startedAt > run.startedAt);
+    if (support === "chat") {
+      if (!newest) throw conflict(`${runtime.name} chats can only be forked from their newest reply`);
+      if (turns.some((turn) => turn.state === "running")) throw conflict("This chat is still running; fork it once it ends");
+      return { sessionId, runId: run?.id ?? null };
+    }
+    if (!run) return { sessionId, runId: null };
+    const transcript = run.endedAt ? this.accounts.transcriptPath(sessionId) : null;
+    const at = transcript && run.endedAt ? await lastReplyId(transcript, run.endedAt) : null;
+    if (!at && !newest) throw conflict("This turn is no longer in the chat's transcript, so it cannot be forked from here");
+    return { sessionId, runId: run.id, ...(at ? { at } : {}) };
+  }
+
+  start(input: Omit<StartAgentRun, "fork">, options: AgentRunStartOptions = {}): AgentRun {
+    const { fork } = options;
+    /** The session the agent loads: the chat it continues, or the one it copies. */
+    const sourceSessionId = fork?.sessionId ?? input.resumeSessionId;
+    const { runtime, model, effort } = this.providers.choose({ ...input, resumeSessionId: sourceSessionId });
+    const { driver, binary } = runtime;
+    const isClaude = driver.agent === "claude";
+    const { resumeSessionId } = input;
+    if (resumeSessionId !== undefined && !AGENT_SESSION_ID_PATTERN.test(resumeSessionId)) {
+      throw badRequest("resumeSessionId must be a session id (letters, digits, '.', '_' or '-')");
     }
     let cwd = this.config.workspace;
     let projectId: string | null = null;
@@ -289,23 +206,30 @@ export class AgentRunService {
       cwd = location.path;
       projectId = location.id;
     }
-    if (projectId !== null && this.projects.isConfidential(projectId)) throw badRequest("Confidential projects run with Claude Code only");
-    const opencode = resolveOpencode(this.config);
-    if (!opencode) throw unavailable(`opencode (${this.config.opencodeBin}) is not installed ${this.config.runtime === "host" ? "on this computer" : "in this sandbox"}`);
+    if (isClaude && sourceSessionId !== undefined) ({ cwd, projectId } = resumeLocation(this.config, sourceSessionId, cwd, projectId));
+    const confidential = projectId !== null && this.projects.isConfidential(projectId) ? projectId : null;
+    if (confidential !== null && !isClaude) throw badRequest("Confidential projects run with Claude Code only");
     const attachments = this.uploads.resolve(input.attachmentIds ?? []);
-    const mode = input.mode ?? "bypassPermissions";
+    if (!binary) throw unavailable(`${runtime.name} (${runtime.command}) is not installed ${this.config.runtime === "host" ? "on this computer" : "in this sandbox"}`);
+    const account = isClaude ? this.accounts.resolve(projectId, sourceSessionId) : null;
+    const mode = input.mode ?? (isClaude ? null : "bypassPermissions");
+
     const run: AgentRun = {
       id: createId("agentRun"),
       projectId,
       prompt: input.prompt,
-      title: input.resumeSessionId !== undefined ? this.repos.chatTitle(input.resumeSessionId) : null,
-      agent: "opencode",
+      title: resumeSessionId !== undefined ? this.repos.chatTitle(resumeSessionId) : null,
+      agent: driver.agent,
+      providerId: runtime.id,
       mode,
-      model: input.model ?? null,
+      model: model ?? null,
+      effort: effort ?? null,
       attachments,
-      sessionId: input.resumeSessionId ?? null,
-      resumedSessionId: input.resumeSessionId ?? null,
-      claudeAccountId: null,
+      sessionId: resumeSessionId ?? null,
+      resumedSessionId: resumeSessionId ?? null,
+      forkedFromSessionId: fork?.sessionId ?? null,
+      forkedFromRunId: fork?.runId ?? null,
+      claudeAccountId: account?.id ?? null,
       state: "running",
       startedAt: nowIso(),
       endedAt: null,
@@ -315,23 +239,50 @@ export class AgentRunService {
       pendingQuestion: null,
       archivedAt: null,
     };
-    const ready = this.baseline(run.id, cwd, input.resumeSessionId !== undefined);
-    const { argv, stdin } = opencodeArgs(input.prompt, mode, { resumeSessionId: input.resumeSessionId, model: input.model, attachments });
-    const { CLAUDECODE: _nested, ...env } = childEnv();
+    const prior = resumeSessionId === undefined ? null : this.repos.chatUsage(resumeSessionId);
+    const { argv, stdin } = driver.command({
+      prompt: input.prompt,
+      mode: mode ?? "bypassPermissions",
+      model,
+      effort,
+      resumeSessionId: sourceSessionId,
+      forkSession: fork !== undefined,
+      forkAt: fork?.at,
+      attachments,
+      uploadsDir: this.uploads.root,
+      launchArgs: runtime.launchArgs,
+      ownEnv: runtime.ownEnv,
+      ...(isClaude
+        ? {
+            claude: {
+              permissionMode: input.mode ?? this.config.claudePermissionMode,
+              hookArgs: claudeHookArgs(this.config, undefined, confidential),
+              confidential: confidential ?? undefined,
+              unattended: options.unattended,
+            },
+          }
+        : {}),
+    });
+    const { CLAUDECODE: _nested, ...inherited } = childEnv();
+    const env = runtime.env(account ? claudeAccountEnv(account, inherited) : inherited);
+    const ready = this.baseline(run.id, cwd, resumeSessionId !== undefined);
     let proc: LiveRun["proc"];
     try {
-      proc = Bun.spawn(gatedArgv([opencode, ...argv]), {
+      proc = Bun.spawn(gatedArgv([binary, ...argv]), {
         cwd,
-        env: { ...env, ...options.env, PWD: cwd, TESSERACT_AGENT_RUN_ID: run.id },
+        env: { ...env, ...options.env, ...(isClaude ? {} : { PWD: cwd }), ...(confidential ? CONFIDENTIAL_CLAUDE_ENV : {}), TESSERACT_AGENT_RUN_ID: run.id },
         stdin: "pipe",
         stdout: "pipe",
         stderr: "pipe",
         detached: true,
       });
     } catch (error) {
-      throw unavailable(`Could not start opencode: ${error instanceof Error ? error.message : String(error)}`);
+      throw unavailable(`Could not start ${runtime.name}: ${errorMessage(error)}`);
     }
-    this.launch(run, proc, stdin, new OpencodeStreamParser(), ready);
+    this.launch(run, proc, stdin, runtime, driver.parser(prior), ready);
+    if (input.autoTitle && run.title === null) {
+      void this.writeTitle(run.id, { runtime, binary, prompt: input.prompt, model, env, uploadsDir: this.uploads.root, confidential: confidential !== null });
+    }
     return { ...run };
   }
 
@@ -339,14 +290,15 @@ export class AgentRunService {
    * `ready` holds the agent back until the baseline snapshot is taken, so it cannot change files before it.
    * `proc` runs `gatedArgv`: the leading newline starts the agent, the rest is its prompt.
    */
-  private launch(run: AgentRun, proc: LiveRun["proc"], stdin: string, parser: StreamParser, ready: Promise<void> = Promise.resolve()): LiveRun {
+  private launch(run: AgentRun, proc: LiveRun["proc"], stdin: string, runtime: ProviderRuntime, parser: StreamParser, ready: Promise<void>): void {
     void ready.then(() => {
       this.writeStdin(proc, run.id, `\n${stdin}`);
-      if (run.agent !== "claude") void proc.stdin.end();
+      if (!runtime.driver.interactive) void proc.stdin.end();
     });
 
     const entry: LiveRun = {
       run,
+      runtime,
       events: [],
       shells: new Map(),
       proc,
@@ -361,15 +313,14 @@ export class AgentRunService {
     };
     this.live.set(run.id, entry);
     this.commit(run);
-    this.logger.info("agent run started", { id: run.id, agent: run.agent, project: run.projectId ?? undefined, pid: proc.pid });
+    this.logger.info("agent run started", { id: run.id, agent: run.agent, provider: runtime.id, project: run.projectId ?? undefined, pid: proc.pid });
     entry.finished = this.watch(entry, parser);
-    return entry;
   }
 
-  private async writeTitle(id: string, claude: string, prompt: string, env: Env, confidential: boolean): Promise<void> {
+  private async writeTitle(id: string, request: RunTitleRequest): Promise<void> {
     let title: string | null = null;
     try {
-      title = await generateRunTitle(claude, prompt, env, confidential);
+      title = await generateRunTitle(request);
     } catch (error) {
       this.logger.debug("run title failed", { id, error });
     }
@@ -397,7 +348,7 @@ export class AgentRunService {
     const stdout = this.readLines(entry.proc.stdout, new LineSplitter({ maxLineChars: MAX_NDJSON_LINE_CHARS, collapseCarriageReturns: false }), (line) => {
       const update = parser.parseLine(line);
       if (!update || !this.live.has(entry.run.id)) return;
-      if (update.sessionId && update.sessionId !== entry.run.sessionId) {
+      if (update.sessionId && update.sessionId !== entry.run.sessionId && update.sessionId !== entry.run.forkedFromSessionId) {
         entry.run.sessionId = update.sessionId;
         this.commit(entry.run);
       }
@@ -479,11 +430,11 @@ export class AgentRunService {
       run.state = result.isError ? "failed" : "succeeded";
       run.result = result.result;
       run.usage = result.usage;
-      run.error = result.isError ? (result.result ?? result.subtype ?? `${run.agent === "opencode" ? "opencode" : "Claude"} reported an error`) : null;
+      run.error = result.isError ? (result.result ?? result.subtype ?? `${entry.runtime.name} reported an error`) : null;
     } else {
       run.state = "failed";
-      const stderrTail = entry.stderr.toArray().join("\n").trim();
-      run.error = stderrTail || `${run.agent === "opencode" ? "opencode" : "Claude Code"} exited with code ${proc.exitCode ?? proc.signalCode ?? "unknown"} without a result`;
+      const stderrTail = entry.runtime.redact(entry.stderr.toArray().join("\n").trim());
+      run.error = stderrTail || `${entry.runtime.name} exited with code ${proc.exitCode ?? proc.signalCode ?? "unknown"} without a result`;
     }
     if (entry.cancelRequested || !result) this.emit(entry, { kind: "system", text: run.state === "cancelled" ? "Run cancelled" : `Run failed: ${run.error}` });
     this.live.delete(run.id);
@@ -495,7 +446,7 @@ export class AgentRunService {
 
   /** Claude waits for more input until stdin closes, so it has to close once the prompt is answered. */
   private closeStdin(entry: LiveRun, delayMs: number): void {
-    if (entry.run.agent !== "claude") return;
+    if (!entry.runtime.driver.interactive) return;
     this.keepStdin(entry);
     const close = () => {
       try {
@@ -586,7 +537,7 @@ export class AgentRunService {
     for (const line of splitter.flush()) onLine(line);
   }
 
-  /** Calls back when a running agent writes text. Returns the unsubscribe function. */
+  /** Calls back when a running agent writes text or uses a tool. Returns the unsubscribe function. */
   onReply(listener: () => void): () => void {
     this.replyListeners.add(listener);
     return () => this.replyListeners.delete(listener);
@@ -596,6 +547,11 @@ export class AgentRunService {
   lastReply(id: string): string | null {
     const event = this.live.get(id)?.events.findLast((candidate) => candidate.kind === "text");
     return event?.kind === "text" ? event.text : null;
+  }
+
+  /** Tool calls of a running agent so far, and the one it is on. */
+  progress(id: string): ReturnType<typeof islandProgress> {
+    return islandProgress(this.live.get(id)?.events);
   }
 
   private emit(entry: LiveRun, body: AgentEventBody): void {
@@ -609,7 +565,7 @@ export class AgentRunService {
         this.logger.warn("agent event listener failed", { id: entry.run.id, error });
       }
     }
-    if (event.kind === "text") for (const listener of this.replyListeners) listener();
+    if (event.kind === "text" || event.kind === "tool_use") for (const listener of this.replyListeners) listener();
   }
 
   get(id: string): AgentRunDetail {
@@ -620,8 +576,8 @@ export class AgentRunService {
     return { ...run, events: this.repos.agentEvents(id) };
   }
 
-  list(filter: { projectId?: string; archived?: boolean } = {}): AgentRun[] {
-    return this.repos.agentRunList({ projectId: filter.projectId, archived: filter.archived ?? false }).map((run) => {
+  list(filter: { projectId?: string; archived?: boolean; all?: boolean } = {}): AgentRun[] {
+    return this.repos.agentRunList({ projectId: filter.projectId, archived: filter.archived ?? false, all: filter.all }).map((run) => {
       const entry = this.live.get(run.id);
       return entry ? { ...entry.run } : run;
     });

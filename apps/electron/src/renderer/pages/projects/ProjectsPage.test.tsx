@@ -82,19 +82,19 @@ describe("ProjectsPage", () => {
     expect(within(sandbox).getByRole("button", { name: "Claude terminal" })).toBeTruthy();
     expect(within(sandbox).getByRole("button", { name: "Shell" })).toBeTruthy();
     const host = await screen.findByRole("group", { name: "This computer" });
-    expect(await within(host).findByRole("button", { name: "Claude" })).toBeTruthy();
+    expect(await within(host).findByRole("button", { name: "Chat" })).toBeTruthy();
     expect(within(host).getByRole("button", { name: "Shell" })).toBeTruthy();
     expect(within(host).getByRole("button", { name: "Git" })).toBeTruthy();
     expect(within(host).getByText("tesseract")).toBeTruthy();
     expect(within(sandbox).queryByRole("button", { name: "Git" })).toBeNull();
   });
 
-  it("opens a Claude chat on this computer instead of a terminal", async () => {
+  it("opens a chat on this computer instead of a terminal", async () => {
     renderRoutes(routes, "/projects/tesseract");
     const host = await screen.findByRole("group", { name: "This computer" });
-    fireEvent.click(await within(host).findByRole("button", { name: "Claude" }));
-    const dialog = await screen.findByRole("dialog", { name: /Claude on this computer/ });
-    expect(within(dialog).getByRole("textbox", { name: "Ask Claude to change this project on this computer…" })).toBeTruthy();
+    fireEvent.click(await within(host).findByRole("button", { name: "Chat" }));
+    const dialog = await screen.findByRole("dialog", { name: /Chat on this computer/ });
+    expect(within(dialog).getByRole("textbox", { name: "Ask the agent to change this project on this computer…" })).toBeTruthy();
     expect(within(dialog).getByText("Runs on this computer, outside the sandbox, with your user's permissions.")).toBeTruthy();
     expect(await within(dialog).findByRole("button", { name: "Claude account for this project on this computer" })).toBeTruthy();
   });

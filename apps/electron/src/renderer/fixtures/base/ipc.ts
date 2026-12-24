@@ -37,7 +37,6 @@ export default defineIpcFixtures({
     openInMain: () => undefined,
     setFloatingCollapsed: () => undefined,
     previewChat: () => undefined,
-    holdPreview: () => undefined,
     fitDevice: () => undefined,
     saveDeviceScreenshot: () => "/home/dev/Pictures/Tesseract.png",
   },
@@ -65,6 +64,12 @@ export default defineIpcFixtures({
   },
   updates: {
     state: () => ({ kind: "unsupported", reason: "Fixture mode" }),
+  },
+  speech: {
+    voices: () => [
+      { id: "en-us", name: "English (America)", language: "en-us" },
+      { id: "de", name: "German", language: "de" },
+    ],
   },
   masterHost: {
     state: () => ({ kind: "local" }),

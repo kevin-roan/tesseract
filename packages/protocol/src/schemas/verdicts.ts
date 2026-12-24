@@ -6,7 +6,7 @@ import {
   VERDICT_CHAT_STATUSES,
   VERDICT_STATES,
 } from "../constants";
-import { AgentRunModeSchema, AgentRunModelSchema } from "./agent";
+import { agentRunChoice, type AgentRunChoice, agentRunChoiceFields, AgentRunModeSchema, EFFORT_ISSUE, effortFitsAgent, MODEL_ISSUE, modelFitsAgent } from "./agent";
 import { BuildProfileSchema } from "./builds";
 import { AgentRunIdSchema, ProjectIdSchema, TimestampSchema, VerdictIdSchema } from "./primitives";
 import { BuildTargetSchema, ProjectGitActionSchema } from "./projects";
@@ -65,13 +65,16 @@ const actionProjectId = ProjectIdSchema.nullable().optional();
 
 /** Something to do once every watched chat finished. `projectId` omitted: the project shared by the chats. */
 export const VerdictActionSchema = z.discriminatedUnion("kind", [
-  z.object({
-    kind: z.literal("prompt"),
-    projectId: actionProjectId,
-    prompt: z.string().trim().min(1).max(LIMITS.maxPromptLength),
-    mode: AgentRunModeSchema.optional(),
-    model: AgentRunModelSchema.optional(),
-  }),
+  z
+    .object({
+      kind: z.literal("prompt"),
+      projectId: actionProjectId,
+      prompt: z.string().trim().min(1).max(LIMITS.maxPromptLength),
+      mode: AgentRunModeSchema.optional(),
+      ...agentRunChoiceFields,
+    })
+    .refine(modelFitsAgent, MODEL_ISSUE)
+    .refine(effortFitsAgent, EFFORT_ISSUE),
   z.object({
     kind: z.literal("git"),
     projectId: actionProjectId,
@@ -93,6 +96,15 @@ export const VerdictActionSchema = z.discriminatedUnion("kind", [
   }),
 ]);
 export type VerdictAction = z.infer<typeof VerdictActionSchema>;
+
+/** The actions with the prompt at `index` run by `choice`. */
+export function withActionChoice(actions: readonly VerdictAction[], index: number, choice: AgentRunChoice): VerdictAction[] {
+  return actions.map((action, at) => {
+    if (at !== index || action.kind !== "prompt") return action;
+    const { agent: _agent, providerId: _providerId, model: _model, effort: _effort, ...prompt } = action;
+    return { ...prompt, ...agentRunChoice(choice) };
+  });
+}
 
 export const VerdictActionResultSchema = z.object({
   state: VerdictActionStateSchema,

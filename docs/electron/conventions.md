@@ -94,7 +94,7 @@ A **service unit** is one agent owning, for one service `<s>`: `src/shared/contr
 `src/main/ipc/<s>.ts`, `src/core/<s>/**`, its fixtures `src/renderer/fixtures/<s>/ipc.ts`, and any CLI command that
 only calls it. Services: `app`, `window`, `tray`, `updates` (desktop-integration), `http` (foundation),
 `connection`, `docker`, `sandbox`, `android`, `onboarding`, `syncback`, `attachments`, `files`, `hostShell`, `claude`,
-`stt`, `metrics`.
+`stt`, `speech`, `metrics`.
 
 Rules:
 - Edit only what you own. Need a change elsewhere (a prop on a shared component, a new contract method in another
@@ -202,6 +202,7 @@ Wrap calls in hooks (react-query `useQuery`/`useMutation`, or a zustand store fe
 | `hostShell` | state, start, stop, refresh, rotateToken, setAutostart, localState, androidStatus, startEmulator, stopEmulator(signal? `SIGTERM`\|`SIGKILL`), linkSandbox, iosStatus, bootSimulator(udid), shutdownSimulator(signal? `SIGTERM`\|`SIGKILL`), linkIosSandbox, openEmulatorViewer, openTerminal, request(id, req) / abort(id) (proxy to the host daemon that adds the host token; every call goes to the active machine's host, see [page-host.md](spec/page-host.md)) | `state` |
 | `claude` | hostAccounts, ensureConfigDir | — |
 | `stt` | microphone, requestMicrophone | — |
+| `speech` | voices, synthesize (eSpeak NG on Linux) | — |
 | `metrics` | load, save (`metrics.json`) | — |
 
 The `onboarding` controller composes `src/core/{docker,sandbox,android,claude}`; the standalone `docker`,
@@ -237,7 +238,7 @@ The `onboarding` controller composes `src/core/{docker,sandbox,android,claude}`;
 | Route | Shows |
 |---|---|
 | `#/<pageId>[/<sub…>]` | Shell + page. Page ids (`PAGE_IDS` order): sandbox `overview`, `agents`, `projects`, `files`, `terminals`, `display`, `processes`; host `containers`, `domains`, `shell`, `emulator` |
-| `#/<pageId>?preferences=<section>` | Shell + Settings dialog. Sections (`PREFERENCES_SECTION_IDS`): `connection`, `appearance`, `claude`, `host-shell`, `remote-desktop`, `stt`, `sandbox`, `android`, `about` |
+| `#/<pageId>?preferences=<section>` | Shell + Settings dialog. Sections (`PREFERENCES_SECTION_IDS`): `connection`, `appearance`, `claude`, `host-shell`, `remote-desktop`, `stt`, `read-aloud`, `sandbox`, `android`, `about` |
 | `#/onboarding/<step>` | Setup wizard window. Steps (Docker and Sandbox only on the sandbox track): `welcome`, `docker`, `claude`, `sandbox`, `build`, `android`, `pair`, `finish` |
 | `#/gallery[/<entryId>]` | Component gallery (all entries, or one entry alone for snapshots) |
 

@@ -18,7 +18,7 @@ type ChatPickerOptions = {
 /** Picks the chats a new verdict watches, without going through the chat list. */
 export function useVerdictChatPicker({ conversations, runIds, onToggle }: ChatPickerOptions) {
   const [visible, setVisible] = useState(false);
-  const { visible: matches, projectName, now, query, setQuery, loading, error, refetch } = conversations;
+  const { visible: matches, range, toggleRange, projectName, now, query, setQuery, loading, error, refetch } = conversations;
 
   const chats = useMemo<PickableChat[]>(() => {
     const full = runIds.length >= LIMITS.maxVerdictChats;
@@ -47,6 +47,8 @@ export function useVerdictChatPicker({ conversations, runIds, onToggle }: ChatPi
     close,
     chats,
     count: runIds.length,
+    range,
+    toggleRange,
     toggle: onToggle,
     query,
     setQuery,

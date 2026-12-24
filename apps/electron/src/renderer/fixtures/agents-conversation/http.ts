@@ -43,16 +43,21 @@ export default defineHttpFixtures([
     respond: ({ body }) => {
       if (isScenario(SCENARIOS.followUpError)) return unavailable("Claude is busy with another run");
       const request = body as StartAgentRun;
+      const forkedRun = request.fork && "runId" in request.fork ? conversationDetail(request.fork.runId) : undefined;
       const run: AgentRun = {
         id: `run_conv_${Date.now().toString(36)}`,
         projectId: request.projectId ?? null,
         prompt: request.prompt,
         title: null,
         agent: "claude",
+        providerId: null,
         mode: null,
         model: null,
+        effort: null,
         attachments: [],
         sessionId: request.resumeSessionId ?? null,
+        forkedFromRunId: forkedRun?.id ?? null,
+        forkedFromSessionId: request.fork ? ("sessionId" in request.fork ? request.fork.sessionId : (forkedRun?.sessionId ?? null)) : null,
         claudeAccountId: "claude-work",
         state: "running",
         startedAt: new Date().toISOString(),

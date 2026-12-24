@@ -2,10 +2,16 @@ import { fireEvent, screen } from "@testing-library/react";
 import type { ClaudeSession } from "@tesseract/protocol";
 import { sampleAgentRun, sampleClaudeSession } from "@tesseract/protocol/fixtures";
 import { describe, expect, it } from "vitest";
+import { resetChatRange } from "../../../../features/agents/chat-range";
 import { renderTab } from "../kit/testing";
 import { ConversationsTab } from "./ConversationsTab";
 
-const session = (patch: Partial<ClaudeSession>): ClaudeSession => ({ ...sampleClaudeSession, projectId: "tesseract", ...patch });
+const session = (patch: Partial<ClaudeSession>): ClaudeSession => ({
+  ...sampleClaudeSession,
+  projectId: "tesseract",
+  startedAt: new Date().toISOString(),
+  ...patch,
+});
 
 describe("ConversationsTab", () => {
   it("shows the zero count and empty label", () => {
@@ -13,6 +19,14 @@ describe("ConversationsTab", () => {
     expect(screen.getByText("No chats about this project yet.")).toBeTruthy();
     expect(screen.getByText("0")).toBeTruthy();
     expect(screen.getByRole("button", { name: "New chat" })).toBeTruthy();
+  });
+
+  it("keeps chats older than a month behind the history toggle", () => {
+    renderTab(<ConversationsTab projectId="tesseract" sessions={[session({ title: "Old work", startedAt: "2020-01-01T00:00:00.000Z", active: false })]} runs={[]} />);
+    expect(screen.queryByText("Old work")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Show all chats" }));
+    expect(screen.getByText("Old work")).toBeTruthy();
+    resetChatRange();
   });
 
   it("renders sessions with run states and an open action on every row", () => {

@@ -18,12 +18,12 @@ export function registerAgentRoutes(app: Hono, services: Services): void {
 
   app.get(rest.agentRuns, (c) => {
     const query = parseWith(AgentRunQuerySchema, c.req.query(), "query");
-    return c.json(agentRuns.list({ projectId: query.projectId, archived: isTruthy(query.archived) }));
+    return c.json(agentRuns.list({ projectId: query.projectId, archived: isTruthy(query.archived), all: isTruthy(query.all) }));
   });
 
   app.post(rest.agentRuns, async (c) => {
     const input = await jsonBody(c, StartAgentRunSchema);
-    return c.json(agentRuns.start(input), 201);
+    return c.json(await agentRuns.request(input), 201);
   });
 
   app.post(rest.agentRunsArchive, async (c) => c.json(agentRuns.archive(await jsonBody(c, ArchiveAgentRunsSchema))));

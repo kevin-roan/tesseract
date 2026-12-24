@@ -8,7 +8,7 @@ import { describeError } from "@/features/sandbox/utils/errors";
 import { useNow } from "@/hooks/use-now";
 
 import { AGE_REFRESH_MS, CHAT_LIST_LIMIT } from "../utils/constants";
-import { buildConversations, type Conversation } from "../utils/conversations";
+import { buildConversations, inChatRange, type Conversation } from "../utils/conversations";
 import { useChatNavigation } from "./use-chat-navigation";
 import { useSessions } from "./use-sessions";
 
@@ -25,13 +25,14 @@ export function useProjectChats(projectId: string) {
   const inbox = useInbox();
   const now = useNow(true, AGE_REFRESH_MS);
 
-  const items = useMemo(
+  const history = useMemo(
     () =>
       buildConversations({ sessions: sessions.data, runs: runs.data, inbox: inbox.data?.items }).filter(
         (item) => item.projectId === null || item.projectId === projectId,
       ),
     [sessions.data, runs.data, inbox.data, projectId],
   );
+  const items = useMemo(() => inChatRange(history, "recent", now), [history, now]);
   const running = useMemo(() => items.filter((item) => item.state === "running"), [items]);
   const recent = useMemo(() => items.filter((item) => item.state !== "running"), [items]);
   const error = sessions.error ?? runs.error;
@@ -39,6 +40,7 @@ export function useProjectChats(projectId: string) {
   return {
     running,
     recent,
+    hasOlder: history.length > items.length,
     now,
     loading: sessions.isLoading || runs.isLoading,
     error: error ? describeError(error) : null,

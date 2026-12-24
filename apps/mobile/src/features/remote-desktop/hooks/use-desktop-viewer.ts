@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { Platform, type LayoutChangeEvent } from "react-native";
+import type { LayoutChangeEvent } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import type { DesktopPointerMode } from "@tesseract/protocol";
 
@@ -9,7 +9,6 @@ import { useFullscreen } from "@/features/sandbox/hooks/use-fullscreen";
 import { usePageImmersiveSync, usePageInsetsSync } from "@/features/sandbox/hooks/use-page-insets-sync";
 import { DISPLAY_ACTIONS, PAGE_ACTIONS } from "@/features/sandbox/utils/actions";
 import { displayInsets } from "@/features/sandbox/utils/display";
-import { useKeyboardHeight } from "@/hooks/use-keyboard-height";
 import { useRotationToggle } from "@/hooks/use-orientation-lock";
 
 import { DESKTOP_ACTIONS, DESKTOP_ICONS, DESKTOP_VIEW_COPY } from "../utils/content";
@@ -22,7 +21,7 @@ import { useSessionClock } from "./use-session-clock";
 export function useDesktopViewer(source: string, viewOnly: boolean) {
   const nav = useHostNavigation();
   const session = useDesktopSession({ source, viewOnly, surface: "screen" });
-  const { page, state, streaming, ended, controlling, send, reconnect, status, host, hydrated, client, publisher } = session;
+  const { page, state, streaming, ended, controlling, keepsControl, send, reconnect, status, host, hydrated, client, publisher } = session;
   const { surfaceRef } = page;
   const { float } = useDesktopFloat(source);
 
@@ -37,7 +36,6 @@ export function useDesktopViewer(source: string, viewOnly: boolean) {
   }, [streaming, pointerMode, send]);
 
   const keyboard = useDesktopKeyboard(send, controlling, publisher?.platform ?? null);
-  const keyboardHeight = useKeyboardHeight();
 
   const safeArea = useSafeAreaInsets();
   const rotation = useRotationToggle(true);
@@ -58,9 +56,9 @@ export function useDesktopViewer(source: string, viewOnly: boolean) {
   const { back } = nav;
   const canFloat = client !== null && source !== "";
   const floatAway = useCallback(() => {
-    float(title);
+    float(title, keepsControl());
     back();
-  }, [float, title, back]);
+  }, [float, title, keepsControl, back]);
 
   const barActions = useMemo<HeaderAction[]>(
     () => [
@@ -99,8 +97,6 @@ export function useDesktopViewer(source: string, viewOnly: boolean) {
     fullscreen,
     exitFullscreenAction: { ...DISPLAY_ACTIONS.exitFullscreen, onPress: exitFullscreen },
     safeArea,
-    keyboardInset: Math.max(0, keyboardHeight - (fullscreen ? safeArea.bottom : 0)),
-    keyBarInset: Platform.OS === "ios" && keyboardHeight === 0 && !fullscreen ? safeArea.bottom : 0,
     keyboard,
     showToolbar: !fullscreen || ended || page.error !== null,
     toolbar: {

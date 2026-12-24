@@ -42,6 +42,20 @@ function builds(overrides: object = {}) {
   };
 }
 
+function received(overrides: object = {}) {
+  return {
+    files: [],
+    loading: false,
+    error: null,
+    retry: jest.fn(),
+    download: jest.fn(),
+    share: jest.fn(),
+    localStatus: jest.fn(() => ({ downloaded: false, progress: undefined, sharing: false })),
+    downloadError: null,
+    ...overrides,
+  };
+}
+
 function files(overrides: object = {}) {
   return {
     hydrated: true,
@@ -50,6 +64,10 @@ function files(overrides: object = {}) {
     pair: jest.fn(),
     files: [shared, sampleArtifact],
     total: 2,
+    artifactCount: 2,
+    received: received(),
+    showReceived: true,
+    empty: false,
     subtitle: "2 files",
     viewOptions: FILES_VIEWS,
     view: "shared",
@@ -113,6 +131,19 @@ describe("FilesScreen", () => {
     expect(state.selectSource).toHaveBeenCalledWith("agent");
   });
 
+  it("shows the computer's received files without filters when nothing else was shared", async () => {
+    const photo = { name: "HEIF Image.heic", sizeBytes: 512, receivedAt: "2026-09-23T13:00:00.000Z" };
+    const state = files({ files: [], total: 1, artifactCount: 0, received: received({ files: [photo] }) });
+    mockFiles.mockReturnValue(state);
+    await render(<FilesScreen />);
+    expect(screen.getByText("Downloads/Tesseract")).toBeOnTheScreen();
+    expect(screen.queryByLabelText("Shared by the agent")).toBeNull();
+    await fireEvent.press(screen.getByLabelText("Download HEIF Image.heic"));
+    expect(state.received.download).toHaveBeenCalledWith(photo);
+    await fireEvent.press(screen.getByLabelText("Share HEIF Image.heic"));
+    expect(state.received.share).toHaveBeenCalledWith(photo);
+  });
+
   it("switches to project builds and downloads one", async () => {
     const state = files();
     mockFiles.mockReturnValue(state);
@@ -159,7 +190,7 @@ describe("FilesScreen", () => {
   });
 
   it("shows the empty, error and filtered-out states", async () => {
-    mockFiles.mockReturnValue(files({ files: [], total: 0 }));
+    mockFiles.mockReturnValue(files({ files: [], total: 0, artifactCount: 0, empty: true }));
     const { rerender } = await render(<FilesScreen />);
     expect(screen.getByText("No files yet")).toBeOnTheScreen();
 

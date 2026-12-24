@@ -5,3 +5,13 @@ export const CLAUDE_LOGO_PATH =
 /** opencode's block mark: a thick frame around a half-filled well. */
 export const OPENCODE_FRAME_PATH = "M4 2h16v20H4Z M8 6v12h8V6Z";
 export const OPENCODE_FILL = { x: 8, y: 11, width: 8, height: 7 } as const;
+
+/** Codex: a hexagon with a shell prompt cut out. */
+export const CODEX_LOGO_PATH = "M12 1.2 21.4 6.6v10.8L12 22.8 2.6 17.4V6.6Z M6.6 8.5 11 12.4 6.6 16.3 8.2 18 14.4 12.4 8.2 6.8Z M13.4 15.2v2.4h4.6v-2.4Z";
+
+/** Antigravity: an arch that lifts off the ground. */
+export const ANTIGRAVITY_LOGO_PATH = "M12 2.5C6.8 2.5 4.6 11.5 1.8 20.7c1.9.9 3.7.6 4.8-1.3 1.9-3.3 2.6-7.4 5.4-7.4s3.5 4.1 5.4 7.4c1.1 1.9 2.9 2.2 4.8 1.3C19.4 11.5 17.2 2.5 12 2.5Z";
+
+/** Cursor: a cube with a pointer across its faces. */
+export const CURSOR_CUBE_PATH = "M12 1.2 21.4 6.6v10.8L12 22.8 2.6 17.4V6.6Z";
+export const CURSOR_POINTER_PATH = "M2.6 6.6h18.8L12 22.8V12Z";

@@ -19,6 +19,7 @@ import {
 import type { Config } from "../config";
 import { mapLimit } from "../core/concurrency";
 import { projectOfPath } from "../core/project-links";
+import { truncate } from "./agent-stream";
 import {
   addUsage,
   emptyUsage,
@@ -28,6 +29,7 @@ import {
   newTranscript,
   readLines,
   refreshTranscript,
+  TITLE_LENGTH,
   type Transcript,
   type TranscriptFile,
 } from "./transcripts";
@@ -40,7 +42,7 @@ export type SessionSources = {
 };
 
 type AccountFile = TranscriptFile & { accountId: string };
-type Links = { runs: Map<string, AgentRun>; terminals: Map<string, string>; resumed: Set<string> };
+type Links = { runs: Map<string, AgentRun>; terminals: Map<string, string>; resumed: Set<string>; forks: Map<string, AgentRun> };
 
 const DAY_MS = 86_400_000;
 const PARSE_CONCURRENCY = 8;
@@ -118,7 +120,8 @@ export class UsageService {
   }
 
   async sessions(query: SessionsQuery = {}): Promise<ClaudeSession[]> {
-    const limit = query.limit ?? LIMITS.defaultSessionsList;
+    const all = query.all === "1" || query.all === "true";
+    const limit = all ? Infinity : (query.limit ?? LIMITS.defaultSessionsList);
     const files = await this.visibleFiles();
     const main = files.filter((file) => !file.subagent).sort((a, b) => b.mtimeMs - a.mtimeMs);
     const subagents = new Map<string, AccountFile[]>();
@@ -143,15 +146,16 @@ export class UsageService {
       const modified = new Date(file.mtimeMs).toISOString();
       const run = links.runs.get(file.sessionId) ?? null;
       const terminalId = links.terminals.get(file.sessionId) ?? null;
+      const fork = links.forks.get(file.sessionId) ?? null;
       sessions.push({
         sessionId: file.sessionId,
         claudeAccountId: file.accountId,
         projectId,
         cwd: transcript.cwd,
-        title: transcript.title,
+        title: fork ? (fork.title ?? truncate(fork.prompt, TITLE_LENGTH)) : transcript.title,
         preview: transcript.preview,
         model: transcript.model,
-        startedAt: transcript.startedAt ?? modified,
+        startedAt: fork?.startedAt ?? transcript.startedAt ?? modified,
         lastActiveAt: transcript.lastActiveAt ?? modified,
         messages,
         usage,
@@ -264,14 +268,18 @@ export class UsageService {
   }
 
   /**
-   * Newest agent run per session id, the sessions a follow-up resumed under a new id, and the session each running Claude terminal works on:
+   * Newest agent run per session id, the sessions a follow-up resumed under a new id, the first run of each
+   * forked session (whose transcript begins with a copy of the source's), and the session each running Claude terminal works on:
    * Claude Code's `<config>/sessions/<pid>.json` when present, else the newest transcript with
    * the terminal's cwd written since the terminal started that no other terminal or live run claims.
    */
   private async links(main: TranscriptFile[]): Promise<Links> {
     const runs = new Map<string, AgentRun>();
     const resumed = new Set<string>();
-    for (const run of this.sources.runs()) {
+    const forks = new Map<string, AgentRun>();
+    for (const run of [...this.sources.runs()].sort((a, b) => a.startedAt.localeCompare(b.startedAt))) {
+      const fork = run.forkedFromSessionId ? run : run.resumedSessionId ? forks.get(run.resumedSessionId) : undefined;
+      if (fork && run.sessionId && !forks.has(run.sessionId)) forks.set(run.sessionId, fork);
       if (run.resumedSessionId && run.sessionId && run.resumedSessionId !== run.sessionId) resumed.add(run.resumedSessionId);
       if (!run.sessionId) continue;
       const known = runs.get(run.sessionId);
@@ -304,7 +312,7 @@ export class UsageService {
         break;
       }
     }
-    return { runs, terminals, resumed };
+    return { runs, terminals, resumed, forks };
   }
 
   private async sessionOfPid(pid: number): Promise<string | null> {

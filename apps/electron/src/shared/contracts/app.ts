@@ -41,6 +41,10 @@ export interface AppSettings {
   /** Written `Leader` in bindings. */
   keyLeader: string;
   keybindings: KeybindingOverrides;
+  /** Speed of read aloud; 1 is normal. */
+  readAloudRate: number;
+  /** Empty for the system's default voice. */
+  readAloudVoice: string;
 }
 
 export interface AppPaths {

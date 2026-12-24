@@ -2,7 +2,7 @@ import { afterEach, describe, expect, test } from "bun:test";
 import { mkdirSync, symlinkSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { AgentStreamParser, summarizeToolInput, toEvent, truncate } from "../../src/services/agent-stream";
-import { claudeArgs } from "../../src/services/agent-runs";
+import { claudeArgs } from "../../src/services/claude-args";
 import { artifactExtension, artifactFileName, sanitizeVersion, sha256File } from "../../src/services/artifacts";
 import { resolveRecipe } from "../../src/services/build-recipes";
 import { confidentialPrompt } from "../../src/services/confidential";

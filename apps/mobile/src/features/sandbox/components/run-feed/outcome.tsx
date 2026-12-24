@@ -4,7 +4,7 @@ import Markdown from "@/components/markdown";
 import ReferencedImages from "@/features/attachments/components/referenced-images";
 import Notice from "@/components/ui/notice";
 import Text from "@/components/ui/text";
-import ReplyCopy from "@/features/chat/components/reply-copy";
+import ReplyActions from "@/features/chat/components/reply-actions";
 import { CONVERSATION_COPY } from "@/features/chat/utils/content";
 import { useThemeStyles } from "@/hooks/use-theme-styles";
 
@@ -14,7 +14,7 @@ import createStyles from "./styles";
 
 export type OutcomeProps = { screen: AgentRunScreenState };
 
-/** Everything below the last event: result, errors with their way out, and the one-line brief with a copy of the reply. */
+/** Everything below the last event: result, errors with their way out, and the one-line brief with the reply's actions. */
 const Outcome = ({ screen }: OutcomeProps) => {
   const { styles } = useThemeStyles(createStyles);
   return (
@@ -37,7 +37,7 @@ const Outcome = ({ screen }: OutcomeProps) => {
           <Text variant="caption" color="textTertiary" tabular style={styles.briefText} testID="run-brief">
             {screen.brief}
           </Text>
-          <ReplyCopy text={screen.reply} testID="run-copy-reply" />
+          {screen.run ? <ReplyActions id={screen.run.id} text={screen.reply} onFork={screen.fork.canFork(screen.run) ? screen.fork.start : undefined} copyTestID="run-copy-reply" speakTestID="run-speak-reply" forkTestID="run-fork-reply" /> : null}
         </View>
       ) : null}
       {screen.cancelError ? <Notice tone="danger" message={screen.cancelError} /> : null}

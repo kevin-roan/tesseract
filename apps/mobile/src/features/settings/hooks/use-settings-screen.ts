@@ -6,6 +6,8 @@ import { isAccountServiceConfigured } from "@/features/account/utils/config";
 import { useClaudeAccountEntry } from "@/features/claude-account/hooks/use-claude-account-entry";
 import { useHostEntry } from "@/features/host-shell/hooks/use-host-entry";
 import { useNetworkEntry } from "@/features/network/hooks/use-network-entry";
+import { useProvidersEntry } from "@/features/providers/hooks/use-providers-entry";
+import { useReadAloudEntry } from "@/features/speech/hooks/use-read-aloud-entry";
 import { TAB_ROUTES } from "@/features/shell/utils/tabs";
 
 import { SETTINGS_COPY } from "../utils/constants";
@@ -21,7 +23,9 @@ export function useSettingsScreen() {
   const networkEntry = useNetworkEntry();
   const account = isAccountServiceConfigured() ? accountEntry : networkEntry;
   const claude = useClaudeAccountEntry();
+  const providers = useProvidersEntry();
   const host = useHostEntry();
+  const readAloud = useReadAloudEntry();
 
   const labels: Record<PickerId, string> = {
     inputMode: SETTINGS_COPY.inputModeLabel,
@@ -40,8 +44,10 @@ export function useSettingsScreen() {
     back: () => (router.canGoBack() ? router.back() : router.replace(TAB_ROUTES.machine as Href)),
     account,
     claude,
+    providers,
     host,
     voice: prefs.voice,
+    readAloud,
     about: prefs.about,
     liveActivity: prefs.liveActivity,
     shakeToChat: prefs.shakeToChat,

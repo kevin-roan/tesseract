@@ -24,6 +24,8 @@ export interface ConversationHeaderProps {
   project: string;
   actions: HeaderActions;
   sections: MenuSections;
+  /** The chat this one was forked from. */
+  origin?: { label: string; open(): void } | null;
   stopping: boolean;
   sync?: ReactNode;
   onStop(): void;
@@ -42,6 +44,7 @@ export function ConversationHeader({
   project,
   actions,
   sections,
+  origin,
   stopping,
   sync,
   onStop,
@@ -68,6 +71,7 @@ export function ConversationHeader({
         <Text variant="label" className={styles.headerTitle} title={title}>
           {title}
         </Text>
+        {origin ? <IconButton icon="fork" label={origin.label} size={24} onClick={origin.open} /> : null}
       </div>
       <div className={styles.headerEnd}>
         {actions.stop ? (
@@ -100,7 +104,7 @@ export function ConversationHeader({
             icon="more"
             label={CONVERSATION_LABELS.more}
             checked={menu.open}
-            disabled={!run}
+            disabled={!run || sections.length === 0}
             onClick={(event) => (menu.open ? menu.close() : menu.openBelow(event.currentTarget))}
           />
         </span>

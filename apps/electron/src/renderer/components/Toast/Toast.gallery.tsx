@@ -19,6 +19,9 @@ export default defineGalleryEntry({
       <GalleryRow>
         <Toast message={T.archived} action={{ label: T.undo, run: () => undefined }} onDismiss={() => undefined} />
       </GalleryRow>
+      <GalleryRow>
+        <Toast title={T.questionTitle} message={T.question} tone="warning" action={{ label: T.markRead, run: () => undefined }} onDismiss={() => undefined} />
+      </GalleryRow>
       <GalleryStage tall>
         <GalleryRow>
           <ActionButton label={T.show} onClick={() => showToast(T.zoom, { scope: T.scope })} />

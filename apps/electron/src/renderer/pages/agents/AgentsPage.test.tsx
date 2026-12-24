@@ -1,15 +1,16 @@
 import { MotionGlobalConfig } from "motion/react";
-import { fireEvent, screen, waitFor, within } from "@testing-library/react";
-import { routePatterns, type AgentRun, type DeleteAgentRuns, type StartAgentRun } from "@tesseract/protocol";
-import { sampleAgentRun, sampleUpload } from "@tesseract/protocol/fixtures";
+import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { routePatterns, type AgentRun, type DeleteAgentRuns, type Provider, type ProviderSettings, type StartAgentRun } from "@tesseract/protocol";
+import { sampleAgentRun, sampleProviderSettings, sampleUpload } from "@tesseract/protocol/fixtures";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { ROUTES } from "../../app/routes";
 import { usePaletteStore } from "../../app/palette/store";
 import { COMPOSER_LABELS } from "../../components/Composer/labels";
-import { AGENT_LABELS, AGENT_MODEL_PICKER_LABELS, ATTACHMENT_LABELS, MANAGE_LABELS } from "../../features/agents/labels";
+import { AGENT_MODEL_PICKER_LABELS, ATTACHMENT_LABELS, CONVERSATION_LABELS, EFFORT_LABELS, MANAGE_LABELS, PROVIDER_LABELS } from "../../features/agents/labels";
 import { resetAgentsUi, useAgentsUi } from "../../features/agents/store";
 import { resetAgentsFixtures, SCENARIOS } from "../../fixtures/agents/http";
 import { httpFixtures, overrideIpcFixtures } from "../../fixtures/registry";
+import { reply } from "../../fixtures/types";
 import type { HttpFixtureRoute } from "../../fixtures/types";
 import { createMemoryRouter, RouterProvider } from "react-router";
 import { renderRoutes, renderWithProviders } from "../../test/render";
@@ -60,6 +61,33 @@ function captureStarts(): StartAgentRun[] {
   return bodies;
 }
 
+/** `null`: a controller without providers. */
+function withProviders(settings: ProviderSettings | null) {
+  withRoutes({ method: "GET", path: routePatterns.rest.providers, respond: () => settings ?? reply(404, { error: { code: "not_found", message: "Not found" } }) });
+}
+
+const changed = (id: string, change: Partial<Provider>) => sampleProviderSettings.providers.map((provider) => (provider.id === id ? { ...provider, ...change } : provider));
+const CODEX_DEFAULT: ProviderSettings = { ...sampleProviderSettings, defaultSelection: { providerId: "codex-work", model: "gpt-6-sol", effort: "high" } };
+
+async function openComposer() {
+  const input = await screen.findByRole("textbox", { name: "Ask anything. @ files, $ skills, / commands" }, SLOW);
+  const composer = composerOf(input);
+  const trigger = () => within(composer).getByRole("button", { name: AGENT_MODEL_PICKER_LABELS.picker });
+  return {
+    input,
+    composer,
+    trigger,
+    openPicker: async () => {
+      fireEvent.click(trigger());
+      return screen.findByRole("dialog", { name: AGENT_MODEL_PICKER_LABELS.picker });
+    },
+    send: (prompt: string) => {
+      fireEvent.change(input, { target: { value: prompt } });
+      fireEvent.click(within(composer).getByRole("button", { name: "Start conversation" }));
+    },
+  };
+}
+
 describe("AgentsPage", () => {
   it("shows the empty detail without a conversation list", async () => {
     renderRoutes(ROUTES, "/agents");
@@ -91,20 +119,101 @@ describe("AgentsPage", () => {
     }, SLOW);
   });
 
-  it("starts a new chat with opencode and one of its models; the Claude account picker goes away", async () => {
+  it("replaces a stopped chat with its edited rerun in the chat lists", async () => {
+    const stopped: AgentRun = { ...sampleAgentRun, id: "run_stopped", sessionId: "s_stopped", prompt: "Old prompt", state: "cancelled", archivedAt: null };
+    const rerun: AgentRun = { ...sampleAgentRun, id: "run_rerun", sessionId: "s_rerun", prompt: "New prompt", state: "running", endedAt: null, archivedAt: null };
+    const starts: StartAgentRun[] = [];
+    const archives: unknown[] = [];
+    withRoutes(
+      {
+        method: "GET",
+        path: routePatterns.rest.agentRuns,
+        respond: ({ query }) => {
+          const archived = archives.length > 0;
+          if (query.get("archived")) return archived ? [{ ...stopped, archivedAt: stopped.startedAt }] : [];
+          return [...(starts.length > 0 ? [rerun] : []), ...(archived ? [] : [stopped])];
+        },
+      },
+      { method: "GET", path: routePatterns.rest.agentRun, respond: ({ params }) => ({ ...(params[0] === rerun.id ? rerun : stopped), events: [] }) },
+      {
+        method: "POST",
+        path: routePatterns.rest.agentRuns,
+        respond: ({ body }) => {
+          starts.push(body as StartAgentRun);
+          return rerun;
+        },
+      },
+      {
+        method: "POST",
+        path: routePatterns.rest.agentRunsArchive,
+        respond: ({ body }) => {
+          archives.push(body);
+          return { count: 1 };
+        },
+      },
+    );
+    renderRoutes(ROUTES, "/agents");
+    act(() => useAgentsUi.getState().select(stopped.id));
+    fireEvent.click(await screen.findByRole("button", { name: CONVERSATION_LABELS.editRerun }, SLOW));
+    const input = screen.getByDisplayValue("Old prompt");
+    fireEvent.change(input, { target: { value: "New prompt" } });
+    expect(archives).toHaveLength(0);
+    fireEvent.keyDown(input, { key: "Enter" });
+    await waitFor(() => expect(archives).toEqual([{ ids: [stopped.id], archived: true }]));
+    expect(starts[0]).toMatchObject({ prompt: "New prompt" });
+    expect(starts[0]!.resumeSessionId).toBeUndefined();
+    expect(useAgentsUi.getState().selectedRunId).toBe(rerun.id);
+  });
+
+  it("on an old controller, starts a new chat with opencode and one of its models", async () => {
     const starts = captureStarts();
-    withRoutes({ method: "GET", path: routePatterns.rest.opencodeModels, respond: () => ({ available: true, models: ["opencode/big-pickle", "anthropic/claude-sonnet-4-5"] }) });
+    withProviders(null);
+    withRoutes({ method: "GET", path: routePatterns.rest.opencodeModels, respond: () => ({ available: true, models: ["opencode/big-pickle", "anthropic/claude-sonnet-4-5"], efforts: { "anthropic/claude-sonnet-4-5": ["low", "high"] } }) });
     renderRoutes(ROUTES, "/agents/new");
     const input = await screen.findByRole("textbox", { name: "Ask anything. @ files, $ skills, / commands" }, SLOW);
     const composer = composerOf(input);
     fireEvent.click(within(composer).getByRole("button", { name: AGENT_MODEL_PICKER_LABELS.picker }));
-    fireEvent.click(await screen.findByRole("button", { name: AGENT_LABELS.opencode }));
+    fireEvent.click(await screen.findByRole("button", { name: "OpenCode" }));
     fireEvent.click(await screen.findByRole("option", { name: "opencode/big-pickle" }, SLOW));
-    expect(useAgentsUi.getState().draft).toMatchObject({ agent: "opencode", model: "opencode/big-pickle" });
+    expect(useAgentsUi.getState().draft.choice).toMatchObject({ agent: "opencode", model: "opencode/big-pickle" });
     fireEvent.change(input, { target: { value: "Fix the build" } });
     fireEvent.click(within(composer).getByRole("button", { name: "Start conversation" }));
     await waitFor(() => expect(starts).toHaveLength(1));
     expect(starts[0]).toMatchObject({ prompt: "Fix the build", agent: "opencode", model: "opencode/big-pickle" });
+  });
+
+  it("on an old controller, offers the effort levels of the picked opencode model and drops the level with the model", async () => {
+    const starts = captureStarts();
+    withProviders(null);
+    withRoutes({
+      method: "GET",
+      path: routePatterns.rest.opencodeModels,
+      respond: () => ({ available: true, models: ["opencode/big-pickle", "anthropic/claude-sonnet-4-5"], efforts: { "anthropic/claude-sonnet-4-5": ["low", "high"] } }),
+    });
+    renderRoutes(ROUTES, "/agents/new");
+    const input = await screen.findByRole("textbox", { name: "Ask anything. @ files, $ skills, / commands" }, SLOW);
+    const composer = composerOf(input);
+    const pickModel = async (name: string) => {
+      fireEvent.click(within(composer).getByRole("button", { name: AGENT_MODEL_PICKER_LABELS.picker }));
+      fireEvent.click(await screen.findByRole("button", { name: "OpenCode" }));
+      fireEvent.click(await screen.findByRole("option", { name }, SLOW));
+    };
+    const pickHigh = async () => {
+      fireEvent.click(await within(composer).findByRole("button", { name: EFFORT_LABELS.effort }));
+      fireEvent.click(await screen.findByRole("option", { name: "High" }));
+    };
+    await pickModel("anthropic/claude-sonnet-4-5");
+    await pickHigh();
+    expect(useAgentsUi.getState().draft.choice?.effort).toBe("high");
+    await pickModel("opencode/big-pickle");
+    expect(useAgentsUi.getState().draft.choice?.effort).toBe("");
+    expect(within(composer).queryByRole("button", { name: EFFORT_LABELS.effort })).toBeNull();
+    await pickModel("anthropic/claude-sonnet-4-5");
+    await pickHigh();
+    fireEvent.change(input, { target: { value: "Fix the build" } });
+    fireEvent.click(within(composer).getByRole("button", { name: "Start conversation" }));
+    await waitFor(() => expect(starts).toHaveLength(1));
+    expect(starts[0]).toMatchObject({ agent: "opencode", model: "anthropic/claude-sonnet-4-5", effort: "high" });
   });
 
   it("starts a conversation with only an image attachment", async () => {
@@ -138,9 +247,9 @@ describe("AgentsPage", () => {
     });
     renderWithProviders(<RouterProvider router={router} />);
     await waitFor(() => expect(starts).toHaveLength(1), SLOW);
-    expect(starts[0]).toMatchObject({ prompt: "Ship it", projectId: "tesseract" });
+    expect(starts[0]).toMatchObject({ prompt: "Ship it", projectId: "tesseract", agent: "claude", providerId: "claude" });
     await waitFor(() => expect(useAgentsUi.getState().view).toBe("conversation"));
-    expect(useAgentsUi.getState().draft).toEqual({ prompt: "", projectId: "", agent: "claude", model: "" });
+    expect(useAgentsUi.getState().draft).toEqual({ prompt: "", projectId: "", choice: null });
     await waitFor(() => expect(router.state.location.state).toBeNull());
     await router.navigate("/agents/new");
     await screen.findByRole("textbox", { name: "Ask anything. @ files, $ skills, / commands" });
@@ -177,5 +286,93 @@ describe("AgentsPage", () => {
     fireEvent.change(input, { target: { value: "zzz-nothing" } });
     expect(await within(dialog).findByText("No results for “zzz-nothing”")).toBeTruthy();
     usePaletteStore.getState().close();
+  });
+
+  describe("providers", () => {
+    it("starts with the default selection and names it", async () => {
+      const starts = captureStarts();
+      withProviders(CODEX_DEFAULT);
+      renderRoutes(ROUTES, "/agents/new");
+      const { trigger, send } = await openComposer();
+      await waitFor(() => expect(trigger().textContent).toBe("Codex Work · GPT-6-Sol"));
+      send("Fix it");
+      await waitFor(() => expect(starts).toHaveLength(1));
+      expect(starts[0]).toMatchObject({ agent: "codex", providerId: "codex-work", model: "gpt-6-sol", effort: "high" });
+    });
+
+    it("sends the sidebar's prompt with the default provider", async () => {
+      const starts = captureStarts();
+      withProviders(CODEX_DEFAULT);
+      const router = createMemoryRouter(ROUTES, { initialEntries: [{ pathname: "/agents", state: { params: { prompt: "Ship it", send: true }, at: 1 } }] });
+      renderWithProviders(<RouterProvider router={router} />);
+      await waitFor(() => expect(starts).toHaveLength(1), SLOW);
+      expect(starts[0]).toMatchObject({ prompt: "Ship it", agent: "codex", providerId: "codex-work", model: "gpt-6-sol", effort: "high" });
+    });
+
+    it("switches provider, drops an effort it lacks and keeps the pick for the next chat", async () => {
+      const starts = captureStarts();
+      withProviders(CODEX_DEFAULT);
+      renderRoutes(ROUTES, "/agents/new");
+      const { trigger, openPicker, send } = await openComposer();
+      await waitFor(() => expect(trigger().textContent).toContain("Codex Work"));
+      const dialog = await openPicker();
+      fireEvent.click(within(dialog).getByRole("button", { name: "OpenCode" }));
+      fireEvent.click(within(dialog).getByRole("option", { name: "opencode/big-pickle" }));
+      const choice = { providerId: "opencode", agent: "opencode", model: "opencode/big-pickle", effort: "" };
+      expect(useAgentsUi.getState().draft.choice).toEqual(choice);
+      send("Fix it");
+      await waitFor(() => expect(starts).toHaveLength(1));
+      expect(starts[0]).toMatchObject({ agent: "opencode", providerId: "opencode", model: "opencode/big-pickle" });
+      expect(starts[0]!.effort).toBeUndefined();
+      await waitFor(() => expect(useAgentsUi.getState().view).toBe("conversation"));
+      expect(useAgentsUi.getState().draft.choice).toEqual(choice);
+    });
+
+    it("searches the models of every provider and lists favorites", async () => {
+      withProviders(sampleProviderSettings);
+      renderRoutes(ROUTES, "/agents/new");
+      const { openPicker } = await openComposer();
+      const dialog = await openPicker();
+      fireEvent.click(await within(dialog).findByRole("button", { name: AGENT_MODEL_PICKER_LABELS.favorites }));
+      expect(within(dialog).getAllByRole("option").map((option) => option.textContent)).toEqual(["anthropic/claude-sonnet-5-6"]);
+      fireEvent.change(within(dialog).getByRole("searchbox"), { target: { value: "gpt" } });
+      const group = within(dialog).getByRole("group", { name: "Codex Work" });
+      fireEvent.click(within(group).getByRole("option", { name: "GPT-6-Sol" }));
+      expect(useAgentsUi.getState().draft.choice).toMatchObject({ providerId: "codex-work", model: "gpt-6-sol" });
+    });
+
+    it("says why a provider is not ready and links to its settings", async () => {
+      withProviders(sampleProviderSettings);
+      renderRoutes(ROUTES, "/agents/new");
+      const { openPicker } = await openComposer();
+      const dialog = await openPicker();
+      fireEvent.click(await within(dialog).findByRole("button", { name: "Codex" }));
+      expect(within(dialog).getByText("Run codex login to sign in.")).toBeTruthy();
+      expect(within(dialog).queryByRole("option")).toBeNull();
+      expect(within(dialog).queryByRole("button", { name: "Antigravity" })).toBeNull();
+      expect(within(dialog).getAllByRole("button", { name: AGENT_MODEL_PICKER_LABELS.manage })).toHaveLength(2);
+    });
+
+    it("goes back to the default when the picked provider is turned off", async () => {
+      const starts = captureStarts();
+      withProviders({ ...sampleProviderSettings, providers: changed("codex-work", { enabled: false, state: "disabled" }) });
+      useAgentsUi.getState().setDraft({ choice: { providerId: "codex-work", agent: "codex", model: "gpt-6-sol", effort: "" } });
+      renderRoutes(ROUTES, "/agents/new");
+      const { trigger, send } = await openComposer();
+      await waitFor(() => expect(trigger().textContent).toBe("Claude · Default model"));
+      send("Fix it");
+      await waitFor(() => expect(starts).toHaveLength(1));
+      expect(starts[0]).toMatchObject({ agent: "claude", providerId: "claude" });
+      expect(starts[0]!.model).toBeUndefined();
+    });
+
+    it("locks the composer while every provider is off", async () => {
+      withProviders({ ...sampleProviderSettings, providers: sampleProviderSettings.providers.map((provider) => ({ ...provider, enabled: false })) });
+      renderRoutes(ROUTES, "/agents/new");
+      const { trigger, input } = await openComposer();
+      expect(await screen.findByText(PROVIDER_LABELS.allOff)).toBeTruthy();
+      expect(trigger().textContent).toBe(AGENT_MODEL_PICKER_LABELS.none);
+      expect((input as HTMLTextAreaElement).readOnly).toBe(true);
+    });
   });
 });

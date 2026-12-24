@@ -1,8 +1,14 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import type { AgentRun, AgentRunDetail, ProjectFilter, StatusEvent } from "@tesseract/protocol";
+import { isApiError } from "@tesseract/client";
+import type { AgentRun, AgentRunDetail, AgentRunFilter, ProjectFilter, StatusEvent } from "@tesseract/protocol";
 
+import { fetchFileStart } from "@/features/files/services/file-content";
+import { PREVIEW_MAX_BYTES, toFilePreview } from "@/features/files/utils/file-preview";
+import { resolveTailnetUrl } from "@/features/tailnet";
+
+import { fetchProviderSettings } from "../api/providers";
 import { sandboxKeys } from "../api/query-keys";
-import { PORTS_REFRESH_INTERVAL_MS, STATUS_REFRESH_INTERVAL_MS, WINDOWS_REFRESH_INTERVAL_MS } from "../utils/constants";
+import { PORTS_REFRESH_INTERVAL_MS, RECEIVED_FILES_REFRESH_INTERVAL_MS, STATUS_REFRESH_INTERVAL_MS, WINDOWS_REFRESH_INTERVAL_MS } from "../utils/constants";
 import { useActiveSandbox } from "./use-sandbox-client";
 import { useSandboxQuery } from "./use-sandbox-query";
 
@@ -16,6 +22,9 @@ export const useSandboxIdentity = () =>
 
 export const useSttStatus = () =>
   useSandboxQuery(sandboxKeys.stt, (client, signal) => client.stt({ signal }));
+
+/** `null` on a computer whose controller is too old to have providers. */
+export const useProviderSettings = () => useSandboxQuery(sandboxKeys.providers, fetchProviderSettings);
 
 export const useDisplayStatus = () =>
   useSandboxQuery(sandboxKeys.display, (client, signal) => client.displayStatus({ signal }));
@@ -58,6 +67,17 @@ export const useProjectFiles = (projectId: string, path: string) =>
     (sandboxId) => sandboxKeys.projectFiles(sandboxId, projectId, path),
     (client, signal) => client.listProjectFiles(projectId, path, { signal }),
     { enabled: projectId.length > 0 },
+  );
+
+export const useProjectFileContent = (projectId: string, path: string) =>
+  useSandboxQuery(
+    (sandboxId) => sandboxKeys.projectFileContent(sandboxId, projectId, path),
+    async (client, signal) => {
+      const url = await resolveTailnetUrl(await client.projectFileDownloadUrl(projectId, path, { signal }));
+      const { content, truncated } = await fetchFileStart(url, PREVIEW_MAX_BYTES, signal);
+      return toFilePreview(content, truncated);
+    },
+    { enabled: projectId.length > 0 && path.length > 0, staleTime: 0 },
   );
 
 export const useProjectStorage = (projectId: string) =>
@@ -117,10 +137,22 @@ export const useArtifacts = (filter?: ProjectFilter) =>
 export const useBuildOutputs = (enabled = true) =>
   useSandboxQuery(sandboxKeys.buildOutputs, (client, signal) => client.listBuildOutputs(undefined, { signal }), { enabled });
 
+/** Empty on a computer whose controller is too old to list them. */
+export const useComputerReceivedFiles = () =>
+  useSandboxQuery(
+    sandboxKeys.receivedFiles,
+    (client, signal) =>
+      client.listReceivedFiles({ signal }).catch((error: unknown) => {
+        if (isApiError(error, "not_found")) return [];
+        throw error;
+      }),
+    { refetchInterval: RECEIVED_FILES_REFRESH_INTERVAL_MS },
+  );
+
 export const useTaildropTargets = (enabled = true) =>
   useSandboxQuery(sandboxKeys.taildropTargets, (client, signal) => client.taildropTargets({ signal }), { enabled });
 
-export const useAgentRuns = (filter?: ProjectFilter) =>
+export const useAgentRuns = (filter?: AgentRunFilter) =>
   useSandboxQuery(
     (sandboxId) => sandboxKeys.agentRuns(sandboxId, filter),
     (client, signal) => client.listAgentRuns(filter, { signal }),

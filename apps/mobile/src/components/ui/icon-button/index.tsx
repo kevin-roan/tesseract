@@ -19,6 +19,8 @@ export type IconButtonProps = {
   badge?: boolean;
   disabled?: boolean;
   loading?: boolean;
+  /** Stays pressable while loading, for a button that cancels what it started. */
+  cancellable?: boolean;
   /** Draws a 32dp box and keeps the touch target through hit slop. */
   compact?: boolean;
   testID?: string;
@@ -34,12 +36,13 @@ const IconButton = ({
   badge = false,
   disabled = false,
   loading = false,
+  cancellable = false,
   compact = false,
   testID,
 }: IconButtonProps) => {
   const { theme, styles } = useThemeStyles(createStyles);
   const ink = color ?? (variant === "accent" ? "accentInk" : active ? "text" : "textSecondary");
-  const inert = disabled || loading;
+  const inert = disabled || (loading && !cancellable);
 
   return (
     <Pressable

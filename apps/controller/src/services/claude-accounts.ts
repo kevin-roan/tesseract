@@ -14,7 +14,7 @@ type SessionCopy = { configDir: string; dirName: string; mtimeMs: number; size: 
 /** A copied transcript keeps its source's mtime, give or take the precision the filesystem stores. */
 const SAME_COPY_MS = 1000;
 
-export type ClaudeAccountResolver = Pick<ClaudeAccountService, "resolve">;
+export type ClaudeAccountResolver = Pick<ClaudeAccountService, "resolve" | "transcriptPath">;
 
 export const DEFAULT_ACCOUNT_SETTING = "claude.defaultAccount";
 
@@ -190,6 +190,12 @@ export class ClaudeAccountService {
       throw unavailable(`Could not copy Claude chat ${sessionId} to account ${target.id}: ${error instanceof Error ? error.message : String(error)}`);
     }
     return { ...result, copied: true };
+  }
+
+  /** The newest transcript of `sessionId` across the accounts. */
+  transcriptPath(sessionId: string): string | null {
+    const copy = this.newestCopy(sessionId, this.primary.configDir);
+    return copy ? join(copy.configDir, "projects", copy.dirName, `${sessionId}.jsonl`) : null;
   }
 
   /** The newest transcript of `sessionId`; `preferDir`'s on a tie (a copy keeps its source's mtime). */

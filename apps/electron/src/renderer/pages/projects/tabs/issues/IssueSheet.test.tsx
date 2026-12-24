@@ -45,13 +45,13 @@ describe("IssueSheet", () => {
     const sheet = await openIssue(3);
     expect((within(sheet).getByRole("textbox", { name: "Issue title" }) as HTMLInputElement).value).toBe("Add dark mode to the onboarding screens");
     expect(within(sheet).getByRole("button", { name: "Status" }).textContent).toContain("In Progress");
-    expect(within(sheet).getByRole("button", { name: "Assignee" }).textContent).toContain("Claude");
+    expect(within(sheet).getByRole("button", { name: "Assignee" }).textContent).toContain("Agent");
     expect((within(sheet).getByRole("button", { name: "Run Claude now" }) as HTMLButtonElement).disabled).toBe(true);
-    expect(within(sheet).getByText("Claude is working on this issue.")).toBeTruthy();
+    expect(within(sheet).getByText("Agent is working on this issue.")).toBeTruthy();
     expect(within(sheet).getByText("Follow the", { exact: false })).toBeTruthy();
     fireEvent.click(within(sheet).getByRole("button", { name: "View run" }));
     expect(navigate).toHaveBeenCalledWith("agents", { runId: RUNNING_ISSUE_RUN });
-    expect(within(sheet).getByRole("textbox", { name: "Comment… Claude gets it as a follow-up and continues the work." })).toBeTruthy();
+    expect(within(sheet).getByRole("textbox", { name: "Comment… the agent gets it as a follow-up and continues the work." })).toBeTruthy();
     const feed = await within(sheet).findByRole("list", { name: "Activity" });
     expect(within(feed).getByText(`Claude started working (${RUNNING_ISSUE_RUN})`)).toBeTruthy();
     expect(within(feed).getByText("You")).toBeTruthy();
@@ -61,7 +61,7 @@ describe("IssueSheet", () => {
     const sheet = await openIssue(2);
     const feed = await within(sheet).findByRole("list", { name: "Activity" });
     const claude = feed.querySelector("[data-author='claude']") as HTMLElement;
-    expect(within(claude).getByText("Claude")).toBeTruthy();
+    expect(within(claude).getByText("Agent")).toBeTruthy();
     expect(within(claude).getByText("useConnection").tagName).toBe("CODE");
   });
 

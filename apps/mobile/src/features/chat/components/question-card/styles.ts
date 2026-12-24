@@ -14,7 +14,8 @@ export default function createStyles({ colors, spacing, radius }: Theme) {
       borderColor: colors.border,
       backgroundColor: colors.surface,
     },
-    scroll: { flexGrow: 0 },
+    scroll: { flexGrow: 0, flexShrink: 1 },
+    question: { paddingBottom: spacing.sm },
     options: { gap: spacing.xs },
     option: {
       flexDirection: "row",

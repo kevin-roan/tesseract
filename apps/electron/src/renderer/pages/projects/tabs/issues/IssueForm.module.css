@@ -46,6 +46,14 @@
   min-width: 0;
 }
 
+.calloutPickers {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  padding-top: 4px;
+}
+
 .properties {
   display: flex;
   flex-wrap: wrap;

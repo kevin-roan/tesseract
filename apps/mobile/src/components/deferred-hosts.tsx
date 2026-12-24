@@ -5,6 +5,7 @@ const InboxNotifier = lazy(() => import("@/features/inbox/components/inbox-notif
 const MachineLinker = lazy(() => import("@/features/machines/components/machine-linker"));
 const FloatingScreenHost = lazy(() => import("@/features/floating-screen/components/floating-screen-host"));
 const IslandHost = lazy(() => import("@/features/island/components/island-host"));
+const WidgetBridge = lazy(() => import("@/features/widgets/components/widget-bridge"));
 const UpdatePrompt = lazy(() => import("@/features/settings/components/update-prompt"));
 
 /** App-wide hosts the first screen does not need; their code loads when this mounts. */
@@ -15,6 +16,7 @@ export default function DeferredHosts() {
       <MachineLinker />
       <FloatingScreenHost />
       <IslandHost />
+      <WidgetBridge />
       <UpdatePrompt />
       <ConnectionIsland />
     </Suspense>

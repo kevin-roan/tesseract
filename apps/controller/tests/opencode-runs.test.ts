@@ -47,10 +47,26 @@ describe("opencode runs", () => {
     expect(done.events.at(-1)).toMatchObject({ kind: "system", text: "Run finished, 2 steps, 200 tokens" });
   });
 
+  test("autoTitle has the chat's own provider title it", async () => {
+    const run = await startRun({ agent: "opencode", prompt: "name me", autoTitle: true });
+    const title = await waitFor(async () => AgentRunSchema.parse((await t.json("GET", `/v1/agent/runs/${run.id}`)).body).title, 10_000);
+    expect(title).toBe("Fake OpenCode title");
+    await finished(run.id);
+  });
+
   test("follow-ups continue the opencode session", async () => {
     const done = await finished((await startRun({ agent: "opencode", prompt: "more", mode: "plan", resumeSessionId: "ses_older" })).id);
     expect(done).toMatchObject({ state: "succeeded", sessionId: "ses_older", resumedSessionId: "ses_older" });
     expect(texts(done)[0]).toMatch(/^args: run --format json --agent plan --session ses_older$/);
+  });
+
+  test("runs a model at an effort level, which needs a model", async () => {
+    const run = await startRun({ agent: "opencode", prompt: "think", model: "anthropic/claude-sonnet-4-5", effort: "high" });
+    expect(run).toMatchObject({ model: "anthropic/claude-sonnet-4-5", effort: "high" });
+    const done = await finished(run.id);
+    expect(done.effort).toBe("high");
+    expect(texts(done)[0]).toMatch(/--model anthropic\/claude-sonnet-4-5#high$/);
+    expect((await t.json("POST", "/v1/agent/runs", { agent: "opencode", prompt: "x", effort: "high" })).status).toBe(400);
   });
 
   test("an error event fails the run", async () => {
@@ -64,8 +80,8 @@ describe("opencode runs", () => {
     expect((await t.json("POST", "/v1/agent/runs", { agent: "opencode", projectId: "secret", prompt: "x" })).status).toBe(400);
   });
 
-  test("lists opencode's models", async () => {
+  test("lists opencode's models and their effort levels", async () => {
     const list = OpencodeModelListSchema.parse((await t.json("GET", "/v1/opencode/models")).body);
-    expect(list).toEqual({ available: true, models: ["opencode/big-pickle", "anthropic/claude-sonnet-4-5"] });
+    expect(list).toEqual({ available: true, models: ["opencode/big-pickle", "anthropic/claude-sonnet-4-5"], efforts: { "anthropic/claude-sonnet-4-5": ["low", "high"] } });
   });
 });

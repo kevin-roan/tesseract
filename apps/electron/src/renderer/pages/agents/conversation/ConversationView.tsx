@@ -10,6 +10,7 @@ import { CONVERSATION_LABELS } from "../../../features/agents/labels";
 import { withAppCommands } from "../../../features/agents/slash-commands";
 import { cx } from "../../../lib/cx";
 import { DiffPanel } from "../../../features/diff/DiffPanel";
+import { SpeechBar } from "../../../features/speech";
 import { TerminalsScopeContext } from "../../../features/terminals/scope";
 import { PROJECT_TERMINALS } from "../../../features/terminals/project-scope";
 import { useProjectTerminalPanel } from "../../../features/terminals/hooks/use-project-terminal-panel";
@@ -25,6 +26,7 @@ import { RunningWork } from "./RunningWork";
 import type { ConversationViewProps } from "./types";
 import { useConversation } from "./use-conversation";
 import { useConversationCommands } from "./use-conversation-commands";
+import { useReplyIds } from "./use-reply-ids";
 import styles from "./Conversation.module.css";
 
 export function ConversationView(props: ConversationViewProps) {
@@ -42,8 +44,9 @@ function ConversationViewInner(props: ConversationViewProps) {
   const scoped = useScopedClient() !== null;
   const { run, header, composer, stopDialog, question } = model;
   const fileMentions = useFileMentions(run?.projectId);
-  const claudeCommands = useSlashCommands(run?.projectId);
+  const claudeCommands = useSlashCommands(run?.projectId, run?.agent ?? null);
   const slashCommands = useMemo(() => withAppCommands(claudeCommands, true), [claudeCommands]);
+  const spokenIds = useReplyIds(onScreen && !model.blank ? run : null, model.cleared ? undefined : runs);
   const [diffOpen, setDiffOpen] = useState(false);
   const diffProject = run?.projectId ?? null;
   const terminalPanel = useProjectTerminalPanel(diffProject ?? "", onScreen && !scoped);
@@ -63,6 +66,7 @@ function ConversationViewInner(props: ConversationViewProps) {
         project={header.project}
         actions={header.actions}
         sections={header.sections}
+        origin={header.origin}
         stopping={header.stopping}
         sync={sync}
         onStop={header.requestStop}
@@ -79,7 +83,7 @@ function ConversationViewInner(props: ConversationViewProps) {
       <ConversationNotices notices={model.notices} />
       <Crossfade id={model.body} className={styles.body} layerClassName={styles.bodyLayer}>
         {model.blank ? null : model.body === "timeline" && run ? (
-          <RunTimeline run={run} events={model.events} runs={model.cleared ? undefined : runs} now={model.now} />
+          <RunTimeline run={run} events={model.events} runs={model.cleared ? undefined : runs} now={model.now} onFork={model.openFork} />
         ) : model.body === "error" ? (
           <EmptyState
             title={CONVERSATION_LABELS.loadFailedTitle}
@@ -92,10 +96,12 @@ function ConversationViewInner(props: ConversationViewProps) {
           <EmptyState title={CONVERSATION_LABELS.loading} loading />
         )}
       </Crossfade>
+      <SpeechBar ids={spokenIds} />
       {scoped ? null : <RunningWork projectId={run?.projectId} />}
-      {question.pending ? <QuestionCard key={question.pending.id} question={question.pending} busy={question.busy} onAnswer={question.answer} /> : null}
+      {question.pending ? <QuestionCard key={question.pending.id} question={question.pending} agentName={composer.provider.name} busy={question.busy} onAnswer={question.answer} /> : null}
       <FollowUpComposer
         autoFocus={autoFocus}
+        focusKey={composer.focusKey}
         value={composer.value}
         onChange={composer.onChange}
         onSubmit={composer.onSubmit}
@@ -105,9 +111,12 @@ function ConversationViewInner(props: ConversationViewProps) {
         queued={composer.queued}
         onRemoveQueued={composer.onRemoveQueued}
         attachments={composer.attachments}
-        agent={composer.agent}
+        provider={composer.provider}
+        manageProviders={composer.manageProviders}
         model={composer.model}
         onModelChange={composer.onModelChange}
+        effort={composer.effort}
+        onEffortChange={composer.onEffortChange}
         mode={composer.mode}
         onModeChange={composer.onModeChange}
         onStop={composer.onStop}
@@ -120,7 +129,7 @@ function ConversationViewInner(props: ConversationViewProps) {
       <AgentShells key={run?.id} runId={run?.id ?? null} running={model.running} active={active} />
       <ConfirmDialog
         open={stopDialog.open}
-        heading={CONVERSATION_LABELS.cancelConfirmTitle}
+        heading={CONVERSATION_LABELS.cancelConfirmTitle(composer.provider.name)}
         body={CONVERSATION_LABELS.cancelConfirmBody}
         confirmLabel={CONVERSATION_LABELS.cancelConfirmYes}
         cancelLabel={CONVERSATION_LABELS.cancelConfirmNo}

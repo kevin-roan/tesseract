@@ -6,6 +6,7 @@ type ParamKind = "text" | "flag";
 
 const PAGE_PARAMS: Record<PageId, Record<string, ParamKind>> = {
   overview: {},
+  inbox: {},
   agents: { new: "flag", search: "flag", runId: "text", prompt: "text", filter: "text" },
   chats: {},
   verdicts: { verdictId: "text", create: "flag" },

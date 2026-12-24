@@ -1,5 +1,5 @@
 import type { Hono } from "hono";
-import { BuildOutputQuerySchema, routePatterns, SendArtifactSchema, ShareArtifactSchema } from "@tesseract/protocol";
+import { BuildOutputQuerySchema, ReceivedFileQuerySchema, routePatterns, SendArtifactSchema, ShareArtifactSchema } from "@tesseract/protocol";
 import type { Services } from "../../services";
 import { fileResponse } from "../file-response";
 import { idParam, jsonBody, parseWith, projectFilter } from "../validation";
@@ -23,7 +23,7 @@ export function contentType(fileName: string): string {
 
 export function registerArtifactRoutes(app: Hono, services: Services): void {
   const { rest } = routePatterns;
-  const { artifacts, buildOutputs, taildrop } = services;
+  const { artifacts, buildOutputs, receivedFiles, taildrop } = services;
 
   app.get(rest.artifacts, (c) => c.json(artifacts.list(projectFilter(c))));
 
@@ -45,6 +45,14 @@ export function registerArtifactRoutes(app: Hono, services: Services): void {
     const query = parseWith(BuildOutputQuerySchema, c.req.query(), "query");
     const { output, path } = await buildOutputs.resolve(c.req.param("id") ?? "", query.path);
     return fileResponse(path, { fileName: output.fileName, contentType: contentType(output.fileName), range: c.req.header("range") });
+  });
+
+  app.get(rest.receivedFiles, async (c) => c.json(await receivedFiles.list()));
+
+  app.get(rest.receivedFileDownload, async (c) => {
+    const { name } = parseWith(ReceivedFileQuerySchema, c.req.query(), "query");
+    const { file, path } = await receivedFiles.resolve(name);
+    return fileResponse(path, { fileName: file.name, contentType: contentType(file.name), range: c.req.header("range") });
   });
 
   app.get(rest.artifactDownload, (c) => {

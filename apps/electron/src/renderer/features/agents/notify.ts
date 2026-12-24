@@ -14,7 +14,7 @@ function openCommand(item: InboxItem): AppCommand {
   if (target?.kind === "file") return { type: "navigate", page: "files", params: { artifactId: target.artifactId, projectId: target.projectId } };
   if (target?.kind === "run") return { type: "navigate", page: "agents", params: { runId: target.runId } };
   if (target?.kind === "terminal") return { type: "navigate", page: "terminals", params: { terminalId: target.terminalId } };
-  return { type: "navigate", page: "agents", params: { filter: "attention" } };
+  return { type: "navigate", page: "inbox" };
 }
 
 const ENTITIES: Readonly<Record<string, string>> = { "&amp;": "&", "&lt;": "<", "&gt;": ">", "&quot;": '"', "&#39;": "'", "&nbsp;": " " };

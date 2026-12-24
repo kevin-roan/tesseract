@@ -22,6 +22,10 @@ struct IslandAttributes: ActivityAttributes {
     let reply: String?
     /// The pending question when one tap can answer it.
     let question: IslandQuestion?
+    /// Tool calls so far; absent before the first one and in states from older controllers.
+    let steps: Int?
+    /// What the agent is doing now, e.g. "Editing index.ts".
+    let step: String?
   }
 
   struct IslandCommand: Codable, Hashable {
@@ -87,6 +91,7 @@ enum IslandContract {
   static let actionsKey = "island.actions"
   static let focusKey = "island.focus"
   static let dictationKey = "island.dictation"
+  static let widgetsKey = "widgets.snapshot"
   static let resultKeyPrefix = "island.result."
   static let actionNotification = "com.kevinroan.tesseract.island.action"
   static let sharedNotification = "com.kevinroan.tesseract.island.shared"

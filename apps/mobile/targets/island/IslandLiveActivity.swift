@@ -43,6 +43,9 @@ struct IslandLiveItem: Identifiable {
   var waiting = false
   var reply: String?
   var question: IslandAttributes.IslandQuestion?
+  var project: String?
+  var steps: Int?
+  var step: String?
 }
 
 extension IslandAttributes.ContentState {
@@ -54,12 +57,15 @@ extension IslandAttributes.ContentState {
         startedAt: $0.startedAt,
         waiting: $0.waiting == true,
         reply: $0.reply,
-        question: $0.question
+        question: $0.question,
+        project: $0.project,
+        steps: $0.steps,
+        step: $0.step
       )
     }
     let running = commands
       .filter { $0.state == "running" }
-      .map { IslandLiveItem(id: $0.id, title: $0.label, startedAt: nil) }
+      .map { IslandLiveItem(id: $0.id, title: $0.label, startedAt: nil, project: $0.project) }
     return runs + running
   }
 
@@ -101,11 +107,14 @@ extension IslandAttributes.ContentState {
   }
 
   var headline: String {
-    focused?.title ?? "What should we work on?"
+    focused?.title ?? "Nothing running"
   }
 
   var detail: String {
     if let item = focused {
+      if let step = item.step, !item.waiting {
+        return step
+      }
       if let reply = item.reply, !reply.isEmpty {
         return reply
       }
@@ -151,25 +160,16 @@ struct IslandStatus: View {
   let state: IslandAttributes.ContentState
 
   var body: some View {
-    if let start = state.timerStart {
-      Text(start, style: .timer)
-        .font(IslandFont.semibold(12))
-        .monospacedDigit()
-        .foregroundStyle(IslandTheme.text)
-        .multilineTextAlignment(.trailing)
-        .frame(width: 64, height: 18, alignment: .trailing)
-    } else {
-      Text(state.isWaiting ? "Your turn" : state.isLive ? "Live" : "Ready")
-        .font(IslandFont.semibold(12))
-        .foregroundStyle(state.isLive ? IslandTheme.text : IslandTheme.secondary)
-        .lineLimit(1)
-        .frame(height: 18)
-        .contentTransition(.interpolate)
-    }
+    Text(state.isWaiting ? "Your turn" : state.isLive ? "Live" : "Done")
+      .font(IslandFont.semibold(12))
+      .foregroundStyle(state.isLive ? IslandTheme.text : IslandTheme.secondary)
+      .lineLimit(1)
+      .frame(height: 18)
+      .contentTransition(.interpolate)
   }
 }
 
-/// Under the header: the task or its question, then the action buttons.
+/// Under the header: the task and its progress, or its question. Live Activities cannot hold a text field, so nothing here may look like one.
 struct IslandChat: View {
   let state: IslandAttributes.ContentState
 
@@ -181,8 +181,8 @@ struct IslandChat: View {
         IslandHero(state: state)
         if let dictation = state.activeDictation {
           IslandDictationRow(dictation: dictation)
-        } else {
-          IslandActions(state: state)
+        } else if let item = state.focused {
+          IslandProgressRow(item: item)
         }
       }
     }
@@ -260,46 +260,58 @@ struct IslandRoundIcon: View {
   }
 }
 
-/// Buttons only: Live Activities cannot hold a text field, so nothing here may look like one.
-struct IslandActions: View {
-  let state: IslandAttributes.ContentState
+/// How far the task is, and the button to stop it.
+struct IslandProgressRow: View {
+  let item: IslandLiveItem
 
   var body: some View {
-    HStack(spacing: 8) {
-      Link(destination: IslandLinks.photos) {
-        IslandRoundIcon(symbol: "photo")
-      }
-      .accessibilityLabel("Attach a photo")
-      IslandMicButton()
-      Spacer(minLength: 0)
-      if let item = state.focused {
-        Button(intent: StopRunIntent(runId: item.id)) {
-          IslandRoundIcon(symbol: "stop.fill")
+    HStack(spacing: 20) {
+      if let startedAt = item.startedAt {
+        IslandStat(label: "Time") {
+          // A timer takes all the width it is offered, so it gets just enough for h:mm:ss.
+          Text(IslandFormat.date(startedAt), style: .timer)
+            .frame(width: 56, alignment: .leading)
         }
-        .buttonStyle(.plain)
-        .accessibilityLabel("Stop \(item.title)")
-        .transition(.scale.combined(with: .opacity))
       }
+      if let steps = item.steps {
+        IslandStat(label: steps == 1 ? "Step" : "Steps") {
+          Text("\(steps)")
+            .contentTransition(.numericText(value: Double(steps)))
+        }
+        .fixedSize()
+      }
+      if let project = item.project {
+        IslandStat(label: "Project") {
+          Text(project)
+        }
+      }
+      Spacer(minLength: 0)
+      Button(intent: StopRunIntent(runId: item.id)) {
+        IslandRoundIcon(symbol: "stop.fill")
+      }
+      .buttonStyle(.plain)
+      .accessibilityLabel("Stop \(item.title)")
     }
     .frame(height: 36)
   }
 }
 
-/// Records in place from iOS 18; before that recording needs the app in front.
-struct IslandMicButton: View {
+struct IslandStat<Value: View>: View {
+  let label: String
+  @ViewBuilder let value: Value
+
   var body: some View {
-    if #available(iOS 18.0, *) {
-      Button(intent: StartRecordingIntent()) {
-        IslandRoundIcon(symbol: "mic.fill", filled: true)
-      }
-      .buttonStyle(.plain)
-      .accessibilityLabel("Record a message")
-    } else {
-      Link(destination: IslandLinks.voice) {
-        IslandRoundIcon(symbol: "mic.fill", filled: true)
-      }
-      .accessibilityLabel("Record a message")
+    VStack(alignment: .leading, spacing: 2) {
+      Text(label)
+        .font(IslandFont.regular(11))
+        .foregroundStyle(IslandTheme.secondary)
+      value
+        .font(IslandFont.semibold(13))
+        .monospacedDigit()
+        .foregroundStyle(IslandTheme.text)
     }
+    .lineLimit(1)
+    .accessibilityElement(children: .combine)
   }
 }
 
@@ -449,7 +461,7 @@ struct IslandCompactTrailing: View {
         .foregroundStyle(IslandTheme.text)
         .contentTransition(.numericText(value: Double(state.liveItems.count)))
     } else {
-      IslandCompactIcon(symbol: "text.bubble")
+      EmptyView()
     }
   }
 }

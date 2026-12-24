@@ -71,6 +71,14 @@ export const BuildOutputSchema = z.object({
 });
 export type BuildOutput = z.infer<typeof BuildOutputSchema>;
 
+/** A file in the computer's `Downloads/Tesseract` folder, where Taildrop files sent to it land. `name` identifies it. */
+export const ReceivedFileSchema = z.object({
+  name: z.string().min(1),
+  sizeBytes: ByteCountSchema,
+  receivedAt: TimestampSchema,
+});
+export type ReceivedFile = z.infer<typeof ReceivedFileSchema>;
+
 export const SendArtifactSchema = z.object({ targetId: z.string().min(1).max(256) });
 export type SendArtifact = z.infer<typeof SendArtifactSchema>;
 

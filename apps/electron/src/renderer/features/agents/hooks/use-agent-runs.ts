@@ -3,6 +3,7 @@ import { useEffect, useMemo, useRef } from "react";
 import { describeError, useWindowVisible } from "../../../app/connection";
 import { useApiQuery } from "../../../app/data";
 import { showToast } from "../../../components/Toast";
+import { listChatRuns } from "../chat-range";
 import { AGENTS_QUERY_KEYS, RUNS_HIDDEN_INTERVAL_MS, RUNS_INTERVAL_MS } from "../constants";
 import { formatLabel, MANAGE_LABELS } from "../labels";
 import { projectNames, sortRecent } from "../model";
@@ -12,7 +13,7 @@ const EMPTY_RUNS: AgentRun[] = [];
 
 export function useAgentRuns() {
   const visible = useWindowVisible();
-  const query = useApiQuery(AGENTS_QUERY_KEYS.runs, (client, signal) => client.listAgentRuns(undefined, { signal }), {
+  const query = useApiQuery(AGENTS_QUERY_KEYS.runs, listChatRuns, {
     refetchInterval: visible ? RUNS_INTERVAL_MS : RUNS_HIDDEN_INTERVAL_MS,
   });
   const runs = useMemo(() => (query.data ? sortRecent(query.data) : null), [query.data]);

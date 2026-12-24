@@ -1,4 +1,5 @@
 import {
+  islandProgress,
   islandQuestion,
   islandReply,
   truncateText,
@@ -6,12 +7,14 @@ import {
   isFinalBuildState,
   isFinalProcessState,
   type AgentRun,
+  type AgentRunEvent,
   type BuildJob,
   type ProcessInfo,
   type Project,
   type UsageReport,
 } from "@tesseract/protocol";
 
+import { lastText } from "@/features/chat/utils/messages";
 import { buildTargetLabel } from "@/features/sandbox/utils/labels";
 
 import type { IslandCommand, IslandRun, IslandState, IslandUsage } from "@/modules/tesseract-island";
@@ -21,8 +24,8 @@ import { RUN_TITLE_MAX } from "./constants";
 export type IslandSources = {
   sandbox: { id: string; name: string } | null;
   runs?: readonly AgentRun[];
-  /** Latest text of the runs whose events the app has. */
-  replies?: Readonly<Record<string, string | null>>;
+  /** Events of the runs the app has loaded, for their latest text and step. */
+  events?: Readonly<Record<string, AgentRunEvent[]>>;
   processes?: readonly ProcessInfo[];
   builds?: readonly BuildJob[];
   projects?: readonly Project[];
@@ -54,12 +57,12 @@ export function islandUsage(report: UsageReport | undefined): IslandUsage {
   };
 }
 
-export function islandRuns(runs: readonly AgentRun[] = [], projects: readonly Project[] = [], replies: Readonly<Record<string, string | null>> = {}): IslandRun[] {
+export function islandRuns(runs: readonly AgentRun[] = [], projects: readonly Project[] = [], events: Readonly<Record<string, AgentRunEvent[]>> = {}): IslandRun[] {
   return runs
     .filter((run) => !isFinalAgentRunState(run.state))
     .sort((a, b) => Number(Boolean(b.pendingQuestion)) - Number(Boolean(a.pendingQuestion)) || b.startedAt.localeCompare(a.startedAt))
     .map((run) => {
-      const reply = islandReply(replies[run.id]);
+      const reply = islandReply(lastText(events[run.id] ?? []));
       const question = islandQuestion(run.pendingQuestion);
       return {
         id: run.id,
@@ -71,6 +74,7 @@ export function islandRuns(runs: readonly AgentRun[] = [], projects: readonly Pr
         ...(run.pendingQuestion ? { waiting: true } : {}),
         ...(reply ? { reply } : {}),
         ...(question ? { question } : {}),
+        ...islandProgress(events[run.id]),
       };
     });
 }
@@ -101,11 +105,11 @@ export function islandCommands(
   return active;
 }
 
-export function islandState({ sandbox, runs, replies, processes, builds, projects, usage, now = Date.now() }: IslandSources): IslandState {
+export function islandState({ sandbox, runs, events, processes, builds, projects, usage, now = Date.now() }: IslandSources): IslandState {
   return {
     sandboxId: sandbox?.id ?? "",
     sandboxName: sandbox?.name ?? "Sandbox",
-    runs: islandRuns(runs, projects, replies),
+    runs: islandRuns(runs, projects, events),
     commands: islandCommands(processes, builds, projects),
     usage: islandUsage(usage),
     updatedAt: new Date(now).toISOString(),

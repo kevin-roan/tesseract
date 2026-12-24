@@ -5,17 +5,18 @@ import { isFinalAgentRunState, type AgentRun } from "@tesseract/protocol";
 import { ArrowsClockwiseIcon, GitDiffIcon, StopIcon } from "phosphor-react-native";
 
 import type { HeaderAction } from "@/components/ui/header";
-import { useChatComposer } from "@/features/chat/hooks/use-chat-composer";
+import { useChatComposer, type ComposerFork } from "@/features/chat/hooks/use-chat-composer";
 import { combineQueued, useQueuedMessages, useQueueStore, type QueuedMessage } from "@/features/chat/store/queue-store";
 import type { DraftAttachment } from "@/features/attachments/types";
 import { earlierTurns, externalOrigin, lastText, latestTurnOf } from "@/features/chat/utils/messages";
-import { CONVERSATION_COPY, QUESTION_COPY } from "@/features/chat/utils/content";
+import { CONVERSATION_COPY, FORK_COPY, QUESTION_COPY } from "@/features/chat/utils/content";
 import { useSessions } from "@/features/chats/hooks/use-sessions";
 import { CHAT_LIST_LIMIT } from "@/features/chats/utils/constants";
 import { sessionTitle } from "@/features/chats/utils/sessions";
 import { mergeDraftText } from "@/features/island/utils/shared";
 import { useOwnsQueue } from "@/features/floating-chat/hooks/use-floating-host";
-import { modelFamily, modelLabel, toTranscript } from "@/features/chat/utils/transcript";
+import { continuedModel, modelLabel, toTranscript } from "@/features/chat/utils/transcript";
+import { useStopSpeechOnLeave } from "@/features/speech/hooks/use-stop-speech-on-leave";
 import { confirm } from "@/lib/confirm";
 
 import { describeError } from "../utils/errors";
@@ -31,8 +32,9 @@ import { useRunChanges } from "./use-run-changes";
 import { useAgentRuns, useSandboxStatus } from "./use-sandbox-queries";
 import { useSandboxScopeId } from "./sandbox-scope";
 import { useSandboxNavigation } from "./use-sandbox-navigation";
-import type { FeedOrigin } from "../utils/run-feed";
+import { spokenIds, type FeedOrigin } from "../utils/run-feed";
 import { useSyncMenu } from "./use-sync-menu";
+import { useRunFork } from "./use-run-fork";
 import { useRunQuestion } from "./use-run-question";
 import { useRunTools } from "./use-run-tools";
 
@@ -77,9 +79,34 @@ export function useAgentRunScreen(runId: string, switchRun?: (id: string) => voi
   const sync = useSyncMenu(runtime === "sandbox" ? projectId : null, running);
   const changes = useRunChanges(runId, projectId !== null, running);
   const shells = useAgentShells(runId, running);
-  const tools = useRunTools({ projectId, sessionId: run?.sessionId ?? null, running });
+  const [tab, setTab] = useState<AgentRunTab>("agent");
+  /** `/clear`: the run stays in the history; the screen shows it empty and the next message starts a fresh session. */
+  const [clearedRunId, setClearedRunId] = useState<string | null>(null);
+  const cleared = clearedRunId === runId;
+  const runs = useAgentRuns();
+  /** Earlier messages of the same chat, so the run reads as the whole conversation rather than its last turn. */
+  const history = useMemo(() => (run ? earlierTurns(runs.data, run) : []), [runs.data, run]);
+  const fork = useRunFork(run, history, runs.data);
+  const { source: forkSource, newestId: newestForkId, start: startFork, cancel: cancelFork } = fork;
+  const forkNewest = useCallback(() => {
+    if (!newestForkId) return;
+    setClearedRunId(null);
+    setTab("agent");
+    startFork(newestForkId);
+  }, [newestForkId, startFork]);
+  const composerFork = useMemo<ComposerFork | null>(
+    () => (forkSource?.sessionId ? { from: { runId: forkSource.id }, sessionId: forkSource.sessionId } : null),
+    [forkSource],
+  );
+  const tools = useRunTools({ projectId, sessionId: run?.sessionId ?? null, running, onFork: newestForkId && !forkSource ? forkNewest : undefined });
   const syncAction = sync.action;
-  const onStarted = useCallback((next: AgentRun) => onSwitch(next.id), [onSwitch]);
+  const onStarted = useCallback(
+    (next: AgentRun) => {
+      cancelFork();
+      onSwitch(next.id);
+    },
+    [cancelFork, onSwitch],
+  );
   const queued = useQueuedMessages(runId);
   const enqueue = useQueueStore((store) => store.enqueue);
   const removeQueued = useQueueStore((store) => store.remove);
@@ -90,49 +117,57 @@ export function useAgentRunScreen(runId: string, switchRun?: (id: string) => voi
     (prompt: string, attachmentIds: string[], attachments: DraftAttachment[]) => enqueue(runId, { prompt, attachmentIds, attachments }),
     [enqueue, runId],
   );
-  /** `/clear`: the run stays in the history; the screen shows it empty and the next message starts a fresh session. */
-  const [clearedRunId, setClearedRunId] = useState<string | null>(null);
-  const cleared = clearedRunId === runId;
-  const onClear = useCallback(() => setClearedRunId(runId), [runId]);
-  const sessionModel = useMemo(() => modelFamily(stream.events), [stream.events]);
+  const onClear = useCallback(() => {
+    cancelFork();
+    setClearedRunId(runId);
+  }, [cancelFork, runId]);
+  const chatModel = useMemo(() => (run ? continuedModel(run, stream.events) : null), [run, stream.events]);
+  /** The turn the next message goes on from. */
+  const base = forkSource ?? run;
   const composer = useChatComposer({
-    defaultProjectId: run?.projectId ?? null,
+    defaultProjectId: base?.projectId ?? null,
     resumeSessionId: cleared ? null : (run?.sessionId ?? null),
-    resumeAccountId: run?.claudeAccountId ?? null,
-    defaultMode: run?.mode ?? null,
-    defaultAgent: run?.agent ?? null,
-    defaultModel: sessionModel ?? run?.model ?? null,
-    locked: running || (!run?.sessionId && !cleared),
-    onQueue: running ? queue : undefined,
+    fork: composerFork,
+    resumeAccountId: base?.claudeAccountId ?? null,
+    defaultMode: base?.mode ?? null,
+    defaultAgent: base?.agent ?? null,
+    defaultProviderId: base?.providerId ?? null,
+    defaultModel: base === run ? chatModel : (base?.model ?? null),
+    defaultEffort: base?.effort ?? null,
+    fixedAgent: Boolean(run) && !cleared,
+    locked: !forkSource && (running || (!run?.sessionId && !cleared)),
+    onQueue: running && !forkSource ? queue : undefined,
     onStarted,
     onClear,
   });
-  const runs = useAgentRuns();
-  /** Earlier messages of the same chat, so the run reads as the whole conversation rather than its last turn. */
-  const history = useMemo(() => (run ? earlierTurns(runs.data, run) : []), [runs.data, run]);
-  /** A chat first begun outside the app (terminal, desktop) says so, as its earlier messages are not runs. */
-  const originSessionId = useMemo(() => (run ? externalOrigin(runs.data, history[0] ?? run) : null), [runs.data, history, run]);
+  const speechIds = useMemo(() => (cleared ? [] : spokenIds(history, run)), [cleared, history, run]);
+  useStopSpeechOnLeave(speechIds, Boolean((run && runs.data) || stream.loadError || runs.error));
+  /** A chat first begun outside the app (terminal, desktop), or forked from one not listed, says so: its earlier messages are not runs here. */
+  const firstTurn = history[0] ?? run;
+  const originSessionId = useMemo(() => (firstTurn ? externalOrigin(runs.data, firstTurn) : null), [runs.data, firstTurn]);
+  const forkedOrigin = Boolean(firstTurn?.forkedFromSessionId);
   const sessions = useSessions({ limit: CHAT_LIST_LIMIT });
   const origin = useMemo<FeedOrigin | null>(() => {
     if (!originSessionId) return null;
     const session = sessions.data?.find((entry) => entry.sessionId === originSessionId);
-    return { title: session?.title ? sessionTitle(session) : null };
-  }, [originSessionId, sessions.data]);
+    return { title: session?.title ? sessionTitle(session) : null, ...(forkedOrigin ? { forked: true } : {}) };
+  }, [originSessionId, forkedOrigin, sessions.data]);
   const latestId = useMemo(() => (run ? latestTurnOf(runs.data, run).id : null), [runs.data, run]);
   useEffect(() => {
-    if (latestId && latestId !== runId) onSwitch(latestId);
-  }, [latestId, runId, onSwitch]);
+    if (!forkSource && latestId && latestId !== runId) onSwitch(latestId);
+  }, [forkSource, latestId, runId, onSwitch]);
 
   /**
    * Once the run ends, the oldest queued message goes out as the next turn and the rest wait on that turn,
-   * so each is its own message. A stopped run hands everything back as a draft.
+   * so each is its own message. A stopped run hands everything back as a draft. They wait while a fork is drafted,
+   * which the composer would otherwise send them to.
    */
   const { sendQueued, setText } = composer;
   const finalState = run && !running ? run.state : null;
   const sessionId = run?.sessionId ?? null;
   const ownsQueue = useOwnsQueue(runId);
   useEffect(() => {
-    if (!finalState || !ownsQueue) return;
+    if (!finalState || !ownsQueue || forkSource) return;
     const restore = (messages: readonly QueuedMessage[]) => {
       if (messages.length === 0) return;
       const { prompt } = combineQueued(messages);
@@ -150,9 +185,8 @@ export function useAgentRunScreen(runId: string, switchRun?: (id: string) => voi
         else restore([next, ...takeQueued(runId)]);
       })
       .catch(() => restore([next, ...takeQueued(runId)]));
-  }, [finalState, ownsQueue, sessionId, runId, takeQueued, shiftQueued, moveQueued, sendQueued, setText]);
+  }, [finalState, ownsQueue, forkSource, sessionId, runId, takeQueued, shiftQueued, moveQueued, sendQueued, setText]);
   const retryRun = useRetryAgentRun(run, onStarted);
-  const [tab, setTab] = useState<AgentRunTab>("agent");
   const transcript = useMemo(
     () => (run ? toTranscript(stream.events, { startedAt: run.startedAt, endedAt: run.endedAt, running, shells: shells.runningCount }) : []),
     [stream.events, run, running, shells.runningCount],
@@ -198,7 +232,9 @@ export function useAgentRunScreen(runId: string, switchRun?: (id: string) => voi
     shells,
     cancel: running ? () => void cancel() : undefined,
     question,
-    badge: question
+    badge: forkSource
+      ? { label: FORK_COPY.draft, tone: "neutral" as const }
+      : question
       ? { label: QUESTION_COPY.waiting, tone: "warning" as const }
       : run
         ? { label: stateLabel(run.state), tone: agentRunTone(run.state) }
@@ -207,6 +243,7 @@ export function useAgentRunScreen(runId: string, switchRun?: (id: string) => voi
     brief: run && !running ? runBrief(run) : null,
     reply: run && !running ? run.result?.trim() || replyText : null,
     cleared,
+    fork,
     canContinue: Boolean(run && !running && run.sessionId),
     /** Shown while Claude works too, so the next message can be drafted; sending waits for the run to end. */
     showComposer: Boolean(run && (running || run.sessionId || cleared)),

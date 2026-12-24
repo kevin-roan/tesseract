@@ -72,7 +72,7 @@ accounts, recent chats with `Project.framework`).
 
 | Path | Runs in | What it holds |
 |---|---|---|
-| `src/core/<service>/` | main **and** the CLI | Pure Node TypeScript, no `electron` import: `docker`, `sandbox`, `android`, `onboarding`, `connection`, `syncback`, `host`, `claude`, `stt`, `metrics`, `attachments`, plus foundation modules `paths`, `config`, `log`, `process` |
+| `src/core/<service>/` | main **and** the CLI | Pure Node TypeScript, no `electron` import: `docker`, `sandbox`, `android`, `onboarding`, `connection`, `syncback`, `host`, `claude`, `stt`, `speech`, `metrics`, `attachments`, plus foundation modules `paths`, `config`, `log`, `process` |
 | `src/main/` | Electron main (ESM, Node 24) | `index.ts` (startup), `context.ts`, `app/` (args, deep links, menu, security, lifecycle, local commands), `windows/` (manager, window state, snapshot capture), `ipc/` (one file per service + `_framework/`), `services/` (settings, onboarding controller, tray, updater, CLI install, notifications, idle) |
 | `src/preload/index.ts` | preload (CJS, sandboxed) | The `window.tesseract` bridge, nothing else |
 | `src/shared/` | everywhere | `ipc.ts` (contract aggregate + channel names), `contracts/<service>.ts`, `routes.ts`, `runtime.ts`, `defaults.ts`. No `node:*` imports |
@@ -246,6 +246,7 @@ flowchart LR
 | `hostShell` | state, start, stop, refresh, rotateToken, setAutostart, localState, androidStatus, startEmulator, stopEmulator(signal? `SIGTERM`\|`SIGKILL`), linkSandbox, iosStatus, bootSimulator(udid), shutdownSimulator(signal? `SIGTERM`\|`SIGKILL`), linkIosSandbox, openEmulatorViewer, openTerminal, request(id, req) / abort(id) (proxy to the host daemon that adds the host token; every call goes to the active machine's host, see [page-host.md](../electron/spec/page-host.md)) | `state` |
 | `claude` | hostAccounts, ensureConfigDir | — |
 | `stt` | microphone, requestMicrophone | — |
+| `speech` | voices, synthesize (eSpeak NG on Linux) | — |
 | `metrics` | load, save | — |
 | `remoteDesktop` | state, answer(approvalId, `view`\|`control`\|`deny`), revokeControl, stopSharing, openPermission (macOS); capture window only: captureReady, captureStarted, captureEnded, captureFrame (a `Uint8Array`, not base64) — see [remote-desktop.md](remote-desktop.md#desktop-app-publisher) | `state`, `capture` (sent to the capture window only) |
 
@@ -470,7 +471,7 @@ actions and old scripts that call the app with `--sync` keep working.
 - **Routes** (hash router): `#/<pageId>[/<sub>]` for the shell pages (`PAGE_IDS`: sandbox
   `overview`, `agents`, `projects`, `files`, `terminals`, `display`, `processes`; host
   `containers`, `domains`, `shell`, `emulator`); `?preferences=<section>` opens Settings
-  over the shell (`connection`, `account`, `appearance`, `claude`, `host-shell`, `stt`, `containers`, `sandbox`,
+  over the shell (`connection`, `account`, `appearance`, `claude`, `host-shell`, `stt`, `read-aloud`, `containers`, `sandbox`,
   `android`, `about`; without the sandbox feature the registries drop `display`, `containers`, `domains`,
   `emulator` and the `containers`, `sandbox`, `android` sections); `#/onboarding/<step>`; `#/gallery[/<entry>]` for the component
   gallery. Any route accepts `?fixtures`, `?scheme=light|dark` and `?scenario=<name>`.
@@ -511,6 +512,19 @@ actions and old scripts that call the app with `--sync` keep working.
   one; with none on screen a new chat opens. One session per window, shared by all its composers.
   The desktop environment may claim Alt+Space for itself (e.g. KRunner or a window menu); then use
   the mic button.
+- **Read aloud** (`features/speech/`): the speaker button beside Copy reads a reply with the computer's own voices; a
+  bar above the composer shows the sentence being read, with skip, pause, speed and stop. Speed and voice are saved in
+  the settings (`readAloudRate`, `readAloudVoice`) and change from the bar or Settings → Read aloud. `player.ts` is the
+  only writer of `useSpeechStore`; it reads one sentence at a time through a `SpeechEngine`. macOS and Windows use
+  Chromium's `speechSynthesis`. On Linux Chromium has no voices without speech-dispatcher, so main runs `espeak-ng`
+  (`src/core/speech/`, IPC `speech.synthesize`) and the renderer plays the WAV; the deb recommends the package, AppImage
+  users install it themselves. A reply is read under its run id, so a follow-up keeps it going; it stops once no view in
+  the window shows that chat, and pauses while dictating.
+- **Fork a chat** (`forkDraft` in `use-conversation.ts`): the fork button under a reply (every finished turn for Claude, only the
+  newest for OpenCode, see `canForkRun`), **Fork chat** in the ⋯ menu or `chatFork` (Prefix f) shows the chat up to that turn.
+  Nothing is sent until the first message, which starts a new chat with `fork: { runId }`; Cancel goes back. The original is
+  not touched, also while it is still working. The fork shows the copied turns (`previousRun`) but is listed, archived and
+  deleted on its own; the fork icon in its header opens the original.
 - **`/new <prompt>`** in any Agents composer (also the sidebar one) starts a chat with that prompt in
   the same project and opens it in a chat window (`window.openChat(runId)`, route `/chat/<runId>`,
   window kind `chat`, one per run, closing it does not touch the chat). `/clear` and `/new` are
@@ -520,10 +534,10 @@ actions and old scripts that call the app with `--sync` keep working.
 - **Composer hints** (`components/Composer/use-composer-hints.ts`): `/` at the start lists commands; `$` lists
   skills and `@` searches the project's files (`GET /v1/projects/:id/files/search`), both anywhere in the text.
   A skill is inserted as `/name`, a file as `@path` (quoted when it has spaces).
-- **Chat preview** (`main/windows/preview-window.ts`, `pages/chat-preview/`, route `/preview/<runId>`): hovering a card in the
+- **Chat preview** (`main/windows/preview-window.ts`, `pages/chat-preview/`, route `/preview/<runId>`): right-clicking a card in the
   floating chat calls `window.previewChat(runId)`, which shows that chat read-only in a second window in the largest free
-  space beside, above or below the floating chat (`preview-placement.ts`), never over it. It closes shortly after the
-  pointer leaves both (`previewChat(null)`, `holdPreview`). On Hyprland a window rule set before it shows makes it float
+  space beside, above or below the floating chat (`preview-placement.ts`), never over it. It closes on a second
+  right-click on that card, a left click or Escape in the floating chat (`previewChat(null)`), or opening the chat. On Hyprland a window rule set before it shows makes it float
   there without taking the focus (needs 0.57). The hidden page stays loaded without a chat, so nothing counts as read.
 - **Incognito** (`app/incognito.ts`, setting `incognito`, the hat-and-glasses button at the end of every page
   header and in the quick chat titlebar, which stays open while device windows hide): hides what you work on from people looking at the screen. Not privacy: data, requests, ids and

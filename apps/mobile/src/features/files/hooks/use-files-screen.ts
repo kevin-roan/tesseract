@@ -30,6 +30,7 @@ import {
 } from "../utils/filters";
 import { useBuildOutputs } from "./use-build-outputs";
 import { useFileDownload } from "./use-file-download";
+import { useReceivedFiles } from "./use-received-files";
 
 const SOURCE_OPTIONS: ChoiceOption[] = SOURCE_FILTERS.map(({ id, label }) => ({ id, label }));
 
@@ -41,6 +42,7 @@ export function useFilesScreen() {
   const projects = useProjects();
   const taildrop = useTaildropTargets();
   const downloads = useFileDownload();
+  const received = useReceivedFiles();
   const deletion = useDeleteArtifact();
   const sending = useSendArtifactToTaildrop();
   const { refreshing, refresh } = useSandboxRefresh();
@@ -107,6 +109,10 @@ export function useFilesScreen() {
     [sharing, sendFile],
   );
 
+  const filtered = filters.projectId !== null || filters.source !== "all";
+  const artifactCount = all?.length ?? 0;
+  const total = artifactCount + received.files.length;
+  const shown = files.length + (filtered ? 0 : received.files.length);
   const sentTo = sending.isSuccess ? targets.find((target) => target.id === sending.variables.targetId) : undefined;
   const actionError = deletion.error ?? (sharing ? null : sending.error);
 
@@ -116,17 +122,21 @@ export function useFilesScreen() {
     back: () => (router.canGoBack() ? router.back() : router.replace("/projects")),
     pair: nav.pair,
     files,
-    total: all?.length ?? 0,
-    subtitle: view === "builds" ? builds.subtitle : filesSubtitle(files.length, all?.length ?? 0),
+    artifactCount,
+    received,
+    showReceived: !filtered,
+    empty: total === 0 && received.error === null,
+    total,
+    subtitle: view === "builds" ? builds.subtitle : filesSubtitle(shown, total),
     viewOptions: FILES_VIEWS,
     view,
     selectView: setView,
     builds,
     projectName: (projectId: string) => projectLabel(projectId, names),
-    loading: artifacts.isLoading,
+    loading: artifacts.isLoading || received.loading,
     error: artifacts.error ? describeError(artifacts.error) : null,
     retry: () => void artifacts.refetch(),
-    filtered: filters.projectId !== null || filters.source !== "all",
+    filtered,
     clearFilters: () => setFilters(DEFAULT_FILE_FILTERS),
     sourceOptions: SOURCE_OPTIONS,
     sourceId: filters.source,

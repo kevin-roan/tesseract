@@ -8,41 +8,11 @@
 .cards {
   display: flex;
   flex-direction: column;
-  gap: var(--to-space-md);
-}
-
-.card {
-  display: flex;
-  flex-direction: column;
-  gap: var(--to-space-md);
-  min-width: 0;
-  padding: var(--to-space-lg);
-  border: 1px solid var(--to-border);
-  border-radius: var(--to-radius-card);
-  background: var(--to-surface);
-  transition:
-    border-color var(--to-duration-slow) var(--to-ease-standard),
-    box-shadow var(--to-duration-slow) var(--to-ease-standard);
-}
-
-.card[data-focused] {
-  border-color: var(--to-accent);
-  box-shadow: 0 0 0 3px var(--to-accent-muted);
-}
-
-.cardHeader {
-  display: flex;
-  align-items: center;
   gap: var(--to-space-sm);
-  min-width: 0;
 }
 
-.cardTitle {
-  display: flex;
-  flex: 1 1 auto;
-  flex-direction: column;
-  gap: 2px;
-  min-width: 0;
+.meta {
+  flex: none;
 }
 
 .block {
@@ -149,4 +119,11 @@
   align-items: center;
   gap: var(--to-space-xs);
   height: 18px;
+}
+
+.actionPickers {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--to-space-xs);
 }

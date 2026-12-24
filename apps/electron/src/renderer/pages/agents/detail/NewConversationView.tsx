@@ -6,6 +6,7 @@ import { Icon } from "../../../components/Icon";
 import { IconButton } from "../../../components/IconButton";
 import { Notice } from "../../../components/Notice";
 import { Text } from "../../../components/Text";
+import type { AgentChoiceState } from "../../../features/agents/hooks/use-agent-choice";
 import type { AgentAttachments } from "../../../features/agents/hooks/use-attachments";
 import { AGENTS_LABELS, CONVERSATION_LABELS, NEW_LABELS } from "../../../features/agents/labels";
 import type { ProjectOption } from "../../../features/agents/model";
@@ -16,7 +17,7 @@ import { TerminalsScopeContext } from "../../../features/terminals/scope";
 import { useComposerVoice } from "../../../features/voice";
 import { TerminalDock } from "../../projects/detail/TerminalDock";
 import { AccountPicker } from "../shared/AccountPicker";
-import { AgentModelPicker } from "../shared/AgentModelPicker";
+import { ChoicePickers } from "../shared/ChoicePickers";
 import { AttachmentDrafts } from "../shared/AttachmentDrafts";
 import { GLYPH_SIZE } from "../shared/constants";
 import { useNewChatCommands } from "../shared/use-new-chat-commands";
@@ -26,6 +27,7 @@ import styles from "./NewConversationView.module.css";
 
 export interface NewConversationViewProps {
   draft: NewDraft;
+  agentChoice: AgentChoiceState;
   options: readonly ProjectOption[];
   attachments: AgentAttachments;
   busy: boolean;
@@ -46,7 +48,7 @@ export function NewConversationView(props: NewConversationViewProps) {
   );
 }
 
-function NewConversationViewInner({ draft, options, attachments, busy, error, focusToken, slashCommands, fileMentions, onDraft, onSubmit, onClose }: NewConversationViewProps) {
+function NewConversationViewInner({ draft, agentChoice, options, attachments, busy, error, focusToken, slashCommands, fileMentions, onDraft, onSubmit, onClose }: NewConversationViewProps) {
   const inputRef = useRef<HTMLTextAreaElement | null>(null);
   const voice = useComposerVoice(draft.prompt, (prompt) => onDraft({ prompt }));
   const shortcut = useShortcutKeys();
@@ -97,6 +99,7 @@ function NewConversationViewInner({ draft, options, attachments, busy, error, fo
               placeholder={NEW_LABELS.placeholder}
               sendLabel={NEW_LABELS.send}
               busy={busy}
+              locked={agentChoice.locked}
               hasAttachments={attachments.hasItems}
               attachmentsBlocked={attachments.blocked}
               onAttach={attachments.attach}
@@ -108,8 +111,8 @@ function NewConversationViewInner({ draft, options, attachments, busy, error, fo
               properties={
                 <>
                   <ProjectPicker options={options} value={draft.projectId} onChange={(projectId) => onDraft({ projectId })} />
-                  <AgentModelPicker agent={draft.agent} model={draft.model} onChange={(agent, model) => onDraft({ agent, model })} />
-                  {draft.agent === "claude" ? <AccountPicker projectId={draft.projectId || null} /> : null}
+                  <ChoicePickers state={agentChoice} />
+                  {agentChoice.choice?.agent === "claude" ? <AccountPicker projectId={draft.projectId || null} /> : null}
                 </>
               }
               tray={<AttachmentDrafts attachments={attachments} />}

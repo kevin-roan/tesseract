@@ -4,9 +4,9 @@ import { describeError } from "../../../../../app/connection";
 import { DATA_KEYS, useApiClient, useApiQuery } from "../../../../../app/data";
 import { useSettings } from "../../../../../app/settings";
 import type { ChoiceOption } from "../../../../../components/ChoiceDropdown";
-import { DEFAULT_MODEL_KEY } from "../../../../../features/agents/constants";
+import { useAgentChoice, type AgentChoiceState } from "../../../../../features/agents/hooks/use-agent-choice";
 import { useAgentAttachments, type AgentAttachments } from "../../../../../features/agents/hooks/use-attachments";
-import { runModel, type ModelKey } from "../../../../../features/agents/model";
+import type { AgentChoice } from "../../../../../features/agents/providers";
 import { CLAUDE_ACCOUNT_LABELS } from "../../../../../features/projects/labels";
 import { claudeAccountOptions, effectiveAccount } from "../../../../../features/projects/model";
 import { showToast } from "../../../../../components/Toast";
@@ -20,8 +20,8 @@ export interface HostChat {
   select(id: string): void;
   prompt: string;
   setPrompt(prompt: string): void;
-  model: ModelKey;
-  setModel(model: ModelKey): void;
+  /** Provider, model and effort of a new chat, from the host's own providers. */
+  choice: AgentChoiceState;
   attachments: AgentAttachments;
   busy: boolean;
   error: string | null;
@@ -43,7 +43,9 @@ export function useHostChat(projectId: string): HostChat {
   const { claudeChatTitles } = useSettings();
   const [runId, setRunId] = useState<string | null>(null);
   const [prompt, setPrompt] = useState("");
-  const [model, setModel] = useState<ModelKey>(DEFAULT_MODEL_KEY);
+  const [picked, setPicked] = useState<AgentChoice | null>(null);
+  const choice = useAgentChoice(picked, setPicked);
+  const { start } = choice;
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const attachments = useAgentAttachments(runId === null);
@@ -54,9 +56,10 @@ export function useHostChat(projectId: string): HostChat {
   const project = useApiQuery([...HOST_CHAT_PROJECT_KEY, projectId], (api, signal) => api.getProject(projectId, { signal }));
   const accounts = useApiQuery(HOST_CHAT_ACCOUNTS_KEY, (api, signal) => api.claudeAccounts({ signal }));
   const [accountBusy, setAccountBusy] = useState(false);
+  const agent = runId === null ? choice.choice?.agent : runs.data?.find((run) => run.id === runId)?.agent;
   const accountOptions = useMemo(
-    () => (project.data && accounts.data ? claudeAccountOptions(project.data, accounts.data) : null),
-    [project.data, accounts.data],
+    () => (agent === "claude" && project.data && accounts.data ? claudeAccountOptions(project.data, accounts.data) : null),
+    [agent, project.data, accounts.data],
   );
 
   const changeAccount = useCallback(
@@ -90,7 +93,7 @@ export function useHostChat(projectId: string): HostChat {
           prompt: attachments.prompt(text),
           projectId,
           ...(attachments.uploadIds.length ? { attachmentIds: attachments.uploadIds } : {}),
-          ...(runModel(model) ? { model: runModel(model) } : {}),
+          ...start,
           ...(claudeChatTitles ? { autoTitle: true } : {}),
         });
         attachments.clear();
@@ -103,7 +106,7 @@ export function useHostChat(projectId: string): HostChat {
         setBusy(false);
       }
     },
-    [client, busy, attachments, projectId, model, queryClient, claudeChatTitles],
+    [client, busy, attachments, projectId, start, queryClient, claudeChatTitles],
   );
 
   return {
@@ -112,8 +115,7 @@ export function useHostChat(projectId: string): HostChat {
     select,
     prompt,
     setPrompt,
-    model,
-    setModel,
+    choice,
     attachments,
     busy,
     error,

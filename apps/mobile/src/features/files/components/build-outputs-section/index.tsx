@@ -36,6 +36,7 @@ const BuildOutputsSection = ({ builds, projectName }: BuildOutputsSectionProps) 
       {builds.downloadError ? <Notice tone="danger" icon={WarningIcon} message={builds.downloadError} /> : null}
       {builds.projectOptions.length > 0 ? (
         <ChoiceTabs
+          compact
           options={builds.projectOptions}
           selectedId={builds.projectId}
           onSelect={builds.selectProject}

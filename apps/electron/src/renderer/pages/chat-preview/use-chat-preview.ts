@@ -5,8 +5,6 @@ import { useIncognitoRoot } from "../../app/incognito";
 import { useAgentEvents } from "../../features/agents/hooks/use-agent-events";
 import { ipc } from "../../lib/ipc";
 
-const setHeld = (held: boolean) => void ipc.window.holdPreview(held).catch(() => undefined);
-
 export function useChatPreview() {
   const { runId } = useParams();
   const navigate = useNavigate();
@@ -21,10 +19,7 @@ export function useChatPreview() {
 
   return {
     runId,
-    hold: () => setHeld(true),
-    release: () => setHeld(false),
     openInMain: (id: string) => {
-      setHeld(false);
       void ipc.window.openInMain(id).catch(() => undefined);
     },
   };

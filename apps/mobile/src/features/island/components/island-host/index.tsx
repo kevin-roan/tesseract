@@ -6,6 +6,7 @@ import { useThemeStyles } from "@/hooks/use-theme-styles";
 import { useIslandDrag } from "../../hooks/use-island-drag";
 import { useIslandHost } from "../../hooks/use-island-host";
 import { useIslandMorph } from "../../hooks/use-island-morph";
+import { ISLAND_MERGE_SPAN } from "../../utils/constants";
 import AttachTargetSheet from "../attach-target-sheet";
 import CaptureSheet from "../capture-sheet";
 import IslandCapsule from "../island-capsule";
@@ -16,7 +17,7 @@ const IslandHost = () => {
   const { styles } = useThemeStyles(createStyles);
   const { button, window, ...island } = useIslandHost();
   const drag = useIslandDrag(button.dock, button.moveTo, !window.open);
-  const morph = useIslandMorph(window.open, drag.x, drag.y, drag.lift);
+  const morph = useIslandMorph(window.open, drag.x, drag.y, drag.lift, ISLAND_MERGE_SPAN);
 
   return (
     <>

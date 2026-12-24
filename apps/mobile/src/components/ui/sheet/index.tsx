@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, type ReactNode, type RefObject } from "react";
-import { Keyboard, KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, View } from "react-native";
+import { Keyboard, Modal, Platform, Pressable, ScrollView, View } from "react-native";
 import { GestureDetector, GestureHandlerRootView } from "react-native-gesture-handler";
+import { KeyboardController, KeyboardEvents } from "react-native-keyboard-controller";
 import Animated from "react-native-reanimated";
 import { XIcon } from "phosphor-react-native";
 
@@ -59,9 +60,10 @@ const Sheet = ({
   }, [closing]);
 
   const scrollRef = useRef<ScrollView>(null);
+  const pendingReveal = useRef<{ remove: () => void } | null>(null);
+  useEffect(() => () => pendingReveal.current?.remove(), []);
   const reveal = useCallback((target: RefObject<View | null>) => {
-    // Wait for the keyboard to finish resizing the scroll area before measuring.
-    setTimeout(() => {
+    const scrollToTarget = () => {
       const scroller = scrollRef.current;
       const inner = scroller?.getInnerViewNode();
       if (!scroller || !inner || !target.current) return;
@@ -70,7 +72,18 @@ const Sheet = ({
         (_x, y) => scroller.scrollTo({ y: Math.max(y - 96, 0), animated: true }),
         () => undefined,
       );
-    }, 300);
+    };
+    pendingReveal.current?.remove();
+    // The scroll area only has its final size once the keyboard has arrived.
+    if (KeyboardController.isVisible()) {
+      requestAnimationFrame(scrollToTarget);
+      return;
+    }
+    const shown = KeyboardEvents.addListener("keyboardDidShow", () => {
+      shown.remove();
+      scrollToTarget();
+    });
+    pendingReveal.current = shown;
   }, []);
 
   return (
@@ -84,44 +97,38 @@ const Sheet = ({
       navigationBarTranslucent
     >
       <GestureHandlerRootView style={styles.root}>
-          <KeyboardAvoidingView
-            style={styles.root}
-            // iOS pads the sheet itself (useSheetInsets), so its surface runs on behind the keyboard.
-            behavior={isIos ? undefined : "padding"}
-            enabled={avoidKeyboard && !isIos}
-            testID={testID}
-          >
-            <Animated.View style={[styles.scrim, scrimStyle]}>
-              <Pressable style={styles.root} onPress={onClose} accessibilityRole="button" accessibilityLabel={closeLabel} />
-            </Animated.View>
-            <Animated.View style={[styles.sheet, sizeStyle, sheetStyle]} accessibilityViewIsModal>
-              <Animated.View style={[styles.scroll, bottomStyle]}>
-                <GestureDetector gesture={pan}>
-                  <View collapsable={false}>
-                    <View style={styles.grip}>
-                      <View style={styles.handle} />
-                    </View>
-                    {title ? (
-                      <View style={styles.header}>
-                        <Text variant="h3" numberOfLines={1} accessibilityRole="header" style={styles.title}>
-                          {title}
-                        </Text>
-                        <IconButton icon={XIcon} label={closeLabel} onPress={onClose} />
-                      </View>
-                    ) : null}
+        <View style={styles.root} testID={testID}>
+          <Animated.View style={[styles.scrim, scrimStyle]}>
+            <Pressable style={styles.root} onPress={onClose} accessibilityRole="button" accessibilityLabel={closeLabel} />
+          </Animated.View>
+          <Animated.View style={[styles.sheet, sizeStyle, sheetStyle]} accessibilityViewIsModal>
+            <Animated.View style={[styles.scroll, bottomStyle]}>
+              <GestureDetector gesture={pan}>
+                <View collapsable={false}>
+                  <View style={styles.grip}>
+                    <View style={styles.handle} />
                   </View>
-                </GestureDetector>
-                {scroll ? (
-                  <ScrollView ref={scrollRef} style={styles.scroll} contentContainerStyle={contentStyle} keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag" showsVerticalScrollIndicator={false}>
-                    <SheetRevealContext.Provider value={reveal}>{children}</SheetRevealContext.Provider>
-                  </ScrollView>
-                ) : (
-                  <View style={[styles.scroll, contentStyle]}>{children}</View>
-                )}
-                {footer ? <View style={styles.footer}>{footer}</View> : null}
-              </Animated.View>
+                  {title ? (
+                    <View style={styles.header}>
+                      <Text variant="h3" numberOfLines={1} accessibilityRole="header" style={styles.title}>
+                        {title}
+                      </Text>
+                      <IconButton icon={XIcon} label={closeLabel} onPress={onClose} />
+                    </View>
+                  ) : null}
+                </View>
+              </GestureDetector>
+              {scroll ? (
+                <ScrollView ref={scrollRef} style={styles.scroll} contentContainerStyle={contentStyle} keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag" showsVerticalScrollIndicator={false}>
+                  <SheetRevealContext.Provider value={reveal}>{children}</SheetRevealContext.Provider>
+                </ScrollView>
+              ) : (
+                <View style={[styles.scroll, contentStyle]}>{children}</View>
+              )}
+              {footer ? <View style={styles.footer}>{footer}</View> : null}
             </Animated.View>
-          </KeyboardAvoidingView>
+          </Animated.View>
+        </View>
       </GestureHandlerRootView>
     </Modal>
   );

@@ -1,4 +1,4 @@
-import { AGENT_RUN_MODELS, type AgentRunEvent, type AgentRunModel } from "@tesseract/protocol";
+import { AGENT_RUN_MODELS, type AgentRun, type AgentRunEvent, type AgentRunModel } from "@tesseract/protocol";
 
 import { isRunSummary } from "./messages";
 
@@ -111,6 +111,12 @@ function sessionModelId(events: AgentRunEvent[]): string | null {
 export function modelFamily(events: AgentRunEvent[]): AgentRunModel | null {
   const family = sessionModelId(events)?.replace(/^claude-/, "").split("-")[0];
   return family && (AGENT_RUN_MODELS as readonly string[]).includes(family) ? (family as AgentRunModel) : null;
+}
+
+/** The model a follow-up starts with. A Claude session may have moved off the alias it was started with; other models are kept as picked. */
+export function continuedModel(run: Pick<AgentRun, "agent" | "model">, events: AgentRunEvent[]): string | null {
+  const aliased = run.model === null || (AGENT_RUN_MODELS as readonly string[]).includes(run.model);
+  return (run.agent === "claude" && aliased ? modelFamily(events) : null) ?? run.model;
 }
 
 /** "claude-opus-5-5" → "Opus 5.5", from the controller's "Session started (model …)" line. */

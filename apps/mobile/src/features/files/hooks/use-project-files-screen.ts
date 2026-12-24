@@ -57,6 +57,7 @@ export function useProjectFilesScreen(projectId: string, initialPath = "") {
     },
     path,
     open: setPath,
+    openFile: (filePath: string) => router.push({ pathname: "/sandbox/file/[id]", params: { id: projectId, path: filePath } }),
     crumbs,
     entries: listing.data?.entries ?? [],
     truncated: listing.data?.truncated ?? false,

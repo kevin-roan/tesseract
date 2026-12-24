@@ -145,6 +145,20 @@ beforeEach(() => {
 
 afterEach(removeTempDirs);
 
+describe("several verdicts at once", () => {
+  test("a new verdict starts while others watch, even over the same chat", () => {
+    const [a, b] = [chatRun(), chatRun()];
+    const first = verdicts.create({ agentRunIds: [a.id] });
+    const second = verdicts.create({ agentRunIds: [b.id] });
+    const third = verdicts.create({ agentRunIds: [a.id, b.id] });
+    expect(verdicts.list({ active: "1" })).toHaveLength(3);
+    end(a, "succeeded");
+    expect([first, second, third].map((verdict) => current(verdict.id).state)).toEqual(["done", "watching", "watching"]);
+    end(b, "succeeded");
+    expect([second, third].map((verdict) => current(verdict.id).state)).toEqual(["done", "done"]);
+  });
+});
+
 describe("verdicts", () => {
   test("one chat per session, following its latest run, named after the shared project", () => {
     const first = chatRun({ prompt: "Fix   the\nsidebar", sessionId: "s1" });
@@ -212,7 +226,7 @@ describe("verdicts", () => {
       { kind: "git", action: "commit" },
       { kind: "command", command: "bun run electron:dist" },
       { kind: "build", target: "web" },
-      { kind: "prompt", prompt: "Push it", mode: "acceptEdits" },
+      { kind: "prompt", prompt: "Push it", mode: "acceptEdits", agent: "opencode", providerId: "opencode", model: "openai/gpt-5" },
     ];
     const verdict = verdicts.create({ agentRunIds: [a.id, b.id], name: "Sidebar", actions, requireSuccess: false });
     end(a, "succeeded");
@@ -223,7 +237,7 @@ describe("verdicts", () => {
     expect(() => verdicts.update(verdict.id, { name: "x" })).toThrow("only a watching verdict");
 
     await waitFor(() => started.length === 1);
-    expect(started[0]).toMatchObject({ projectId: "app", prompt: "Push it", mode: "acceptEdits" });
+    expect(started[0]).toMatchObject({ projectId: "app", prompt: "Push it", mode: "acceptEdits", agent: "opencode", providerId: "opencode", model: "openai/gpt-5" });
     const prompt = current(verdict.id).actionResults[3]!;
     expect(prompt.state).toBe("running");
     end(repos.agentRuns.get(prompt.refId!)!, "succeeded", "Pushed");

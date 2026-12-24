@@ -1,4 +1,4 @@
-import type { AgentRun, AgentRunUsage } from "@tesseract/protocol";
+import { canForkRun, type AgentRun, type AgentRunFork, type AgentRunUsage } from "@tesseract/protocol";
 import { compactNumber, elapsedSeconds, formatDuration, formatTokens, joinMeta, nowSeconds } from "../../../features/agents/format";
 import { previousRun, stateLabel } from "../../../features/agents/model";
 import { ACTIVITY_LABELS, BRIEF_LABELS, USAGE_PARTS } from "./labels";
@@ -33,6 +33,33 @@ export function earlierRuns(run: AgentRun, runs: readonly AgentRun[]): AgentRun[
     turns.unshift(previous);
   }
   return turns;
+}
+
+/** The chat's newest turn a new chat can be forked from; turns copied from the chat it was forked from do not count. */
+export function forkableTurn(run: AgentRun, runs: readonly AgentRun[]): AgentRun | null {
+  const turns = [...earlierRuns(run, runs), run].filter((turn) => turn.id === run.id || turn.sessionId === run.sessionId);
+  return turns.findLast((turn) => canForkRun(turn, runs)) ?? null;
+}
+
+/** The newest known turn of the chat `run`'s chat was forked from. */
+export function forkOrigin(run: AgentRun, runs: readonly AgentRun[]): AgentRun | null {
+  const first = [...earlierRuns(run, runs), run].findLast((turn) => turn.forkedFromSessionId);
+  if (!first) return null;
+  const source = runs.filter((other) => other.sessionId === first.forkedFromSessionId);
+  return source.reduce<AgentRun | null>((newest, other) => (newest && newest.startedAt >= other.startedAt ? newest : other), null);
+}
+
+/** Where a rerun of `run` starts from, when it was the first turn of a fork. */
+export function forkSource(run: AgentRun): AgentRunFork | null {
+  if (run.forkedFromRunId) return { runId: run.forkedFromRunId };
+  return run.forkedFromSessionId ? { sessionId: run.forkedFromSessionId } : null;
+}
+
+const NO_REPLIES: readonly string[] = [];
+
+/** Runs whose replies the chat shows; `runs` is undefined when the earlier turns are hidden. */
+export function replyIds(run: AgentRun | null, runs: readonly AgentRun[] | undefined): readonly string[] {
+  return run ? [...(runs ? earlierRuns(run, runs) : []), run].map(({ id }) => id) : NO_REPLIES;
 }
 
 /** "9:41am". */

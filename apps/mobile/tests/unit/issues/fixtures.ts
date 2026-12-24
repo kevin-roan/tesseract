@@ -12,6 +12,7 @@ export const sampleIssue: Issue = {
   priority: "high",
   assignee: "claude",
   assigneeName: null,
+  runWith: null,
   labels: ["bug"],
   sortOrder: 1,
   agentRunId: null,

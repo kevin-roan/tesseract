@@ -30,6 +30,8 @@ function inbox(overrides: object = {}) {
     projectFilter: "all",
     selectProject: jest.fn(),
     projectName: () => "Electron hello",
+    frameworkOf: () => "electron",
+    titleOf: (item: { title: string }) => item.title,
     unreadCount: 1,
     attentionCount: 1,
     loading: false,

@@ -14,7 +14,7 @@ Pod::Spec.new do |s|
   s.static_framework = true
 
   s.dependency 'ExpoModulesCore'
-  s.weak_frameworks = 'ActivityKit', 'Vision'
+  s.weak_frameworks = 'ActivityKit', 'Vision', 'WidgetKit'
 
   s.source_files = "**/*.swift"
   s.pod_target_xcconfig = {

@@ -4,6 +4,7 @@ import type { ComputerStatus } from "./computers";
 
 export const COMPUTERS_COPY = {
   title: "Your computers",
+  nearbyTitle: "Available on your network",
   looking: "Looking for your computers…",
   lookingHint: "Install Tesseract on your computer and sign in with the same account. It shows up here on its own.",
   waitingForNetwork: "Joining the Tesseract Network…",

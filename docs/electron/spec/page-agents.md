@@ -341,7 +341,7 @@ The conversation view (`.to-conversation`) is a vertical stack.
   4. **Archive.** An icon button with the `archive` icon and tooltip **"Archive"**. Visible when the run is not running and not archived.
   5. **Unarchive.** An icon button with the `archive-restore` icon and tooltip **"Unarchive"**. Visible when the run is not running and is archived.
   6. **More.** A menu button with the `ellipsis` icon and tooltip **"More actions"**. Its sections are built when it opens:
-     - First section: **"Copy session id"** (if the run has a `sessionId`; copies it and shows the toast **"Session id copied"**), and **"Reload"** (if the run is not running; refetches it).
+     - First section: **"Copy session id"** (if the run has a `sessionId`; copies it and shows the toast **"Session id copied"**), **"Fork chat"** (if a finished turn can be forked), and **"Reload"** (if the run is not running; refetches it).
      - Second section, destructive: **"Discard changes"** (if the run has a project and discard is allowed), and **"Delete…"** (if the run is not running).
 - While the run is running, the header re-renders every **1000ms** so the duration counts up.
 

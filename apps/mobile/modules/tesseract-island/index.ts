@@ -12,6 +12,7 @@ import type {
   RecognizedText,
   ScreenCaptureSource,
   SharedItem,
+  WidgetSnapshot,
 } from "./src/types";
 
 export * from "./src/types";
@@ -34,6 +35,8 @@ declare class TesseractIslandNative extends NativeModule<IslandEvents> {
   takeSharedItems(): Promise<SharedItem[]>;
   /** Tells the intent or notification that queued action `id` how it went. */
   completeAction?(id: string, result: IslandActionResult): Promise<void>;
+  /** Stores the snapshot (JSON) and redraws every placed widget; `null` empties them. */
+  setWidgetSnapshot?(snapshot: string | null): Promise<void>;
   /** Android only: the chat bubble and window over other apps. */
   canDrawOverlays?(): boolean;
   /** Opens the system permission screen; resolves with the state after the user comes back. */
@@ -95,6 +98,12 @@ export const addSharedItemsListener = (listener: (event: { count: number }) => v
 
 export const completeAction = (id: string, result: IslandActionResult): Promise<void> =>
   native?.completeAction?.(id, result) ?? Promise.resolve();
+
+/** False on builds made before the widgets. */
+export const areWidgetsSupported = (): boolean => typeof native?.setWidgetSnapshot === "function";
+
+export const setWidgetSnapshot = (snapshot: WidgetSnapshot | null): Promise<void> =>
+  native?.setWidgetSnapshot?.(snapshot ? JSON.stringify(snapshot) : null) ?? Promise.resolve();
 
 export const isOverlaySupported = (): boolean => typeof native?.startOverlay === "function";
 

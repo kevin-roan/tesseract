@@ -1,4 +1,5 @@
 import type { IssuePriority, IssueStatus } from "@tesseract/protocol";
+import type { AgentChoice } from "../../../../features/agents/providers";
 import type { AssigneeValue } from "../../../../features/issues/types";
 import type { SemanticColor } from "../../../../theme/colors";
 import type { IconName } from "../../../../theme/icons";
@@ -21,6 +22,8 @@ export interface IssueDraft {
   assignee: AssigneeValue;
   labels: string[];
   projectId: string | null;
+  /** What runs it once assigned to the agent; null uses the default provider. */
+  choice: AgentChoice | null;
 }
 
 export interface IssueColumn<T> {

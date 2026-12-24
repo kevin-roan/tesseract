@@ -8,6 +8,7 @@ import { useChatComposer } from "@/features/chat/hooks/use-chat-composer";
 import { useQueueStore } from "@/features/chat/store/queue-store";
 import { useAgentRunScreen } from "@/features/sandbox/hooks/use-agent-run-screen";
 import { useNewAgentRun } from "@/features/sandbox/hooks/use-new-agent-run";
+import { useSandboxStore } from "@/features/sandbox/store/sandbox-store";
 import { useSettingsStore } from "@/features/settings/store/settings-store";
 import type { AgentRunStream } from "@/features/sandbox/hooks/use-agent-run-stream";
 import { useCarryStore } from "@/features/claude-account/store/carry-store";
@@ -83,7 +84,7 @@ beforeEach(() => {
   fake.listAgentRuns.mockReset().mockResolvedValue([]);
   fake.status.mockReset().mockResolvedValue(sampleStatus);
   fake.getAgentRunChanges.mockReset().mockResolvedValue({ patch: "diff --git a/src/main.ts b/src/main.ts\n@@ -1 +1 @@\n-old\n+new\n", truncated: false });
-  fake.opencodeModels.mockReset().mockResolvedValue({ available: true, models: ["anthropic/claude-sonnet-4-5", "opencode/big-pickle"] });
+  fake.opencodeModels.mockReset().mockResolvedValue({ available: true, models: ["anthropic/claude-sonnet-4-5", "opencode/big-pickle"], efforts: { "anthropic/claude-sonnet-4-5": ["low", "high"] } });
   fake.claudeAccounts.mockReset().mockResolvedValue({ ...sampleClaudeAccountList, accounts: sampleClaudeAccountList.accounts.slice(0, 1) });
   fake.copyClaudeSession.mockReset().mockResolvedValue({ sessionId: "sess-1", fromAccountId: "claude-work", accountId: "claude", copied: true });
   fake.setProjectClaudeAccount.mockReset();
@@ -169,6 +170,27 @@ describe("useChatComposer", () => {
     expect(result.current.project?.label).toBe("Beta");
     await act(async () => result.current.project?.select("b"));
     expect(result.current.projectId).toBeNull();
+  });
+
+  it("moves the picked project to the same project of the machine switched to, and drops it when there is none", async () => {
+    type Props = { projectOptions: { id: string; label: string }[] };
+    const { result, rerender } = await renderHook(
+      ({ projectOptions }: Props) => useChatComposer({ onStarted: jest.fn(), projectOptions }),
+      { wrapper: wrapper(), initialProps: { projectOptions: [{ id: "tesseract", label: "tesseract" }] } },
+    );
+    await act(async () => result.current.project?.select("tesseract"));
+    expect(result.current.projectId).toBe("tesseract");
+
+    await act(async () => useSandboxStore.setState({ activeId: "other-machine" }));
+    await rerender({ projectOptions: [{ id: "tesseract-monorepo", label: "tesseract" }] });
+    expect(result.current.projectId).toBe("tesseract-monorepo");
+
+    await rerender({ projectOptions: [{ id: "site", label: "Site" }] });
+    expect(result.current.projectId).toBeNull();
+    await act(async () => result.current.setText("go"));
+    await act(async () => result.current.send());
+    expect(fake.startAgentRun).not.toHaveBeenCalled();
+    expect(result.current.newProject.visible).toBe(true);
   });
 
   it("has no project picker without project options", async () => {
@@ -286,6 +308,42 @@ describe("useChatComposer", () => {
     await act(async () => result.current.send());
     await waitFor(() => expect(onStarted).toHaveBeenCalled());
     expect(fake.startAgentRun).toHaveBeenCalledWith({ prompt: "hello", agent: "opencode", mode: "bypassPermissions", model: "opencode/big-pickle", projectId: "electron-hello" });
+  });
+
+  it("offers the effort levels of the picked opencode model and drops the level with the model", async () => {
+    const onStarted = jest.fn();
+    const { result } = await render({ defaultProjectId: "electron-hello", onStarted });
+    await act(async () => result.current.effort?.select("max"));
+    expect(result.current.effort?.value).toBe("max");
+    await act(async () => result.current.model.select("opus"));
+    expect(result.current.effort?.value).toBe("max");
+
+    await act(async () => result.current.agent.select("opencode"));
+    expect(result.current.effort).toMatchObject({ value: null, options: [{ id: "default" }] });
+    await waitFor(() => expect(result.current.model.options).toHaveLength(3));
+    await act(async () => result.current.model.select("anthropic/claude-sonnet-4-5"));
+    expect(result.current.effort?.options.map((option) => option.id)).toEqual(["default", "low", "high"]);
+    await act(async () => result.current.effort?.select("high"));
+    await act(async () => result.current.model.select("opencode/big-pickle"));
+    expect(result.current.effort).toBeNull();
+    await act(async () => result.current.model.select("anthropic/claude-sonnet-4-5"));
+    expect(result.current.effort?.value).toBeNull();
+    await act(async () => result.current.effort?.select("high"));
+
+    await act(async () => result.current.setText("hello"));
+    await act(async () => result.current.send());
+    await waitFor(() => expect(onStarted).toHaveBeenCalled());
+    expect(fake.startAgentRun).toHaveBeenCalledWith(expect.objectContaining({ agent: "opencode", model: "anthropic/claude-sonnet-4-5", effort: "high" }));
+  });
+
+  it("keeps a follow-up on the effort its chat last used", async () => {
+    const onStarted = jest.fn();
+    const { result } = await render({ resumeSessionId: "ses_abc", defaultAgent: "opencode", defaultModel: "anthropic/claude-sonnet-4-5", defaultEffort: "low", onStarted });
+    expect(result.current.effort?.value).toBe("low");
+    await act(async () => result.current.setText("more"));
+    await act(async () => result.current.send());
+    await waitFor(() => expect(onStarted).toHaveBeenCalled());
+    expect(fake.startAgentRun).toHaveBeenCalledWith(expect.objectContaining({ effort: "low", resumeSessionId: "ses_abc" }));
   });
 
   it("keeps a follow-up on the agent and model its chat started with", async () => {
@@ -723,6 +781,7 @@ describe("useAgentRunScreen", () => {
         agent: "claude",
         mode: sampleAgentRun.mode,
         model: sampleAgentRun.model,
+        effort: sampleAgentRun.effort,
         projectId: sampleAgentRun.projectId,
         resumeSessionId: sampleAgentRun.sessionId,
       }
@@ -744,6 +803,7 @@ describe("useAgentRunScreen", () => {
         agent: "claude",
         mode: sampleAgentRun.mode,
         model: sampleAgentRun.model,
+        effort: sampleAgentRun.effort,
         projectId: sampleAgentRun.projectId,
         attachmentIds: sampleAgentRun.attachments.map((upload) => upload.id),
         resumeSessionId: sampleAgentRun.sessionId,
@@ -780,6 +840,7 @@ describe("useAgentRunScreen", () => {
         agent: "claude",
         mode: sampleAgentRun.mode,
         model: sampleAgentRun.model,
+        effort: sampleAgentRun.effort,
         projectId: sampleAgentRun.projectId,
         resumeSessionId: sampleAgentRun.sessionId,
       }),

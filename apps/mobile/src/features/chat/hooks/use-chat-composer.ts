@@ -1,6 +1,6 @@
 import { useCallback, useMemo, useRef, useState } from "react";
 import { isApiError } from "@tesseract/client";
-import { LIMITS, projectIdFromName, type AgentKind, type AgentModel, type AgentRun, type AgentRunMode } from "@tesseract/protocol";
+import { LIMITS, projectIdFromName, type AgentKind, type AgentModel, type AgentRun, type AgentRunFork, type AgentRunMode } from "@tesseract/protocol";
 
 import { useAttachments } from "@/features/attachments/hooks/use-attachments";
 import { useClipboardImage } from "@/features/attachments/hooks/use-clipboard-image";
@@ -15,6 +15,7 @@ import { useDraftInjection } from "@/features/island/hooks/use-draft-injection";
 import { useIslandStore } from "@/features/island/store/island-store";
 import { mergeDraftText, splitSharedItems } from "@/features/island/utils/shared";
 import { useCreateProject, useStartAgentRun } from "@/features/sandbox/hooks/use-sandbox-mutations";
+import { useSandboxClient } from "@/features/sandbox/hooks/use-sandbox-client";
 import { useSandboxRuntime } from "@/features/sandbox/hooks/use-sandbox-runtime";
 import { describeError } from "@/features/sandbox/utils/errors";
 import { projectLocationHint } from "@/features/sandbox/utils/new-project";
@@ -25,24 +26,35 @@ import type { SharedItem } from "@/modules/tesseract-island";
 
 import { AGENT_MODE_DETAILS, AGENT_MODE_OPTIONS, AGENT_MODE_SHEET, DEFAULT_AGENT_MODE, isAgentMode } from "../utils/modes";
 import type { ComposerOption } from "../utils/options";
+import { resolveProjectChoice, type ProjectChoice } from "../utils/project-choice";
 import { freeProjectName, projectNameError } from "../utils/project-name";
 import { useComposerAgent } from "./use-composer-agent";
 import { useSlashCommands } from "./use-slash-commands";
 
-export type ComposerSheet = "agent" | "mode" | "model" | "account" | "attach" | "project" | "new-project";
+export type ComposerSheet = "agent" | "mode" | "model" | "effort" | "account" | "attach" | "project" | "new-project";
 
 /** A new chat waiting for the user to name a project for it or go without one. */
 type PendingChat = { prompt: string; attachmentIds: string[] };
+
+/** The next message starts a copy of another chat; `sessionId` is that chat's session. */
+export type ComposerFork = { from: AgentRunFork; sessionId: string };
 
 type ChatComposerOptions = {
   defaultProjectId?: string | null;
   projectOptions?: ComposerOption[];
   resumeSessionId?: string | null;
-  /** The Claude account the resumed chat last ran on. */
+  /** Takes the place of `resumeSessionId`. Keep it stable between renders. */
+  fork?: ComposerFork | null;
+  /** The Claude account the resumed or forked chat last ran on. */
   resumeAccountId?: string | null;
   defaultMode?: AgentRunMode | null;
   defaultAgent?: AgentKind | null;
+  /** Provider the continued chat ran with; null is its agent's built-in one. */
+  defaultProviderId?: string | null;
   defaultModel?: AgentModel | null;
+  defaultEffort?: string | null;
+  /** The chat stays with its provider; by default whenever a session is resumed or forked. */
+  fixedAgent?: boolean;
   /** The user can draft but not send, e.g. while the run being continued is still working. */
   locked?: boolean;
   /** A new chat with no project picked asks for one; off, it runs in the workspace root. */
@@ -60,19 +72,24 @@ export function useChatComposer({
   defaultProjectId = null,
   projectOptions,
   resumeSessionId = null,
+  fork = null,
   resumeAccountId = null,
   defaultMode = null,
   defaultAgent = null,
+  defaultProviderId = null,
   defaultModel = null,
+  defaultEffort = null,
+  fixedAgent = Boolean(fork ?? resumeSessionId),
   locked = false,
   askForProject = true,
   onQueue,
   onStarted,
   onClear,
 }: ChatComposerOptions) {
+  const chatSessionId = fork?.sessionId ?? resumeSessionId;
   const [text, setText] = useState("");
   const [chosenMode, setChosenMode] = useState<AgentRunMode | null>(null);
-  const [chosenProjectId, setChosenProjectId] = useState<string | null | undefined>(undefined);
+  const [projectChoice, setProjectChoice] = useState<ProjectChoice | undefined>(undefined);
   const [sheet, setSheet] = useState<ComposerSheet | null>(null);
   const [pendingChat, setPendingChat] = useState<PendingChat | null>(null);
   const [projectName, setProjectName] = useState("");
@@ -95,11 +112,12 @@ export function useChatComposer({
   useDraftInjection({ setText, add: addAttachments });
 
   const mode = chosenMode ?? defaultMode ?? DEFAULT_AGENT_MODE;
+  const sandboxId = useSandboxClient().sandbox?.id ?? null;
+  const chosenProjectId = resolveProjectChoice(projectChoice, sandboxId, projectOptions);
   const projectId = chosenProjectId === undefined ? defaultProjectId : chosenProjectId;
-  const choice = useComposerAgent({ defaultAgent, defaultModel, fixed: Boolean(resumeSessionId) });
-  const agent = choice.agent.id;
-  const model = choice.model.value;
-  const isClaude = agent === "claude";
+  const choice = useComposerAgent({ defaultAgent, defaultProviderId, defaultModel, defaultEffort, fixed: fixedAgent });
+  const { request, problem } = choice;
+  const isClaude = choice.agent.kind === "claude";
   const slash = useSlashCommands({ text, setText, projectId, enabled: isClaude });
   const claudeAccount = useComposerClaudeAccount(projectId);
   const {
@@ -107,7 +125,7 @@ export function useChatComposer({
     askAfterSwitch,
     copying,
   } = useChatCarry({
-    sessionId: isClaude ? resumeSessionId : null,
+    sessionId: isClaude ? chatSessionId : null,
     from: resumeAccountId,
     to: claudeAccount.resolved ? claudeAccount.id : null,
     list: claudeAccount.list,
@@ -115,7 +133,7 @@ export function useChatComposer({
   });
 
   /** A new chat with no project picked asks first; one where the user cleared the project runs in the workspace root. */
-  const asksForProject = askForProject && projectId === null && chosenProjectId === undefined && !resumeSessionId;
+  const asksForProject = askForProject && projectId === null && chosenProjectId === undefined && !chatSessionId;
 
   const startRun = useCallback(
     async (prompt: string, attachmentIds: string[], targetProjectId: string | null, clearDraft = true) => {
@@ -126,12 +144,11 @@ export function useChatComposer({
         if (!(await ensureCarried())) return null;
         run = await mutateAsync({
           prompt,
-          agent,
+          ...request,
           mode,
-          ...(model ? { model } : {}),
           ...(attachmentIds.length > 0 ? { attachmentIds: attachmentIds.slice(-LIMITS.maxRunAttachments) } : {}),
           ...(targetProjectId ? { projectId: targetProjectId } : {}),
-          ...(resumeSessionId ? { resumeSessionId } : {}),
+          ...(fork ? { fork: fork.from } : resumeSessionId ? { resumeSessionId } : {}),
         });
       } finally {
         inFlightRef.current = false;
@@ -143,7 +160,7 @@ export function useChatComposer({
       onStarted(run);
       return run;
     },
-    [ensureCarried, mutateAsync, agent, mode, model, resumeSessionId, clearAttachments, onStarted],
+    [ensureCarried, mutateAsync, request, mode, fork, resumeSessionId, clearAttachments, onStarted],
   );
 
   const existingProjectIds = useMemo(() => (projectOptions ?? []).map((option) => option.id), [projectOptions]);
@@ -174,9 +191,10 @@ export function useChatComposer({
       return;
     }
     let createdId: string;
+    let createdName: string;
     try {
       ({
-        project: { id: createdId },
+        project: { id: createdId, name: createdName },
       } = await createProjectAsync({ name }));
     } catch (cause) {
       resetCreateProject();
@@ -185,19 +203,19 @@ export function useChatComposer({
       );
       return;
     }
-    setChosenProjectId(createdId);
+    setProjectChoice({ id: createdId, label: createdName, sandboxId });
     setPendingChat(null);
     setSheet(null);
     await startRun(pendingChat.prompt, pendingChat.attachmentIds, createdId).catch(() => undefined);
-  }, [pendingChat, projectName, existingProjectIds, createProjectAsync, resetCreateProject, startRun]);
+  }, [pendingChat, projectName, existingProjectIds, createProjectAsync, resetCreateProject, startRun, sandboxId]);
 
   const startWithoutProject = useCallback(() => {
     if (!pendingChat) return;
-    setChosenProjectId(null);
+    setProjectChoice({ id: null, label: null, sandboxId });
     setPendingChat(null);
     setSheet(null);
     startRun(pendingChat.prompt, pendingChat.attachmentIds, null).catch(() => undefined);
-  }, [pendingChat, startRun]);
+  }, [pendingChat, startRun, sandboxId]);
 
   /** Backing out keeps the message in the empty input. */
   const closeNewProject = useCallback(() => {
@@ -225,6 +243,8 @@ export function useChatComposer({
   const hasDraft = trimmed.length > 0 || attachments.items.length > 0;
   const canSend =
     !blocked &&
+    !problem?.blocks &&
+    !choice.waiting &&
     hasDraft &&
     trimmed.length <= LIMITS.maxPromptLength &&
     !attachments.isUploading &&
@@ -232,7 +252,7 @@ export function useChatComposer({
     !start.isPending &&
     !createProject.isPending &&
     !copying &&
-    !(resumeSessionId && claudeAccount.saving) &&
+    !(chatSessionId && claudeAccount.saving) &&
     !voice.active;
 
   const send = useCallback(() => {
@@ -301,27 +321,44 @@ export function useChatComposer({
     [chooseModel],
   );
 
+  const effortChoice = choice.effort;
+  const selectEffort = useCallback(
+    (id: string) => {
+      effortChoice?.select(id);
+      setSheet(null);
+    },
+    [effortChoice],
+  );
+
   const selectAccount = useCallback(
     (id: string) => {
       selectClaudeAccount(id);
-      if (resumeSessionId) askAfterSwitch(id);
+      if (chatSessionId) askAfterSwitch(id);
       setSheet(null);
     },
-    [selectClaudeAccount, askAfterSwitch, resumeSessionId],
+    [selectClaudeAccount, askAfterSwitch, chatSessionId],
   );
 
+  const chooseProject = useCallback(
+    (id: string | null) =>
+      setProjectChoice({ id, label: projectOptions?.find((option) => option.id === id)?.label ?? null, sandboxId }),
+    [projectOptions, sandboxId],
+  );
   const selectProject = useCallback(
     (id: string) => {
-      setChosenProjectId((current) => ((current === undefined ? defaultProjectId : current) === id ? null : id));
+      chooseProject(projectId === id ? null : id);
       setSheet(null);
     },
-    [defaultProjectId],
+    [chooseProject, projectId],
   );
 
   /** Follows a project picked elsewhere on the screen; anything that is not a project goes back to the default. */
   const followProject = useCallback(
-    (id: string | null) => setChosenProjectId(id !== null && existingProjectIds.includes(id) ? id : undefined),
-    [existingProjectIds],
+    (id: string | null) => {
+      if (id !== null && existingProjectIds.includes(id)) chooseProject(id);
+      else setProjectChoice(undefined);
+    },
+    [chooseProject, existingProjectIds],
   );
 
   const selectAttachSource = useCallback((id: string) => {
@@ -415,6 +452,7 @@ export function useChatComposer({
     mode: { id: mode, ...AGENT_MODE_DETAILS[mode], options: AGENT_MODE_OPTIONS, sheet: AGENT_MODE_SHEET, select: selectMode },
     agent: { ...choice.agent, select: selectAgent },
     model: { ...choice.model, select: selectModel },
+    effort: effortChoice ? { ...effortChoice, select: selectEffort } : null,
     account: isClaude && claudeAccount.visible
       ? {
           id: claudeAccount.id,
@@ -464,6 +502,10 @@ export function useChatComposer({
     sending,
     error,
     dismissError,
+    /** What is wrong with the chosen provider, and whether it stops messages. */
+    problem,
+    /** Opens the Providers settings; null where there is no screen to open. */
+    manageProviders: choice.manage,
     notice: voice.phase === "idle" ? voice.fallback : null,
     dismissNotice: voice.dismissFallback,
   };

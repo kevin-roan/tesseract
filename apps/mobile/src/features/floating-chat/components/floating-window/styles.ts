@@ -24,6 +24,7 @@ export default function createStyles({ colors, radius, spacing }: Theme) {
       borderWidth: BorderWidth.hairline,
       borderColor: colors.borderStrong,
     },
+    content: { position: "absolute", top: 0, left: 0, transformOrigin: "top left" },
     resize: {
       position: "absolute",
       right: 0,

@@ -1,7 +1,7 @@
-import { afterAll, afterEach, describe, expect, test } from "bun:test";
+import { afterAll, afterEach, describe, expect, setSystemTime, test } from "bun:test";
 import { PushDataSchema, PushDeviceSchema, restPaths, type PushData, type PushDevice } from "@tesseract/protocol";
 import { loadConfig } from "../src/config";
-import type { PushFetch, PushOptions } from "../src/services/push";
+import { REGISTRATION_LEASE_MS, type PushFetch, type PushOptions } from "../src/services/push";
 import { makeTempDir, removeTempDirs, startTestController, waitFor, type TestController, type TestEnv } from "./helpers";
 
 const IOS = "ExponentPushToken[ios-device-1]";
@@ -112,7 +112,7 @@ describe("inbox pushes", () => {
     const [request] = expo.sent;
     expect(request?.url).toBe(PUSH_URL);
     expect(request?.headers.get("authorization")).toBe("Bearer expo-secret");
-    const data: PushData = { url: "/inbox", sandboxId: "test-sandbox", itemId: item.id, kind: "completed", artifactId: null, verdictId: null };
+    const data: PushData = { url: "/inbox", sandboxId: "test-sandbox", itemId: item.id, kind: "completed", artifactId: null, verdictId: null, sessionId: "sess-1", agentRunId: null, terminalId: null, projectId: "hello" };
     expect(PushDataSchema.parse(request?.messages[0]?.data)).toEqual(data);
     const common = { sound: "default", priority: "high", channelId: "inbox", data };
     expect(request?.messages).toEqual([
@@ -159,6 +159,10 @@ describe("inbox pushes", () => {
       kind: "verdict",
       artifactId: null,
       verdictId,
+      sessionId: null,
+      agentRunId: null,
+      terminalId: null,
+      projectId: null,
     });
   });
 
@@ -212,5 +216,24 @@ describe("inbox pushes", () => {
     c.controller.services.inbox.add({ kind: "completed", title: "Completed", body: "done", sessionId: "sess-4" });
     await Bun.sleep(50);
     expect(expo.sent).toHaveLength(0);
+  });
+});
+
+describe("registration lease", () => {
+  afterEach(() => setSystemTime());
+
+  test("a phone that has not registered again is dropped instead of pushed to", async () => {
+    const expo = fakeExpo();
+    const c = await start(expo.fetch);
+    setSystemTime(new Date(Date.now() - REGISTRATION_LEASE_MS - 60_000));
+    await register(c, ANDROID, "android");
+    setSystemTime();
+    await register(c, IOS, "ios");
+
+    c.controller.services.inbox.add({ kind: "completed", title: "Done", body: "" });
+    await waitFor(() => expo.sent.length === 1);
+
+    expect(expo.sent[0]!.messages.map((message) => message.to)).toEqual([IOS]);
+    expect(c.controller.services.push.list().map((device) => device.token)).toEqual([IOS]);
   });
 });

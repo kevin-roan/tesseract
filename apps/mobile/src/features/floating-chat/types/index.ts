@@ -7,3 +7,6 @@ export type FrameBounds = { left: number; top: number; right: number; bottom: nu
 export type AccelerometerSample = { x: number; y: number; z: number };
 
 export type ShakeState = { peaks: number[]; firedAt: number };
+
+/** How the window goes away when it is not minimized. */
+export type WindowExit = "expand" | "close";

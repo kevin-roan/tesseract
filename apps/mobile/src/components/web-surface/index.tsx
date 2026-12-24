@@ -74,6 +74,9 @@ const WebSurface = ({
         allowsInlineMediaPlayback
         keyboardDisplayRequiresUserAction={false}
         hideKeyboardAccessoryView
+        // Otherwise iOS puts back the status bar style from when this view was created each time a window (keyboard,
+        // modal) shows or hides, which leaves dark icons on a dark theme.
+        autoManageStatusBarEnabled={false}
         setSupportMultipleWindows={false}
         allowsBackForwardNavigationGestures={false}
         allowFileAccess={false}

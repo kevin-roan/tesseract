@@ -78,7 +78,7 @@ describe("IssuesPage", () => {
     expect(row("TESSERACT-MOBILE-3")).toBeTruthy();
     const standalone = row("ISSUE-1") as HTMLElement;
     expect(within(standalone).getByRole("img", { name: "Dana" })).toBeTruthy();
-    expect(within(row("TESSERACT-3") as HTMLElement).getByRole("status", { name: "Claude is working" })).toBeTruthy();
+    expect(within(row("TESSERACT-3") as HTMLElement).getByRole("status", { name: "The agent is working" })).toBeTruthy();
   });
 
   it("filters by assignee and by project", async () => {
@@ -92,7 +92,7 @@ describe("IssuesPage", () => {
     expect(row("ISSUE-1")).toBeTruthy();
     expect(row("ISSUE-2")).toBeTruthy();
     expect(row("TESSERACT-3")).toBeNull();
-    fireEvent.click(within(filters()).getByRole("radio", { name: "Claude" }));
+    fireEvent.click(within(filters()).getByRole("radio", { name: "Agent" }));
     expect(screen.getByText("No issues match these filters.")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Clear filters" }));
     expect(row("TESSERACT-3")).toBeTruthy();

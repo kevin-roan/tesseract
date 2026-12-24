@@ -1,12 +1,16 @@
 import ActivityKit
 import ExpoModulesCore
 import Foundation
+import WidgetKit
 
 public class TesseractIslandModule: Module {
   private var activity: Activity<IslandAttributes>?
   private var hasActionListeners = false
   private var tokenTasks: [Task<Void, Never>] = []
   private var pushToStartTask: Task<Void, Never>?
+  /// Latest token per kind: iOS hands them out at launch, before JS listens, and events without a listener are lost.
+  private var pushTokens: [String: [String: Any?]] = [:]
+  private let pushTokensLock = NSLock()
 
   public func definition() -> ModuleDefinition {
     Name("TesseractIsland")
@@ -33,6 +37,10 @@ public class TesseractIslandModule: Module {
 
     OnStopObserving("onIslandAction") {
       self.hasActionListeners = false
+    }
+
+    OnStartObserving("onPushToken") {
+      self.pushTokensLock.withLock { Array(self.pushTokens.values) }.forEach { self.sendEvent("onPushToken", $0) }
     }
 
     Function("isLiveActivitySupported") { () -> Bool in
@@ -108,6 +116,15 @@ public class TesseractIslandModule: Module {
       IslandContract.setResult(IslandActionResult(ok: ok, message: message), for: id)
     }
 
+    AsyncFunction("setWidgetSnapshot") { (snapshot: String?) in
+      if let snapshot {
+        IslandContract.defaults?.set(snapshot, forKey: IslandContract.widgetsKey)
+      } else {
+        IslandContract.defaults?.removeObject(forKey: IslandContract.widgetsKey)
+      }
+      WidgetCenter.shared.reloadAllTimelines()
+    }
+
     AsyncFunction("captureScreen") { (source: String, promise: Promise) in
       guard source == "app" else {
         promise.reject(IslandException("iOS cannot capture other apps; only source \"app\" is supported"))
@@ -149,6 +166,7 @@ public class TesseractIslandModule: Module {
     tokenTasks.forEach { $0.cancel() }
     tokenTasks = []
     activity = nil
+    forgetActivityToken()
   }
 
   private func attachToExistingActivity() {
@@ -161,11 +179,7 @@ public class TesseractIslandModule: Module {
     let id = activity.id
     tokenTasks.append(Task { [weak self] in
       for await token in activity.pushTokenUpdates {
-        self?.sendEvent("onPushToken", [
-          "kind": "activity",
-          "token": IslandCoding.hex(token),
-          "activityId": id,
-        ])
+        self?.publishPushToken(kind: "activity", token: token, activityId: id)
       }
     })
     tokenTasks.append(Task { [weak self] in
@@ -173,6 +187,7 @@ public class TesseractIslandModule: Module {
         if state == .ended || state == .dismissed {
           if self?.activity?.id == id {
             self?.activity = nil
+            self?.forgetActivityToken()
           }
         }
       }
@@ -183,13 +198,19 @@ public class TesseractIslandModule: Module {
     guard #available(iOS 17.2, *) else { return }
     pushToStartTask = Task { [weak self] in
       for await token in Activity<IslandAttributes>.pushToStartTokenUpdates {
-        self?.sendEvent("onPushToken", [
-          "kind": "push-to-start",
-          "token": IslandCoding.hex(token),
-          "activityId": nil,
-        ])
+        self?.publishPushToken(kind: "push-to-start", token: token, activityId: nil)
       }
     }
+  }
+
+  private func publishPushToken(kind: String, token: Data, activityId: String?) {
+    let event: [String: Any?] = ["kind": kind, "token": IslandCoding.hex(token), "activityId": activityId]
+    pushTokensLock.withLock { pushTokens[kind] = event }
+    sendEvent("onPushToken", event)
+  }
+
+  private func forgetActivityToken() {
+    pushTokensLock.withLock { pushTokens["activity"] = nil }
   }
 
   private func flushActions() {

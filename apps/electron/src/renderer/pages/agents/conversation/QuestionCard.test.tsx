@@ -15,7 +15,7 @@ const button = (name: string) => screen.getByRole("button", { name }) as HTMLBut
 describe("QuestionCard", () => {
   it("walks through the questions and submits every answer", () => {
     const onAnswer = vi.fn();
-    render(<QuestionCard question={question} busy={false} onAnswer={onAnswer} />);
+    render(<QuestionCard question={question} agentName="Claude" busy={false} onAnswer={onAnswer} />);
     expect(screen.getByText("Frontend work")).toBeTruthy();
     expect(button("Next").disabled).toBe(true);
     fireEvent.click(screen.getByRole("radio", { name: "Web apps" }));
@@ -31,7 +31,7 @@ describe("QuestionCard", () => {
 
   it("skips the questions", () => {
     const onAnswer = vi.fn();
-    render(<QuestionCard question={question} busy={false} onAnswer={onAnswer} />);
+    render(<QuestionCard question={question} agentName="Claude" busy={false} onAnswer={onAnswer} />);
     fireEvent.click(button("Skip"));
     expect(onAnswer).toHaveBeenCalledWith(null);
   });

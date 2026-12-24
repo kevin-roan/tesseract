@@ -4,8 +4,10 @@ import type { ConnectionSnapshot, SavedMachine } from "../../shared/contracts/co
 import { resetConnectionRuntime } from "../app/connection";
 import { overrideIpcFixtures } from "../fixtures/registry";
 import { ROUTES } from "../app/routes";
+import { runtime } from "../app/runtime";
 import { serveHostController } from "../test/host-controller";
 import { renderRoutes } from "../test/render";
+import { SHELL_LABELS } from "./labels";
 
 const URL = "http://127.0.0.1:1";
 
@@ -30,6 +32,15 @@ describe("shell", () => {
     renderRoutes(ROUTES, "/overview?fixtures");
     expect(await screen.findByRole("link", { name: /Agents/ })).toBeTruthy();
     expect(await screen.findByText("tesseract")).toBeTruthy();
+  });
+
+  it("keeps the wordmark out of the title bar on macOS, where the traffic lights would hide it", async () => {
+    const { platform } = runtime;
+    Object.assign(runtime, { platform: "darwin" });
+    restore = () => Object.assign(runtime, { platform });
+    renderRoutes(ROUTES, "/overview?fixtures");
+    const wordmark = await screen.findByText(SHELL_LABELS.appName, { selector: "[class*=wordmark]" });
+    expect(wordmark.closest("header")).toBeNull();
   });
 
   it("offers containers, domains and display while a sandbox is the active machine", async () => {

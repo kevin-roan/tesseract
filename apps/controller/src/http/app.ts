@@ -19,6 +19,7 @@ import { registerInboxRoutes } from "./routes/inbox";
 import { registerIssueRoutes } from "./routes/issues";
 import { registerProcessRoutes } from "./routes/processes";
 import { registerProjectRoutes } from "./routes/projects";
+import { registerProviderRoutes } from "./routes/providers";
 import { registerPushRoutes } from "./routes/push";
 import { registerRuntimeRoutes } from "./routes/runtime";
 import { registerSyncRoutes } from "./routes/sync";
@@ -91,6 +92,7 @@ export function createApp(services: Services): Hono {
   registerArtifactRoutes(app, services);
   registerFileRoutes(app, services);
   registerAgentRoutes(app, services);
+  registerProviderRoutes(app, services);
   registerInboxRoutes(app, services);
   registerIssueRoutes(app, services);
   registerVerdictRoutes(app, services);

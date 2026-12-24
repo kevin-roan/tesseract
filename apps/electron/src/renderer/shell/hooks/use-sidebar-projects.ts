@@ -5,6 +5,7 @@ import { useApiQuery } from "../../app/data";
 import { useSettings } from "../../app/settings";
 import { AGENTS_QUERY_KEYS, DETAILS_INTERVAL_MS, SESSIONS_LIMIT } from "../../features/agents/constants";
 import { useWorkspaceProjects, useWorkspaceRuns } from "../../features/projects/hooks/use-workspace";
+import { useRangedRuns } from "../../features/agents/hooks/use-chat-range";
 import { useSeenRuns, useSeenRunsSync } from "../../features/agents/seen-store";
 import { nowSeconds } from "../../features/agents/format";
 import { SHELL_LABELS } from "../labels";
@@ -16,6 +17,7 @@ export function useSidebarProjects() {
   const online = useIsOnline();
   const { projects } = useWorkspaceProjects();
   const runs = useWorkspaceRuns();
+  const listed = useRangedRuns(runs);
   const inbox = useInboxCounts();
   const { claudeChatTitles } = useSettings();
   /** Same query as the Agents page: Claude Code chats tell which projects are in use. */
@@ -26,12 +28,12 @@ export function useSidebarProjects() {
   const since = useSeenRuns((state) => state.since);
   const seenIds = useSeenRuns((state) => state.ids);
   const items = useMemo(
-    () => sidebarProjectItems(projects ?? [], runs, nowSeconds(), SHELL_LABELS.noProject, sessions, claudeChatTitles, { since, ids: seenIds }),
-    [projects, runs, sessions, claudeChatTitles, since, seenIds],
+    () => sidebarProjectItems(projects ?? [], listed, nowSeconds(), SHELL_LABELS.noProject, sessions, claudeChatTitles, { since, ids: seenIds }),
+    [projects, listed, sessions, claudeChatTitles, since, seenIds],
   );
   const recent = useMemo(
-    () => sidebarRecentChats(runs, nowSeconds(), claudeChatTitles, { since, ids: seenIds }),
-    [runs, claudeChatTitles, since, seenIds],
+    () => sidebarRecentChats(listed, nowSeconds(), claudeChatTitles, { since, ids: seenIds }),
+    [listed, claudeChatTitles, since, seenIds],
   );
   return {
     online,

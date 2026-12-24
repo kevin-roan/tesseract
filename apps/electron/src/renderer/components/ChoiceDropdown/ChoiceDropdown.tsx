@@ -75,6 +75,8 @@ export function ChoiceDropdown<T extends string = string>({
             role="option"
             aria-selected={option.id === dropdown.selected}
             label={option.label}
+            icon={option.icon}
+            iconColor={option.iconColor}
             selected={option.id === dropdown.selected}
             disabled={option.disabled}
             showCheck

@@ -15,7 +15,9 @@ export function focusableTerminalHost(): TerminalHost {
       if (pendingFocus) input.focus();
       pendingFocus = false;
     },
-    unmount: () => element.remove(),
+    unmount: (parent) => {
+      if (element.parentElement === parent) element.remove();
+    },
     refit: vi.fn(),
     focus: () => {
       if (element.isConnected) input.focus();

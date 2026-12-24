@@ -4,6 +4,8 @@ import type { ProjectDirectory, ProjectFile, TaildropTargets } from "@tesseract/
 import { sampleProject } from "@tesseract/protocol/fixtures";
 
 import { useProjectFilesScreen } from "@/features/files/hooks/use-project-files-screen";
+import { fetchFileStart } from "@/features/files/services/file-content";
+import { toFilePreview } from "@/features/files/utils/file-preview";
 import { breadcrumbs, directorySubtitle, parentPath, projectFileSubtitle } from "@/features/files/utils/project-files";
 import * as mockFs from "../../mocks/expo-file-system";
 import * as mockSharing from "../../mocks/expo-sharing";
@@ -82,6 +84,12 @@ describe("useProjectFilesScreen", () => {
     expect(mockRouter.back).toHaveBeenCalled();
   });
 
+  it("opens a file's text", async () => {
+    const { result } = await renderScreen();
+    await act(async () => result.current.openFile("src/main.ts"));
+    expect(mockRouter.push).toHaveBeenCalledWith({ pathname: "/sandbox/file/[id]", params: { id: PID, path: "src/main.ts" } });
+  });
+
   it("saves a file and hands it to the share sheet", async () => {
     mockFs.__setDownload(README.sizeBytes!);
     const { result } = await renderScreen();
@@ -101,6 +109,40 @@ describe("useProjectFilesScreen", () => {
     await waitFor(() => expect(result.current.sharing).toBeNull());
     expect(fake.sendProjectFileToTaildrop).toHaveBeenCalledWith(PID, { path: "README.md", targetId: "n_mac" }, expect.anything());
     await waitFor(() => expect(result.current.sentMessage).toBe("Sent README.md to mac"));
+  });
+});
+
+describe("file preview", () => {
+  const respond = (status: number, body: string, range: string | null = null) =>
+    jest.spyOn(global, "fetch").mockResolvedValue({
+      status,
+      ok: status < 300,
+      headers: { get: () => range },
+      text: async () => body,
+    } as unknown as Response);
+
+  afterEach(() => jest.restoreAllMocks());
+
+  it("reads the start of a file and reports what was cut off", async () => {
+    const fetchSpy = respond(206, "abcd", "bytes 0-3/10");
+    await expect(fetchFileStart("http://sandbox/f", 4)).resolves.toEqual({ content: "abcd", truncated: true });
+    expect(fetchSpy).toHaveBeenCalledWith("http://sandbox/f", expect.objectContaining({ headers: { Range: "bytes=0-3" } }));
+  });
+
+  it("treats an empty file as empty and fails on errors", async () => {
+    respond(416, "");
+    await expect(fetchFileStart("http://sandbox/f", 4)).resolves.toEqual({ content: "", truncated: false });
+    respond(404, "");
+    await expect(fetchFileStart("http://sandbox/f", 4)).rejects.toThrow("HTTP 404");
+  });
+
+  it("splits text into runs of lines and rejects binary content", () => {
+    const text = Array.from({ length: 150 }, (_, index) => `line ${index}`).join("\r\n");
+    const preview = toFilePreview(`${text}\n`, false);
+    expect(preview.chunks).toHaveLength(2);
+    expect(preview.chunks[1]!.split("\n").at(-1)).toBe("line 149");
+    expect(toFilePreview("", false).chunks).toEqual([]);
+    expect(toFilePreview("PK\u0000\u0003", false).binary).toBe(true);
   });
 });
 

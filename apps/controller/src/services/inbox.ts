@@ -9,6 +9,7 @@ import {
   type InboxQuery,
   type MarkInboxRead,
 } from "@tesseract/protocol";
+import { plainText } from "../core/plain-text";
 import { nowIso } from "../core/time";
 import type { EventHub } from "../core/events";
 import type { Logger } from "../core/logger";
@@ -35,7 +36,7 @@ export type InboxEntry = {
 export type InboxLink = { sessionId: string | null; agentRunId: string | null };
 
 export function snippet(text: string, max = SNIPPET_CHARS): string {
-  const flat = text.replace(/\s+/g, " ").trim();
+  const flat = plainText(text).replace(/\s+/g, " ").trim();
   return flat.length > max ? `${flat.slice(0, max - 1).trimEnd()}…` : flat;
 }
 

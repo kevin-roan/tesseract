@@ -151,6 +151,7 @@ export function hostTailnetEnv(
   urls: { shell: string; workspace: string } | null,
   account: HostClaimAccount | null = null,
   whoisSocket: string | null = null,
+  taildropDir: string | null = null,
 ): Record<string, string | undefined> {
   if (!urls) return {};
   const hostname = tailnetHostnameOf(urls.shell);
@@ -161,6 +162,7 @@ export function hostTailnetEnv(
     [HOST_TAILNET_ENV.workspacePublicUrl]: urls.workspace,
     ...(hostname ? { [HOST_TAILNET_ENV.tailnetHostname]: hostname } : {}),
     ...(whoisSocket ? { [HOST_TAILNET_ENV.whoisSocket]: whoisSocket } : {}),
+    ...(taildropDir ? { [HOST_TAILNET_ENV.taildropDir]: taildropDir } : {}),
     ...(account && hostname
       ? {
           [HOST_TAILNET_ENV.accountId]: account.accountId,

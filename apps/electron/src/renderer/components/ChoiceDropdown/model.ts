@@ -1,6 +1,11 @@
+import type { SemanticColor } from "../../theme/colors";
+import type { IconName } from "../../theme/icons";
+
 export interface ChoiceOption<T extends string = string> {
   id: T;
   label: string;
+  icon?: IconName;
+  iconColor?: SemanticColor;
   disabled?: boolean;
 }
 

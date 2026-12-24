@@ -32,6 +32,7 @@ The contract (names, ports, env vars, files, CLI, packaging) is in the
 | [widgets-rich.md](spec/widgets-rich.md) | markdown, code blocks, logs, the conversation timeline, composers, project cards, resize handle |
 | [page-files-overview.md](spec/page-files-overview.md) | the Overview and Files pages |
 | [page-agents.md](spec/page-agents.md) | the Agents page: conversation list, conversation view, new conversation |
+| [page-inbox.md](spec/page-inbox.md) | the Inbox page and the bell button in the sidebar header |
 | [page-projects-core.md](spec/page-projects-core.md) | Projects list and detail shell, create / rename / delete / run dialogs |
 | [page-projects-tabs.md](spec/page-projects-tabs.md) | detail tabs (Processes, Builds, Artifacts, Git, Sync back, Chats), sync review, emulator launch |
 | [page-terminals.md](spec/page-terminals.md) | the Terminals page and the xterm.js widget |

@@ -41,6 +41,8 @@ function endedRun(overrides: Partial<AgentRun> = {}): AgentRun {
     title: null,
     mode: null,
     model: null,
+    effort: null,
+    providerId: null,
     attachments: [],
     sessionId: "sess-1",
     claudeAccountId: null,

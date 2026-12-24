@@ -2,7 +2,7 @@ import { selectFloats, useFloatingScreenStore } from "@/features/floating-screen
 import { DEFAULT_BUBBLE_DOCK } from "@/features/floating-screen/utils/constants";
 import { listStorage } from "@/features/sandbox/store/list-storage";
 
-const TARGET = { sandboxId: "sbx_a", source: "screen:1:0", name: "Screen 1" };
+const TARGET = { sandboxId: "sbx_a", source: "screen:1:0", name: "Screen 1", control: false };
 const KEY = "tesseract.floating-screen";
 const store = () => useFloatingScreenStore.getState();
 

@@ -1,15 +1,16 @@
-import { useCallback, useContext, useEffect, useMemo } from "react";
+import { useCallback, useContext, useEffect, useMemo, useRef } from "react";
 import { useWindowDimensions } from "react-native";
 import { Gesture } from "react-native-gesture-handler";
-import { interpolate, useAnimatedStyle, useSharedValue, type SharedValue } from "react-native-reanimated";
+import { Extrapolation, interpolate, useAnimatedStyle, useDerivedValue, useSharedValue, withTiming, type SharedValue } from "react-native-reanimated";
 import { SafeAreaInsetsContext } from "react-native-safe-area-context";
 import { scheduleOnRN } from "react-native-worklets";
 
-import { ISLAND_CAPSULE_HEIGHT, ISLAND_CAPSULE_WIDTH } from "@/features/island/utils/constants";
+import { ISLAND_CAPSULE_HEIGHT, ISLAND_CAPSULE_WIDTH, ISLAND_MERGE_SPAN } from "@/features/island/utils/constants";
 import { useSettingsStore } from "@/features/settings/store/settings-store";
+import { windowTiming } from "@/lib/motion";
 
-import type { Frame, FrameBounds } from "../types";
-import { WINDOW_DRAG_SLOP, WINDOW_ENTER_SCALE, WINDOW_MARGIN } from "../utils/constants";
+import type { Frame, FrameBounds, WindowExit } from "../types";
+import { WINDOW_CONTENT_FADE_END, WINDOW_DRAG_SLOP, WINDOW_MARGIN } from "../utils/constants";
 import { defaultFrame, fitFrame, liftFrame, resizeFrame } from "../utils/frame";
 import { useKeyboardTop } from "./use-keyboard-top";
 
@@ -78,22 +79,69 @@ export function useWindowFrame(open: boolean, origin: WindowOrigin) {
     [open, frame, start, bounds, settle],
   );
 
+  /** 0 in place, 1 grown away into the full app. */
+  const exit = useSharedValue(0);
+  const leaving = useRef<(() => void) | null>(null);
+
+  useEffect(() => {
+    if (open) exit.set(0);
+  }, [exit, open]);
+
+  const finish = useCallback(() => {
+    const done = leaving.current;
+    leaving.current = null;
+    done?.();
+  }, []);
+
+  /** Grows the window into the full app, or merges it into the chat button to close, then runs `done`. A second press while it leaves is ignored. */
+  const leave = useCallback(
+    (kind: WindowExit, done: () => void) => {
+      if (leaving.current) return;
+      leaving.current = done;
+      const expands = kind === "expand";
+      (expands ? exit : progress).set(
+        withTiming(expands ? 1 : 0, windowTiming(), () => {
+          scheduleOnRN(finish);
+        }),
+      );
+    },
+    [exit, progress, finish],
+  );
+
+  const shownFrame = useDerivedValue(() => liftFrame(frame.get(), bounds, keyboardTop.get() - WINDOW_MARGIN), [bounds]);
+
+  // The box itself takes the button's size and place, so the two trade places without a jump.
   const style = useAnimatedStyle(() => {
-    const shown = liftFrame(frame.get(), bounds, keyboardTop.get() - WINDOW_MARGIN);
+    const shown = shownFrame.get();
     const p = progress.get();
-    const fromX = originX.get() + ISLAND_CAPSULE_WIDTH / 2 - shown.width / 2;
-    const fromY = originY.get() + ISLAND_CAPSULE_HEIGHT / 2 - shown.height / 2;
+    const gone = exit.get();
+    const x = interpolate(p, [0, 1], [originX.get(), shown.x]);
+    const y = interpolate(p, [0, 1], [originY.get(), shown.y]);
+    return {
+      width: interpolate(p, [0, 1], [ISLAND_CAPSULE_WIDTH, shown.width]),
+      height: interpolate(p, [0, 1], [ISLAND_CAPSULE_HEIGHT, shown.height]),
+      // Solid before the button starts to show through, so the pair never looks see-through.
+      opacity: Math.min(1, (2 * p) / ISLAND_MERGE_SPAN) * (1 - gone),
+      transform: [
+        { translateX: interpolate(gone, [0, 1], [x, (width - shown.width) / 2]) },
+        { translateY: interpolate(gone, [0, 1], [y, (height - shown.height) / 2]) },
+        { scale: interpolate(gone, [0, 1], [1, width / Math.max(1, shown.width)]) },
+      ],
+    };
+  }, [width, height]);
+
+  /** Laid out at full size and scaled with the box, so nothing reflows on the way. */
+  const content = useAnimatedStyle(() => {
+    const shown = shownFrame.get();
+    const p = progress.get();
+    const boxWidth = interpolate(p, [0, 1], [ISLAND_CAPSULE_WIDTH, shown.width]);
     return {
       width: shown.width,
       height: shown.height,
-      opacity: p,
-      transform: [
-        { translateX: interpolate(p, [0, 1], [fromX, shown.x]) },
-        { translateY: interpolate(p, [0, 1], [fromY, shown.y]) },
-        { scale: interpolate(p, [0, 1], [WINDOW_ENTER_SCALE, 1]) },
-      ],
+      opacity: interpolate(p, [ISLAND_MERGE_SPAN, WINDOW_CONTENT_FADE_END], [0, 1], Extrapolation.CLAMP),
+      transform: [{ scale: boxWidth / Math.max(1, shown.width) }],
     };
-  }, [bounds]);
+  });
 
-  return { drag, resize, style };
+  return { drag, resize, style, content, leave };
 }

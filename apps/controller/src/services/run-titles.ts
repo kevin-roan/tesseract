@@ -1,6 +1,9 @@
+import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
+import { join } from "node:path";
 import type { Env } from "../core/exec";
 import { truncate } from "./agent-stream";
+import type { ProviderRuntime } from "./providers";
 
 export const RUN_TITLE_MODEL = "haiku";
 export const RUN_TITLE_LENGTH = 80;
@@ -45,8 +48,12 @@ export function parseRunTitle(stdout: string): string | null {
   }
   if (typeof reply !== "object" || reply === null) return null;
   const { is_error: isError, result } = reply as { is_error?: unknown; result?: unknown };
-  if (isError === true || typeof result !== "string") return null;
-  const line = result
+  return isError === true || typeof result !== "string" ? null : cleanRunTitle(result);
+}
+
+/** An agent's reply as one short line; null when it is blank. */
+export function cleanRunTitle(reply: string): string | null {
+  const line = reply
     .split(/\r?\n/)
     .map((part) => part.trim())
     .find((part) => part.length > 0);
@@ -60,21 +67,54 @@ export function parseRunTitle(stdout: string): string | null {
   return title ? truncate(title, RUN_TITLE_LENGTH) : null;
 }
 
-export async function generateRunTitle(claude: string, prompt: string, env: Env, confidential = false): Promise<string | null> {
-  const proc = Bun.spawn([claude, ...runTitleArgs(confidential)], {
-    cwd: tmpdir(),
-    env,
-    stdin: "pipe",
-    stdout: "pipe",
-    stderr: "ignore",
+/** The title call of an agent without Claude's one-shot options: read-only, with the instructions in the prompt. */
+export function agentTitleCommand(runtime: Pick<ProviderRuntime, "driver" | "launchArgs" | "ownEnv">, prompt: string, model: string | undefined, uploadsDir: string) {
+  return runtime.driver.command({
+    prompt: `${RUN_TITLE_SYSTEM_PROMPT}\n\nThe task to name:\n<task>\n${prompt.slice(0, RUN_TITLE_PROMPT_CHARS)}\n</task>`,
+    mode: "plan",
+    model,
+    attachments: [],
+    uploadsDir,
+    launchArgs: runtime.launchArgs,
+    ownEnv: runtime.ownEnv,
   });
-  proc.stdin.write(prompt.slice(0, RUN_TITLE_PROMPT_CHARS));
+}
+
+export function parseAgentTitle(runtime: Pick<ProviderRuntime, "driver">, stdout: string): string | null {
+  const parser = runtime.driver.parser(null);
+  for (const line of stdout.split("\n")) if (line.trim()) parser.parseLine(line);
+  const result = parser.finish?.()?.result;
+  return result && !result.isError && result.result ? cleanRunTitle(result.result) : null;
+}
+
+async function readReply(argv: string[], stdin: string, cwd: string, env: Env): Promise<string | null> {
+  const proc = Bun.spawn(argv, { cwd, env, stdin: "pipe", stdout: "pipe", stderr: "ignore" });
+  proc.stdin.write(stdin);
   void proc.stdin.end();
   const timer = setTimeout(() => proc.kill(), RUN_TITLE_TIMEOUT_MS);
   try {
     const [stdout] = await Promise.all([new Response(proc.stdout).text(), proc.exited]);
-    return proc.exitCode === 0 ? parseRunTitle(stdout) : null;
+    return proc.exitCode === 0 ? stdout : null;
   } finally {
     clearTimeout(timer);
+  }
+}
+
+export type RunTitleRequest = { runtime: ProviderRuntime; binary: string; prompt: string; model?: string; env: Env; uploadsDir: string; confidential: boolean };
+
+/** Has the chat's own provider name it: Claude with its small model, the others with the chat's model. */
+export async function generateRunTitle({ runtime, binary, prompt, model, env, uploadsDir, confidential }: RunTitleRequest): Promise<string | null> {
+  if (runtime.driver.agent === "claude") {
+    const stdout = await readReply([binary, ...runTitleArgs(confidential)], prompt.slice(0, RUN_TITLE_PROMPT_CHARS), tmpdir(), env);
+    return stdout === null ? null : parseRunTitle(stdout);
+  }
+  // These agents look around in their folder, so it is an empty one.
+  const cwd = await mkdtemp(join(tmpdir(), "tesseract-title-"));
+  try {
+    const { argv, stdin } = agentTitleCommand(runtime, prompt, model, uploadsDir);
+    const stdout = await readReply([binary, ...argv], stdin, cwd, { ...env, PWD: cwd });
+    return stdout === null ? null : parseAgentTitle(runtime, stdout);
+  } finally {
+    await rm(cwd, { recursive: true, force: true });
   }
 }

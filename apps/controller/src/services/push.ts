@@ -5,6 +5,7 @@ import type { EventHub } from "../core/events";
 import type { Logger } from "../core/logger";
 import { nowIso } from "../core/time";
 import type { Repositories } from "../db/repositories";
+import { snippet } from "./inbox";
 
 export type PushFetch = (url: string, init: RequestInit) => Promise<Response>;
 
@@ -31,20 +32,30 @@ type PushMessage = {
 const PUSH_KINDS: readonly InboxKind[] = ["completed", "failed", "needs_input", "permission", "file", "verdict"];
 const OUTCOME_KINDS: readonly InboxKind[] = ["completed", "failed"];
 const CHUNK_SIZE = 100;
+/** About what a collapsed notification shows; the rest is read in the app. */
+const BODY_CHARS = 140;
 const DEFAULT_TIMEOUT_MS = 10_000;
 const DEFAULT_DEDUPE_MS = 15_000;
 const DEFAULT_RUN_DEDUPE_MS = 6 * 60 * 60_000;
 /** Every push is titled with the app's name; what happened goes in the subtitle (iOS) or the body (Android). */
 export const PUSH_TITLE = "Tesseract";
 const CHANNEL_ID = "inbox";
+/**
+ * Pushes go through Apple and Google, so they reach a phone that can no longer reach this computer. The app
+ * registers again while it can; a registration not renewed for this long is dropped.
+ */
+export const REGISTRATION_LEASE_MS = 24 * 60 * 60_000;
+
+export const isLapsed = (registration: { updatedAt: string }, now: number): boolean => now - Date.parse(registration.updatedAt) > REGISTRATION_LEASE_MS;
 
 const isObject = (value: unknown): value is Json => typeof value === "object" && value !== null && !Array.isArray(value);
 
 /** iOS shows a subtitle under the title; Android has none, so the heading leads the body there. */
 export function pushText(item: Pick<InboxItem, "title" | "body" | "projectId">, platform: PushPlatform): Pick<PushMessage, "title" | "subtitle" | "body"> {
   const heading = item.projectId ? `${item.projectId} · ${item.title}` : item.title;
-  if (platform === "ios") return { title: PUSH_TITLE, subtitle: heading, body: item.body };
-  return { title: PUSH_TITLE, body: item.body ? `${heading}: ${item.body}` : heading };
+  const body = snippet(item.body, BODY_CHARS);
+  if (platform === "ios") return { title: PUSH_TITLE, subtitle: heading, body };
+  return { title: PUSH_TITLE, body: body ? `${heading}: ${body}` : heading };
 }
 
 /** Sends unread inbox items to the registered phones through Expo's push service (FCM on Android, APNs on iOS). */
@@ -118,9 +129,20 @@ export class PushService {
 
   private async send(item: InboxItem): Promise<void> {
     const url = this.config.push.url;
-    const devices = this.repos.pushDevices();
+    const devices = this.liveDevices();
     if (url === null || devices.length === 0) return;
-    const data: PushData = { url: "/inbox", sandboxId: this.config.sandboxId, itemId: item.id, kind: item.kind, artifactId: item.artifactId, verdictId: item.verdictId };
+    const data: PushData = {
+      url: "/inbox",
+      sandboxId: this.config.sandboxId,
+      itemId: item.id,
+      kind: item.kind,
+      artifactId: item.artifactId,
+      verdictId: item.verdictId,
+      sessionId: item.sessionId,
+      agentRunId: item.agentRunId,
+      terminalId: item.terminalId,
+      projectId: item.projectId,
+    };
     const messages: PushMessage[] = devices.map((device) => ({
       to: device.token,
       ...pushText(item, device.platform),
@@ -132,6 +154,14 @@ export class PushService {
     for (let start = 0; start < messages.length; start += CHUNK_SIZE) {
       await this.post(url, messages.slice(start, start + CHUNK_SIZE));
     }
+  }
+
+  private liveDevices(): PushDevice[] {
+    const devices = this.repos.pushDevices();
+    const now = Date.now();
+    const lapsed = this.repos.deletePushDevices(devices.filter((device) => isLapsed(device, now)).map((device) => device.token));
+    if (lapsed.length > 0) this.logger.info("removed lapsed push devices", { count: lapsed.length });
+    return devices.filter((device) => !isLapsed(device, now));
   }
 
   private async post(url: string, messages: PushMessage[]): Promise<void> {

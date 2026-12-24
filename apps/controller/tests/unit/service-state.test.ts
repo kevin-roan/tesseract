@@ -84,6 +84,8 @@ function agentRun(overrides: Partial<AgentRun> = {}): AgentRun {
     title: null,
     mode: null,
     model: null,
+    effort: null,
+    providerId: null,
     attachments: [],
     sessionId: null,
     claudeAccountId: null,
@@ -175,6 +177,10 @@ describe("database and repositories", () => {
     legacy.run("ALTER TABLE agent_runs DROP COLUMN model");
     legacy.run("ALTER TABLE agent_runs DROP COLUMN title");
     legacy.run("ALTER TABLE agent_runs DROP COLUMN agent");
+    legacy.run("ALTER TABLE agent_runs DROP COLUMN effort");
+    legacy.run("ALTER TABLE agent_runs DROP COLUMN provider_id");
+    legacy.run("ALTER TABLE agent_runs DROP COLUMN forked_from_session_id");
+    legacy.run("ALTER TABLE agent_runs DROP COLUMN forked_from_run_id");
     legacy.run("DROP INDEX inbox_by_verdict");
     legacy.run("ALTER TABLE inbox DROP COLUMN verdict_id");
     legacy.run("DROP TABLE verdicts");

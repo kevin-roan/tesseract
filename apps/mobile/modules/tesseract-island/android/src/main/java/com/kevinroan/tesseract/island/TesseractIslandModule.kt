@@ -11,6 +11,7 @@ import android.os.Looper
 import android.provider.Settings
 import com.facebook.react.bridge.Arguments
 import com.facebook.react.bridge.ReactContext
+import com.kevinroan.tesseract.island.widgets.Widgets
 import com.google.mlkit.vision.common.InputImage
 import com.google.mlkit.vision.text.TextRecognition
 import com.google.mlkit.vision.text.latin.TextRecognizerOptions
@@ -140,6 +141,8 @@ class TesseractIslandModule : Module() {
     AsyncFunction("completeAction") { id: String, result: Map<String, Any?> ->
       IslandNotification.complete(context, id, result["message"] as? String)
     }
+
+    AsyncFunction("setWidgetSnapshot") { snapshot: String? -> Widgets.store(context, snapshot) }
 
     Function("canDrawOverlays") { OverlayService.allowed(context) }
 

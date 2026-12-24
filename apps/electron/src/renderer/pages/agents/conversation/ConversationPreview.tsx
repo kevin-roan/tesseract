@@ -3,9 +3,11 @@ import { Icon } from "../../../components/Icon";
 import { IconButton } from "../../../components/IconButton";
 import { Text } from "../../../components/Text";
 import { CONVERSATION_LABELS } from "../../../features/agents/labels";
+import { SpeechBar } from "../../../features/speech";
 import { RunTimeline } from "../timeline";
 import { RunStateGlyph } from "./RunStateGlyph";
 import { useConversationPreview } from "./use-conversation-preview";
+import { useReplyIds } from "./use-reply-ids";
 import styles from "./Conversation.module.css";
 
 export interface ConversationPreviewProps {
@@ -16,6 +18,7 @@ export interface ConversationPreviewProps {
 /** A conversation to read: the live timeline without the composer or actions. */
 export function ConversationPreview({ runId, onOpen }: ConversationPreviewProps) {
   const { run, runs, events, error, reload, now, title, project } = useConversationPreview(runId);
+  const spokenIds = useReplyIds(run, runs);
   return (
     <section className={styles.conversation} aria-label={title || undefined}>
       <header className={styles.header}>
@@ -39,6 +42,7 @@ export function ConversationPreview({ runId, onOpen }: ConversationPreviewProps)
         ) : (
           <EmptyState title={CONVERSATION_LABELS.loading} loading />
         )}
+        <SpeechBar ids={spokenIds} />
       </div>
     </section>
   );

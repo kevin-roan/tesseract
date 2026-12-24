@@ -21,6 +21,8 @@ export type HeaderProps = {
   tone?: Tone;
   live?: boolean;
   onBack?: () => void;
+  /** Only as tall as its buttons. */
+  compact?: boolean;
   backLabel?: string;
   actions?: readonly HeaderAction[];
   /** Between the titles and the actions, e.g. a badge. */
@@ -30,10 +32,10 @@ export type HeaderProps = {
   testID?: string;
 };
 
-const Header = ({ title, subtitle, tone, live, onBack, backLabel = "Back", actions = [], accessory, children, testID }: HeaderProps) => {
+const Header = ({ title, subtitle, tone, live, onBack, compact = false, backLabel = "Back", actions = [], accessory, children, testID }: HeaderProps) => {
   const { styles } = useThemeStyles(createStyles);
   return (
-    <View style={[styles.header, !onBack && styles.rooted]} testID={testID}>
+    <View style={[styles.header, compact && styles.compact, !onBack && styles.rooted]} testID={testID}>
       {onBack ? <IconButton icon={CaretLeftIcon} label={backLabel} color="text" onPress={onBack} /> : null}
       <View style={styles.titles}>
         {children ?? (

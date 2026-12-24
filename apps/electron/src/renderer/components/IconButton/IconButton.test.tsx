@@ -13,6 +13,13 @@ describe("IconButton", () => {
     expect(button.querySelector("svg")).not.toBeNull();
   });
 
+  it("marks the icon with a dot only when there is a tone", () => {
+    const { rerender } = render(<IconButton icon="notifications" label="Inbox" dot="warning" />);
+    expect(screen.getByRole("button", { name: "Inbox" }).querySelector("[data-tone]")).not.toBeNull();
+    rerender(<IconButton icon="notifications" label="Inbox" dot={null} />);
+    expect(screen.getByRole("button", { name: "Inbox" }).querySelector("[data-tone]")).toBeNull();
+  });
+
   it("shows the label as a tooltip on hover", () => {
     vi.useFakeTimers();
     render(<IconButton icon="refresh" label="Refresh" />);

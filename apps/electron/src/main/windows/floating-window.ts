@@ -7,7 +7,7 @@ import { currentSettings } from "../services/settings";
 import { keepBorderless } from "./compositor-border";
 import { FLOAT_WINDOW, TRANSPARENT_BACKGROUND } from "./config";
 import { applyCapsule, isCollapsed, markCollapsed } from "./floating-capsule";
-import { closeChatPreview, hideChatPreview, releaseChatPreview, showChatPreview } from "./preview-window";
+import { closeChatPreview, toggleChatPreview } from "./preview-window";
 import { baseWindowOptions, focusWindow, loadRoute } from "./manager";
 import { emitWindowState } from "./state";
 
@@ -17,17 +17,17 @@ let floating: BrowserWindow | null = null;
 export async function setFloatingCollapsed(window: BrowserWindow, collapsed: boolean): Promise<void> {
   if (window !== floating) throw new IpcError("forbidden", IPC_LABELS.notFloatingWindow);
   if (isCollapsed(window) === collapsed) return;
-  if (collapsed) hideChatPreview();
+  if (collapsed) closeChatPreview();
   const state = markCollapsed(window, collapsed);
   emitWindowState(window);
   await applyCapsule(window, state);
 }
 
-/** Previews a conversation next to the floating chat while the pointer is on its card. */
+/** Previews a conversation next to the floating chat when asked from its card. */
 export async function previewFromFloating(window: BrowserWindow, runId: string | null): Promise<void> {
   if (window !== floating) throw new IpcError("forbidden", IPC_LABELS.notFloatingWindow);
-  if (runId === null) releaseChatPreview();
-  else if (!isCollapsed(window)) await showChatPreview(window, runId);
+  if (runId === null) closeChatPreview();
+  else if (!isCollapsed(window)) await toggleChatPreview(window, runId);
 }
 
 /** One always-on-top chat window that follows you across workspaces, so you can keep coding next to it. */
@@ -62,7 +62,7 @@ export async function openFloatingWindow(runId?: string): Promise<BrowserWindow>
     floating = null;
     closeChatPreview();
   });
-  window.on("hide", hideChatPreview);
+  window.on("hide", closeChatPreview);
   window.webContents.setZoomFactor(currentSettings().zoom);
   window.once("ready-to-show", () => window.show());
   await loadRoute(window, ROUTE.float(runId));

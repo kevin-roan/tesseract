@@ -11,15 +11,15 @@ import { FLOATING_PAGE, FLOATING_POINTER_MODE } from "../utils/constants";
 import { screenCover } from "../utils/session";
 import { usePictureAspect } from "./use-picture-aspect";
 
-/** The floating session: view only until asked, and gone once its computer is unpaired. */
-export function useFloatingScreen({ sandboxId, source, name }: FloatingScreenTarget) {
+/** The floating session: starts with the access it was floated with, and is gone once its computer is unpaired. */
+export function useFloatingScreen({ sandboxId, source, name, control: startsControlling }: FloatingScreenTarget) {
   const nav = useHostNavigation();
   const open = useFloatingScreenStore((state) => state.open);
   const minimize = useFloatingScreenStore((state) => state.minimize);
   const restore = useFloatingScreenStore((state) => state.restore);
   const close = useFloatingScreenStore((state) => state.close);
 
-  const session = useDesktopSession({ source, viewOnly: true, sandboxId, surface: "float" });
+  const session = useDesktopSession({ source, viewOnly: !startsControlling, sandboxId, surface: "float" });
   const { page, state, streaming, control, controlling, setAccess, badge, send } = session;
   const aspect = usePictureAspect(state);
   usePageInsetsSync(page.surfaceRef, page.connection, FLOATING_PAGE.insets);

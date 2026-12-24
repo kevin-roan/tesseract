@@ -1,5 +1,7 @@
 import type { TesseractClient } from "@tesseract/client";
 import type { AppRun, Artifact, BuildJob, ClaudeAccountList, ClaudeSession, GitDetails, ProcessInfo, Project, RunTargetInfo } from "@tesseract/protocol";
+import { LIMITS } from "@tesseract/protocol";
+import { useChatRange } from "../agents/chat-range";
 import { SESSION_LIMIT } from "./constants";
 import { projectArtifacts, projectBuilds, projectProcesses } from "./model";
 
@@ -31,7 +33,10 @@ export async function fetchDetailSnapshot(client: TesseractClient, id: string, s
   const projectRequest = client.getProject(id, options);
   const optional = Promise.all([
     settle(Promise.all([client.listRunTargets(id, options), client.listAppRuns(filter, options)])),
-    settle(client.sessions({ limit: SESSION_LIMIT, projectId: id }, options)),
+    settle(client.sessions(
+      useChatRange.getState().range === "all" ? { limit: LIMITS.maxSessionsList, all: true, projectId: id } : { limit: SESSION_LIMIT, projectId: id },
+      options,
+    )),
     settle(client.claudeAccounts(options)),
     settle(projectRequest.then((project) => (project.git ? client.getProjectGit(id, options) : null))),
   ]);

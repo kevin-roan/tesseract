@@ -12,7 +12,7 @@ export const ISSUES_PAGE_LABELS = {
   assignee: "Assignee",
   allProjects: "All projects",
   emptyTitle: "No issues yet",
-  emptyMessage: "Track work across your projects here. Assign an issue to Claude and it starts on its own.",
+  emptyMessage: "Track work across your projects here. Assign an issue to the agent and it starts on its own.",
   noMatches: "No issues match these filters.",
   clearFilters: "Clear filters",
   archiveClosed: "Archive done and canceled issues",
@@ -21,7 +21,7 @@ export const ISSUES_PAGE_LABELS = {
   count: (shown: number, open: number) => `${open} open · ${shown} shown`,
 } as const;
 
-export const ASSIGNEE_FILTER_LABELS: Record<AssigneeFilter, string> = { all: "All", claude: "Claude", me: "Me", people: "People" };
+export const ASSIGNEE_FILTER_LABELS: Record<AssigneeFilter, string> = { all: "All", claude: "Agent", me: "Me", people: "People" };
 
 export const PROJECT_PICKER_LABELS = {
   field: "Project",
@@ -32,7 +32,7 @@ export const ASSIGNEE_FIELD_LABELS = {
   field: "Assignee",
   unassigned: "Unassigned",
   me: "Me",
-  claude: "Claude",
+  claude: "Agent",
   someoneElse: "Someone else…",
   someone: "Someone",
   nameField: "Assignee name",

@@ -33,6 +33,7 @@ under their `group`: `general` (no heading), "Connections", "Devices" and "Sandb
 | 10 | `keybindings` | "Keybindings" | `general` | `keyboard` |
 | 20 | `claude` | "Claude" | `general` | `agents` |
 | 30 | `stt` | "Speech-to-text" | `general` | `microphone` |
+| 35 | `read-aloud` | "Read aloud" | `general` | `volumeUp` |
 | 40 | `about` | "About" | `general` | `info` |
 | 100 | `connection` | "Connection" | `connections` | `connection` |
 | 110 | `account` | "Account" | `connections` | `assignee` |
@@ -557,6 +558,8 @@ Supervisor (main process, `src/core/host-tailnet/`, IPC service `tailnet`): whil
 --taildrop-dir <Downloads>/Tesseract` (no whois socket on Windows; packaged: `<resources>/bin/tesseract-tailnet`;
 checkout: `apps/electron/resources/bin/<os>-<arch>/tesseract-tailnet` from `native/tailnet/scripts/build-desktop.sh`),
 with stdin piped for the `login` / `logout` commands.
+- `<computer>-host` is derived from the hostname once: a node with saved state keeps the name in `tailnet.json`, so
+  saved pairings survive a hostname change. Signing out drops it.
 - Control `tailscale` (default): no login server and no key; a fresh node reports `needs_login` with `authUrl`
   (Tailscale's login page), which `tailnet.signIn()` opens in the browser. `HostTailnetState` carries `control`,
   `authUrl` (only in `needs_login`), `user` (`selfUser`), `keyExpiry`, `taildropDir` and `received` (from the

@@ -3,6 +3,8 @@ import type { TCPSocketListener } from "bun";
 import { mkdirSync, symlinkSync } from "node:fs";
 import { join } from "node:path";
 import {
+  AGENT_KINDS,
+  ProviderSettingsSchema,
   DeletedProjectSchema,
   AgentContextSchema,
   AgentRunBatchResultSchema,
@@ -344,6 +346,20 @@ describe("REST responses match @tesseract/protocol", () => {
     await restError("bad_request", await t.request("POST", "/v1/agent/runs/delete", { ids: [] }));
   });
 
+  test("providers", async () => {
+    const list = await rest(ProviderSettingsSchema, "GET", "/v1/providers");
+    expect(list.providers.map((provider) => provider.id)).toEqual([...AGENT_KINDS]);
+    const created = await rest(ProviderSettingsSchema, "POST", "/v1/providers", { agent: "codex", name: "Codex Work", enabled: false });
+    expect(created.providers.at(-1)).toMatchObject({ id: "codex-work", builtIn: false, state: "disabled" });
+    await rest(ProviderSettingsSchema, "PATCH", "/v1/providers/codex-work", { accentColor: "#7c5cff" });
+    await rest(ProviderSettingsSchema, "PUT", "/v1/providers/default", list.defaultSelection);
+    await rest(ProviderSettingsSchema, "DELETE", "/v1/providers/codex-work");
+    const checked = await rest(ProviderSettingsSchema, "POST", "/v1/providers/refresh", {}, 200);
+    expect(checked.providers.find((provider) => provider.id === "opencode")?.state).toBe("not_installed");
+    await restError("not_found", await t.request("PATCH", "/v1/providers/codex-work", { name: "x" }));
+    await restError("conflict", await t.request("POST", "/v1/providers", { agent: "codex", name: "x", id: "refresh" }));
+  });
+
   test("uploads, transcriptions and runs with attachments", async () => {
     const image = await rest(UploadSchema, "POST", "/v1/uploads", { name: "shot.png", mimeType: "image/png", data: "iVBORw0KGgo=" });
     expect(image.kind).toBe("image");
@@ -601,7 +617,7 @@ describe("after a restart", () => {
     const build = { projectId: "app", target: "script" as const, profile: "debug" as const, stage: null, progress: null, endedAt: null, createdAt: startedAt, error: null };
     repos.builds.save({ ...build, id: "bld_running0001", state: "running", stage: "compile", progress: 0.5, startedAt });
     repos.builds.save({ ...build, id: "bld_queued00001", state: "queued", startedAt: null });
-    repos.agentRuns.save({ id: "run_running0001", projectId: "app", prompt: "p", title: null, agent: "claude", mode: null, model: null, attachments: [], sessionId: "s", claudeAccountId: null, state: "running", startedAt, endedAt: null, usage: null, result: null, error: null, archivedAt: null });
+    repos.agentRuns.save({ id: "run_running0001", projectId: "app", prompt: "p", title: null, agent: "claude", mode: null, model: null, effort: null, providerId: null, attachments: [], sessionId: "s", claudeAccountId: null, state: "running", startedAt, endedAt: null, usage: null, result: null, error: null, archivedAt: null });
     repos.appendAgentEvent("run_running0001", { kind: "text", seq: 1, ts: startedAt, text: "before the restart" });
     repos.terminals.save({ id: "trm_running0001", kind: "shell", projectId: null, title: "Shell", cwd: workspace, pid: 999_999, cols: 80, rows: 24, state: "running", exitCode: null, createdAt: startedAt });
     db.close();

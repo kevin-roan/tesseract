@@ -7,14 +7,16 @@ import { resetAgentsUi, useAgentsUi } from "../../features/agents/store";
 import { chatRunId } from "../sidebar-model";
 import { useChatSwitching } from "./use-chat-switching";
 
+/** Inside the default chat history, so none is filtered out. */
+const HOUR = new Date(Date.now() - 3_600_000).toISOString().slice(0, 13);
 const run = (id: string, minute: number, patch: Partial<AgentRun> = {}): AgentRun => ({
   ...sampleAgentRun,
   id,
   sessionId: `session-${id}`,
   state: "succeeded",
   archivedAt: null,
-  startedAt: `2026-01-01T10:0${minute}:00.000Z`,
-  endedAt: `2026-01-01T10:0${minute}:30.000Z`,
+  startedAt: `${HOUR}:0${minute}:00.000Z`,
+  endedAt: `${HOUR}:0${minute}:30.000Z`,
   ...patch,
 });
 const RUNS = [run("old", 1), run("turn-1", 2, { sessionId: "talk" }), run("turn-2", 5, { sessionId: "talk" }), run("busy", 0, { state: "running", endedAt: null }), run("gone", 6, { archivedAt: "2026-01-01T11:00:00.000Z" })];

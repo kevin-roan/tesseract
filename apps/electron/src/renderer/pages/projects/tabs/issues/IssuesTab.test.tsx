@@ -80,18 +80,18 @@ describe("IssuesTab", () => {
     ]);
     expect(within(column("Todo")).getByText("2")).toBeTruthy();
     const running = card("In Progress", 3);
-    expect(within(running).getByRole("status", { name: "Claude is working" })).toBeTruthy();
-    expect(within(running).getByRole("img", { name: "Claude" })).toBeTruthy();
+    expect(within(running).getByRole("status", { name: "The agent is working" })).toBeTruthy();
+    expect(within(running).getByRole("img", { name: "Agent" })).toBeTruthy();
     expect(within(running).getByRole("img", { name: "High" })).toBeTruthy();
     expect(within(running).getByText("onboarding")).toBeTruthy();
-    expect(within(card("Todo", 5)).getByLabelText("Claude's last run failed")).toBeTruthy();
+    expect(within(card("Todo", 5)).getByLabelText("The agent's last run failed")).toBeTruthy();
     expect(within(card("Todo", 4)).getByRole("img", { name: "Me" })).toBeTruthy();
     expect(within(card("Backlog", 6)).getByLabelText("Unassigned")).toBeTruthy();
   });
 
   it("filters by assignee and switches to the grouped list", async () => {
     await renderIssues();
-    fireEvent.click(screen.getByRole("radio", { name: "Claude" }));
+    fireEvent.click(screen.getByRole("radio", { name: "Agent" }));
     expect(within(column("Todo")).queryByRole("button", { name: /^TESSERACT-4 / })).toBeNull();
     expect(card("Todo", 5)).toBeTruthy();
     fireEvent.click(screen.getByRole("radio", { name: "Mine" }));
@@ -121,7 +121,7 @@ describe("IssuesTab", () => {
     fireEvent.click(within(dialog).getByRole("switch", { name: "Assign to Claude" }));
     expect(within(dialog).getByText("Claude starts working as soon as the issue is created.")).toBeTruthy();
     expect(within(dialog).getByRole("button", { name: "Status" }).textContent).toContain("Todo");
-    expect(within(dialog).getByRole("button", { name: "Assignee" }).textContent).toContain("Claude");
+    expect(within(dialog).getByRole("button", { name: "Assignee" }).textContent).toContain("Agent");
     const labels = within(dialog).getByLabelText("Add label");
     fireEvent.change(labels, { target: { value: "ui" } });
     fireEvent.keyDown(labels, { key: "Enter" });
@@ -176,7 +176,7 @@ describe("IssuesTab", () => {
   it("applies live issue events", async () => {
     await renderIssues();
     await emit("issue.updated", { issue: { ...current(4), status: "in_progress", agentState: "running", assignee: "claude" } });
-    expect(within(card("In Progress", 4)).getByRole("status", { name: "Claude is working" })).toBeTruthy();
+    expect(within(card("In Progress", 4)).getByRole("status", { name: "The agent is working" })).toBeTruthy();
     await emit("issue.updated", { issue: { ...fixtureIssue("other", 1), status: "todo" } });
     expect(card("Done", 1)).toBeTruthy();
     expect(within(column("Todo")).queryByRole("button", { name: /^OTHER-1 / })).toBeNull();

@@ -128,33 +128,36 @@ export function Composer({
       {tray}
       {recording ? <RecordingBar {...recording} /> : null}
       <div className={styles.inputArea} hidden={recording !== null} onMouseDown={input.onAreaMouseDown}>
-        <textarea
-          ref={input.setTextarea}
-          className={styles.input}
-          value={value}
-          rows={1}
-          readOnly={isLocked}
-          autoFocus={autoFocus}
-          spellCheck
-          aria-label={placeholder}
-          aria-autocomplete={slashCommands || fileMentions ? "list" : undefined}
-          aria-controls={input.hints.open ? hintsId : undefined}
-          aria-activedescendant={input.hints.open ? `${hintsId}-${input.hints.activeIndex}` : undefined}
-          onChange={input.onTextChange}
-          onSelect={input.onSelect}
-          onKeyDown={input.onKeyDown}
-          onFocus={voice?.onFocus}
-          data-voice-field={voice ? "" : undefined}
-          onPaste={(event) => {
-            drop.handlers?.onPaste(event);
-            input.onPaste(event);
-          }}
-        />
-        {value === "" ? (
-          <span className={styles.placeholder} aria-hidden>
-            {placeholder}
-          </span>
-        ) : null}
+        <div className={styles.field}>
+          <textarea
+            ref={input.setTextarea}
+            className={styles.input}
+            value={value}
+            rows={1}
+            readOnly={isLocked}
+            autoFocus={autoFocus}
+            spellCheck
+            aria-label={placeholder}
+            aria-autocomplete={slashCommands || fileMentions ? "list" : undefined}
+            aria-controls={input.hints.open ? hintsId : undefined}
+            aria-activedescendant={input.hints.open ? `${hintsId}-${input.hints.activeIndex}` : undefined}
+            onChange={input.onTextChange}
+            onSelect={input.onSelect}
+            onKeyDown={input.onKeyDown}
+            onFocus={voice?.onFocus}
+            data-voice-field={voice ? "" : undefined}
+            onPaste={(event) => {
+              drop.handlers?.onPaste(event);
+              input.onPaste(event);
+            }}
+          />
+          {value === "" ? (
+            <span className={styles.placeholder} aria-hidden>
+              {placeholder}
+            </span>
+          ) : null}
+        </div>
+        <VimBadge fieldRef={input.textareaRef} className={styles.mode} />
       </div>
       {properties && large ? <div className={styles.properties}>{properties}</div> : null}
       <div className={styles.bar} hidden={recording !== null}>
@@ -162,7 +165,6 @@ export function Composer({
           {accessories}
         </div>
         {properties && !large ? <div className={styles.tools}>{properties}</div> : null}
-        <VimBadge fieldRef={input.textareaRef} />
         <span className={cx(styles.hint, isLocked && styles.hintLocked)} aria-live="polite">
           {isLocked ? locked : hint}
         </span>

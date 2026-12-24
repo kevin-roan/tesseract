@@ -2,6 +2,8 @@ export const CONVERSATIONS_LABELS = {
   list: "Chats",
   empty: "No chats about this project yet.",
   newChat: "New chat",
+  showAll: "Show all chats",
+  showRecent: "Show last 30 days",
   open: "Open chat",
   transcriptLoading: "Loading conversation",
   transcriptEmpty: "Nothing was said in this chat yet.",

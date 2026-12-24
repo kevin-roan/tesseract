@@ -53,7 +53,7 @@ export const COUNT_TARGETS: Record<CountKey, CountTarget> = {
   agentRuns: { page: "agents" },
 };
 
-export const INBOX_TARGET: CountTarget = { page: "agents" };
+export const INBOX_TARGET: CountTarget = { page: "inbox" };
 
 export const EMPTY_ICONS: Partial<Record<ConnectionStatus, IconName>> = {
   unconfigured: "sandbox",

@@ -360,6 +360,20 @@ describe("Claude automation", () => {
     expect((await detail(created.id)).agentRunId).toBe(resumed.agentRunId);
   });
 
+  test("keeps what runs an issue until it starts", async () => {
+    const waiting = await create("app", { title: "Later", assignee: "claude", status: "backlog", runWith: { agent: "claude", model: "opus" } });
+    expect(waiting).toMatchObject({ runWith: { agent: "claude", model: "opus" }, agentRunId: null });
+    const switched = await patch(waiting.id, { runWith: { agent: "claude", model: "haiku" } });
+    expect(switched).toMatchObject({ runWith: { agent: "claude", model: "haiku" }, agentRunId: null });
+    const started = await patch(waiting.id, { status: "todo" });
+    expect(await run(started.agentRunId!)).toMatchObject({ agent: "claude", model: "haiku" });
+    await until(waiting.id, (issue) => issue.status === "in_review");
+    const again = await t.json("POST", `/v1/issues/${waiting.id}/dispatch`, { agent: "claude", model: "sonnet" });
+    expect(IssueSchema.parse(again.body).runWith).toEqual({ agent: "claude", model: "sonnet" });
+    expect((await patch(waiting.id, { runWith: null })).runWith).toBeNull();
+    expect((await t.json("PATCH", `/v1/issues/${waiting.id}`, { runWith: { agent: "claude", model: "openai/gpt-5" } })).status).toBe(400);
+  });
+
   test("dispatch starts Claude now, refusing running and closed issues", async () => {
     const backlog = await create("app", { title: "Dispatch me [slow]" });
     const { status, body } = await t.json("POST", `/v1/issues/${backlog.id}/dispatch`, { note: "Be quick" });
@@ -506,6 +520,8 @@ describe("without Claude", () => {
       agent: "claude",
       mode: null,
       model: null,
+      effort: null,
+      providerId: null,
       attachments: [],
       sessionId: "sess-r",
       resumedSessionId: null,

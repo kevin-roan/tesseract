@@ -52,6 +52,7 @@ export function ChatsToolbar({ model }: ChatsToolbarProps) {
               active={filters.project !== ALL_PROJECTS_KEY}
               redact
             />
+            <FilterMenu options={options.ranges} value={model.range} onChange={model.setRange} label={L.range} active={model.range !== "recent"} />
             <FilterMenu options={options.groupings} value={filters.grouping} onChange={model.setGrouping} label={L.groupBy} prefix={L.groupBy} />
           </>
         ) : null}

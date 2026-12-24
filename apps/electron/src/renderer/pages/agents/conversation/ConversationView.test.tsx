@@ -1,7 +1,10 @@
 import { fireEvent, screen, waitFor } from "@testing-library/react";
 import { MotionGlobalConfig } from "motion/react";
-import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import { routePatterns, type AgentRun, type ProviderSettings, type StartAgentRun } from "@tesseract/protocol";
+import { sampleProviderSettings } from "@tesseract/protocol/fixtures";
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { CONVERSATION_RUNS, conversationDoneRun, conversationRunningRun } from "../../../fixtures/agents-conversation/data";
+import { httpFixtures } from "../../../fixtures/registry";
 import { useLocation } from "react-router";
 import { useToastStore } from "../../../components/Toast";
 import { renderRoutes } from "../../../test/render";
@@ -240,5 +243,65 @@ describe("ConversationView", () => {
     expect(renderSync).toHaveBeenLastCalledWith(expect.objectContaining({ projectId: "tesseract", compact: true, running: false }));
     fireEvent.click(screen.getByRole("button", { name: "Archive" }));
     expect(onManage).toHaveBeenCalledWith("archive", expect.objectContaining({ id: conversationDoneRun.id }));
+  });
+
+  describe("provider", () => {
+    const codexRun: AgentRun = { ...conversationDoneRun, id: "run_codex", agent: "codex", providerId: "codex-work", model: "gpt-6-sol", effort: "high", claudeAccountId: null };
+    const starts: StartAgentRun[] = [];
+    let routes = 0;
+
+    function serve(settings: ProviderSettings) {
+      const own = [
+        { method: "GET" as const, path: routePatterns.rest.providers, respond: () => settings },
+        { method: "GET" as const, path: routePatterns.rest.agentRun, respond: () => ({ ...codexRun, events: [] }) },
+        {
+          method: "POST" as const,
+          path: routePatterns.rest.agentRuns,
+          respond: ({ body }: { body: unknown }) => {
+            starts.push(body as StartAgentRun);
+            return { ...codexRun, id: "run_codex_2" };
+          },
+        },
+      ];
+      httpFixtures.unshift(...own);
+      routes = own.length;
+    }
+
+    afterEach(() => {
+      httpFixtures.splice(0, routes);
+      routes = 0;
+      starts.length = 0;
+    });
+
+    it("locks a follow-up to the run's provider and sends it", async () => {
+      serve(sampleProviderSettings);
+      const { onSelectRun } = renderView({ runId: codexRun.id, run: codexRun, runs: [codexRun] });
+      const trigger = await screen.findByRole("button", { name: "Provider and model" });
+      await waitFor(() => expect(trigger.textContent).toBe("Codex Work · GPT-6-Sol"));
+      expect(screen.queryByRole("button", { name: "Switch to Claude CLI" })).toBeNull();
+      fireEvent.click(trigger);
+      const dialog = await screen.findByRole("dialog", { name: "Provider and model" });
+      expect(dialog.querySelector("[aria-pressed]")).toBeNull();
+      fireEvent.click(screen.getByRole("option", { name: "My model" }));
+      const input = screen.getByRole("textbox");
+      fireEvent.change(input, { target: { value: "Go on" } });
+      fireEvent.keyDown(input, { key: "Enter" });
+      await waitFor(() => expect(onSelectRun).toHaveBeenCalledWith("run_codex_2"));
+      expect(starts[0]).toMatchObject({ agent: "codex", providerId: "codex-work", model: "my-model", resumeSessionId: codexRun.sessionId });
+      expect(starts[0]!.effort).toBeUndefined();
+    });
+
+    it("says so in the composer when that provider was turned off or removed", async () => {
+      serve({ ...sampleProviderSettings, providers: sampleProviderSettings.providers.map((entry) => (entry.id === "codex-work" ? { ...entry, enabled: false } : entry)) });
+      const view = renderView({ runId: codexRun.id, run: codexRun, runs: [codexRun] });
+      expect(await screen.findByText("Codex Work is turned off")).toBeTruthy();
+      expect((screen.getByRole("textbox") as HTMLTextAreaElement).readOnly).toBe(true);
+      expect(screen.getByRole("button", { name: "Provider settings" })).toBeTruthy();
+      view.unmount();
+      httpFixtures.splice(0, routes);
+      serve({ ...sampleProviderSettings, providers: sampleProviderSettings.providers.filter(({ id }) => id !== "codex-work") });
+      renderView({ runId: codexRun.id, run: codexRun, runs: [codexRun] });
+      expect(await screen.findByText("codex-work was removed")).toBeTruthy();
+    });
   });
 });

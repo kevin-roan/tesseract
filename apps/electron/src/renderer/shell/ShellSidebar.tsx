@@ -1,10 +1,11 @@
-import { useMemo, useRef } from "react";
+import { Fragment, useMemo, useRef } from "react";
 import { useLocation } from "react-router";
-import { ROUTE } from "../../shared/routes";
-import { useConnectionView, useHostRuntime, useSandboxUi } from "../app/connection";
+import { ROUTE, type PageId } from "../../shared/routes";
+import { useConnectionView, useHostRuntime, useInboxCounts, useSandboxUi } from "../app/connection";
 import { useShortcutKeys } from "../app/shortcuts/use-keymap";
 import { useNavigateTo, usePreferencesRoute } from "../app/navigation";
 import { pagesBySection } from "../app/registry/pages";
+import { currentPlatform } from "../app/runtime";
 import { openConversationSearch } from "../app/palette";
 import { ActionMenu, useActionMenu } from "../components/ActionMenu";
 import { BrandWordmark } from "../components/BrandWordmark";
@@ -20,6 +21,7 @@ import {
   SidebarSelectionBar,
   WorkspaceSwitcher,
 } from "../components/Sidebar";
+import { InboxButton } from "../features/inbox/components/InboxButton";
 import { VERDICT_ICON } from "../features/verdicts/constants";
 import { SELECTION_LABELS } from "../features/verdicts/labels";
 import { SidebarComposer } from "../components/SidebarComposer";
@@ -28,7 +30,6 @@ import { pageKeyOf } from "../app/feedback";
 import { AttachmentDrafts } from "../pages/agents/shared/AttachmentDrafts";
 import { useComposerProject } from "./hooks/use-composer-project";
 import { useHistoryNav } from "./hooks/use-history-nav";
-import { useMachineTitle } from "./hooks/use-machine-title";
 import { useMainMenu } from "./hooks/use-main-menu";
 import { ipc } from "../lib/ipc";
 import { useSidebarComposer } from "./hooks/use-sidebar-composer";
@@ -63,6 +64,8 @@ function SidebarHeader({ collapsed }: ShellSidebarProps) {
   const recentMenu = useActionMenu();
   const switcher = useRef<HTMLButtonElement>(null);
   const recentButton = useRef<HTMLButtonElement>(null);
+  // The macOS traffic lights leave no room for the wordmark next to the history buttons.
+  const brandBelow = currentPlatform() === "darwin";
   return (
     <>
       <Titlebar
@@ -71,7 +74,7 @@ function SidebarHeader({ collapsed }: ShellSidebarProps) {
         controls={collapsed}
         start={
           <div className={styles.headerStart}>
-            <BrandWordmark name={SHELL_LABELS.appName} className={styles.headerBrand} />
+            {brandBelow ? null : <BrandWordmark name={SHELL_LABELS.appName} className={styles.headerBrand} />}
             <div className={styles.historyNav}>
               <IconButton icon="back" label={SHELL_LABELS.history.back} shortcut={shortcut("back")} size={24} disabled={!history.canGoBack} onClick={history.back} />
               <IconButton icon="forward" label={SHELL_LABELS.history.forward} shortcut={shortcut("forward")} size={24} disabled={!history.canGoForward} onClick={history.forward} />
@@ -89,6 +92,11 @@ function SidebarHeader({ collapsed }: ShellSidebarProps) {
         }
         end={collapsed ? undefined : <IconButton icon="sidebar" label={SHELL_LABELS.hideSidebar} shortcut={shortcut("toggleSidebar")} size={24} onClick={visibility.hide} />}
       />
+      {brandBelow ? (
+        <div className={styles.brandRow}>
+          <BrandWordmark name={SHELL_LABELS.appName} />
+        </div>
+      ) : null}
       <div className={styles.workspaceRow}>
         <WorkspaceSwitcher
           ref={switcher}
@@ -98,6 +106,7 @@ function SidebarHeader({ collapsed }: ShellSidebarProps) {
           onClick={(event) => menu.toggle(event.currentTarget)}
         />
         <div className={styles.workspaceActions}>
+          <InboxButton />
           <IconButton icon="search" label={SHELL_LABELS.search} shortcut={shortcut("conversationSearch")} onClick={() => openConversationSearch()} />
           <IconButton icon="compose" label={SHELL_LABELS.compose} shortcut={shortcut("newConversation")} variant="filled" onClick={() => navigateTo("agents", { new: true })} />
         </div>
@@ -129,7 +138,7 @@ function SidebarFooter({ collapsed }: ShellSidebarProps) {
   const visibility = useSidebarVisibility();
   const voice = useComposerVoice(composer.value, composer.setValue, { visible: !collapsed && !visibility.hidden });
   const fileMentions = useFileMentions(composer.projectId);
-  const claudeCommands = useSlashCommands(composer.projectId);
+  const claudeCommands = useSlashCommands(composer.projectId, composer.agent);
   const slashCommands = useMemo(() => withAppCommands(claudeCommands), [claudeCommands]);
   const view = useConnectionView();
   const { projects } = useSidebarProjects();
@@ -195,10 +204,10 @@ export function ShellSidebar({ collapsed }: ShellSidebarProps) {
   const shortcut = useShortcutKeys();
   const host = useHostRuntime();
   const sandboxUi = useSandboxUi();
-  const machineTitle = useMachineTitle();
   const current = pageKeyOf(useLocation().pathname);
   const sidebar = useSidebarProjects();
   const processesCount = useProcessesCount();
+  const { unreadCount } = useInboxCounts();
   const setComposerProject = useComposerProject((store) => store.setProjectId);
   const openProject = (id: string) => {
     setComposerProject(id);
@@ -211,6 +220,12 @@ export function ShellSidebar({ collapsed }: ShellSidebarProps) {
   const createProject = () => navigateTo("projects", { create: true });
   const openRun = (runId: string) => navigateTo("agents", { runId });
   const verdicts = useSidebarVerdicts(sidebar.items, openRun, sidebar.recent);
+  const counts: Partial<Record<PageId, number | null>> = {
+    inbox: unreadCount,
+    agents: sidebar.agentsCount,
+    verdicts: verdicts.activeCount,
+    processes: processesCount,
+  };
   const projectMenu = useProjectMenu({
     projects: sidebar.projects,
     online: sidebar.online,
@@ -222,26 +237,30 @@ export function ShellSidebar({ collapsed }: ShellSidebarProps) {
   return (
     <Sidebar header={<SidebarHeader collapsed={collapsed} />} footer={<SidebarFooter collapsed={collapsed} />}>
       <SidebarNav>
-        {pagesBySection(host, sandboxUi).map((group) => (
-          <SidebarSection key={group.section} title={group.section === "sandbox" ? machineTitle : SHELL_LABELS.sections[group.section]}>
-            {group.pages.map((page) => (
-              <SidebarNavRow
-                key={page.id}
-                label={page.title}
-                icon={page.icon}
-                href={`#${ROUTE.page(page.id)}`}
-                selected={page.id === current}
-                count={
-                  page.id === "agents" ? sidebar.agentsCount : page.id === "processes" ? processesCount : page.id === "verdicts" ? verdicts.activeCount : null
-                }
-                onClick={(event) => {
-                  event.preventDefault();
-                  navigateTo(page.id);
-                }}
-              />
-            ))}
-          </SidebarSection>
-        ))}
+        {pagesBySection(host, sandboxUi).map((group) => {
+          const rows = group.pages.map((page) => (
+            <SidebarNavRow
+              key={page.id}
+              label={page.title}
+              icon={page.icon}
+              href={`#${ROUTE.page(page.id)}`}
+              selected={page.id === current}
+              count={counts[page.id] ?? null}
+              onClick={(event) => {
+                event.preventDefault();
+                navigateTo(page.id);
+              }}
+            />
+          ));
+          // The sandbox pages need no heading: the workspace switcher above already names the machine.
+          return group.section === "sandbox" ? (
+            <Fragment key={group.section}>{rows}</Fragment>
+          ) : (
+            <SidebarSection key={group.section} title={SHELL_LABELS.sections[group.section]}>
+              {rows}
+            </SidebarSection>
+          );
+        })}
       </SidebarNav>
       <SidebarSection
         title={SHELL_LABELS.chats}

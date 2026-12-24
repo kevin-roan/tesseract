@@ -6,7 +6,8 @@ import Screen from "@/components/ui/screen";
 import AgentRunView from "@/features/sandbox/components/agent-run-view";
 import ChatComposer from "@/features/chat/components/chat-composer";
 import SessionTranscript from "@/features/chats/components/session-transcript";
-import { COMPOSER_COPY } from "@/features/chat/utils/content";
+import ForkNotice from "@/features/chat/components/fork-notice";
+import { COMPOSER_COPY, FORK_COPY } from "@/features/chat/utils/content";
 import { useResumeChat } from "@/features/chats/hooks/use-resume-chat";
 import { CHATS_SCREEN_COPY } from "@/features/chats/utils/content";
 import { firstParam } from "@/features/sandbox/utils/routes";
@@ -26,7 +27,15 @@ export default function ResumeChatScreen() {
           live={chat.active}
           actions={chat.headerActions}
         />}
-      footer={<ChatComposer composer={chat.composer} placeholder={COMPOSER_COPY.resumePlaceholder} />}
+      footer={
+        <ChatComposer
+          key={chat.forking ? "fork" : "chat"}
+          composer={chat.composer}
+          placeholder={chat.forking ? FORK_COPY.placeholder : COMPOSER_COPY.resumePlaceholder}
+          banner={chat.forking ? <ForkNotice onCancel={chat.cancelFork} /> : undefined}
+          autoFocus={chat.forking}
+        />
+      }
     >
       {chat.cleared ? null : (
         <SessionTranscript sessionId={sessionId} active={chat.active} preview={chat.session?.preview ?? null} error={chat.error} />

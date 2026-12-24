@@ -63,10 +63,21 @@ describe("useUsage", () => {
 
 describe("chat screens", () => {
   it("lists up to fifty sessions", async () => {
+    fake.sessions.mockResolvedValue([{ ...sampleClaudeSession, startedAt: new Date().toISOString() }]);
     const { result } = await renderHook(() => useChatsScreen(), wrapper());
     await waitFor(() => expect(result.current.items).toHaveLength(1));
     await waitFor(() => expect(result.current.projectName(sampleProject.id)).toBe(sampleProject.name));
     expect(fake.sessions).toHaveBeenCalledWith({ limit: 50 }, expect.anything());
+  });
+
+  it("lists chats older than a month only when all are asked for", async () => {
+    const { result } = await renderHook(() => useChatsScreen(), wrapper());
+    await waitFor(() => expect(result.current.onlyOlder).toBe(true));
+    expect(result.current.items).toHaveLength(0);
+
+    await act(async () => result.current.toggleRange());
+    await waitFor(() => expect(result.current.items).toHaveLength(1));
+    expect(fake.sessions).toHaveBeenLastCalledWith({ limit: 200, all: true }, expect.anything());
   });
 
   it("resumes a session with a new agent run and shows it in the same screen", async () => {

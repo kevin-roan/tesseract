@@ -39,4 +39,11 @@ describe("useRunTools", () => {
     result.current.menu.items.find((item) => item.id === "files")?.onPress?.();
     expect(mockNav.files).toHaveBeenCalled();
   });
+
+  it("offers a fork when the chat can be forked", async () => {
+    const onFork = jest.fn();
+    const { result } = await renderHook(() => useRunTools({ projectId: null, sessionId: "s-1", running: false, onFork }));
+    result.current.menu.items.find((item) => item.id === "fork")?.onPress?.();
+    expect(onFork).toHaveBeenCalled();
+  });
 });

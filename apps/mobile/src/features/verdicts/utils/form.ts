@@ -1,5 +1,7 @@
 import {
+  agentRunChoice,
   BUILD_TARGETS,
+  type AgentRunChoice,
   type BuildTarget,
   type CreateVerdict,
   type VerdictAction,
@@ -9,7 +11,7 @@ import type { Icon } from "phosphor-react-native";
 
 import { buildTargetLabel } from "@/features/sandbox/utils/labels";
 
-import { VERDICT_FORM_COPY } from "./content";
+import { VERDICT_COPY, VERDICT_FORM_COPY } from "./content";
 import { ACTION_KIND_ICONS, GIT_ACTIONS } from "./status";
 
 export type ActionPreset = "commit" | "push" | "pull" | "build" | "command" | "prompt";
@@ -20,6 +22,8 @@ export type DraftAction = {
   /** Commit message, command or prompt, depending on the preset. */
   text: string;
   target: BuildTarget;
+  /** What answers a prompt; null uses the default provider. */
+  choice: AgentRunChoice | null;
 };
 
 export type VerdictDraft = {
@@ -49,7 +53,7 @@ export const ACTION_PRESETS: readonly PresetOption[] = [
   { preset: "pull", ...GIT_ACTIONS.pull },
   { preset: "build", label: "Build", icon: ACTION_KIND_ICONS.build },
   { preset: "command", label: "Run command", icon: ACTION_KIND_ICONS.command },
-  { preset: "prompt", label: "Ask Claude", icon: ACTION_KIND_ICONS.prompt },
+  { preset: "prompt", label: VERDICT_COPY.askAgent, icon: ACTION_KIND_ICONS.prompt },
 ];
 
 export const presetOption = (preset: ActionPreset): PresetOption =>
@@ -76,7 +80,7 @@ export const defaultDraft = (runIds: readonly string[]): VerdictDraft => ({
   actions: [],
 });
 
-export const draftAction = (preset: ActionPreset, key: string): DraftAction => ({ key, preset, text: "", target: DEFAULT_BUILD_TARGET });
+export const draftAction = (preset: ActionPreset, key: string): DraftAction => ({ key, preset, text: "", target: DEFAULT_BUILD_TARGET, choice: null });
 
 /** The wire action for a draft step, or null while a required field is empty. */
 export function toVerdictAction(action: DraftAction): VerdictAction | null {
@@ -92,7 +96,7 @@ export function toVerdictAction(action: DraftAction): VerdictAction | null {
     case "command":
       return text ? { kind: "command", command: text } : null;
     case "prompt":
-      return text ? { kind: "prompt", prompt: text } : null;
+      return text ? { kind: "prompt", prompt: text, ...agentRunChoice(action.choice ?? {}) } : null;
   }
 }
 

@@ -1,13 +1,13 @@
 import type { DeviceWindowKind } from "./device-window";
 
-export const PAGE_IDS = ["overview", "agents", "chats", "verdicts", "projects", "issues", "files", "terminals", "display", "processes", "containers", "domains", "shell", "emulator", "host-run"] as const;
+export const PAGE_IDS = ["overview", "inbox", "agents", "chats", "verdicts", "projects", "issues", "files", "terminals", "display", "processes", "containers", "domains", "shell", "emulator", "host-run"] as const;
 export type PageId = (typeof PAGE_IDS)[number];
 export const DEFAULT_PAGE: PageId = "overview";
 
 export const PAGE_SECTIONS = ["sandbox", "host", "app"] as const;
 export type PageSection = (typeof PAGE_SECTIONS)[number];
 
-export const PREFERENCES_SECTION_IDS = ["appearance", "keybindings", "claude", "stt", "about", "connection", "account", "host-shell", "remote-desktop", "android", "dynamic-island", "containers", "sandbox"] as const;
+export const PREFERENCES_SECTION_IDS = ["appearance", "keybindings", "providers", "claude", "stt", "read-aloud", "about", "connection", "account", "host-shell", "remote-desktop", "android", "dynamic-island", "containers", "sandbox"] as const;
 export type PreferencesSectionId = (typeof PREFERENCES_SECTION_IDS)[number];
 
 export const ONBOARDING_STEP_IDS = ["welcome", "account", "docker", "claude", "sandbox", "build", "android", "pair", "finish"] as const;

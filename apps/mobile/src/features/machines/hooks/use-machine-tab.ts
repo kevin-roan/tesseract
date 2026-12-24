@@ -7,11 +7,11 @@ import {
   FilesIcon,
   GavelIcon,
   GearSixIcon,
-  KanbanIcon,
   MonitorIcon,
   PaperPlaneTiltIcon,
   PlusIcon,
   SparkleIcon,
+  TerminalIcon,
   type Icon,
 } from "phosphor-react-native";
 
@@ -19,7 +19,6 @@ import type { HeaderAction } from "@/components/ui/header";
 import { usePlanLimits } from "@/features/analytics/hooks/use-plan-limits";
 import { useHostNavigation } from "@/features/host-shell/hooks/use-host-navigation";
 import { useDesktopEntry } from "@/features/remote-desktop/hooks/use-desktop-entry";
-import { allIssuesRoute } from "@/features/issues/utils/routes";
 import { useProjectLabel } from "@/features/sandbox/hooks/use-project-names";
 import { useSandboxNavigation } from "@/features/sandbox/hooks/use-sandbox-navigation";
 import { useSandboxProblems } from "@/features/sandbox/hooks/use-sandbox-problems";
@@ -71,7 +70,7 @@ export function useMachineTab() {
   const entries = useMemo<Entry[]>(
     () => [
       { id: "files", title: MACHINE_TAB_COPY.files, icon: FilesIcon, onPress: () => nav.files() },
-      { id: "issues", title: MACHINE_TAB_COPY.issues, icon: KanbanIcon, onPress: () => router.push(allIssuesRoute) },
+      { id: "terminals", title: MACHINE_TAB_COPY.terminals, icon: TerminalIcon, onPress: nav.terminals },
       { id: "verdicts", title: VERDICT_COPY.entry, subtitle: VERDICT_COPY.entryDetail(activeVerdicts), icon: GavelIcon, onPress: () => router.push(VERDICTS_ROUTE) },
       { id: "analytics", title: MACHINE_TAB_COPY.analytics, icon: ChartBarIcon, onPress: () => router.push("/analytics" as Href) },
       { id: "activity", title: MACHINE_TAB_COPY.activity, subtitle: latest ? activityTitle(latest) : undefined, icon: ClockCounterClockwiseIcon, onPress: nav.activity },

@@ -4,6 +4,7 @@ import { useCallback, useMemo } from "react";
 import { useServerEvent } from "../../../app/connection";
 import { DATA_KEYS, useApiClient, useApiQuery } from "../../../app/data";
 import { removeById, upsertById } from "../model";
+import { listChatRuns } from "../../agents/chat-range";
 import { PROJECTS_QUERY_KEYS } from "../query-keys";
 
 export interface WorkspaceActions {
@@ -19,7 +20,7 @@ export function useWorkspaceProjects() {
 }
 
 export function useWorkspaceRuns(): AgentRun[] {
-  const query = useApiQuery(PROJECTS_QUERY_KEYS.agentRuns, (client, signal) => client.listAgentRuns(undefined, { signal }));
+  const query = useApiQuery(PROJECTS_QUERY_KEYS.agentRuns, listChatRuns);
   return query.data ?? EMPTY_RUNS;
 }
 

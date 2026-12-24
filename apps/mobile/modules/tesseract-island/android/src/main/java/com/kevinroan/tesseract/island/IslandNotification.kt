@@ -161,7 +161,7 @@ object IslandNotification {
     val others = (running.size - 1).coerceAtLeast(0)
 
     val status = when {
-      lead == null -> "Ask anything"
+      lead == null -> null
       lead.waiting -> "Waiting for you"
       others == 0 -> "Running"
       others == 1 -> "1 more running"

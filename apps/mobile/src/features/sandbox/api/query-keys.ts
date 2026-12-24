@@ -1,4 +1,4 @@
-import type { ProjectFilter } from "@tesseract/protocol";
+import type { AgentRunFilter, ProjectFilter } from "@tesseract/protocol";
 
 import type { PageKind } from "../types";
 
@@ -9,6 +9,7 @@ export const sandboxKeys = {
   all: (sandboxId: string) => ["sandbox", sandboxId] as const,
   status: (sandboxId: string) => ["sandbox", sandboxId, "status"] as const,
   health: (sandboxId: string) => ["sandbox", sandboxId, "health"] as const,
+  providers: (sandboxId: string) => ["sandbox", sandboxId, "providers"] as const,
   stt: (sandboxId: string) => ["sandbox", sandboxId, "stt"] as const,
   identity: (sandboxId: string) => ["sandbox", sandboxId, "identity"] as const,
   display: (sandboxId: string) => ["sandbox", sandboxId, "display"] as const,
@@ -22,6 +23,8 @@ export const sandboxKeys = {
   projectGitDiff: (sandboxId: string, projectId: string) => ["sandbox", sandboxId, "projects", projectId, "git", "diff"] as const,
   projectFiles: (sandboxId: string, projectId: string, path: string) =>
     ["sandbox", sandboxId, "projects", projectId, "files", path] as const,
+  projectFileContent: (sandboxId: string, projectId: string, path: string) =>
+    ["sandbox", sandboxId, "projects", projectId, "file-content", path] as const,
   projectStorage: (sandboxId: string, projectId: string) => ["sandbox", sandboxId, "projects", projectId, "storage"] as const,
   syncChanges: (sandboxId: string, projectId: string) =>
     ["sandbox", sandboxId, "projects", projectId, "sync", "changes"] as const,
@@ -38,10 +41,11 @@ export const sandboxKeys = {
   artifactLists: (sandboxId: string) => ["sandbox", sandboxId, "artifacts"] as const,
   artifacts: (sandboxId: string, filter?: ProjectFilter) => ["sandbox", sandboxId, "artifacts", filterKey(filter)] as const,
   buildOutputs: (sandboxId: string) => ["sandbox", sandboxId, "build-outputs"] as const,
+  receivedFiles: (sandboxId: string) => ["sandbox", sandboxId, "received-files"] as const,
   taildropTargets: (sandboxId: string) => ["sandbox", sandboxId, "taildrop"] as const,
   agentRunLists: (sandboxId: string) => ["sandbox", sandboxId, "agent-runs", "list"] as const,
-  agentRuns: (sandboxId: string, filter?: ProjectFilter) =>
-    ["sandbox", sandboxId, "agent-runs", "list", filterKey(filter)] as const,
+  agentRuns: (sandboxId: string, filter?: AgentRunFilter) =>
+    ["sandbox", sandboxId, "agent-runs", "list", filter?.all ? { ...filterKey(filter), all: true } : filterKey(filter)] as const,
   agentRun: (sandboxId: string, runId: string) => ["sandbox", sandboxId, "agent-runs", "detail", runId] as const,
   agentRunChanges: (sandboxId: string, runId: string) => ["sandbox", sandboxId, "agent-runs", "detail", runId, "changes"] as const,
   agentShells: (sandboxId: string, runId: string) => ["sandbox", sandboxId, "agent-runs", "detail", runId, "shells"] as const,

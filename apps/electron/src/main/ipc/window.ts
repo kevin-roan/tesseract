@@ -6,7 +6,7 @@ import { defineService, type HandlerContext } from "./_framework/define";
 import { updateSettings } from "../services/settings";
 import { IPC_LABELS } from "../labels";
 import { createChatWindow, isRunId } from "../windows/chat-window";
-import { holdChatPreview } from "../windows/preview-window";
+import { closeChatPreview } from "../windows/preview-window";
 import { openFloatingWindow, previewFromFloating, setFloatingCollapsed } from "../windows/floating-window";
 import { createDeviceWindow, fitDevice, saveDeviceScreenshot } from "../windows/device-window";
 import { dispatchCommand } from "../services/commands";
@@ -65,9 +65,9 @@ export default defineService(
       if (runId !== null && !isRunId(runId)) throw new IpcError("invalid_argument", IPC_LABELS.invalidRunId);
       await previewFromFloating(windowOf(context), runId);
     },
-    holdPreview: (context, held) => holdChatPreview(windowOf(context), held === true),
     openInMain: async (_context, runId) => {
       if (!isRunId(runId)) throw new IpcError("invalid_argument", IPC_LABELS.invalidRunId);
+      closeChatPreview();
       await dispatchCommand({ type: "navigate", page: "agents", params: { runId } });
     },
     fitDevice: (context, size) => fitDevice(windowOf(context), size),

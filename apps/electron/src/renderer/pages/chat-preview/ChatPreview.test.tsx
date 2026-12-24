@@ -6,21 +6,16 @@ import { CONVERSATION_LABELS } from "../../features/agents/labels";
 import { emitFixtureEvent, overrideIpcFixtures } from "../../fixtures/registry";
 import { renderRoutes } from "../../test/render";
 
-it("shows the chat it is told to, read-only, and stays open while hovered", async () => {
-  const holdPreview = vi.fn();
+it("shows the chat it is told to, read-only, and opens it in the main window", async () => {
   const openInMain = vi.fn();
   const rendererIdle = vi.fn();
-  const undo = overrideIpcFixtures({ window: { holdPreview, openInMain }, app: { rendererIdle } });
+  const undo = overrideIpcFixtures({ window: { openInMain }, app: { rendererIdle } });
   renderRoutes(ROUTES, "/preview");
-  const main = await screen.findByRole("main");
+  await screen.findByRole("main");
   await waitFor(() => expect(rendererIdle).toHaveBeenCalled());
   act(() => emitFixtureEvent("window", "preview", sampleAgentRun.id));
   const open = await screen.findByRole("button", { name: CONVERSATION_LABELS.openInMain });
   expect(screen.queryByRole("textbox")).toBeNull();
-  fireEvent.pointerEnter(main);
-  await waitFor(() => expect(holdPreview).toHaveBeenLastCalledWith(true));
-  fireEvent.pointerLeave(main);
-  await waitFor(() => expect(holdPreview).toHaveBeenLastCalledWith(false));
   fireEvent.click(open);
   await waitFor(() => expect(openInMain).toHaveBeenCalledExactlyOnceWith(sampleAgentRun.id));
   act(() => emitFixtureEvent("window", "preview", null));

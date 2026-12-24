@@ -145,3 +145,39 @@ describe("terminal host fonts", () => {
     expect(xterm.options.fontFamily).toBe(codeFont("geist-mono").stack);
   });
 });
+
+describe("terminal host views", () => {
+  let first: HTMLElement;
+  let second: HTMLElement;
+  let host: TerminalHost;
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    first = document.createElement("div");
+    second = document.createElement("div");
+    document.body.append(first, second);
+    host = createXtermHost("graphite", "system", callbacks);
+  });
+
+  afterEach(() => {
+    host.dispose();
+    first.remove();
+    second.remove();
+  });
+
+  it("stays in the new view when the one it came from unmounts later", () => {
+    host.mount(first);
+    host.mount(second);
+    host.unmount(first);
+    expect(host.element.parentElement).toBe(second);
+    host.unmount(second);
+    expect(host.element.parentElement).toBeNull();
+  });
+
+  it("goes back to the earlier view when the newer one unmounts first", () => {
+    host.mount(first);
+    host.mount(second);
+    host.unmount(second);
+    expect(host.element.parentElement).toBe(first);
+  });
+});

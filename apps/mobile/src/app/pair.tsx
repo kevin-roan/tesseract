@@ -1,5 +1,7 @@
+import { useYourComputers, YourComputers } from "@/features/account-devices";
 import PairView from "@/features/sandbox/components/pair-view";
 
 export default function PairScreen() {
-  return <PairView />;
+  const computers = useYourComputers();
+  return <PairView>{computers.signedIn ? <YourComputers computers={computers} testID="pair-computers" /> : null}</PairView>;
 }

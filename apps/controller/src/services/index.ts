@@ -40,12 +40,14 @@ import { LiveActivityService, type LiveActivityOptions } from "./live-activity";
 import { PortService } from "./ports";
 import { ProcessService } from "./processes";
 import { ProjectService } from "./projects";
+import { ProviderService } from "./providers";
 import { PushService, type PushOptions } from "./push";
 import { RuntimeMirror } from "./runtime-mirror";
 import { SandboxRuntimeService, type SandboxRuntimeOptions } from "./sandbox-runtime";
 import { StatusService } from "./status";
 import { SyncBackService, type SyncBackOptions } from "./sync-back";
 import { SyncWatcher, type SyncWatchOptions } from "./sync-watch";
+import { ReceivedFileService } from "./received-files";
 import { TaildropService, type TaildropOptions } from "./taildrop";
 import { ProjectFileService } from "./project-files";
 import { TerminalService } from "./terminals";
@@ -101,6 +103,7 @@ export type Services = {
   terminals: TerminalService;
   artifacts: ArtifactService;
   buildOutputs: BuildOutputService;
+  receivedFiles: ReceivedFileService;
   projectFiles: ProjectFileService;
   builds: BuildService;
   display: DisplayService;
@@ -117,6 +120,7 @@ export type Services = {
   claudeLimits: ClaudeLimitsService;
   claudeCommands: ClaudeCommandService;
   opencodeModels: OpencodeModelService;
+  providers: ProviderService;
   inbox: InboxService;
   push: PushService;
   liveActivity: LiveActivityService;
@@ -188,7 +192,8 @@ export function createServices(config: Config, options: ServiceOptions = {}): Se
   const autoProjects = new AutoProjectService(config, projects, logger.child("auto-projects"), options.autoProjects);
   autoProjects.start();
   const claudeCommands = new ClaudeCommandService(projects, claudeAccounts, options.claudeCommands);
-  const opencodeModels = new OpencodeModelService(config);
+  const providers = new ProviderService(config, repos, hub, claudeAccounts, logger.child("providers"));
+  const opencodeModels = new OpencodeModelService(() => providers.opencodeExec());
   const deploys = new DeployService(config, repos, hub, projects, logger.child("deploys"), options.deploys);
   deploys.start();
   const terminals = new TerminalService(config, repos, hub, projects, claudeAccounts, logger.child("terminals"), LIMITS.terminalScrollbackBytes, stopGraceMs);
@@ -198,6 +203,7 @@ export function createServices(config: Config, options: ServiceOptions = {}): Se
   push.follow(hub);
   const artifacts = new ArtifactService(config, repos, hub, inbox, projects, logger.child("artifacts"));
   const buildOutputs = new BuildOutputService(projects);
+  const receivedFiles = new ReceivedFileService(config);
   const projectFiles = new ProjectFileService(projects, git, logger.child("files"));
   const builds = new BuildService(config, repos, logs, hub, projects, artifacts, tools, logger.child("builds"), stopGraceMs);
   const hostFolders = new HostFolderService(config);
@@ -205,7 +211,7 @@ export function createServices(config: Config, options: ServiceOptions = {}): Se
   const uploads = new UploadService(config, repos, logger.child("uploads"));
   uploads.prune();
   const transcriptions = new TranscriptionService(config, uploads, repos, hub, logger.child("stt"), options.transcription);
-  const agentRuns = new AgentRunService(config, repos, hub, uploads, projects, claudeAccounts, logger.child("agent"), stopGraceMs, git);
+  const agentRuns = new AgentRunService(config, repos, hub, uploads, projects, claudeAccounts, providers, logger.child("agent"), stopGraceMs, git);
   const issues = new IssueService(repos, hub, projects, agentRuns, logger.child("issues"));
   issues.reconcile();
   issues.follow();
@@ -235,6 +241,7 @@ export function createServices(config: Config, options: ServiceOptions = {}): Se
     {
       runs: () => [...agentRuns.list(), ...agentRuns.list({ archived: true })],
       reply: (runId) => agentRuns.lastReply(runId),
+      progress: (runId) => agentRuns.progress(runId),
       onReply: (listener) => agentRuns.onReply(listener),
       processes: () => processes.running(),
       builds: () => builds.activeBuilds(),
@@ -268,6 +275,7 @@ export function createServices(config: Config, options: ServiceOptions = {}): Se
       syncWatch.stop();
       autoProjects.stop();
       deploys.stop();
+      providers.close();
       await appRuns.shutdown();
       await Promise.allSettled([android.shutdown(), ios.shutdown(), builds.shutdown(), processes.shutdown(), terminals.shutdown(), agentRuns.shutdown()]);
       await runtime.stop();
@@ -299,6 +307,7 @@ export function createServices(config: Config, options: ServiceOptions = {}): Se
     terminals,
     artifacts,
     buildOutputs,
+    receivedFiles,
     projectFiles,
     builds,
     display,
@@ -315,6 +324,7 @@ export function createServices(config: Config, options: ServiceOptions = {}): Se
     claudeLimits: new ClaudeLimitsService(claudeAccounts),
     claudeCommands,
     opencodeModels,
+    providers,
     inbox,
     push,
     liveActivity,

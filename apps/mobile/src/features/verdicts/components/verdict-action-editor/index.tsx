@@ -13,6 +13,7 @@ import { IconSize, type Theme } from "@/theme";
 
 import { VERDICT_FORM_COPY } from "../../utils/content";
 import { BUILD_TARGET_TABS, presetOption, presetPlaceholder, type DraftAction } from "../../utils/form";
+import VerdictAgentPicker from "../verdict-agent-picker";
 
 export type VerdictActionEditorProps = {
   action: DraftAction;
@@ -61,6 +62,9 @@ const VerdictActionEditor = ({ action, index, count, disabled = false, onChange,
           editable={!disabled}
           testID={`${testID}-text`}
         />
+      ) : null}
+      {action.preset === "prompt" ? (
+        <VerdictAgentPicker value={action.choice} disabled={disabled} onChange={(choice) => onChange(action.key, { choice })} testID={testID} />
       ) : null}
       {action.preset === "build" ? (
         <PillTabs<BuildTarget> options={BUILD_TARGET_TABS} value={action.target} onChange={(target) => onChange(action.key, { target })} />

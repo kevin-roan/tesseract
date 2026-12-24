@@ -66,6 +66,10 @@ workspace as cwd and the default Claude account, like any run without `projectId
 `backlog` means "not yet": assigning a backlog issue to Claude does not start work
 until it is moved to `todo` (or dispatched).
 
+`runWith` (`{ agent?, providerId?, model?, effort? }`) is what cases 1–3 run with; null uses the
+default provider at that time. A dispatch that names an agent, provider, model or effort saves it as
+`runWith`. A follow-up (4) keeps the agent that wrote the session.
+
 The first prompt is built from the issue: identifier, title, description, labels,
 priority, prior comments, plus instructions: work in the project, keep changes
 focused, and finish with a short summary of what was done. The run's env carries

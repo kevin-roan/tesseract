@@ -2,7 +2,7 @@ import { act, renderHook, waitFor } from "@testing-library/react-native";
 import { AppState, Linking } from "react-native";
 import { TesseractClient } from "@tesseract/client";
 import type { Inbox } from "@tesseract/protocol";
-import { sampleArtifact, sampleInbox, sampleInboxItem, sampleProject } from "@tesseract/protocol/fixtures";
+import { sampleAgentRun, sampleArtifact, sampleClaudeSession, sampleInbox, sampleInboxItem, sampleProject } from "@tesseract/protocol/fixtures";
 
 import { emitInboxEvent } from "@/features/inbox/api/events";
 import { inboxKeys } from "@/features/inbox/api/query-keys";
@@ -43,6 +43,8 @@ const fake = {
   inbox: jest.fn(),
   markInboxRead: jest.fn(),
   listProjects: jest.fn(),
+  sessions: jest.fn(),
+  listAgentRuns: jest.fn(),
   listArtifacts: jest.fn(),
   artifactDownloadUrl: jest.fn(),
 };
@@ -64,6 +66,8 @@ beforeEach(() => {
   fake.inbox.mockReset().mockResolvedValue(sampleInbox);
   fake.markInboxRead.mockReset().mockResolvedValue({ unreadCount: 0, attentionCount: 0 });
   fake.listProjects.mockReset().mockResolvedValue([sampleProject]);
+  fake.sessions.mockReset().mockResolvedValue([sampleClaudeSession]);
+  fake.listAgentRuns.mockReset().mockResolvedValue([sampleAgentRun]);
   fake.listArtifacts.mockReset().mockResolvedValue([sampleArtifact]);
   fake.artifactDownloadUrl.mockReset().mockImplementation(async (id: string) => `http://sandbox/v1/artifacts/${id}/download?ticket=t`);
   openURL = jest.spyOn(Linking, "openURL").mockResolvedValue(true);
@@ -107,6 +111,14 @@ describe("useInboxScreen", () => {
     });
   });
 
+  it("titles a finished item with its chat and gives its project's framework", async () => {
+    const { result } = await renderInbox();
+    const done = { ...sampleInboxItem, kind: "completed" as const, title: "Completed", sessionId: sampleClaudeSession.sessionId };
+    await waitFor(() => expect(result.current.titleOf(done)).toBe(sampleClaudeSession.title));
+    expect(result.current.titleOf({ ...done, sessionId: "gone" })).toBe("Completed");
+    expect(result.current.frameworkOf(sampleProject.id)).toBe(sampleProject.framework);
+  });
+
   it("does not mark items that are already read", async () => {
     const { result } = await renderInbox();
     await act(async () => result.current.open({ ...sampleInboxItem, readAt: sampleInboxItem.updatedAt, terminalId: null, agentRunId: "run_1" }));
@@ -142,6 +154,18 @@ describe("useInboxNotifications", () => {
     onTap({ url: "/inbox" });
     onTap(tapData());
     await waitFor(() => expect(mockRouter.push).toHaveBeenCalledWith("/inbox"));
+    expect(mockRouter.push).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([
+    [{ agentRunId: "run_2b8d4f6h0j", sessionId: "sess-1" }, { pathname: "/sandbox/agent/[id]", params: { id: "run_2b8d4f6h0j" } }],
+    [{ terminalId: "trm_9x8y7z6w5v", sessionId: "sess-1" }, { pathname: "/sandbox/terminal/[id]", params: { id: "trm_9x8y7z6w5v" } }],
+    [{ sessionId: "sess-1", projectId: "hello" }, { pathname: "/chats/[id]", params: { id: "sess-1" } }],
+  ])("opens the chat a tapped push came from (%j)", async (link, route) => {
+    await renderHook(() => useInboxNotifications());
+    const onTap = mockTaps.mock.calls[0][0] as (data: unknown) => void;
+    onTap(tapData(link));
+    await waitFor(() => expect(mockRouter.push).toHaveBeenCalledWith(route));
     expect(mockRouter.push).toHaveBeenCalledTimes(1);
   });
 

@@ -1,4 +1,4 @@
-import type { AgentRunUsage } from "@tesseract/protocol";
+import { AGENT_EFFORT_PATTERN, type AgentRunUsage } from "@tesseract/protocol";
 import { truncate, type AgentEventBody, type AgentStreamResult, type AgentStreamUpdate } from "./agent-stream";
 
 type Json = Record<string, unknown>;
@@ -128,4 +128,24 @@ export function parseOpencodeModels(stdout: string): string[] {
     .split("\n")
     .map((line) => line.trim())
     .filter((line) => /^[A-Za-z0-9][\w.-]*\/\S+$/.test(line));
+}
+
+/** Effort levels ("variants") by `provider/model`, from opencode's `GET /api/model`. */
+export function parseOpencodeEfforts(stdout: string): Record<string, string[]> {
+  let body: unknown;
+  try {
+    body = JSON.parse(stdout);
+  } catch {
+    return {};
+  }
+  const efforts: Record<string, string[]> = {};
+  for (const model of isObject(body) && Array.isArray(body.data) ? body.data : []) {
+    if (!isObject(model) || !Array.isArray(model.variants)) continue;
+    const levels = model.variants.flatMap((variant) => {
+      const id = isObject(variant) ? asString(variant.id) : null;
+      return id && AGENT_EFFORT_PATTERN.test(id) ? [id] : [];
+    });
+    if (levels.length > 0) efforts[`${model.providerID}/${model.id}`] = levels;
+  }
+  return efforts;
 }

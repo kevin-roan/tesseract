@@ -3,7 +3,7 @@ import { router, type Href } from "expo-router";
 
 import { FILE_DOWNLOAD_PARAM, FILES_ROUTE } from "@/features/files/utils/constants";
 
-import { terminalLaunchParams } from "../utils/routes";
+import { ADD_PROVIDER_ROUTE, PROVIDERS_ROUTE, terminalLaunchParams } from "../utils/routes";
 import type { PairingPrefill, TerminalLaunch } from "../types";
 import { useSandboxScopeId } from "./sandbox-scope";
 
@@ -21,6 +21,10 @@ export function useSandboxNavigation() {
       activity: () => router.push("/sandbox/activity"),
       appearance: () => router.push("/settings/appearance" as Href),
       voice: () => router.push("/settings/voice"),
+      providers: () => router.push(PROVIDERS_ROUTE as Href),
+      provider: (id: string) => router.push({ pathname: `${PROVIDERS_ROUTE}/[id]`, params: { id } } as unknown as Href),
+      addProvider: () => router.push(ADD_PROVIDER_ROUTE as Href),
+      replaceWithProvider: (id: string) => router.replace({ pathname: `${PROVIDERS_ROUTE}/[id]`, params: { id } } as unknown as Href),
       about: () => router.push("/settings/about"),
       files: (downloadId?: string) =>
         router.push(
@@ -39,7 +43,7 @@ export function useSandboxNavigation() {
       terminal: (id: string) => router.push({ pathname: "/sandbox/terminal/[id]", params: { id, ...on } }),
       newTerminal: (launch: TerminalLaunch) =>
         router.push({ pathname: "/sandbox/terminal/[id]", params: { ...terminalLaunchParams(launch), ...on } }),
-      terminals: () => router.navigate("/terminals" as Href),
+      terminals: () => router.push("/sandbox/terminals" as Href),
       replaceWithTerminal: (id: string) => router.replace({ pathname: "/sandbox/terminal/[id]", params: { id, ...on } }),
       replaceWithAgentRun: (id: string) => router.replace({ pathname: "/sandbox/agent/[id]", params: { id, ...on } }),
       back: () => (router.canGoBack() ? router.back() : router.replace("/")),

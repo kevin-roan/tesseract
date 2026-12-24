@@ -177,13 +177,14 @@ describe("host tailnet model", () => {
     expect(nodeDnsName("pc-host", "x", status("running", { dnsName: "pc-host-1.x." }))).toBe("pc-host-1.x");
     expect(nodeDnsName("pc-host", null, null)).toBeNull();
     expect(hostTailnetEnv(null)).toEqual({});
-    expect(hostTailnetEnv({ shell: "http://h.tail1.ts.net:7701", workspace: "http://h.tail1.ts.net:7702" }, null, "/w.sock")).toEqual({
+    expect(hostTailnetEnv({ shell: "http://h.tail1.ts.net:7701", workspace: "http://h.tail1.ts.net:7702" }, null, "/w.sock", "/dl/Tesseract")).toEqual({
       TESSERACT_HOST_SHELL_BIND: "127.0.0.1",
       TESSERACT_HOST_SHELL_PUBLIC_URL: "http://h.tail1.ts.net:7701",
       TESSERACT_HOST_WORKSPACE_BIND: "127.0.0.1",
       TESSERACT_HOST_WORKSPACE_PUBLIC_URL: "http://h.tail1.ts.net:7702",
       TESSERACT_TAILNET_HOSTNAME: "h",
       TESSERACT_TAILNET_WHOIS_SOCKET: "/w.sock",
+      TESSERACT_TAILDROP_DIR: "/dl/Tesseract",
     });
   });
 
@@ -309,6 +310,17 @@ describe("HostTailnetSupervisor with Tailscale sign-in", () => {
     expect(supervisor.state().received).toEqual(["/dl/b.txt", "/dl/a.txt"]);
     await supervisor.restart();
     expect(supervisor.urls()).toEqual({ shell: "http://pc-host.tail1.ts.net:7701", workspace: "http://pc-host.tail1.ts.net:7702" });
+  });
+
+  it("keeps the name it joined with until the node is forgotten", async () => {
+    const t = setup({ account: false });
+    expect(await t.supervisor.joinedHostname()).toBeNull();
+    writeFileSync(join(dir, "tailnet.json"), JSON.stringify({ loginServer: null, magicDnsSuffix: "tail1.ts.net", hostname: "mac-2670-host" }));
+    expect(await t.supervisor.joinedHostname()).toBeNull();
+    t.joinState();
+    expect(await t.supervisor.joinedHostname()).toBe("mac-2670-host");
+    await t.supervisor.reset();
+    expect(await t.supervisor.joinedHostname()).toBeNull();
   });
 
   it("logs out, forgets the node and starts again waiting for a sign-in", async () => {

@@ -17,13 +17,13 @@ describe("useTabItems", () => {
   it("lists the four tabs, badges Chats and navigates to unfocused ones", async () => {
     const navigation = { emit: jest.fn(() => ({ defaultPrevented: false })), navigate: jest.fn() };
     const { result } = await renderHook(() => useTabItems({ state: { index: 0, routes }, navigation }));
-    expect(result.current.map(({ label }) => label)).toEqual(["Chats", "Projects", "Terminals", "Machine"]);
+    expect(result.current.map(({ label }) => label)).toEqual(["Chats", "Projects", "Issues", "Machine"]);
     expect(result.current[0]).toMatchObject({ focused: true, badge: true });
     result.current[0].onPress();
     expect(navigation.navigate).not.toHaveBeenCalled();
     result.current[2].onPress();
-    expect(navigation.emit).toHaveBeenLastCalledWith({ type: "tabPress", target: "terminals-key", canPreventDefault: true });
-    expect(navigation.navigate).toHaveBeenCalledWith("terminals");
+    expect(navigation.emit).toHaveBeenLastCalledWith({ type: "tabPress", target: "issues-key", canPreventDefault: true });
+    expect(navigation.navigate).toHaveBeenCalledWith("issues");
   });
 
   it("does not navigate when a listener prevents it", async () => {

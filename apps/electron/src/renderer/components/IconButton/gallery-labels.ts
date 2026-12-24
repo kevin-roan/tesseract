@@ -14,5 +14,7 @@ export const GALLERY_LABELS = {
   bordered: "bordered",
   round: "round · filled",
   small: "24 · 22",
+  inbox: "Inbox",
+  dot: "dot",
   other: "elevated · danger",
 } as const;

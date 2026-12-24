@@ -7,6 +7,7 @@ import IssueRow from "@/features/issues/components/issue-row";
 import type { IssueFormState } from "@/features/issues/hooks/use-issue-form";
 import { ISSUE_FORM_COPY } from "@/features/issues/utils/content";
 
+import { runChoiceState } from "../chat/run-choice";
 import { makeIssue, sampleComment, sampleIssue } from "./fixtures";
 
 jest.mock("expo-router", () => ({ useIsFocused: () => true }));
@@ -27,6 +28,7 @@ const formState = (overrides: Partial<IssueFormState> = {}): IssueFormState => (
   setPriority: jest.fn(),
   claude: false,
   setClaude: jest.fn(),
+  choice: runChoiceState(),
   human: "me",
   setHuman: jest.fn(),
   claudeHint: ISSUE_FORM_COPY.claudeOff,

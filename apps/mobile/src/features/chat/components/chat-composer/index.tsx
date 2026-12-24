@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { CaretDownIcon, FolderSimpleIcon, UserCircleIcon } from "phosphor-react-native";
+import { CaretDownIcon, FolderSimpleIcon, PlugsConnectedIcon } from "phosphor-react-native";
 import { LIMITS } from "@tesseract/protocol";
 
 import Chip from "@/components/ui/chip";
@@ -14,7 +14,7 @@ import { useThemeStyles } from "@/hooks/use-theme-styles";
 
 import type { ChatComposerState } from "../../hooks/use-chat-composer";
 import type { QueuedMessage } from "../../store/queue-store";
-import { COMPOSER_COPY } from "../../utils/content";
+import { COMPOSER_COPY, COMPOSER_PROVIDER_COPY } from "../../utils/content";
 import ChoiceSheet from "../choice-sheet";
 import NewProjectSheet from "../new-project-sheet";
 import QueuedMessages from "../queued-messages";
@@ -29,13 +29,14 @@ export type ChatComposerProps = {
   /** Messages waiting for the current run to end. */
   queued?: { messages: readonly QueuedMessage[]; onRemove: (id: string) => void };
   onStop?: () => void;
+  autoFocus?: boolean;
   testID?: string;
 };
 
-const ChatComposer = ({ composer, placeholder, banner, queued, onStop, testID }: ChatComposerProps) => {
+const ChatComposer = ({ composer, placeholder, banner, queued, onStop, autoFocus, testID }: ChatComposerProps) => {
   const { styles } = useThemeStyles(createStyles);
   const droppable = useFloatingHost() === null;
-  const { voice, attachments, agent, mode, model, account, project, clipboard } = composer;
+  const { voice, attachments, agent, mode, model, effort, account, project, clipboard } = composer;
   const recording = voice.phase === "recording";
   const idle = voice.phase === "idle";
 
@@ -46,6 +47,15 @@ const ChatComposer = ({ composer, placeholder, banner, queued, onStop, testID }:
       {composer.notice && !composer.error ? (
         <Notice tone="info" message={composer.notice} dismissLabel={COMPOSER_COPY.dismiss} onDismiss={composer.dismissNotice} />
       ) : null}
+      {idle && composer.problem ? (
+        <Notice
+          tone="warning"
+          message={composer.problem.message}
+          actionLabel={COMPOSER_PROVIDER_COPY.manage}
+          onAction={composer.manageProviders ?? undefined}
+          testID="composer-provider-problem"
+        />
+      ) : null}
       {queued ? <QueuedMessages messages={queued.messages} onRemove={queued.onRemove} /> : null}
       {idle ? <SlashCommandHints items={composer.slash.items} onSelect={composer.slash.select} /> : null}
       <Composer
@@ -55,6 +65,7 @@ const ChatComposer = ({ composer, placeholder, banner, queued, onStop, testID }:
         onBlur={clipboard.onBlur}
         placeholder={placeholder}
         maxLength={LIMITS.maxPromptLength}
+        autoFocus={autoFocus}
         onSend={composer.send}
         canSend={composer.canSend}
         sending={composer.sending}
@@ -86,10 +97,19 @@ const ChatComposer = ({ composer, placeholder, banner, queued, onStop, testID }:
               />
               <Chip label={mode.label} icon={mode.icon} accessibilityHint={mode.sheet.title} onPress={() => composer.openSheet("mode")} />
               <Chip label={model.label} icon={CaretDownIcon} accessibilityHint={model.sheet.title} onPress={() => composer.openSheet("model")} />
+              {effort ? (
+                <Chip
+                  label={effort.label ?? COMPOSER_COPY.effort}
+                  icon={effort.icon}
+                  iconColor={effort.iconColor}
+                  accessibilityHint={effort.sheet.title}
+                  onPress={() => composer.openSheet("effort")}
+                  testID="composer-effort-chip"
+                />
+              ) : null}
               {account ? (
                 <Chip
                   label={account.saving ? COMPOSER_COPY.switchingAccount : account.label}
-                  icon={UserCircleIcon}
                   accessibilityHint={account.sheet.title}
                   disabled={account.saving}
                   onPress={() => composer.openSheet("account")}
@@ -134,6 +154,7 @@ const ChatComposer = ({ composer, placeholder, banner, queued, onStop, testID }:
         selectedId={agent.id}
         onSelect={agent.select}
         onClose={composer.closeSheet}
+        action={composer.manageProviders ? { label: COMPOSER_PROVIDER_COPY.manage, icon: PlugsConnectedIcon, onPress: composer.manageProviders } : null}
         testID="composer-agent-sheet"
       />
       <ChoiceSheet
@@ -153,7 +174,21 @@ const ChatComposer = ({ composer, placeholder, banner, queued, onStop, testID }:
         selectedId={model.id}
         onSelect={model.select}
         onClose={composer.closeSheet}
+        search={COMPOSER_PROVIDER_COPY.search}
+        testID="composer-model-sheet"
       />
+      {effort ? (
+        <ChoiceSheet
+          visible={composer.sheet === "effort"}
+          title={effort.sheet.title}
+          footnote={effort.sheet.footnote}
+          options={effort.options}
+          selectedId={effort.id}
+          onSelect={effort.select}
+          onClose={composer.closeSheet}
+          testID="composer-effort-sheet"
+        />
+      ) : null}
       {account ? (
         <ChoiceSheet
           visible={composer.sheet === "account"}

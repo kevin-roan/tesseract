@@ -8,6 +8,7 @@ import { ResizeHandle } from "../components/ResizeHandle";
 import { SplitView } from "../components/SplitView";
 import { ToastHost } from "../components/Toast";
 import { useInboxDesktopNotifications } from "../features/agents/hooks/use-inbox-desktop-notifications";
+import { useInboxEvents } from "../features/inbox/hooks/use-inbox-events";
 import { useVerdictEvents } from "../features/verdicts/hooks/use-verdict-events";
 import { useVoiceHost } from "../features/voice";
 import { PreferencesDialog } from "../pages/preferences/PreferencesDialog";
@@ -33,6 +34,7 @@ export function Shell() {
   useIncognitoRoot();
   const machineRevision = useMachineSwitch(machineHome);
   useInboxDesktopNotifications();
+  useInboxEvents();
   useVerdictEvents();
   useVoiceHost();
   const navigateTo = useNavigateTo();

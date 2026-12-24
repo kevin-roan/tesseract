@@ -4,6 +4,10 @@ import type { TerminalLaunch } from "../types";
 
 const NEW_ROUTE_ID = "new";
 
+export const PROVIDERS_ROUTE = "/settings/providers";
+/** Outside the providers folder: a provider may have the id `new`. */
+export const ADD_PROVIDER_ROUTE = "/settings/add-provider";
+
 type Param = string | string[] | undefined;
 
 export const firstParam = (value: Param): string | undefined => (Array.isArray(value) ? value[0] : value);

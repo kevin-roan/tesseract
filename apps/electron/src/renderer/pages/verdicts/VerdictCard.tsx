@@ -1,7 +1,8 @@
-import type { Verdict } from "@tesseract/protocol";
+import type { AgentRunChoice, Verdict } from "@tesseract/protocol";
 import { useEffect, useRef } from "react";
 import { ActionMenu, useActionMenu, type MenuSections } from "../../components/ActionMenu";
 import { ActionButton } from "../../components/ActionButton";
+import { ExpandableCard } from "../../components/ExpandableCard";
 import { IconButton } from "../../components/IconButton";
 import { ProgressBar } from "../../components/ProgressBar";
 import { StatusBadge } from "../../components/StatusBadge";
@@ -9,25 +10,29 @@ import { Text } from "../../components/Text";
 import { formatRelativeTime } from "../../features/projects/format";
 import { VERDICT_STATE_ICONS, VERDICT_STATE_TONES } from "../../features/verdicts/constants";
 import { VERDICT_STATE_LABELS, VERDICTS_LABELS as L } from "../../features/verdicts/labels";
-import { canCancel, canEdit, canRunNow, progressRatio, verdictProgress } from "../../features/verdicts/model";
+import { canCancel, canEdit, canRunNow, leadChat, progressRatio, verdictProgress } from "../../features/verdicts/model";
 import { VerdictActionRow } from "./VerdictActionRow";
 import { VerdictChatRow } from "./VerdictChatRow";
 import styles from "./VerdictsPage.module.css";
 
 export interface VerdictCardProps {
   verdict: Verdict;
+  expanded: boolean;
   focused: boolean;
+  onToggle(id: string): void;
   onOpenChat(runId: string): void;
   onRunNow(id: string): void;
   onCancel(id: string): void;
+  onChooseAgent(verdict: Verdict, index: number, choice: AgentRunChoice): void;
   onEdit(id: string): void;
   onDelete(verdict: Verdict): void;
 }
 
-export function VerdictCard({ verdict, focused, onOpenChat, onRunNow, onCancel, onEdit, onDelete }: VerdictCardProps) {
+export function VerdictCard({ verdict, expanded, focused, onToggle, onOpenChat, onRunNow, onCancel, onChooseAgent, onEdit, onDelete }: VerdictCardProps) {
   const ref = useRef<HTMLElement>(null);
   const menu = useActionMenu();
   const progress = verdictProgress(verdict.chats);
+  const lead = leadChat(verdict.chats);
   const tone = VERDICT_STATE_TONES[verdict.state];
   const busy = verdict.state === "watching" || verdict.state === "acting";
 
@@ -52,26 +57,45 @@ export function VerdictCard({ verdict, focused, onOpenChat, onRunNow, onCancel, 
   ].filter(Boolean);
 
   return (
-    <article ref={ref} className={styles.card} data-focused={focused || undefined} data-state={verdict.state} role="listitem">
-      <header className={styles.cardHeader}>
-        <span className={styles.cardTitle}>
-          <Text variant="bodyStrong" className={styles.rowTitle} title={verdict.name}>
-            {verdict.name}
-          </Text>
-          <Text variant="caption" color={progress.attention > 0 ? "warning" : "text-tertiary"}>
+    <ExpandableCard
+      ref={ref}
+      role="listitem"
+      title={verdict.name}
+      open={expanded}
+      onToggle={() => onToggle(verdict.id)}
+      highlighted={focused}
+      caption={
+        <>
+          <Text variant="caption" color={progress.attention > 0 ? "warning" : "text-tertiary"} className={styles.meta}>
             {meta.join(" · ")}
           </Text>
-        </span>
-        <StatusBadge label={VERDICT_STATE_LABELS[verdict.state]} tone={tone} icon={VERDICT_STATE_ICONS[verdict.state]} live={busy} />
-        {canRunNow(verdict) && verdict.state === "watching" ? (
-          <ActionButton size="sm" variant="flat" icon="play" label={L.runNow} tooltip={L.runNowTooltip} onClick={() => onRunNow(verdict.id)} />
-        ) : null}
-        <IconButton icon="more" label={L.title} size={24} onClick={(event) => menu.openBelow(event.currentTarget)} />
-        <ActionMenu anchor={menu.anchor} sections={sections} onClose={menu.close} ariaLabel={verdict.name} />
-      </header>
-
-      {busy ? <ProgressBar progress={verdict.state === "acting" ? null : progressRatio(progress)} tone={progress.attention > 0 ? "warning" : tone} label={L.progress(progress.finished, progress.total)} /> : null}
-
+          {lead && !expanded ? (
+            <Text variant="caption" color="text-secondary">
+              {L.chatPreview(lead.title, verdict.chats.length - 1)}
+            </Text>
+          ) : null}
+        </>
+      }
+      status={<StatusBadge label={VERDICT_STATE_LABELS[verdict.state]} tone={tone} icon={VERDICT_STATE_ICONS[verdict.state]} live={busy} />}
+      actions={
+        <>
+          {expanded && canRunNow(verdict) && verdict.state === "watching" ? (
+            <ActionButton size="sm" variant="flat" icon="play" label={L.runNow} tooltip={L.runNowTooltip} onClick={() => onRunNow(verdict.id)} />
+          ) : null}
+          <IconButton icon="more" label={L.menu(verdict.name)} tooltip={null} size={24} onClick={(event) => menu.openBelow(event.currentTarget)} />
+          <ActionMenu anchor={menu.anchor} sections={sections} onClose={menu.close} ariaLabel={verdict.name} />
+        </>
+      }
+      footer={
+        busy ? (
+          <ProgressBar
+            progress={verdict.state === "acting" ? null : progressRatio(progress)}
+            tone={progress.attention > 0 ? "warning" : tone}
+            label={L.progress(progress.finished, progress.total)}
+          />
+        ) : null
+      }
+    >
       <section className={styles.block}>
         <Text variant="overline" color="text-secondary">
           {L.chats}
@@ -94,7 +118,13 @@ export function VerdictCard({ verdict, focused, onOpenChat, onRunNow, onCancel, 
         ) : (
           <div className={styles.rows}>
             {verdict.actions.map((action, index) => (
-              <VerdictActionRow key={index} index={index} action={action} result={verdict.actionResults[index]} />
+              <VerdictActionRow
+                key={index}
+                index={index}
+                action={action}
+                result={verdict.actionResults[index]}
+                onChooseAgent={canEdit(verdict) ? (choice) => onChooseAgent(verdict, index, choice) : undefined}
+              />
             ))}
           </div>
         )}
@@ -104,6 +134,6 @@ export function VerdictCard({ verdict, focused, onOpenChat, onRunNow, onCancel, 
           </Text>
         ) : null}
       </section>
-    </article>
+    </ExpandableCard>
   );
 }

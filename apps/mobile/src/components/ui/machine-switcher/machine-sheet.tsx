@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { StyleSheet, View } from "react-native";
 import { DotsThreeIcon, PlusIcon } from "phosphor-react-native";
 
@@ -23,6 +24,8 @@ export type MachineSheetProps = {
   onDismissed?: () => void;
   title?: string;
   addLabel?: string;
+  /** Between the machines and the add row; mounted only while the sheet is up. */
+  children?: ReactNode;
   testID?: string;
 };
 
@@ -43,6 +46,7 @@ const MachineSheet = ({
   onDismissed,
   title = "Computers",
   addLabel = "Add a computer",
+  children,
   testID = "machine-sheet",
 }: MachineSheetProps) => {
   const { styles } = useThemeStyles(createStyles);
@@ -67,6 +71,7 @@ const MachineSheet = ({
           <IconButton icon={DotsThreeIcon} label={`Options for ${machine.name}`} onPress={() => onMore(machine.id)} />
         </View>
       ))}
+      {children}
       <Row title={addLabel} icon={PlusIcon} onPress={onAdd} testID={`${testID}-add`} />
     </Sheet>
   );

@@ -39,6 +39,7 @@ const NAMED: Record<keyof typeof T, ShortcutDefinition> = {
   forward: { title: T.forward, group: "navigation", bindings: app("CmdOrCtrl+]") },
   toggleSidebar: { title: T.toggleSidebar, group: "navigation", bindings: [...app("CmdOrCtrl+B"), ...prefix("b"), ...leader("e")] },
   goOverview: { title: T.goOverview, group: "navigation", bindings: [] },
+  goInbox: { title: T.goInbox, group: "navigation", bindings: prefix("Shift+I") },
   goChats: { title: T.goChats, group: "navigation", bindings: prefix("s") },
   goProjects: { title: T.goProjects, group: "navigation", bindings: prefix("Shift+P") },
   goIssues: { title: T.goIssues, group: "navigation", bindings: [] },
@@ -59,6 +60,7 @@ const NAMED: Record<keyof typeof T, ShortcutDefinition> = {
   chatOpenWindow: { title: T.chatOpenWindow, group: "chat", bindings: prefix("!") },
   chatStop: { title: T.chatStop, group: "chat", bindings: prefix("Ctrl+C") },
   chatClear: { title: T.chatClear, group: "chat", bindings: app("Alt+C") },
+  chatFork: { title: T.chatFork, group: "chat", bindings: prefix("f") },
   chatArchive: { title: T.chatArchive, group: "chat", bindings: prefix("&") },
 
   shellOpen: { title: T.shellOpen, group: "terminal", bindings: prefix("p") },

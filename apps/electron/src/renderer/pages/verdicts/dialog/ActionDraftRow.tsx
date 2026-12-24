@@ -5,11 +5,13 @@ import { FormEntry } from "../../../components/FormDialog";
 import { Icon } from "../../../components/Icon";
 import { IconButton } from "../../../components/IconButton";
 import { Text } from "../../../components/Text";
-import { MODE_OPTIONS, MODEL_OPTIONS } from "../../../features/agents/model";
+import { useAgentChoice } from "../../../features/agents/hooks/use-agent-choice";
+import { MODE_OPTIONS } from "../../../features/agents/model";
 import { PRESET_ICONS } from "../../../features/verdicts/constants";
 import { VERDICT_FORM_LABELS as L } from "../../../features/verdicts/labels";
 import { buildTargetChoices, PROFILE_CHOICES } from "../../../features/verdicts/model";
 import type { ActionDraft, ActionPreset } from "../../../features/verdicts/types";
+import { ChoicePickers } from "../../agents/shared/ChoicePickers";
 import styles from "./VerdictDialog.module.css";
 
 export interface ActionDraftRowProps {
@@ -26,6 +28,11 @@ export interface ActionDraftRowProps {
 
 function draftPreset(draft: ActionDraft): ActionPreset {
   return draft.kind === "git" ? draft.action : draft.kind;
+}
+
+function PromptChoice({ draft, onPatch }: { draft: Extract<ActionDraft, { kind: "prompt" }>; onPatch: ActionDraftRowProps["onPatch"] }) {
+  const state = useAgentChoice(draft.choice, (choice) => onPatch(draft.key, { choice }));
+  return <ChoicePickers state={state} />;
 }
 
 function DraftEditor({ draft, project, suggestions, error, onPatch }: Pick<ActionDraftRowProps, "draft" | "project" | "suggestions" | "error" | "onPatch">) {
@@ -89,7 +96,7 @@ function DraftEditor({ draft, project, suggestions, error, onPatch }: Pick<Actio
           />
           <div className={styles.inline}>
             <ChoiceDropdown options={MODE_OPTIONS} value={draft.mode} onChange={(mode) => onPatch(draft.key, { mode })} />
-            <ChoiceDropdown options={MODEL_OPTIONS} value={draft.model} onChange={(model) => onPatch(draft.key, { model })} />
+            <PromptChoice draft={draft} onPatch={onPatch} />
           </div>
         </>
       );

@@ -10,13 +10,14 @@ import styles from "./QuestionCard.module.css";
 
 export interface QuestionCardProps {
   question: AgentQuestion;
+  agentName: string;
   busy: boolean;
   /** `null` skips the questions. */
   onAnswer(answers: string[][] | null): void;
 }
 
-/** Questions Claude asked in the middle of a run; the run waits until they are answered or skipped. */
-export function QuestionCard({ question, busy, onAnswer }: QuestionCardProps) {
+/** Questions the agent asked in the middle of a run; the run waits until they are answered or skipped. */
+export function QuestionCard({ question, agentName, busy, onAnswer }: QuestionCardProps) {
   const form = useQuestionDrafts(question);
   const { item, draft } = form;
   const advance = () => {
@@ -25,7 +26,7 @@ export function QuestionCard({ question, busy, onAnswer }: QuestionCardProps) {
     else if (form.answers) onAnswer(form.answers);
   };
   return (
-    <section className={styles.card} aria-label={L.title}>
+    <section className={styles.card} aria-label={L.title(agentName)}>
       {form.tabs.length > 1 ? <PillTabs tabs={form.tabs} selected={form.tab} onChange={form.setTab} label={L.tabs} /> : null}
       <Text variant="body" wrap>
         {item.question}

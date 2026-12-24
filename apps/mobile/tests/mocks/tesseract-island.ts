@@ -12,6 +12,7 @@ import type {
   RecognizedText,
   ScreenCaptureSource,
   SharedItem,
+  WidgetSnapshot,
 } from "../../modules/tesseract-island/src/types";
 
 export * from "../../modules/tesseract-island/src/types";
@@ -61,6 +62,8 @@ export const takeSharedItems = jest.fn(async () => {
   return taken;
 });
 export const completeAction = jest.fn(async (_id: string, _result: IslandActionResult) => undefined);
+export const areWidgetsSupported = jest.fn(() => true);
+export const setWidgetSnapshot = jest.fn(async (_snapshot: WidgetSnapshot | null) => undefined);
 export const isOverlaySupported = jest.fn(() => false);
 export const canDrawOverlays = jest.fn(() => false);
 export const requestOverlayPermission = jest.fn(async () => false);
@@ -113,6 +116,7 @@ export function __reset(): void {
     cropImage,
     recognizeText,
     takeSharedItems,
+    setWidgetSnapshot,
     addIslandActionListener,
     addPushTokenListener,
     addSharedItemsListener,

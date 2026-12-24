@@ -5,10 +5,11 @@ import { useKeyCommands } from "../../app/shortcuts/command-bus";
 import { useAgentEvents } from "../../features/agents/hooks/use-agent-events";
 import { useAgentProjects } from "../../features/agents/hooks/use-agent-runs";
 import { useAgentAttachments } from "../../features/agents/hooks/use-attachments";
+import { useDraftChoice } from "../../features/agents/hooks/use-draft-choice";
 import { useFileMentions } from "../../features/agents/hooks/use-file-mentions";
 import { useSlashCommands } from "../../features/agents/hooks/use-slash-commands";
 import { useStartRun } from "../../features/agents/hooks/use-start-run";
-import { projectOptions, runAgentModel } from "../../features/agents/model";
+import { projectOptions } from "../../features/agents/model";
 import { useQuickRunsStore } from "../../features/agents/quick-runs-store";
 import { withAppCommands } from "../../features/agents/slash-commands";
 import { useAgentsUi } from "../../features/agents/store";
@@ -25,7 +26,8 @@ export function useFloatingChat() {
   const runner = useStartRun();
   const attachments = useAgentAttachments();
   const fileMentions = useFileMentions(ui.draft.projectId);
-  const claudeCommands = useSlashCommands(ui.draft.projectId);
+  const agentChoice = useDraftChoice();
+  const claudeCommands = useSlashCommands(ui.draft.projectId, agentChoice.choice?.agent ?? null);
   const slashCommands = useMemo(() => withAppCommands(claudeCommands), [claudeCommands]);
   useAgentEvents();
   useIncognitoRoot();
@@ -55,8 +57,7 @@ export function useFloatingChat() {
         prompt: attachments.prompt(text),
         projectId: ui.draft.projectId,
         attachmentIds: attachments.uploadIds,
-        agent: ui.draft.agent,
-        model: runAgentModel(ui.draft.agent, ui.draft.model),
+        ...agentChoice.start,
       },
       { open: false },
     );
@@ -85,6 +86,7 @@ export function useFloatingChat() {
     expand,
     composer: {
       draft: ui.draft,
+      agentChoice,
       options: projectOptions(projects),
       attachments,
       busy: runner.busy,

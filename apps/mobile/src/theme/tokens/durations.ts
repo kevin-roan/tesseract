@@ -54,6 +54,9 @@ export const Timings = {
   longPress: 500,
 } as const;
 
+/** A floating window opening, minimizing, expanding or closing. */
+export const WINDOW_MOTION_MS = 400;
+
 /** Loops, for live indicators only. */
 export const LoopMotion = {
   spinner: 800,

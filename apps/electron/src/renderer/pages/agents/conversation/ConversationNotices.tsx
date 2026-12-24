@@ -20,9 +20,7 @@ export function ConversationNotices({ notices }: ConversationNoticesProps) {
                 <motion.div key={notice.key} variants={reveal} initial="initial" animate="animate" exit="exit" className={styles.noticeItem}>
                   <Notice
                     message={notice.message}
-                    title={notice.title}
                     tone={notice.tone}
-                    icon={notice.icon}
                     actionLabel={notice.actionLabel}
                     onAction={notice.onAction}
                     onDismiss={notice.onDismiss}

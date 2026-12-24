@@ -170,6 +170,20 @@
   min-width: 0;
 }
 
+.replyActions {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.replySpeak:not([data-checked]) {
+  color: var(--to-text-tertiary);
+}
+
+.replyFork {
+  color: var(--to-text-tertiary);
+}
+
 .replyCopy {
   background: transparent;
   color: var(--to-text-tertiary);

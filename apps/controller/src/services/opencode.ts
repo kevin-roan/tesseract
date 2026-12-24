@@ -1,31 +1,22 @@
-import { statSync } from "node:fs";
-import { join } from "node:path";
 import type { AgentRunMode, OpencodeModelList, Upload } from "@tesseract/protocol";
-import { childEnv, resolveExecutable } from "../core/exec";
-import type { Config } from "../config";
-import { attachmentBlock, readableAttachments } from "./agent-runs";
-import { parseOpencodeModels } from "./opencode-stream";
+import type { RunResult } from "../core/exec";
+import { attachmentBlock, readableAttachments } from "./attachments";
+import { parseOpencodeEfforts, parseOpencodeModels } from "./opencode-stream";
 
-const MODELS_TIMEOUT_MS = 15_000;
 const MODELS_TTL_MS = 60_000;
 /** Attachment kinds opencode takes as message parts (`--file`); the rest it reads with its tools. */
 const FILE_PART_KINDS = new Set<Upload["kind"]>(["image", "pdf"]);
 
-export function resolveOpencode(config: Pick<Config, "opencodeBin" | "home">): string | null {
-  const found = resolveExecutable(config.opencodeBin);
-  if (found) return found;
-  const installed = join(config.home, ".opencode", "bin", "opencode");
-  try {
-    return statSync(installed).isFile() ? installed : null;
-  } catch {
-    return null;
-  }
-}
-
 export type OpencodeArgsOptions = {
   resumeSessionId?: string;
+  /** Continue a copy of `resumeSessionId` under a new id. */
+  forkSession?: boolean;
   model?: string;
+  /** One of the model's variants; goes with `model`. */
+  effort?: string;
   attachments?: readonly Upload[];
+  /** Runs its own server instead of the shared background one, which has another environment. */
+  standalone?: boolean;
 };
 
 /**
@@ -40,39 +31,48 @@ export function opencodeArgs(prompt: string, mode: AgentRunMode, options: Openco
     "run",
     "--format",
     "json",
+    ...(options.standalone ? ["--standalone"] : []),
     ...(mode === "plan" ? ["--agent", "plan"] : []),
     ...(mode === "bypassPermissions" ? ["--auto"] : []),
-    ...(options.model ? ["--model", options.model] : []),
+    ...(options.model ? ["--model", options.effort ? `${options.model}#${options.effort}` : options.model] : []),
     ...parts.flatMap((upload) => ["--file", upload.path]),
-    ...(options.resumeSessionId ? ["--session", options.resumeSessionId] : []),
+    ...(options.resumeSessionId ? ["--session", options.resumeSessionId, ...(options.forkSession ? ["--fork"] : [])] : []),
   ];
   return { argv, stdin: `${prompt}${attachmentBlock(others)}` };
 }
 
+export type OpencodeExec = (args: readonly string[]) => Promise<RunResult<string>>;
+
+/** The models opencode lists and their effort levels. An opencode without `api` has no levels to offer. */
+export async function listOpencodeModels(exec: OpencodeExec): Promise<OpencodeModelList & { ok: boolean }> {
+  const listed = await exec(["models"]);
+  const models = parseOpencodeModels(listed.stdout);
+  if (models.length === 0) return { ok: listed.ok, available: true, models, efforts: {} };
+  // The same directory as `opencode models`, which waited for its providers to load.
+  const directory = encodeURIComponent(process.cwd());
+  const api = await exec(["api", "GET", `/api/model?location%5Bdirectory%5D=${directory}`]);
+  return { ok: listed.ok, available: true, models, efforts: api.ok ? parseOpencodeEfforts(api.stdout) : {} };
+}
+
+/** `GET /v1/opencode/models`, which apps from before `GET /v1/providers` use. */
 export class OpencodeModelService {
   private cached: { at: number; list: OpencodeModelList } | null = null;
   private pending: Promise<OpencodeModelList> | null = null;
 
-  constructor(private readonly config: Pick<Config, "opencodeBin" | "home">) {}
+  /** `exec` is null when opencode is missing or turned off. */
+  constructor(private readonly exec: () => OpencodeExec | null) {}
 
   list(): Promise<OpencodeModelList> {
+    const exec = this.exec();
+    if (!exec) return Promise.resolve({ available: false, models: [], efforts: {} });
     if (this.cached && Date.now() - this.cached.at < MODELS_TTL_MS) return Promise.resolve(this.cached.list);
-    this.pending ??= this.load().finally(() => (this.pending = null));
+    this.pending ??= this.load(exec).finally(() => (this.pending = null));
     return this.pending;
   }
 
-  private async load(): Promise<OpencodeModelList> {
-    const bin = resolveOpencode(this.config);
-    if (!bin) return { available: false, models: [] };
-    const proc = Bun.spawn([bin, "models"], { env: childEnv(), stdin: "ignore", stdout: "pipe", stderr: "ignore" });
-    const timer = setTimeout(() => proc.kill(), MODELS_TIMEOUT_MS);
-    try {
-      const [stdout] = await Promise.all([new Response(proc.stdout).text(), proc.exited]);
-      const list = { available: true, models: parseOpencodeModels(stdout) };
-      if (proc.exitCode === 0) this.cached = { at: Date.now(), list };
-      return list;
-    } finally {
-      clearTimeout(timer);
-    }
+  private async load(exec: OpencodeExec): Promise<OpencodeModelList> {
+    const { ok, ...list } = await listOpencodeModels(exec);
+    if (ok) this.cached = { at: Date.now(), list };
+    return list;
   }
 }

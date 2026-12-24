@@ -9,6 +9,7 @@ import { usePortraitLock } from '@/hooks/use-orientation-lock';
 import { useStackOptions } from '@/hooks/use-stack-options';
 import { useSandboxSwitch } from '@/hooks/use-sandbox-switch';
 import { useAppScheme } from '@/features/settings/hooks/use-app-scheme';
+import { useWidgetReset } from '@/features/widgets/hooks/use-widget-reset';
 import AppProviders from '@/providers/app-providers';
 import DeferredHosts from '@/components/deferred-hosts';
 import SchemeScope from '@/components/scheme-scope';
@@ -32,6 +33,7 @@ function RootNavigator() {
   const { ready, paired } = useAppReady();
   useSandboxSwitch();
   const afterLaunch = useAfterLaunch();
+  useWidgetReset(ready && !paired);
 
   useEffect(() => {
     if (ready) endLaunch();
@@ -49,9 +51,11 @@ function RootNavigator() {
               <Stack.Screen name="sandbox/display" options={{ gestureEnabled: false, title: 'Display' }} />
               <Stack.Screen name="sandbox/preview" options={{ title: 'Preview' }} />
               <Stack.Screen name="sandbox/terminal/[id]" options={{ gestureEnabled: false, title: 'Terminal' }} />
+              <Stack.Screen name="sandbox/terminals" options={{ title: 'Terminals' }} />
               <Stack.Screen name="sandbox/projects/new" options={{ title: 'New project' }} />
               <Stack.Screen name="sandbox/projects/[id]" options={{ title: 'Project' }} />
               <Stack.Screen name="sandbox/files/[id]" options={{ title: 'Files' }} />
+              <Stack.Screen name="sandbox/file/[id]" options={{ title: 'File' }} />
               <Stack.Screen name="sandbox/builds/[id]" options={{ title: 'Build' }} />
               <Stack.Screen name="sandbox/agent/[id]" options={{ title: 'Agent run' }} />
               <Stack.Screen name="sandbox/issues/index" options={{ title: 'Issues' }} />
@@ -61,6 +65,9 @@ function RootNavigator() {
               <Stack.Screen name="settings/index" options={{ title: 'Settings' }} />
               <Stack.Screen name="settings/appearance" options={{ title: 'Appearance' }} />
               <Stack.Screen name="settings/voice" options={{ title: 'Speech to text' }} />
+              <Stack.Screen name="settings/providers/index" options={{ title: 'Providers' }} />
+              <Stack.Screen name="settings/providers/[id]" options={{ title: 'Provider' }} />
+              <Stack.Screen name="settings/add-provider" options={{ title: 'Add provider' }} />
               <Stack.Screen name="settings/about" options={{ title: 'About' }} />
               <Stack.Screen name="inbox" options={{ title: 'Inbox' }} />
               <Stack.Screen name="files" options={{ title: 'Files' }} />

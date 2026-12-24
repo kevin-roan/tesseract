@@ -75,6 +75,7 @@ scripts/ios-build.sh preview              # dist/ios/tesseract-preview.ipa
 scripts/ios-build.sh development          # dist/ios/tesseract-development.ipa
 scripts/ios-build.sh preview --install    # also installs on the iPhone paired with the Mac
 scripts/ios-build.sh production           # uploads to TestFlight, no .ipa here
+IOS_CHANNEL=preview scripts/ios-build.sh production   # TestFlight build that takes preview updates
 ```
 
 It builds the working tree, including uncommitted changes. The channel and env
@@ -94,6 +95,11 @@ version; it must match the one `eas update` prints for iOS.
   development app needs `com.kevinroan.tesseract.dev` (App Groups, Push
   Notifications, Sign in with Apple), `.dev.share` and `.dev.island` (App
   Groups), each assigned to `group.com.kevinroan.tesseract`.
+- **iOS 27 launch crash**: iOS 27 kills apps built with Xcode 27 that do not use
+  the UIScene life cycle (`EvaluateRuntimeIssueForNoSceneLifecycleAdoption` in
+  the crash report), and Expo SDK 56 does not. The script records the iOS 26.4
+  SDK in the app's executable, so iOS treats it like an EAS build. Remove
+  that step once the app uses scenes.
 - **On the Mac** everything is in `~/tesseract-build`: `repo/` (the synced
   copy), `logs/` (one log per step), `out/<profile>/` (the archive with its
   dSYMs, and the `.ipa`) and `DerivedData/`. The whole directory can be

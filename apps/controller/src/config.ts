@@ -10,7 +10,9 @@ import {
   isValidToken,
   parseBaseUrl,
   PROJECT_RUNTIMES,
+  PROVIDER_DRIVERS,
   STT_PROFILES,
+  TAILDROP_DIR_NAME,
   TAILNET_ENV,
   type AccountKeys,
   type ProjectRuntime,
@@ -41,6 +43,8 @@ export type Config = {
    * (ADR 0018). Always off on the sandbox runtime.
    */
   autoProjects: boolean;
+  /** `TESSERACT_TAILDROP_DIR` (default `~/Downloads/Tesseract`): files sent to this computer, listed by the host runtime only. */
+  taildropDir: string | null;
   artifactsDir: string;
   uploadsDir: string;
   agentDir: string;
@@ -58,8 +62,11 @@ export type Config = {
   vncPassword: string | null;
   chromiumDebugPort: number;
   claudeBin: string;
-  /** opencode executable; falls back to `$HOME/.opencode/bin/opencode` (its installer's location) when not on PATH. */
+  /** The other agents' executables; a name is also looked up where their installers put them. */
+  codexBin: string;
   opencodeBin: string;
+  antigravityBin: string;
+  cursorBin: string;
   claudePermissionMode: string;
   claudeConfigDir: string;
   /** Claude Code's global config: `$CLAUDE_CONFIG_DIR/.claude.json` when the variable is set, else `$HOME/.claude.json`. */
@@ -434,6 +441,7 @@ export function loadConfig(env: Env = process.env): Config {
     localSandboxEnvFile: projectRuntime === "host" ? localSandboxEnvFile(env, home) : null,
     projectsRoot: absolutePath(env, "TESSERACT_PROJECTS_ROOT", existsSync(join(home, "Projects")) ? join(home, "Projects") : join(home, "tesseract")),
     autoProjects: projectRuntime === "host" && !OFF_VALUES.includes((read(env, "TESSERACT_AUTO_PROJECTS") ?? "").trim().toLowerCase()),
+    taildropDir: projectRuntime === "host" ? absolutePath(env, TAILNET_ENV.taildropDir, join(home, "Downloads", TAILDROP_DIR_NAME)) : null,
     artifactsDir: join(workspace, "artifacts"),
     uploadsDir: join(workspace, ".tesseract", "uploads"),
     agentDir,
@@ -450,7 +458,10 @@ export function loadConfig(env: Env = process.env): Config {
     vncPassword: read(env, "TESSERACT_VNC_PASSWORD") ?? null,
     chromiumDebugPort: parsePort(env, "TESSERACT_CHROMIUM_DEBUG_PORT", 9222, false),
     claudeBin: read(env, "TESSERACT_CLAUDE_BIN") ?? "claude",
-    opencodeBin: read(env, "TESSERACT_OPENCODE_BIN") ?? "opencode",
+    codexBin: read(env, "TESSERACT_CODEX_BIN") ?? PROVIDER_DRIVERS.codex.command,
+    opencodeBin: read(env, "TESSERACT_OPENCODE_BIN") ?? PROVIDER_DRIVERS.opencode.command,
+    antigravityBin: read(env, "TESSERACT_ANTIGRAVITY_BIN") ?? PROVIDER_DRIVERS.antigravity.command,
+    cursorBin: read(env, "TESSERACT_CURSOR_BIN") ?? PROVIDER_DRIVERS.cursor.command,
     claudePermissionMode,
     claudeConfigDir,
     claudeGlobalConfig,

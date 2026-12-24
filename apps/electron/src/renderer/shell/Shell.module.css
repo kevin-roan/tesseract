@@ -49,6 +49,12 @@
   gap: 2px;
 }
 
+.brandRow {
+  display: flex;
+  flex: none;
+  padding: 0 7px 4px;
+}
+
 .workspaceRow {
   display: flex;
   flex: none;

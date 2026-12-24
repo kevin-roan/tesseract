@@ -23,3 +23,12 @@
   content-visibility: auto;
   contain-intrinsic-size: auto 44px;
 }
+
+.more {
+  padding: 8px;
+  border: 0;
+  background: none;
+  color: var(--to-text-tertiary);
+  font: inherit;
+  cursor: pointer;
+}

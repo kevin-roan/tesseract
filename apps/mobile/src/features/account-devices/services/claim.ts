@@ -28,7 +28,7 @@ export type ClaimContext = {
   fetch?: FetchLike;
 };
 
-/** `hostShellError`: the computer was saved but its host shell could not be claimed (it may be turned off). */
+/** `hostShellError`: the computer was saved but an optional service of it (host shell, its sandbox) could not be claimed. */
 export type ClaimOutcome = { sandbox: PairedSandbox; hostShellError: unknown };
 
 async function claimBody(computer: Computer, step: ClaimStep, context: ClaimContext, clientName: string): Promise<ClaimBody> {

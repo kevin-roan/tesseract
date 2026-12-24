@@ -20,6 +20,10 @@
   padding: 24px 24px 40px;
 }
 
+.page.wide {
+  max-width: 760px;
+}
+
 .page section > header {
   min-height: 34px;
   margin-bottom: 2px;

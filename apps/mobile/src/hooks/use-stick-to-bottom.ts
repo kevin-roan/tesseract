@@ -62,6 +62,7 @@ export function useStickToBottom(getScrollable: () => Scrollable | null, thresho
     [followFrom],
   );
 
+  // Also run when the view itself resizes: the keyboard shrinking it would otherwise hide the newest lines.
   const onContentSizeChange = useCallback(() => {
     if (followingRef.current && !touchingRef.current && !flingingRef.current) {
       getScrollable()?.scrollToEnd({ animated: false });
@@ -74,7 +75,7 @@ export function useStickToBottom(getScrollable: () => Scrollable | null, thresho
   }, [getScrollable, setFollow]);
 
   const scrollProps = useMemo(
-    () => ({ onScroll, onScrollBeginDrag, onScrollEndDrag, onMomentumScrollBegin, onMomentumScrollEnd, onContentSizeChange }),
+    () => ({ onScroll, onScrollBeginDrag, onScrollEndDrag, onMomentumScrollBegin, onMomentumScrollEnd, onContentSizeChange, onLayout: onContentSizeChange }),
     [onScroll, onScrollBeginDrag, onScrollEndDrag, onMomentumScrollBegin, onMomentumScrollEnd, onContentSizeChange],
   );
 

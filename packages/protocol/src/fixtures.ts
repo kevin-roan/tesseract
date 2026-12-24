@@ -1,4 +1,5 @@
 import type {
+  ProviderSettings,
   HostIosStatus,
   IosInstallRequest,
   SandboxIosStatus,
@@ -40,7 +41,7 @@ import type {
   Ticket,
   UsageReport,
 } from "./index";
-import { DEFAULT_ANDROID_STREAM } from "./constants";
+import { CLAUDE_EFFORTS, DEFAULT_ANDROID_STREAM } from "./constants";
 
 const TS = "2026-09-23T10:00:00.000Z";
 const LATER = "2026-09-23T10:05:00.000Z";
@@ -322,6 +323,110 @@ export const sampleSttStatus: SttStatus = {
   gemini: { configured: false, model: "gemini-3.5-flash-lite", source: null },
 };
 
+const providerDefaults = {
+  builtIn: true,
+  accentColor: null,
+  message: null,
+  config: { binaryPath: null, homePath: null, launchArgs: [] },
+  env: [],
+  checkedAt: TS,
+};
+const providerModel = (id: string, label: string, efforts: string[] = []) => ({ id, label, efforts, custom: false, hidden: false, favorite: false });
+
+/** One provider in each state the apps show. */
+export const sampleProviderSettings: ProviderSettings = {
+  providers: [
+    {
+      ...providerDefaults,
+      id: "claude",
+      agent: "claude",
+      name: "Claude",
+      enabled: true,
+      state: "ready",
+      version: "2.1.358",
+      resolvedPath: "/usr/local/bin/claude",
+      auth: { state: "signed_in", label: "Claude Max" },
+      models: [providerModel("opus", "Opus", [...CLAUDE_EFFORTS]), providerModel("sonnet", "Sonnet", [...CLAUDE_EFFORTS]), providerModel("haiku", "Haiku", [...CLAUDE_EFFORTS])],
+      defaultEfforts: [...CLAUDE_EFFORTS],
+    },
+    {
+      ...providerDefaults,
+      id: "codex",
+      agent: "codex",
+      name: "Codex",
+      enabled: true,
+      state: "signed_out",
+      message: "Run `codex login` to sign in.",
+      version: "0.180.0",
+      resolvedPath: "/usr/local/bin/codex",
+      auth: { state: "signed_out", label: null },
+      models: [providerModel("gpt-6-sol", "GPT-6-Sol", ["low", "medium", "high"]), { ...providerModel("gpt-5.5", "GPT-5.5"), hidden: true }],
+      defaultEfforts: ["low", "medium", "high"],
+    },
+    {
+      ...providerDefaults,
+      id: "opencode",
+      agent: "opencode",
+      name: "OpenCode",
+      enabled: true,
+      state: "ready",
+      version: "2.5.1",
+      resolvedPath: "/home/dev/.opencode/bin/opencode",
+      auth: { state: "signed_in", label: "Anthropic" },
+      models: [{ ...providerModel("anthropic/claude-sonnet-5-6", "anthropic/claude-sonnet-5-6", ["low", "high"]), favorite: true }, providerModel("opencode/big-pickle", "opencode/big-pickle")],
+      defaultEfforts: [],
+    },
+    {
+      ...providerDefaults,
+      id: "antigravity",
+      agent: "antigravity",
+      name: "Antigravity",
+      enabled: false,
+      state: "disabled",
+      version: null,
+      resolvedPath: null,
+      auth: { state: "unknown", label: null },
+      models: [],
+      defaultEfforts: [],
+    },
+    {
+      ...providerDefaults,
+      id: "cursor",
+      agent: "cursor",
+      name: "Cursor",
+      enabled: true,
+      state: "not_installed",
+      message: "cursor-agent was not found.",
+      version: null,
+      resolvedPath: null,
+      auth: { state: "unknown", label: null },
+      models: [],
+      defaultEfforts: [],
+    },
+    {
+      ...providerDefaults,
+      id: "codex-work",
+      agent: "codex",
+      builtIn: false,
+      name: "Codex Work",
+      accentColor: "#7c5cff",
+      enabled: true,
+      state: "ready",
+      version: "0.180.0",
+      resolvedPath: "/usr/local/bin/codex",
+      auth: { state: "signed_in", label: "API key" },
+      config: { binaryPath: null, homePath: "/home/dev/.codex-work", launchArgs: [] },
+      env: [
+        { name: "CODEX_API_KEY", secret: true, value: null },
+        { name: "RUST_LOG", secret: false, value: "warn" },
+      ],
+      models: [providerModel("gpt-6-sol", "GPT-6-Sol", ["low", "medium", "high"]), { ...providerModel("my-model", "My model"), custom: true }],
+      defaultEfforts: ["low", "medium", "high"],
+    },
+  ],
+  defaultSelection: { providerId: "claude", model: null, effort: null },
+};
+
 export const sampleAgentRun: AgentRun = {
   id: "run_q1w2e3r4t5",
   projectId: "electron-hello",
@@ -329,7 +434,9 @@ export const sampleAgentRun: AgentRun = {
   agent: "claude",
   title: null,
   mode: "bypassPermissions",
+  providerId: null,
   model: "opus",
+  effort: "high",
   attachments: [sampleUpload],
   sessionId: "5f0c2d7e-9d1b-4f6a-8a3e-2b7c1d0e9f11",
   claudeAccountId: "claude",

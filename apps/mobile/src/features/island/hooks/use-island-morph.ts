@@ -2,13 +2,15 @@ import { useEffect } from "react";
 import { AppState } from "react-native";
 import { cancelAnimation, useAnimatedStyle, useSharedValue, withTiming, type SharedValue } from "react-native-reanimated";
 
-import { motionTiming } from "@/lib/motion";
-import { Durations } from "@/theme";
+import { windowTiming } from "@/lib/motion";
 
 import { ISLAND_ORB_LIFT_SCALE } from "../utils/constants";
 
-/** Cross-fades the chat button at (`x`, `y`) with the floating chat; `progress` is 1 while the chat is open. */
-export function useIslandMorph(open: boolean, x: SharedValue<number>, y: SharedValue<number>, lift: SharedValue<number>) {
+/**
+ * Cross-fades the button at (`x`, `y`) with the window it opens into; `progress` is 1 while the window is open.
+ * `span` is the share of the way, counted from the button, over which the button fades.
+ */
+export function useIslandMorph(open: boolean, x: SharedValue<number>, y: SharedValue<number>, lift: SharedValue<number>, span = 1) {
   const progress = useSharedValue(open ? 1 : 0);
 
   useEffect(() => {
@@ -19,7 +21,7 @@ export function useIslandMorph(open: boolean, x: SharedValue<number>, y: SharedV
       progress.set(target);
       return;
     }
-    progress.set(withTiming(target, motionTiming(open ? Durations.slow : Durations.normal)));
+    progress.set(withTiming(target, windowTiming()));
   }, [open, progress]);
 
   useEffect(() => {
@@ -32,9 +34,9 @@ export function useIslandMorph(open: boolean, x: SharedValue<number>, y: SharedV
   }, [open, progress]);
 
   const button = useAnimatedStyle(() => ({
-    opacity: 1 - progress.get(),
+    opacity: 1 - Math.min(1, progress.get() / span),
     transform: [{ translateX: x.get() }, { translateY: y.get() }, { scale: 1 + (ISLAND_ORB_LIFT_SCALE - 1) * lift.get() }],
-  }));
+  }), [span]);
 
   return { button, progress };
 }

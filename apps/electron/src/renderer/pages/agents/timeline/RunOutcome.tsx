@@ -5,7 +5,7 @@ import { Text } from "../../../components/Text";
 import { CONVERSATION_LABELS } from "../../../features/agents/labels";
 import { BRIEF_LABELS } from "./labels";
 import type { TimelineItem } from "./model";
-import { ReplyCopy } from "./ReplyCopy";
+import { ReplyActions } from "./ReplyActions";
 import { runBrief } from "./run-info";
 import styles from "./RunTimeline.module.css";
 
@@ -13,10 +13,12 @@ export interface RunOutcomeProps {
   item: TimelineItem;
   run: AgentRun;
   now?: number;
+  /** Forks the chat after a turn; left out where that is not possible. */
+  onFork?: (run: AgentRun) => void;
 }
 
-/** Below the last event: a result Claude did not already say, the error, the one-line brief and a copy of the reply. */
-export function RunOutcome({ item, run, now }: RunOutcomeProps) {
+/** Below the last event: a result Claude did not already say, the error, the one-line brief and what can be done with the reply. */
+export function RunOutcome({ item, run, now, onFork }: RunOutcomeProps) {
   return (
     <div className={styles.outcome}>
       {item.text ? <MarkdownView text={item.text} copyLabel={CONVERSATION_LABELS.copyCode} copiedLabel={CONVERSATION_LABELS.codeCopied} /> : null}
@@ -25,7 +27,7 @@ export function RunOutcome({ item, run, now }: RunOutcomeProps) {
         <Text variant="caption" color="text-tertiary" tabular wrap lines={null}>
           {runBrief(run, now)}
         </Text>
-        <ReplyCopy text={item.result} />
+        <ReplyActions id={run.id} text={item.result} onFork={onFork && (() => onFork(run))} />
       </div>
     </div>
   );

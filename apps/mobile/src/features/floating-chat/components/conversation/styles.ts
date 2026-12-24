@@ -7,6 +7,6 @@ import { WINDOW_RESIZE_HANDLE } from "../../utils/constants";
 export default function createStyles({ spacing }: Theme) {
   return StyleSheet.create({
     body: { flex: 1 },
-    footer: { paddingHorizontal: spacing.md, paddingBottom: WINDOW_RESIZE_HANDLE, paddingTop: spacing.xs },
+    footer: { flexShrink: 1, paddingHorizontal: spacing.md, paddingBottom: WINDOW_RESIZE_HANDLE, paddingTop: spacing.xs },
   });
 }

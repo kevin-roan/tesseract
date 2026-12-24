@@ -17,10 +17,12 @@ import createStyles from "./styles";
 export type DesktopSourceCardProps = {
   source: DesktopSource;
   thumbnailVersion: number;
+  /** Whether floating it asks for control. */
+  control: boolean;
   onOpen: (source: DesktopSource) => void;
 };
 
-const DesktopSourceCard = ({ source, thumbnailVersion, onOpen }: DesktopSourceCardProps) => {
+const DesktopSourceCard = ({ source, thumbnailVersion, control, onOpen }: DesktopSourceCardProps) => {
   const { theme, styles } = useThemeStyles(createStyles);
   const thumbnail = useDesktopThumbnail(source.id, source.thumbnail, thumbnailVersion);
   const { floating, float } = useDesktopFloat(source.id);
@@ -67,7 +69,7 @@ const DesktopSourceCard = ({ source, thumbnailVersion, onOpen }: DesktopSourceCa
           color={floating ? "accentStrong" : "text"}
           active={floating}
           compact
-          onPress={() => float(source.name)}
+          onPress={() => float(source.name, control)}
           testID={`desktop-float-${source.id}`}
         />
       </View>

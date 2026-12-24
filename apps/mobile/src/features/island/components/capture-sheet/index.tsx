@@ -1,5 +1,6 @@
-import { KeyboardAvoidingView, Modal, Platform, Pressable, View } from "react-native";
+import { Modal, Pressable, View } from "react-native";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
+import { KeyboardAvoidingView } from "react-native-keyboard-controller";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { XIcon } from "phosphor-react-native";
 
@@ -25,7 +26,7 @@ const CaptureCard = ({ flow }: CaptureCardProps) => {
   return (
     <GestureHandlerRootView style={styles.expanded}>
       <KeyboardAvoidingView
-        behavior={Platform.OS === "ios" ? "padding" : undefined}
+        behavior="padding"
         style={[styles.root, { paddingTop: insets.top + theme.spacing.sm, paddingBottom: insets.bottom + theme.spacing.sm }]}
       >
         <Pressable style={styles.scrim} onPress={flow.back} disabled={!picking} accessibilityRole="button" accessibilityLabel={CAPTURE_COPY.close} />

@@ -20,14 +20,16 @@ import type { EventHub } from "../core/events";
 import type { Logger } from "../core/logger";
 import type { Repositories } from "../db/repositories";
 import { APNS_HOSTS, ApnsTokenSigner, Http2ApnsTransport, loadApnsKey, type ApnsRequest, type ApnsTransport } from "./apns";
-import { PUSH_TITLE } from "./push";
+import { isLapsed, PUSH_TITLE } from "./push";
 
 export type IslandSources = {
   /** Every stored agent run (the running ones become `runs`, the rest count towards `runsToday`). */
   runs: () => AgentRun[];
   /** Latest text of a running agent. */
   reply?: (runId: string) => string | null;
-  /** Calls back when a running agent writes text; returns the unsubscribe function. */
+  /** Tool calls of a running agent so far, and the one it is on. */
+  progress?: (runId: string) => Pick<IslandRun, "steps" | "step">;
+  /** Calls back when a running agent writes text or uses a tool; returns the unsubscribe function. */
   onReply?: (listener: () => void) => () => void;
   processes: () => ProcessInfo[];
   builds: () => BuildJob[];
@@ -39,7 +41,7 @@ export type IslandSources = {
 export type LiveActivityOptions = {
   transport?: ApnsTransport;
   debounceMs?: number;
-  /** Shortest time between pushes that only bring a new reply or token count. */
+  /** Shortest time between pushes that only bring a new reply, step or token count. */
   minorIntervalMs?: number;
   /** Seconds after `end` when iOS removes the activity. */
   dismissAfterSec?: number;
@@ -55,7 +57,8 @@ const DEFAULT_DEBOUNCE_MS = 1_000;
 const DEFAULT_MINOR_INTERVAL_MS = 15_000;
 /** ActivityKit drops payloads over 4096 bytes. */
 const MAX_PAYLOAD_BYTES = 4_000;
-const DEFAULT_DISMISS_AFTER_SEC = 5 * 60;
+/** An ended activity has nothing to show, so the lock screen drops it at once. */
+const DEFAULT_DISMISS_AFTER_SEC = 0;
 /** Only changes are pushed and a run can be quiet for hours, so this is as long as iOS keeps an activity. */
 const DEFAULT_STALE_AFTER_SEC = 8 * 60 * 60;
 const TITLE_LIMIT = 60;
@@ -197,6 +200,7 @@ export class LiveActivityService {
           ...(run.pendingQuestion ? { waiting: true } : {}),
           ...optional("reply", islandReply(this.sources.reply?.(run.id))),
           ...optional("question", islandQuestion(run.pendingQuestion)),
+          ...this.sources.progress?.(run.id),
         })),
     );
     const commands = [
@@ -282,7 +286,7 @@ export class LiveActivityService {
       this.logger.debug("live activity changed; APNs is not configured", { runs: next.runs.length, commands: next.commands.length });
       return;
     }
-    const tokens = this.repos.liveActivityTokens();
+    const tokens = this.liveTokens();
     const activities = tokens.filter((record) => record.kind === "activity");
     if (activities.length > 0) {
       for (const event of ["update", "end"] as const) {
@@ -296,6 +300,14 @@ export class LiveActivityService {
     const started = next.runs.find((run) => !known.has(run.id));
     const starters = tokens.filter((record) => record.kind === "push-to-start");
     if (started && starters.length > 0) await this.push(next, starters, "start", { started });
+  }
+
+  private liveTokens(): LiveActivityToken[] {
+    const tokens = this.repos.liveActivityTokens();
+    const now = this.now();
+    const lapsed = this.repos.deleteLiveActivityTokens(tokens.filter((record) => isLapsed(record, now)).map((record) => record.token));
+    if (lapsed.length > 0) this.logger.info("removed lapsed live activity tokens", { count: lapsed.length });
+    return tokens.filter((record) => !isLapsed(record, now));
   }
 
   private async push(state: IslandState, tokens: readonly LiveActivityToken[], event: ActivityEvent, { started, minor = false }: { started?: IslandRun; minor?: boolean } = {}): Promise<void> {
@@ -368,7 +380,7 @@ const optional = <K extends string, V>(key: K, value: V | null): Partial<Record<
 
 /** What can change many times a minute without the user having to know at once. */
 function withoutMinor(state: IslandState): IslandState {
-  return { ...state, usage: { todayTokens: 0, weekTokens: 0, runsToday: 0, messagesToday: 0 }, runs: state.runs.map(({ reply: _reply, ...run }) => ({ ...run, tokens: null })) };
+  return { ...state, usage: { todayTokens: 0, weekTokens: 0, runsToday: 0, messagesToday: 0 }, runs: state.runs.map(({ reply: _reply, steps: _steps, step: _step, ...run }) => ({ ...run, tokens: null })) };
 }
 
 /** Drops what matters least until the payload fits: replies of the runs further down, commands, runs, then the first reply. */

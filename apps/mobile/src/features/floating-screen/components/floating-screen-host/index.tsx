@@ -1,10 +1,10 @@
 import { useFloatingScreenHost } from "../../hooks/use-floating-screen-host";
 import FloatingScreen from "../floating-screen";
 
-/** A computer's screen or window floating over every screen of the app. Mounted once; another target starts a fresh session. */
+/** A computer's screen or window floating over every screen of the app. Mounted once; another target or access starts a fresh session. */
 const FloatingScreenHost = () => {
   const { target, concealed } = useFloatingScreenHost();
-  return target ? <FloatingScreen key={`${target.sandboxId} ${target.source}`} target={target} concealed={concealed} /> : null;
+  return target ? <FloatingScreen key={`${target.sandboxId} ${target.source} ${target.control}`} target={target} concealed={concealed} /> : null;
 };
 
 export default FloatingScreenHost;

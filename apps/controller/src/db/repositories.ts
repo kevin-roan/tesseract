@@ -187,6 +187,7 @@ const issueFromRow = (row: Row): Issue => ({
   priority: text(row, "priority") as IssuePriority,
   assignee: textOrNull(row, "assignee") as IssueAssignee | null,
   assigneeName: textOrNull(row, "assignee_name"),
+  runWith: JSON.parse(textOrNull(row, "run_with") ?? "null") as Issue["runWith"],
   labels: jsonList<string>(row, "labels"),
   sortOrder: num(row, "sort_order"),
   agentRunId: textOrNull(row, "agent_run_id"),
@@ -370,9 +371,13 @@ export class Repositories {
         agent: (r) => r.agent,
         mode: (r) => r.mode,
         model: (r) => r.model,
+        provider_id: (r) => r.providerId,
+        effort: (r) => r.effort,
         attachments: (r) => (r.attachments.length > 0 ? JSON.stringify(r.attachments) : null),
         session_id: (r) => r.sessionId,
         resumed_session_id: (r) => r.resumedSessionId ?? null,
+        forked_from_session_id: (r) => r.forkedFromSessionId ?? null,
+        forked_from_run_id: (r) => r.forkedFromRunId ?? null,
         claude_account_id: (r) => r.claudeAccountId,
         state: (r) => r.state,
         started_at: (r) => r.startedAt,
@@ -393,9 +398,13 @@ export class Repositories {
         mode: textOrNull(row, "mode") as AgentRunMode | null,
         agent: (textOrNull(row, "agent") ?? DEFAULT_AGENT_KIND) as AgentKind,
         model: textOrNull(row, "model") as AgentModel | null,
+        providerId: textOrNull(row, "provider_id"),
+        effort: textOrNull(row, "effort"),
         attachments: jsonList<Upload>(row, "attachments"),
         sessionId: textOrNull(row, "session_id"),
         resumedSessionId: textOrNull(row, "resumed_session_id"),
+        forkedFromSessionId: textOrNull(row, "forked_from_session_id"),
+        forkedFromRunId: textOrNull(row, "forked_from_run_id"),
         claudeAccountId: textOrNull(row, "claude_account_id"),
         state: text(row, "state") as AgentRunState,
         startedAt: text(row, "started_at"),
@@ -566,6 +575,7 @@ export class Repositories {
         priority: (i) => i.priority,
         assignee: (i) => i.assignee,
         assignee_name: (i) => i.assigneeName,
+        run_with: (i) => (i.runWith ? JSON.stringify(i.runWith) : null),
         labels: (i) => JSON.stringify(i.labels),
         sort_order: (i) => i.sortOrder,
         agent_run_id: (i) => i.agentRunId,
@@ -961,6 +971,28 @@ export class Repositories {
       .map((row) => row.id);
   }
 
+  /** Newest run of the chat a session belongs to. */
+  chatRun(sessionId: string): AgentRun | null {
+    const row = this.db
+      .query<{ id: string }, [string, string]>("SELECT id FROM agent_runs WHERE session_id = ? OR resumed_session_id = ? ORDER BY started_at DESC, rowid DESC LIMIT 1")
+      .get(sessionId, sessionId);
+    return row ? this.agentRuns.get(row.id) : null;
+  }
+
+  /** Tokens all runs of a session's chat used so far; null when none reported any. */
+  chatUsage(sessionId: string): AgentRunUsage | null {
+    const last = this.chatRun(sessionId);
+    const usages = last ? this.chatRunIds(last.id).flatMap((id) => this.agentRuns.get(id)?.usage ?? []) : [];
+    if (usages.length === 0) return null;
+    return usages.reduce((sum, usage) => ({
+      inputTokens: sum.inputTokens + usage.inputTokens,
+      outputTokens: sum.outputTokens + usage.outputTokens,
+      cacheReadTokens: sum.cacheReadTokens + usage.cacheReadTokens,
+      cacheWriteTokens: sum.cacheWriteTokens + usage.cacheWriteTokens,
+      totalTokens: sum.totalTokens + usage.totalTokens,
+    }));
+  }
+
   /** Title of the newest titled run in a Claude session, i.e. the chat's title. */
   chatTitle(sessionId: string): string | null {
     const row = this.db
@@ -971,8 +1003,8 @@ export class Repositories {
     return row?.title ?? null;
   }
 
-  agentRunList(filter: { projectId?: string; archived: boolean }): AgentRun[] {
-    return this.agentRuns.list({ ...filter, where: filter.archived ? "archived_at IS NOT NULL" : "archived_at IS NULL" });
+  agentRunList({ all, ...filter }: { projectId?: string; archived: boolean; all?: boolean }): AgentRun[] {
+    return this.agentRuns.list({ ...filter, ...(all ? { limit: -1 } : {}), where: filter.archived ? "archived_at IS NOT NULL" : "archived_at IS NULL" });
   }
 
   /** Sets or clears `archived_at` on finished runs matching `target` (except `skip`); returns the changed runs. */

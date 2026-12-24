@@ -3,13 +3,13 @@ import { useWindowDimensions } from "react-native";
 import { useAnimatedStyle } from "react-native-reanimated";
 import { SafeAreaInsetsContext } from "react-native-safe-area-context";
 
-import { useKeyboardCover } from "@/hooks/use-keyboard-height";
+import { useKeyboardCover } from "@/hooks/use-keyboard-cover";
 import { ShellSize } from "@/theme";
 
 const TOP_GAP = 8;
 
 /**
- * Keeps a sheet's content above the iOS keyboard, following it on the UI thread. The sheet grows by what the
+ * Keeps a sheet's content above the keyboard, following it on the UI thread. The sheet grows by what the
  * keyboard covers, up to the status bar; past that its body scrolls.
  */
 export function useSheetInsets(avoidKeyboard: boolean) {

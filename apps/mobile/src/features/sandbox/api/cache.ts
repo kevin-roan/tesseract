@@ -6,6 +6,7 @@ import type {
   BuildJob,
   ProcessInfo,
   Project,
+  ProviderSettings,
   ServerEvent,
   StatusEvent,
   SyncChanges,
@@ -125,6 +126,10 @@ function refreshSyncState(queryClient: QueryClient, sandboxId: string, projectId
   void queryClient.invalidateQueries({ queryKey: sandboxKeys.syncRequests(sandboxId, projectId) });
 }
 
+export function storeProviderSettings(queryClient: QueryClient, sandboxId: string, settings: ProviderSettings): void {
+  queryClient.setQueryData<ProviderSettings | null>(sandboxKeys.providers(sandboxId), settings);
+}
+
 export function storeActivity(queryClient: QueryClient, sandboxId: string, event: StatusEvent): void {
   queryClient.setQueryData<StatusEvent[]>(sandboxKeys.activity(sandboxId), (events) =>
     prependCapped(events ?? [], event, ACTIVITY_LIMIT),
@@ -151,6 +156,8 @@ export function applyServerEvent(queryClient: QueryClient, sandboxId: string, ev
       return storeProject(queryClient, sandboxId, event.project);
     case "project.deleted":
       return removeProject(queryClient, sandboxId, event.id);
+    case "providers.updated":
+      return storeProviderSettings(queryClient, sandboxId, event.settings);
     case "status":
       return storeActivity(queryClient, sandboxId, event.event);
     case "sync.updated":

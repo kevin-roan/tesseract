@@ -4,7 +4,7 @@ import { XIcon, type Icon } from "phosphor-react-native";
 
 import { useThemeStyles } from "@/hooks/use-theme-styles";
 import type { Tone } from "@/lib/tone";
-import { BorderWidth, ControlHeight, HitSlop, IconSize, MaxFontSizeMultiplier, type Theme } from "@/theme";
+import { BorderWidth, ControlHeight, HitSlop, IconSize, MaxFontSizeMultiplier, type Theme, type ThemeColor } from "@/theme";
 
 import Pressable from "../pressable";
 import StatusDot from "../status-dot";
@@ -13,6 +13,8 @@ import Text from "../text";
 export type ChipProps = {
   label: string;
   icon?: Icon;
+  /** Defaults to the label's color. */
+  iconColor?: ThemeColor;
   /** Leading status dot. */
   tone?: Tone;
   selected?: boolean;
@@ -41,13 +43,13 @@ const createStyles = ({ colors, spacing, radius }: Theme) =>
     label: { flexShrink: 1 },
   });
 
-const ChipBody = ({ label, icon: IconComponent, tone, selected, children }: Pick<ChipProps, "label" | "icon" | "tone" | "selected"> & { children?: ReactNode }) => {
+const ChipBody = ({ label, icon: IconComponent, iconColor, tone, selected, children }: Pick<ChipProps, "label" | "icon" | "iconColor" | "tone" | "selected"> & { children?: ReactNode }) => {
   const { theme, styles } = useThemeStyles(createStyles);
   const ink = selected ? "text" : "textSecondary";
   return (
     <>
       {tone ? <StatusDot tone={tone} size="sm" /> : null}
-      {IconComponent ? <IconComponent size={IconSize.xs} color={theme.colors[ink]} /> : null}
+      {IconComponent ? <IconComponent size={IconSize.xs} color={theme.colors[iconColor ?? ink]} /> : null}
       <Text variant="bodySmall" color={ink} numberOfLines={1} maxFontSizeMultiplier={MaxFontSizeMultiplier.chrome} style={styles.label}>
         {label}
       </Text>

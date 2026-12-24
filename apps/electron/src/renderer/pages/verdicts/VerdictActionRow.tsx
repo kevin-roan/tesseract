@@ -1,20 +1,26 @@
-import type { VerdictAction, VerdictActionResult } from "@tesseract/protocol";
+import type { AgentRunChoice, VerdictAction, VerdictActionResult } from "@tesseract/protocol";
 import { Icon } from "../../components/Icon";
 import { Text } from "../../components/Text";
+import { useChoiceName } from "../../features/agents/hooks/use-choice-name";
 import { ACTION_STATE_TONES, PRESET_ICONS } from "../../features/verdicts/constants";
 import { ACTION_STATE_LABELS } from "../../features/verdicts/labels";
 import { actionPreset, actionSummary } from "../../features/verdicts/model";
 import { StatusIndicator } from "./StatusIndicator";
+import { VerdictAgentPickers } from "./VerdictAgentPickers";
 import styles from "./VerdictsPage.module.css";
 
 export interface VerdictActionRowProps {
   index: number;
   action: VerdictAction;
   result?: VerdictActionResult;
+  /** Left out once the verdict can't change. */
+  onChooseAgent?(choice: AgentRunChoice): void;
 }
 
-export function VerdictActionRow({ index, action, result }: VerdictActionRowProps) {
+export function VerdictActionRow({ index, action, result, onChooseAgent }: VerdictActionRowProps) {
   const state = result?.state ?? "pending";
+  const agent = useChoiceName(action.kind === "prompt" ? action : null);
+  const summary = actionSummary(action, agent);
   return (
     <div className={styles.actionRow} data-state={state}>
       <Text variant="caption" color="text-tertiary" tabular className={styles.actionIndex}>
@@ -24,9 +30,14 @@ export function VerdictActionRow({ index, action, result }: VerdictActionRowProp
         <Icon name={PRESET_ICONS[actionPreset(action)]} size={14} />
       </span>
       <span className={styles.rowText}>
-        <Text variant="bodySmall" color={state === "skipped" ? "text-tertiary" : "text"} className={styles.rowTitle} title={actionSummary(action)}>
-          {actionSummary(action)}
+        <Text variant="bodySmall" color={state === "skipped" ? "text-tertiary" : "text"} className={styles.rowTitle} title={summary}>
+          {summary}
         </Text>
+        {action.kind === "prompt" && onChooseAgent ? (
+          <span className={styles.actionPickers}>
+            <VerdictAgentPickers value={action} onChange={onChooseAgent} />
+          </span>
+        ) : null}
         {result?.detail ? (
           <Text variant="code" color={state === "failed" ? "danger" : "text-tertiary"} lines={3} wrap selectable className={styles.actionDetail}>
             {result.detail}

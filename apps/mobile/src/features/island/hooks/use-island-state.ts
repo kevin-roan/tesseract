@@ -2,7 +2,6 @@ import { useMemo } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import type { AgentRunDetail } from "@tesseract/protocol";
 
-import { lastText } from "@/features/chat/utils/messages";
 import { useUsage } from "@/features/home/hooks/use-usage";
 import { sandboxKeys } from "@/features/sandbox/api/query-keys";
 import { useActiveSandbox } from "@/features/sandbox/hooks/use-sandbox-client";
@@ -25,13 +24,13 @@ export function useIslandState(): IslandState {
   return useMemo(
     () => {
       const running = sandbox ? (runs.data ?? []).filter((run) => run.state === "running") : [];
-      const replies = Object.fromEntries(
-        running.map(({ id }) => [id, lastText(queryClient.getQueryData<AgentRunDetail>(sandboxKeys.agentRun(sandbox?.id ?? "", id))?.events ?? [])]),
+      const events = Object.fromEntries(
+        running.map(({ id }) => [id, queryClient.getQueryData<AgentRunDetail>(sandboxKeys.agentRun(sandbox?.id ?? "", id))?.events ?? []]),
       );
       return islandState({
         sandbox: sandbox ? { id: sandbox.id, name: sandbox.name } : null,
         runs: runs.data,
-        replies,
+        events,
         processes: processes.data,
         builds: builds.data,
         projects: projects.data,

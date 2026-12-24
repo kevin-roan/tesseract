@@ -11,6 +11,7 @@ export default function createStyles({ spacing }: Theme) {
       paddingLeft: spacing.xs,
       paddingRight: spacing.sm,
     },
+    compact: { minHeight: MinTouchTarget },
     rooted: { minHeight: MinTouchTarget, paddingLeft: spacing.lg },
     titles: { flex: 1, justifyContent: "center" },
     subtitle: { flexDirection: "row", alignItems: "center", gap: spacing.xs + spacing.xxs },

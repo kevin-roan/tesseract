@@ -10,6 +10,7 @@ import LocalFileActions, { LocalFileProgress } from "../local-file-actions";
 export type ProjectFileRowProps = {
   file: ProjectFile;
   local: LocalFileStatus;
+  /** Opens a folder, or a file's text. */
   onOpen: () => void;
   onDownload: () => void;
   onShare: () => void;
@@ -22,6 +23,7 @@ const ProjectFileRow = ({ file, local, onOpen, onDownload, onShare, onTaildrop }
       icon={projectFileIcon(file)}
       title={file.name}
       subtitle={projectFileSubtitle(file)}
+      onPress={onOpen}
       footer={<LocalFileActions fileName={file.name} status={local} onDownload={onDownload} onShare={onShare} onTaildrop={onTaildrop} />}
     >
       <LocalFileProgress fileName={file.name} status={local} />

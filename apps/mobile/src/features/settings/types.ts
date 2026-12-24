@@ -13,3 +13,6 @@ export type DetailItem = { id: string; label: string; value: string; monospace?:
 
 /** What turns speech into text: the computer (`gemini`, `native`) or this device (`apple`). */
 export type SpeechEngine = SttProvider | "apple";
+
+/** `custom` is the app's own terminal, `system` the controller's terminal page. */
+export type TerminalView = "custom" | "system";

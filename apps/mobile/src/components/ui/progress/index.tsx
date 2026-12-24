@@ -14,6 +14,8 @@ export type ProgressProps = {
   value: number;
   label?: string;
   detail?: string;
+  /** Defaults to `label`. */
+  accessibilityLabel?: string;
   tone?: Tone;
   testID?: string;
 };
@@ -26,7 +28,7 @@ const createStyles = ({ colors, spacing, radius }: Theme) =>
     fill: { flex: 1, borderRadius: radius.full, transformOrigin: "left" },
   });
 
-const Progress = ({ value, label, detail, tone, testID }: ProgressProps) => {
+const Progress = ({ value, label, detail, accessibilityLabel = label, tone, testID }: ProgressProps) => {
   const { theme, styles } = useThemeStyles(createStyles);
   const fraction = Math.min(1, Math.max(0, value));
   const scale = useSharedValue(fraction);
@@ -43,7 +45,7 @@ const Progress = ({ value, label, detail, tone, testID }: ProgressProps) => {
       style={styles.root}
       accessible
       accessibilityRole="progressbar"
-      accessibilityLabel={label}
+      accessibilityLabel={accessibilityLabel}
       accessibilityValue={{ min: 0, max: 100, now: Math.round(fraction * 100) }}
       testID={testID}
     >

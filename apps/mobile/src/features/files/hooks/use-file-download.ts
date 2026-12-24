@@ -1,12 +1,12 @@
 import { useCallback } from "react";
 import { useQueryClient, type QueryClient } from "@tanstack/react-query";
 import type { TesseractClient } from "@tesseract/client";
-import type { Artifact, BuildOutput, ProjectFile } from "@tesseract/protocol";
+import type { Artifact, BuildOutput, ProjectFile, ReceivedFile } from "@tesseract/protocol";
 
 import { sandboxKeys } from "@/features/sandbox/api/query-keys";
 import { useSandboxClient } from "@/features/sandbox/hooks/use-sandbox-client";
 
-import { artifactDownload, buildOutputDownload, projectFileDownload } from "../utils/local-downloads";
+import { artifactDownload, buildOutputDownload, projectFileDownload, receivedFileDownload } from "../utils/local-downloads";
 import { MissingFileError } from "../utils/errors";
 import { useLocalDownloads, type LocalDownload } from "./use-local-downloads";
 
@@ -61,6 +61,16 @@ export function useBuildOutputDownload() {
   const local = useLocalDownloads();
   const toItem = useCallback(
     (output: BuildOutput): LocalDownload => buildOutputDownload(output, sandboxId, () => paired().client.buildOutputDownloadUrl(output)),
+    [sandboxId, paired],
+  );
+  return bindDownloads(local, toItem);
+}
+
+export function useReceivedFileDownload() {
+  const { sandboxId, paired } = usePairedClient();
+  const local = useLocalDownloads();
+  const toItem = useCallback(
+    (file: ReceivedFile): LocalDownload => receivedFileDownload(file, sandboxId, () => paired().client.receivedFileDownloadUrl(file.name)),
     [sandboxId, paired],
   );
   return bindDownloads(local, toItem);

@@ -13,6 +13,7 @@ export default function HostTerminalScreen() {
       badge={terminal.badge}
       actions={terminal.headerActions}
       page={terminal.page}
+      stream={{ client: terminal.client, sessionId: id }}
       error={terminal.closeError}
       onBack={terminal.nav.back}
     />

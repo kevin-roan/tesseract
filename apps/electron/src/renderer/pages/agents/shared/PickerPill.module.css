@@ -18,7 +18,7 @@
 
 .dropdown.dropdown {
   height: 26px;
-  padding: 0 10px 0 2px;
+  padding: 0 10px 0 4px;
   border: none;
   background: transparent;
   color: var(--to-text-secondary);

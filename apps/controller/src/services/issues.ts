@@ -1,9 +1,11 @@
 import {
+  agentRunChoice,
   createId,
   ISSUE_CLOSED_STATUSES,
   issueIdentifier,
   LIMITS,
   type AgentRun,
+  type AgentRunChoice,
   type CreateIssue,
   type CreateIssueComment,
   type DispatchIssue,
@@ -29,7 +31,7 @@ const RESTART_ERROR = "The controller restarted before this finished";
 
 type IssueRunner = Pick<AgentRunService, "start" | "cancel">;
 type IssueProjects = Pick<ProjectService, "require">;
-type RunOptions = { prompt: string; agent?: DispatchIssue["agent"]; mode?: DispatchIssue["mode"]; model?: DispatchIssue["model"]; resumeSessionId?: string };
+type RunOptions = { prompt: string; mode?: DispatchIssue["mode"]; choice?: AgentRunChoice; resumeSessionId?: string };
 
 export const isClosed = (status: IssueStatus) => (ISSUE_CLOSED_STATUSES as readonly IssueStatus[]).includes(status);
 export { issueIdentifier };
@@ -104,6 +106,7 @@ export class IssueService {
       assignee,
       assigneeName,
       labels: input.labels ?? [],
+      runWith: input.runWith ?? null,
       sortOrder: this.topOf(project, status),
       agentRunId: null,
       agentState: null,
@@ -126,6 +129,7 @@ export class IssueService {
       ...(input.priority !== undefined ? { priority: input.priority } : {}),
       ...(input.assignee !== undefined ? { assignee: input.assignee } : {}),
       ...(input.labels !== undefined ? { labels: input.labels } : {}),
+      ...(input.runWith !== undefined ? { runWith: input.runWith } : {}),
       ...(input.sortOrder !== undefined ? { sortOrder: input.sortOrder } : {}),
     };
     if (input.archived !== undefined && input.archived !== (before.archivedAt !== null)) next.archivedAt = input.archived ? nowIso() : null;
@@ -164,8 +168,9 @@ export class IssueService {
     const comment = this.addComment(issue, author, input.body);
     if (author === "me" && issue.assignee === "claude" && !isClosed(issue.status) && !isRunning(issue) && issue.sessionId !== null) {
       const last = issue.agentRunId === null ? null : this.repos.agentRuns.get(issue.agentRunId);
-      // A session belongs to the agent that wrote it, so the follow-up continues with that agent.
-      this.tryStart(issue, { prompt: input.body, resumeSessionId: issue.sessionId, ...(last ? { agent: last.agent, ...(last.model ? { model: last.model } : {}) } : {}) });
+      // A session belongs to the agent that wrote it, so the follow-up continues with that agent and not `runWith`.
+      const choice = last ? { agent: last.agent, providerId: last.providerId ?? undefined, model: last.model ?? undefined, effort: last.effort ?? undefined } : {};
+      this.tryStart(issue, { prompt: input.body, resumeSessionId: issue.sessionId, choice });
     }
     return comment;
   }
@@ -175,9 +180,11 @@ export class IssueService {
     const issue = this.require(id);
     if (isClosed(issue.status)) throw conflict(`Issue ${issueIdentifier(issue)} is ${issue.status}; reopen it first`);
     if (isRunning(issue)) throw conflict(`The agent is already working on ${issueIdentifier(issue)} (${issue.agentRunId})`);
-    const next: Issue = { ...issue, assignee: "claude", ...(issue.status === "backlog" ? { status: "todo" as const } : {}) };
+    const chosen = agentRunChoice(input);
+    const runWith = Object.keys(chosen).length > 0 ? chosen : issue.runWith;
+    const next: Issue = { ...issue, assignee: "claude", runWith, ...(issue.status === "backlog" ? { status: "todo" as const } : {}) };
     const comments = this.repos.issueCommentList(id, LIMITS.maxIssueComments);
-    return this.startRun(next, { prompt: issuePrompt(next, comments, input.note), agent: input.agent, mode: input.mode, model: input.model });
+    return this.startRun(next, { prompt: issuePrompt(next, comments, input.note), mode: input.mode });
   }
 
   /** Keeps issues in step with their agent runs, and drops a deleted project's issues. Returns the unsubscribe function. */
@@ -249,9 +256,8 @@ export class IssueService {
       {
         ...(issue.projectId !== null ? { projectId: issue.projectId } : {}),
         prompt: options.prompt,
-        ...(options.agent ? { agent: options.agent } : {}),
+        ...agentRunChoice(options.choice ?? issue.runWith ?? {}),
         ...(options.mode ? { mode: options.mode } : {}),
-        ...(options.model ? { model: options.model } : {}),
         ...(options.resumeSessionId ? { resumeSessionId: options.resumeSessionId } : {}),
       },
       { env: { [ISSUE_ENV]: issue.id } },

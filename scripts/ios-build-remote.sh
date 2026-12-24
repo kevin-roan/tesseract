@@ -3,7 +3,7 @@
 # an ad hoc .ipa to <remote dir>/out/<profile>/tesseract.ipa, or uploads to TestFlight for the production profile.
 # The Xcode window is never opened.
 #
-# Usage: ios-build-remote.sh <profile> <team-id> <build-number> <asc-key-id> <asc-issuer-id>
+# Usage: ios-build-remote.sh <profile> <team-id> <build-number> <asc-key-id> <asc-issuer-id> [channel]
 # stdin: the login keychain password (may be empty).
 set -euo pipefail
 
@@ -46,6 +46,7 @@ eval "$(node -e '
   for (const [k, v] of Object.entries(p.env ?? {})) console.log(`export ${k}=${q(v)}`);
   console.log(`CHANNEL=${q(p.channel)} CONFIGURATION=${p.developmentClient ? "Debug" : "Release"}`);
 ' "$MOBILE/eas.json" "$PROFILE")"
+CHANNEL=${6:-$CHANNEL}
 export TESSERACT_TAILNET_REQUIRED=1
 
 build_tailnet() {
@@ -108,6 +109,24 @@ logged archive xcodebuild archive \
   -workspace "ios/$WORKSPACE_NAME.xcworkspace" -scheme "$WORKSPACE_NAME" -configuration "$CONFIGURATION" \
   -destination 'generic/platform=iOS' -archivePath "$ARCHIVE" -derivedDataPath "$WORK/DerivedData" \
   "${AUTH[@]}" DEVELOPMENT_TEAM="$TEAM_ID" CODE_SIGN_STYLE=Automatic CURRENT_PROJECT_VERSION="$BUILD_NUMBER"
+
+# iOS 27 kills apps linked with the iOS 27 SDK at launch unless they use the UIScene life cycle, which Expo SDK 56 does
+# not. iOS goes by the SDK recorded in the main executable, so record the one EAS's Xcode 26 uses.
+# Remove this once the app uses scenes (Expo SDK 57+).
+record_sdk_26() {
+  local app=$1 exe=$1/$(basename "$1" .app) minos cert
+  minos=$(vtool -show-build "$exe" | awk '/minos/ {print $2; exit}') &&
+    cert=$(cd "$OUT" && codesign -d --extract-certificates=signer "$app" &&
+      openssl x509 -inform DER -in signer0 -noout -fingerprint -sha1 | sed 's/.*=//; s/://g') &&
+    vtool -set-build-version ios "$minos" 26.4 -replace -output "$exe.new" "$exe" &&
+    chmod 755 "$exe.new" && mv "$exe.new" "$exe" && rm -f "$OUT"/signer* &&
+    codesign -f -s "$cert" --preserve-metadata=entitlements,identifier,flags,runtime "$app" &&
+    codesign --verify --deep --strict "$app"
+}
+step "Recording the iOS 26 SDK"
+APP=$(echo "$ARCHIVE"/Products/Applications/*.app)
+logged sdk record_sdk_26 "$APP"
+[[ $(vtool -show-build "$APP/$(basename "$APP" .app)" | awk '/sdk/ {print $2; exit}') == 26.4 ]]
 
 step "Runtime version: $(cat "$ARCHIVE"/Products/Applications/*.app/EXUpdates.bundle/fingerprint)"
 

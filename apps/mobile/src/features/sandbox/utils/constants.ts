@@ -5,6 +5,7 @@ export const PORTS_REFRESH_INTERVAL_MS = 5_000;
 export const WINDOWS_REFRESH_INTERVAL_MS = 3_000;
 export const GIT_CHANGES_REFRESH_INTERVAL_MS = 15_000;
 export const SHELLS_REFRESH_INTERVAL_MS = 2_000;
+export const RECEIVED_FILES_REFRESH_INTERVAL_MS = 30_000;
 export const UNSYNCED_REFRESH_INTERVAL_MS = 60_000;
 export const LIST_PREVIEW_LIMIT = 5;
 export const ACTIVITY_LIMIT = 20;
@@ -34,6 +35,8 @@ export const SCRIPT_BOOKMARKS_STORE_NAME = "tesseract.script-bookmarks";
 export const SCRIPT_BOOKMARKS_STORE_VERSION = 1;
 export const DEFAULT_INPUT_MODE = "trackpad" satisfies InputMode;
 export const UPLOAD_TIMEOUT_MS = 120_000;
+/** Checking providers starts every CLI and waits for it. */
+export const PROVIDER_CHECK_TIMEOUT_MS = 90_000;
 export const RESOURCE_HISTORY_STORE_NAME = "tesseract.resource-history";
 export const RESOURCE_HISTORY_STORE_VERSION = 1;
 /** Backoff ceiling of the events socket, so a returning computer is noticed within seconds. */

@@ -4,11 +4,15 @@ import type {
   AnswerAgentQuestion,
   ClearProjectStorage,
   CreateProject,
+  CreateProvider,
   CreateSyncRequest,
   CreateTerminal,
   CreateTranscription,
   CreateUpload,
   DeleteSessions,
+  ProviderSelection,
+  ProviderSettings,
+  RefreshProviders,
   RenameProject,
   RunProjectGit,
   SendArtifact,
@@ -17,6 +21,7 @@ import type {
   StartBuild,
   StartProcess,
   SyncDiscard,
+  UpdateProvider,
   UpdateStt,
 } from "@tesseract/protocol";
 
@@ -28,6 +33,7 @@ import {
   storeBuild,
   storeProcess,
   storeProject,
+  storeProviderSettings,
   storeSyncChanges,
   storeSyncRequest,
   storeTerminal,
@@ -36,7 +42,7 @@ import { sandboxKeys } from "../api/query-keys";
 import { pairSandbox } from "../api/pairing";
 import { removePairedSandbox } from "../api/removal";
 import { useSandboxStore } from "../store/sandbox-store";
-import { UPLOAD_TIMEOUT_MS } from "../utils/constants";
+import { PROVIDER_CHECK_TIMEOUT_MS, UPLOAD_TIMEOUT_MS } from "../utils/constants";
 import type { ValidPairing } from "../utils/pairing";
 import { useSandboxClient } from "./use-sandbox-client";
 
@@ -150,6 +156,27 @@ export const useUpdateStt = () =>
     (client, body: UpdateStt) => client.updateStt(body),
     (queryClient, sandboxId, status) => queryClient.setQueryData(sandboxKeys.stt(sandboxId), status),
   );
+
+const storeProviders = (queryClient: QueryClient, sandboxId: string, settings: ProviderSettings) =>
+  storeProviderSettings(queryClient, sandboxId, settings);
+
+export const useCreateProvider = () =>
+  useSandboxMutation((client, body: CreateProvider) => client.createProvider(body), storeProviders);
+
+export const useUpdateProvider = () =>
+  useSandboxMutation((client, { id, ...body }: UpdateProvider & { id: string }) => client.updateProvider(id, body), storeProviders);
+
+/** Deletes an added provider; a built-in one goes back to its defaults. */
+export const useDeleteProvider = () => useSandboxMutation((client, id: string) => client.deleteProvider(id), storeProviders);
+
+export const useRefreshProviders = () =>
+  useSandboxMutation(
+    (client, body: RefreshProviders) => client.refreshProviders(body, { timeoutMs: PROVIDER_CHECK_TIMEOUT_MS }),
+    storeProviders,
+  );
+
+export const useSetDefaultProvider = () =>
+  useSandboxMutation((client, body: ProviderSelection) => client.setDefaultProvider(body), storeProviders);
 
 export const useDeleteSessions = () =>
   useSandboxMutation(

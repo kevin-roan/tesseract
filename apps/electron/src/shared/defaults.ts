@@ -2,6 +2,7 @@ import type { AppSettings } from "./contracts/app";
 import { DEFAULT_KEY_LEADER, DEFAULT_KEY_PREFIX, DEFAULT_VIM_ESCAPE } from "./keybindings";
 import { DEFAULT_CODE_FONT, DEFAULT_INTERFACE_FONT } from "./fonts";
 import type { Appearance } from "./runtime";
+import { SPEECH_RATE } from "./speech";
 import { DEFAULT_THEME } from "./themes";
 
 export const ZOOM_STEPS = [0.67, 0.75, 0.8, 0.9, 1.0, 1.1, 1.25, 1.5, 1.75, 2.0] as const;
@@ -36,4 +37,6 @@ export const DEFAULT_SETTINGS: AppSettings = {
   keyPrefix: DEFAULT_KEY_PREFIX,
   keyLeader: DEFAULT_KEY_LEADER,
   keybindings: {},
+  readAloudRate: SPEECH_RATE.default,
+  readAloudVoice: "",
 };

@@ -1,3 +1,4 @@
+import { CHAT_RANGES, type ChatRange } from "@tesseract/protocol";
 import { useMemo } from "react";
 import { Icon } from "../../../components/Icon";
 import type { PillTab } from "../../../components/PillTabs";
@@ -9,6 +10,8 @@ import { GROUPING_ICONS, VIEW_ICONS } from "./constants";
 import type { FilterMenuOption } from "./FilterMenu";
 import { ProjectMark } from "./ProjectChip";
 import styles from "./Chats.module.css";
+
+const RANGES: FilterMenuOption<ChatRange>[] = CHAT_RANGES.map((range) => ({ id: range, label: L.ranges[range] }));
 
 export function useChatsToolbar(model: OverviewChatsModel) {
   const { viewOptions, statusOptions, groupingOptions, projectOptions } = model;
@@ -39,5 +42,5 @@ export function useChatsToolbar(model: OverviewChatsModel) {
     if (choices.some((choice) => choice.id === ALL_PROJECTS_KEY)) return choices;
     return [{ id: ALL_PROJECTS_KEY, label: L.allProjects, leading: <Icon name="views" className={styles.menuIcon} /> }, ...choices];
   }, [projectOptions]);
-  return { views, statuses, groupings, projects };
+  return { views, statuses, groupings, projects, ranges: RANGES };
 }

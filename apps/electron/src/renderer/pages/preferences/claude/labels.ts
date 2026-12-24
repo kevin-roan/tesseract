@@ -80,6 +80,6 @@ export const CLAUDE_TOASTS = {
 export const CHAT_TITLE_LABELS = {
   title: "Chats",
   description: "How new chats are named in the sidebar and the chat list.",
-  claudeTitles: "Titles written by Claude",
-  claudeTitlesSubtitle: "A short title from Claude Haiku for each new chat (one small request). Off: the first line of the prompt.",
+  claudeTitles: "Titles written by AI",
+  claudeTitlesSubtitle: "Each new chat's provider writes a short title in one extra request: Claude with Haiku, others with the chat's model. Off: the first line of the prompt.",
 } as const;

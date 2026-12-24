@@ -50,7 +50,15 @@ export default function InboxScreen() {
           {inbox.sections.map((section) => (
             <ListSection key={section.id} variant="plain" title={section.title} testID={`inbox-section-${section.id}`}>
               {section.items.map((item) => (
-                <InboxRow key={item.id} item={item} project={inbox.projectName(item.projectId)} onPress={inbox.open} onLongPress={inbox.markOne} />
+                <InboxRow
+                  key={item.id}
+                  item={item}
+                  title={inbox.titleOf(item)}
+                  project={inbox.projectName(item.projectId)}
+                  framework={inbox.frameworkOf(item.projectId)}
+                  onPress={inbox.open}
+                  onLongPress={inbox.markOne}
+                />
               ))}
             </ListSection>
           ))}

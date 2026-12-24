@@ -85,7 +85,14 @@ const VerdictDetail = ({ screen }: VerdictDetailProps) => {
       </ListSection>
       <ListSection title={VERDICT_COPY.actions} empty={VERDICT_COPY.noActions}>
         {verdict.actions.map((action, index) => (
-          <VerdictActionRow key={index} action={action} result={verdict.actionResults[index]} index={index} />
+          <VerdictActionRow
+            key={index}
+            action={action}
+            result={verdict.actionResults[index]}
+            index={index}
+            disabled={screen.updating}
+            onChooseAgent={screen.canRun ? screen.chooseAgent : undefined}
+          />
         ))}
       </ListSection>
     </>

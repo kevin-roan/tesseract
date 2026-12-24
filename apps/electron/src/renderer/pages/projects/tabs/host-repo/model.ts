@@ -32,7 +32,7 @@ export interface HostFolder {
   path: string;
 }
 
-const LABELS: Record<HostRepoAction, string> = { claude: L.claude, shell: L.shell, pull: L.pull, push: L.push, commit: L.commit };
+const LABELS: Record<HostRepoAction, string> = { claude: L.chat, shell: L.shell, pull: L.pull, push: L.push, commit: L.commit };
 const BUSY_LABELS: Record<HostRepoAction, string> = {
   claude: L.opening,
   shell: L.opening,
@@ -115,7 +115,9 @@ export function masterShellBlocker(state: HostShellState, machine: string): stri
 
 export function masterTerminalButton(id: HostTerminalKind, hostPath: string, machine: string, busy: HostRepoAction | null): HostRepoButton {
   const tooltip = id === "claude" ? L.masterClaudeTooltip : L.masterShellTooltip;
-  return { ...hostRepoButton(id, hostPath, busy), tooltip: tooltip(hostPath, machine) };
+  const button = hostRepoButton(id, hostPath, busy);
+  // There it is the Claude Code CLI in a terminal, not a chat.
+  return { ...button, label: id === "claude" && !button.busy ? L.claude : button.label, tooltip: tooltip(hostPath, machine) };
 }
 
 export const NEW_CHAT = "new";

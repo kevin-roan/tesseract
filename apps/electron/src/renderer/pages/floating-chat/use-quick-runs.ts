@@ -2,9 +2,11 @@ import type { AgentKind } from "@tesseract/protocol";
 import { useMemo } from "react";
 import { useConnection } from "../../app/connection";
 import { useSettings } from "../../app/settings";
+import { useAgentProviders } from "../../features/agents/hooks/use-agent-providers";
 import { useAgentDetails } from "../../features/agents/hooks/use-agent-details";
 import { useAgentProjects, useAgentRuns } from "../../features/agents/hooks/use-agent-runs";
 import { useNow } from "../../features/agents/hooks/use-now";
+import { addedProviderName } from "../../features/agents/providers";
 import { quickRuns } from "../../features/agents/quick-runs";
 import { useQuickRunsStore } from "../../features/agents/quick-runs-store";
 import { useSeenRuns, useSeenRunsSync } from "../../features/agents/seen-store";
@@ -17,6 +19,8 @@ export interface QuickRunItem {
   key: string;
   chat: ChatRowItem;
   agent: AgentKind;
+  /** Named only when the user added it. */
+  provider: string | null;
 }
 
 export function useQuickRuns() {
@@ -30,13 +34,14 @@ export function useQuickRuns() {
   const { attention } = useAgentDetails();
   const { claudeChatTitles } = useSettings();
   const { machines, config } = useConnection();
+  const { settings } = useAgentProviders();
   const now = useNow();
   const active = activeMachine(machines);
 
   const items = useMemo<QuickRunItem[]>(() => {
     const context = chatsContext({ runs, archived: null, projects, attention, seen: { since, ids: seenIds }, claudeTitles: claudeChatTitles, now });
-    return quickRuns(ids, runs ?? []).map(({ id, latest }) => ({ key: id, chat: chatRow(latest, context), agent: latest.agent }));
-  }, [ids, runs, projects, attention, since, seenIds, claudeChatTitles, now]);
+    return quickRuns(ids, runs ?? []).map(({ id, latest }) => ({ key: id, chat: chatRow(latest, context), agent: latest.agent, provider: addedProviderName(settings, latest) }));
+  }, [ids, runs, projects, attention, since, seenIds, claudeChatTitles, now, settings]);
 
   return {
     items,

@@ -8,6 +8,7 @@ import SearchField from "@/components/ui/search-field";
 import SelectionMark from "@/components/ui/selection-mark";
 import Sheet from "@/components/ui/sheet";
 import { SkeletonRows } from "@/components/ui/skeleton";
+import { CHATS_TAB_COPY } from "@/features/chats/utils/content";
 import { useThemeStyles } from "@/hooks/use-theme-styles";
 import type { Theme } from "@/theme";
 
@@ -60,6 +61,14 @@ const VerdictChatPicker = ({ picker }: VerdictChatPickerProps) => {
         renderItem={renderItem}
         keyboardShouldPersistTaps="handled"
         keyboardDismissMode="on-drag"
+        ListFooterComponent={
+          <Button
+            label={picker.range === "all" ? CHATS_TAB_COPY.showRecent : CHATS_TAB_COPY.showAll}
+            variant="ghost"
+            onPress={picker.toggleRange}
+            testID="verdict-picker-range"
+          />
+        }
         ListEmptyComponent={
           picker.loading ? (
             <SkeletonRows />

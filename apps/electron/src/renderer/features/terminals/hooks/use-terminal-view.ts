@@ -18,7 +18,7 @@ export function useTerminalView(id: string, visible: boolean, focused = visible)
     observer?.observe(element);
     return () => {
       observer?.disconnect();
-      session.host.unmount();
+      session.host.unmount(element);
     };
   }, [id, sessions]);
 

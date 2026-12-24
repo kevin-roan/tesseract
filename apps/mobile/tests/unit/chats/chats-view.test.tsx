@@ -19,8 +19,9 @@ jest.mock("expo-router", () => ({
 }));
 
 const MockClient = TesseractClient as unknown as jest.Mock;
-const session = { ...sampleClaudeSession, sessionId: "s1", agentRunId: null, terminalId: null, active: false };
-const run = { ...sampleAgentRun, id: "run_live", sessionId: null, resumedSessionId: null, state: "running" as const, prompt: "Ship the release" };
+const recently = new Date().toISOString();
+const session = { ...sampleClaudeSession, startedAt: recently, sessionId: "s1", agentRunId: null, terminalId: null, active: false };
+const run = { ...sampleAgentRun, startedAt: recently, id: "run_live", sessionId: null, resumedSessionId: null, state: "running" as const, prompt: "Ship the release" };
 
 const fake = {
   sessions: jest.fn(),

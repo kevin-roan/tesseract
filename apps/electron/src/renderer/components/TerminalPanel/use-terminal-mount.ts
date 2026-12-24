@@ -15,7 +15,7 @@ export function useTerminalMount(host: TerminalHost | null) {
     observer?.observe(element);
     return () => {
       observer?.disconnect();
-      host.unmount();
+      host.unmount(element);
     };
   }, [host]);
 

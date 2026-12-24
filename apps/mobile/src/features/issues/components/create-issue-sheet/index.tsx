@@ -11,6 +11,7 @@ import Text from "@/components/ui/text";
 import TextField from "@/components/ui/text-field";
 import ListSection from "@/components/ui/list-section";
 import { SwitchRow } from "@/components/ui/row";
+import RunChoicePicker from "@/features/chat/components/run-choice-picker";
 import { useAppTheme } from "@/hooks/use-app-theme";
 
 import type { IssueFormState } from "../../hooks/use-issue-form";
@@ -118,7 +119,9 @@ const CreateIssueSheet = ({ state, testID = "create-issue" }: CreateIssueSheetPr
             testID={`${testID}-claude`}
           />
         </ListSection>
-        {state.claude ? null : (
+        {state.claude ? (
+          <RunChoicePicker choice={state.choice} disabled={state.saving} manageable={false} testID={testID} />
+        ) : (
           <View style={styles.field} testID={`${testID}-assignee`}>
             <Text variant="caption" color="textSecondary">
               {ISSUE_FORM_COPY.assignee}

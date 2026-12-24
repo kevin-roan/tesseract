@@ -69,14 +69,15 @@ const ChatsView = () => {
   const chats = useChatsTab();
   const { list, open, longPress, selection, menu } = chats;
   const { active: selecting, selected } = selection;
+  const { projectName, now } = list;
 
   const renderItem: SectionListRenderItem<Conversation, ConversationSection> =
     useCallback(
       ({ item }) => (
         <ConversationRow
           item={item}
-          detail={conversationDetail(item, list.projectName)}
-          age={conversationAge(item, list.now)}
+          detail={conversationDetail(item, projectName)}
+          age={conversationAge(item, now)}
           onOpen={open}
           onLongPress={longPress}
           selecting={selecting}
@@ -84,7 +85,7 @@ const ChatsView = () => {
           disabled={selecting && !canSelect(item)}
         />
       ),
-      [list, open, longPress, selecting, selected],
+      [projectName, now, open, longPress, selecting, selected],
     );
 
   const renderSectionHeader = useCallback(
@@ -179,9 +180,19 @@ const ChatsView = () => {
           ListHeaderComponent={selecting ? null : <VerdictsStrip />}
           initialNumToRender={14}
           windowSize={9}
+          maxToRenderPerBatch={12}
+          updateCellsBatchingPeriod={50}
           ListEmptyComponent={
             list.loading ? (
               <SkeletonRows count={6} />
+            ) : list.onlyOlder ? (
+              <EmptyState
+                icon={ChatsCircleIcon}
+                title={CHATS_TAB_COPY.olderTitle}
+                message={CHATS_TAB_COPY.olderMessage}
+                actionLabel={CHATS_TAB_COPY.showAll}
+                onAction={list.toggleRange}
+              />
             ) : !list.empty ? (
               <EmptyState
                 icon={MagnifyingGlassIcon}

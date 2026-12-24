@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { ENV_NAME_PATTERN, LIMITS, PROJECT_ID_PATTERN, STOP_SIGNALS } from "../constants";
+import { ENV_NAME_PATTERN, LIMITS, PROJECT_ID_PATTERN, PROVIDER_ID_PATTERN, STOP_SIGNALS } from "../constants";
 import { idPattern } from "../ids";
 
 export const TimestampSchema = z.iso.datetime({ offset: true });
@@ -24,6 +24,10 @@ export const DeployIdSchema = z.string().regex(idPattern("deploy"), "Invalid dep
 export const IssueIdSchema = z.string().regex(idPattern("issue"), "Invalid issue id");
 export const IssueCommentIdSchema = z.string().regex(idPattern("issueComment"), "Invalid issue comment id");
 export const VerdictIdSchema = z.string().regex(idPattern("verdict"), "Invalid verdict id");
+
+/** A built-in provider's id is its agent kind; added ones have a slug of their own, e.g. `codex-work`. */
+export const ProviderIdSchema = z.string().trim().regex(PROVIDER_ID_PATTERN, "Must be a provider id (lowercase letters, digits or '-', starting with a letter)");
+export type ProviderId = z.infer<typeof ProviderIdSchema>;
 
 export const PortSchema = z.int().min(1).max(65535);
 export const ByteCountSchema = z.int().nonnegative();

@@ -1,4 +1,5 @@
-import type { AgentKind, AgentRunMode } from "@tesseract/protocol";
+import type { AgentRunMode, Provider } from "@tesseract/protocol";
+import { useEffect } from "react";
 import { Composer, type FileMentions, type SlashCommand } from "../../../components/Composer";
 import type { AgentAttachments } from "../../../features/agents/hooks/use-attachments";
 import { CONVERSATION_LABELS } from "../../../features/agents/labels";
@@ -6,6 +7,7 @@ import { useComposerVoice } from "../../../features/voice";
 import { AccountPicker } from "../shared/AccountPicker";
 import { AttachmentDrafts } from "../shared/AttachmentDrafts";
 import { AgentModelPicker } from "../shared/AgentModelPicker";
+import { EffortPicker } from "../shared/EffortPicker";
 import { ModePicker } from "../shared/ModePicker";
 import type { QueuedMessage } from "../../../features/agents/queue-store";
 import { FOLLOW_UP_MAX_HEIGHT } from "./constants";
@@ -24,10 +26,13 @@ export interface FollowUpComposerProps {
   queued?: readonly QueuedMessage[];
   onRemoveQueued?: (id: string) => void;
   attachments: AgentAttachments;
-  /** The agent the chat started with; follow-ups keep it. */
-  agent: AgentKind;
+  /** The provider the chat started with; follow-ups keep it. */
+  provider: Provider;
   model: string;
-  onModelChange(model: string): void;
+  manageProviders: (() => void) | null;
+  onModelChange(provider: Provider, model: string): void;
+  effort: string;
+  onEffortChange(effort: string): void;
   mode: AgentRunMode;
   onModeChange(mode: AgentRunMode): void;
   /** Set while the run works: an empty composer offers Stop instead of Send. */
@@ -40,6 +45,8 @@ export interface FollowUpComposerProps {
   /** The conversation's project, whose Claude account the picker switches (the default without one). */
   projectId?: string | null;
   autoFocus?: boolean;
+  /** Moves the caret into the reply box whenever it changes to another key. */
+  focusKey?: string | null;
 }
 
 export function FollowUpComposer({
@@ -52,9 +59,12 @@ export function FollowUpComposer({
   queued = [],
   onRemoveQueued,
   attachments,
-  agent,
+  provider,
   model,
+  manageProviders,
   onModelChange,
+  effort,
+  onEffortChange,
   mode,
   onModeChange,
   onStop,
@@ -64,9 +74,13 @@ export function FollowUpComposer({
   fileMentions,
   projectId = null,
   autoFocus,
+  focusKey = null,
 }: FollowUpComposerProps) {
   const voice = useComposerVoice(value, onChange, { disabled: locked !== null });
   const { rootRef, clear } = useClearChat(onClear, canClear && voice.bar === null);
+  useEffect(() => {
+    if (focusKey) rootRef.current?.querySelector("textarea")?.focus();
+  }, [focusKey, rootRef]);
   return (
     <div ref={rootRef} className={styles.footer}>
       <Composer
@@ -93,8 +107,9 @@ export function FollowUpComposer({
         properties={
           <>
             <ModePicker value={mode} disabled={locked !== null} onChange={onModeChange} />
-            <AgentModelPicker agent={agent} model={model} fixedAgent disabled={locked !== null} onChange={(_agent, next) => onModelChange(next)} />
-            {agent === "claude" ? <AccountPicker projectId={projectId} disabled={locked !== null} /> : null}
+            <AgentModelPicker providers={[provider]} provider={provider} model={model} fixed disabled={locked !== null} manage={manageProviders} onPick={onModelChange} />
+            <EffortPicker provider={provider} model={model} value={effort} disabled={locked !== null} onChange={onEffortChange} />
+            {provider.agent === "claude" ? <AccountPicker projectId={projectId} disabled={locked !== null} /> : null}
           </>
         }
         onAttach={attachments.attach}

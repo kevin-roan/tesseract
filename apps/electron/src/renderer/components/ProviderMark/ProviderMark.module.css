@@ -1,0 +1,15 @@
+.mark {
+  position: relative;
+  display: inline-flex;
+  flex: none;
+}
+
+.accent {
+  position: absolute;
+  right: -3px;
+  bottom: -3px;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  box-shadow: 0 0 0 1.5px var(--to-surface);
+}

@@ -9,6 +9,7 @@ import { VerdictSchema } from "./verdicts";
 import { InboxCountsSchema, InboxItemSchema } from "./inbox";
 import { ProjectSchema } from "./projects";
 import { SttStatusSchema } from "./stt";
+import { ProviderSettingsSchema } from "./providers";
 import { DeploySchema } from "./deploys";
 import { IssueCommentSchema, IssueSchema } from "./issues";
 import { SyncRequestSchema } from "./sync";
@@ -73,6 +74,7 @@ export const ServerEventSchema = z.discriminatedUnion("type", [
   /** An item was added, bumped or read; `item` is absent after a mark-read. */
   z.object({ type: z.literal("inbox.updated"), item: InboxItemSchema.optional(), ...InboxCountsSchema.shape }),
   z.object({ type: z.literal("stt.updated"), stt: SttStatusSchema }),
+  z.object({ type: z.literal("providers.updated"), settings: ProviderSettingsSchema }),
   z.object({ type: z.literal("sync.updated"), request: SyncRequestSchema }),
   /** The project's sync-back baseline moved (after a push or an ack). */
   z.object({ type: z.literal("sync.changed"), projectId: ProjectIdSchema }),

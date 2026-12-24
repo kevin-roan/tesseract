@@ -1,5 +1,6 @@
 import { useRef, type AriaRole, type ButtonHTMLAttributes, type ReactNode } from "react";
 import { cx } from "../../lib/cx";
+import type { SemanticColor } from "../../theme/colors";
 import type { IconName } from "../../theme/icons";
 import { Icon } from "../Icon";
 import { OverlayScrollbar } from "../OverlayScrollbar";
@@ -41,6 +42,8 @@ export function MenuBody({ children, className }: MenuBodyProps) {
 export interface MenuItemProps extends Omit<ButtonHTMLAttributes<HTMLButtonElement>, "children"> {
   label: string;
   icon?: IconName;
+  /** Overrides the icon's secondary ink. */
+  iconColor?: SemanticColor;
   danger?: boolean;
   selected?: boolean;
   showCheck?: boolean;
@@ -53,6 +56,7 @@ export interface MenuItemProps extends Omit<ButtonHTMLAttributes<HTMLButtonEleme
 export function MenuItem({
   label,
   icon,
+  iconColor,
   danger = false,
   selected = false,
   showCheck = false,
@@ -79,7 +83,7 @@ export function MenuItem({
           <Icon name="check" size={12} className={cx(styles.check, selected ? styles.checkVisible : null)} />
         </span>
       ) : null}
-      {icon ? <Icon name={icon} className={styles.itemIcon} /> : null}
+      {icon ? <Icon name={icon} color={iconColor} className={styles.itemIcon} /> : null}
       <span className={styles.itemLabel} data-private={redact ? "" : undefined}>
         {label}
       </span>

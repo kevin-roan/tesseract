@@ -16,6 +16,7 @@ import {
   ZOOM_MIN,
   ZOOM_STEPS,
 } from "../../shared/defaults";
+import { clampSpeechRate } from "../../shared/speech";
 import type { ConfigData } from "./store";
 
 export {
@@ -53,6 +54,8 @@ export const SETTINGS_KEYS = {
   keyPrefix: "keyPrefix",
   keyLeader: "keyLeader",
   keybindings: "keybindings",
+  readAloudRate: "readAloudRate",
+  readAloudVoice: "readAloudVoice",
 } as const satisfies Record<keyof AppSettings, string>;
 
 function isNumber(value: unknown): value is number {
@@ -84,6 +87,7 @@ export function settingsFromConfig(data: ConfigData): AppSettings {
   const remoteDesktopPolicy = data[SETTINGS_KEYS.remoteDesktopPolicy];
   const apnsKeyFile = data[SETTINGS_KEYS.apnsKeyFile];
   const apnsTeamId = data[SETTINGS_KEYS.apnsTeamId];
+  const readAloudVoice = data[SETTINGS_KEYS.readAloudVoice];
   return {
     appearance: APPEARANCES.includes(appearance as Appearance) ? (appearance as Appearance) : DEFAULT_SETTINGS.appearance,
     darkTheme: resolveThemeId(data[SETTINGS_KEYS.darkTheme], "dark"),
@@ -110,6 +114,8 @@ export function settingsFromConfig(data: ConfigData): AppSettings {
     keyPrefix: parseStroke(data[SETTINGS_KEYS.keyPrefix], DEFAULT_SETTINGS.keyPrefix),
     keyLeader: parseStroke(data[SETTINGS_KEYS.keyLeader], DEFAULT_SETTINGS.keyLeader),
     keybindings: parseKeybindingOverrides(data[SETTINGS_KEYS.keybindings]),
+    readAloudRate: clampSpeechRate(data[SETTINGS_KEYS.readAloudRate]),
+    readAloudVoice: typeof readAloudVoice === "string" ? readAloudVoice : DEFAULT_SETTINGS.readAloudVoice,
   };
 }
 

@@ -7,7 +7,7 @@ import { useSidebarProjects } from "../../../shell/hooks/use-sidebar-projects";
 import { openShellDialog } from "../../../shell/hooks/use-shell-dialogs";
 import { nowSeconds } from "../../agents/format";
 import { useHostTailnetState } from "../../account/hooks/use-host-tailnet";
-import type { CountTarget } from "../constants";
+import { INBOX_TARGET, type CountTarget } from "../constants";
 import { claudeRows, controllerRows, deviceRows, recentItems } from "../host-model";
 import { attentionNotice, resourceItems } from "../model";
 import { usePairedDevices } from "./use-paired-devices";
@@ -47,7 +47,7 @@ export function useHostOverview() {
     pair: () => openShellDialog("pair"),
     manageClaude: () => openPreferences("claude"),
     openTarget: (target: CountTarget) => navigate(target.page, target.params),
-    openInbox: () => navigate("agents"),
+    openInbox: () => navigate(INBOX_TARGET.page),
   };
 }
 

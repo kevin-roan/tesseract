@@ -165,6 +165,8 @@ describe("UsageService", () => {
     title: null,
     mode: null,
     model: null,
+    effort: null,
+    providerId: null,
     attachments: [],
     sessionId: null,
     claudeAccountId: null,

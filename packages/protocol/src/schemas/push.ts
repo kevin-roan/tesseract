@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { INBOX_KINDS } from "../constants";
+import { InboxItemSchema } from "./inbox";
 import { ArtifactIdSchema, InboxIdSchema, TimestampSchema, VerdictIdSchema } from "./primitives";
 
 export const PUSH_PLATFORMS = ["ios", "android"] as const;
@@ -38,6 +39,11 @@ export const PushDataSchema = z.object({
   artifactId: ArtifactIdSchema.nullable(),
   /** Set on `verdict` items: the verdict to open. */
   verdictId: VerdictIdSchema.nullable().default(null),
+  /** Where the item came from, so a tap opens the same screen as the inbox row. */
+  sessionId: InboxItemSchema.shape.sessionId.default(null),
+  agentRunId: InboxItemSchema.shape.agentRunId.default(null),
+  terminalId: InboxItemSchema.shape.terminalId.default(null),
+  projectId: InboxItemSchema.shape.projectId.default(null),
 });
 export type PushData = z.infer<typeof PushDataSchema>;
 

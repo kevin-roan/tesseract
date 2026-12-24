@@ -1,56 +1,56 @@
+import Header from "@/components/ui/header";
 import Menu from "@/components/ui/menu";
 import PillTabs from "@/components/ui/pill-tabs";
 import ListSection from "@/components/ui/list-section";
 import Screen from "@/components/ui/screen";
-import MachineHeader from "@/features/machines/components/machine-header";
 import MachineNotices from "@/features/machines/components/machine-notices";
 
-import { useTerminalsTab } from "../../hooks/use-terminals-tab";
+import { useTerminalsScreen } from "../../hooks/use-terminals-screen";
 import { TERMINALS_COPY } from "../../utils/content";
 import TerminalRow from "../terminal-row";
 
 const TerminalsView = () => {
-  const tab = useTerminalsTab();
+  const screen = useTerminalsScreen();
   return (
     <Screen
       header={
         <>
-          <MachineHeader actions={tab.actions} />
-          <MachineNotices {...tab.problems} onPair={tab.nav.pair} onRetry={tab.retry} />
+          <Header title={TERMINALS_COPY.screen} onBack={screen.nav.back} actions={screen.actions} />
+          <MachineNotices {...screen.problems} onPair={screen.nav.pair} onRetry={screen.retry} />
         </>
       }
-      refreshing={tab.refreshing}
-      onRefresh={tab.refresh}
+      refreshing={screen.refreshing}
+      onRefresh={screen.refresh}
       testID="terminals-screen"
     >
-      {tab.filters.length > 1 ? (
-        <PillTabs options={tab.filters} value={tab.filter} onChange={tab.setFilter} testID="terminals-filter" />
+      {screen.filters.length > 1 ? (
+        <PillTabs options={screen.filters} value={screen.filter} onChange={screen.setFilter} testID="terminals-filter" />
       ) : null}
-      <ListSection title={TERMINALS_COPY.title} loading={tab.loading} empty={TERMINALS_COPY.empty} testID="terminals-running">
-        {tab.running.map((terminal) => (
+      <ListSection title={TERMINALS_COPY.title} loading={screen.loading} empty={TERMINALS_COPY.empty} testID="terminals-running">
+        {screen.running.map((terminal) => (
           <TerminalRow
             key={terminal.id}
             terminal={terminal}
-            projectName={tab.projectName(terminal.projectId)}
-            closing={tab.closingId === terminal.id}
-            onOpen={() => tab.nav.terminal(terminal.id)}
-            onClose={() => tab.close(terminal)}
+            projectName={screen.projectName(terminal.projectId)}
+            closing={screen.closingId === terminal.id}
+            onOpen={() => screen.nav.terminal(terminal.id)}
+            onClose={() => screen.close(terminal)}
           />
         ))}
       </ListSection>
-      {tab.ended.length > 0 ? (
+      {screen.ended.length > 0 ? (
         <ListSection title={TERMINALS_COPY.ended} testID="terminals-ended">
-          {tab.ended.map((terminal) => (
+          {screen.ended.map((terminal) => (
             <TerminalRow
               key={terminal.id}
               terminal={terminal}
-              projectName={tab.projectName(terminal.projectId)}
-              onOpen={() => tab.nav.terminal(terminal.id)}
+              projectName={screen.projectName(terminal.projectId)}
+              onOpen={() => screen.nav.terminal(terminal.id)}
             />
           ))}
         </ListSection>
       ) : null}
-      <Menu {...tab.launcher} title={TERMINALS_COPY.newTitle} testID="terminals-launch" />
+      <Menu {...screen.launcher} title={TERMINALS_COPY.newTitle} testID="terminals-launch" />
     </Screen>
   );
 };

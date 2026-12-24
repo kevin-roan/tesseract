@@ -75,6 +75,7 @@ import {
   ProjectFileSchema,
   ProjectStorageSchema,
   BuildOutputListSchema,
+  ReceivedFileListSchema,
   ArtifactSchema,
   BrowserStatusSchema,
   DisplayWindowListSchema,
@@ -84,6 +85,7 @@ import {
   ClaudeLimitsSchema,
   ClaudeCommandListSchema,
   OpencodeModelListSchema,
+  ProviderSettingsSchema,
   ClaudeAuthStatusSchema,
   ClaudeImportResultSchema,
   ClaudeSessionListSchema,
@@ -176,6 +178,7 @@ import {
   type ProjectStorage,
   type SendProjectFile,
   type BuildOutput,
+  type ReceivedFile,
   type SendArtifact,
   type ShareArtifact,
   type TaildropTargets,
@@ -222,6 +225,11 @@ import {
   type ClaudeLimits,
   type ClaudeCommand,
   type OpencodeModelList,
+  type CreateProvider,
+  type ProviderSelection,
+  type ProviderSettings,
+  type RefreshProviders,
+  type UpdateProvider,
   type ClaudeAuthStatus,
   type SetClaudeToken,
   type SetDefaultClaudeAccount,
@@ -828,6 +836,11 @@ export class TesseractClient {
     return this.request("GET", restPaths.buildOutputs(filter), { read: json(BuildOutputListSchema), options });
   }
 
+  /** Files in the computer's `Downloads/Tesseract` folder, newest first. */
+  listReceivedFiles(options?: RequestOptions): Promise<ReceivedFile[]> {
+    return this.request("GET", restPaths.receivedFiles(), { read: json(ReceivedFileListSchema), options });
+  }
+
   deleteArtifact(id: string, options?: RequestOptions): Promise<Artifact> {
     return this.request("DELETE", restPaths.artifact(id), { read: json(ArtifactSchema), options });
   }
@@ -902,6 +915,33 @@ export class TesseractClient {
 
   transcribe(body: CreateTranscription, options?: RequestOptions): Promise<Transcription> {
     return this.request("POST", restPaths.transcriptions(), { read: json(TranscriptionSchema), body, options });
+  }
+
+  /** Agent providers as last checked; a stale check is renewed in the background and arrives as `providers.updated`. */
+  providers(options?: RequestOptions): Promise<ProviderSettings> {
+    return this.request("GET", restPaths.providers(), { read: json(ProviderSettingsSchema), options });
+  }
+
+  createProvider(body: CreateProvider, options?: RequestOptions): Promise<ProviderSettings> {
+    return this.request("POST", restPaths.providers(), { read: json(ProviderSettingsSchema), body, options });
+  }
+
+  updateProvider(id: string, body: UpdateProvider, options?: RequestOptions): Promise<ProviderSettings> {
+    return this.request("PATCH", restPaths.provider(id), { read: json(ProviderSettingsSchema), body, options });
+  }
+
+  /** Deletes an added provider; a built-in one goes back to its defaults. */
+  deleteProvider(id: string, options?: RequestOptions): Promise<ProviderSettings> {
+    return this.request("DELETE", restPaths.provider(id), { read: json(ProviderSettingsSchema), options });
+  }
+
+  /** Runs the checks now and waits for them. */
+  refreshProviders(body: RefreshProviders = {}, options?: RequestOptions): Promise<ProviderSettings> {
+    return this.request("POST", restPaths.providersRefresh(), { read: json(ProviderSettingsSchema), body, options });
+  }
+
+  setDefaultProvider(body: ProviderSelection, options?: RequestOptions): Promise<ProviderSettings> {
+    return this.request("PUT", restPaths.providersDefault(), { read: json(ProviderSettingsSchema), body, options });
   }
 
   stt(options?: RequestOptions): Promise<SttStatus> {
@@ -1184,6 +1224,11 @@ export class TesseractClient {
   async projectFileDownloadUrl(projectId: string, path: string, options?: RequestOptions): Promise<string> {
     const { ticket } = await this.createTicket(options);
     return this.httpUrl(restPaths.projectFileDownload(projectId, { path, ticket }));
+  }
+
+  async receivedFileDownloadUrl(name: string, options?: RequestOptions): Promise<string> {
+    const { ticket } = await this.createTicket(options);
+    return this.httpUrl(restPaths.receivedFileDownload({ name, ticket }));
   }
 
   async buildOutputDownloadUrl(output: Pick<BuildOutput, "projectId" | "path">, options?: RequestOptions): Promise<string> {

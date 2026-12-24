@@ -5,7 +5,6 @@ export const CHAT_WINDOW = { width: 760, height: 820, minWidth: 360, minHeight: 
 export const FLOAT_WINDOW = { width: 440, height: 520, minWidth: 340, minHeight: 320 } as const;
 export const PREVIEW_WINDOW = { width: 860, height: 900, minWidth: 340, minHeight: 320 } as const;
 export const PREVIEW_GAP = 12;
-export const PREVIEW_HIDE_DELAY_MS = 250;
 export const CAPSULE_WINDOW = { width: 148, height: 44 } as const;
 export const COMPOSITOR_LOOKUP = { attempts: 20, intervalMs: 50 } as const;
 export const CHAT_WINDOW_OFFSET = 32;

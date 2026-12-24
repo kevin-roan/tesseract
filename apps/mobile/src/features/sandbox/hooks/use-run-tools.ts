@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { CubeIcon, DotsThreeIcon, FolderOpenIcon, SparkleIcon, TerminalIcon, TerminalWindowIcon } from "phosphor-react-native";
+import { CubeIcon, DotsThreeIcon, FolderOpenIcon, GitForkIcon, SparkleIcon, TerminalIcon, TerminalWindowIcon } from "phosphor-react-native";
 
 import type { HeaderAction } from "@/components/ui/header";
 import type { MenuItem } from "@/components/ui/menu";
@@ -11,9 +11,11 @@ type RunToolsOptions = {
   projectId: string | null;
   sessionId: string | null;
   running: boolean;
+  /** Set while the chat can be forked. */
+  onFork?: () => void;
 };
 
-export function useRunTools({ projectId, sessionId, running }: RunToolsOptions) {
+export function useRunTools({ projectId, sessionId, running, onFork }: RunToolsOptions) {
   const nav = useSandboxNavigation();
   const [visible, setVisible] = useState(false);
 
@@ -36,6 +38,7 @@ export function useRunTools({ projectId, sessionId, running }: RunToolsOptions) 
         icon: SparkleIcon,
         onPress: () => nav.newTerminal({ kind: "claude", projectId: project, resumeSessionId: sessionId, forkSession: running }),
       });
+    if (onFork) list.push({ id: "fork", label: RUN_TOOLS_COPY.fork, detail: RUN_TOOLS_COPY.forkDetail, icon: GitForkIcon, onPress: onFork });
     list.push(
       projectId
         ? { id: "files", label: RUN_TOOLS_COPY.files, detail: RUN_TOOLS_COPY.filesDetail, icon: FolderOpenIcon, onPress: () => nav.projectFiles(projectId) }
@@ -45,7 +48,7 @@ export function useRunTools({ projectId, sessionId, running }: RunToolsOptions) 
     if (projectId)
       list.push({ id: "project", label: RUN_TOOLS_COPY.project, detail: RUN_TOOLS_COPY.projectDetail, icon: CubeIcon, onPress: () => nav.project(projectId) });
     return list;
-  }, [nav, projectId, sessionId, running]);
+  }, [nav, projectId, sessionId, running, onFork]);
 
   const action = useMemo<HeaderAction>(
     () => ({ id: "more", icon: DotsThreeIcon, label: RUN_TOOLS_COPY.more, onPress: () => setVisible(true) }),

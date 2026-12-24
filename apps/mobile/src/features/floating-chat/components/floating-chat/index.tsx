@@ -4,7 +4,7 @@ import { useThemeStyles } from "@/hooks/use-theme-styles";
 
 import { useFloatingChat } from "../../hooks/use-floating-chat";
 import { FloatingHostContext } from "../../hooks/use-floating-host";
-import type { FloatingHost } from "../../types";
+import type { FloatingHost, WindowExit } from "../../types";
 import { FLOATING_CHAT_COPY } from "../../utils/constants";
 import Conversation from "../conversation";
 import FloatingHeader from "../floating-header";
@@ -19,14 +19,25 @@ export type FloatingChatProps = {
   /** Opens the shown chat, or the chats tab, in the full app. */
   onExpand: (runId: string | null) => void;
   onClose: () => void;
+  /** Animates the window away before expanding or closing; without it both happen at once. */
+  leave?: (kind: WindowExit, done: () => void) => void;
 };
 
+const leaveAtOnce = (_kind: WindowExit, done: () => void) => done();
+
 /** The phone's quick chat: send message after message, each one a card, or read and answer one chat. */
-const FloatingChat = ({ host, onMinimize, onExpand, onClose }: FloatingChatProps) => {
+const FloatingChat = ({ host, onMinimize, onExpand, onClose, leave = leaveAtOnce }: FloatingChatProps) => {
   const { styles } = useThemeStyles(createStyles);
   const chat = useFloatingChat(host, onExpand);
   const redacted = chat.incognito.on;
-  const controls = <WindowControls incognito={chat.incognito} onExpand={chat.expand} onMinimize={onMinimize} onClose={onClose} />;
+  const controls = (
+    <WindowControls
+      incognito={chat.incognito}
+      onExpand={() => leave("expand", chat.expand)}
+      onMinimize={onMinimize}
+      onClose={() => leave("close", onClose)}
+    />
+  );
 
   return (
     <FloatingHostContext.Provider value={host}>

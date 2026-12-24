@@ -24,7 +24,13 @@ const DesktopSourcesView = () => {
     sources.length > 0 ? (
       <View style={styles.grid}>
         {sources.map((source) => (
-          <DesktopSourceCard key={source.id} source={source} thumbnailVersion={desktop.thumbnailVersion} onOpen={desktop.open} />
+          <DesktopSourceCard
+            key={source.id}
+            source={source}
+            thumbnailVersion={desktop.thumbnailVersion}
+            control={desktop.access === "control"}
+            onOpen={desktop.open}
+          />
         ))}
       </View>
     ) : null;

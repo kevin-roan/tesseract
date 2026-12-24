@@ -325,6 +325,15 @@ export class HostTailnetSupervisor {
     return this.hasState();
   }
 
+  /**
+   * The name this node already joined with, null before the first sign-in. Saved pairings use it as their address, so
+   * it outlives a change of the computer's own hostname (macOS renumbers it on Bonjour name conflicts).
+   */
+  async joinedHostname(): Promise<string | null> {
+    if (!this.hasState()) return null;
+    return (this.meta ?? (await this.readMeta()))?.hostname || null;
+  }
+
   private hasState(): boolean {
     try {
       return readdirSync(this.deps.stateDir).length > 0;

@@ -10,6 +10,9 @@ export const WINDOW_DRAG_SLOP = 6;
 /** Size of the window as it leaves the chat button. */
 export const WINDOW_ENTER_SCALE = 0.2;
 
+/** Progress by which the window's contents are gone on the way to the chat button. */
+export const WINDOW_CONTENT_FADE_END = 0.6;
+
 export const SHAKE = {
   intervalMs: 60,
   /** Acceleration beyond gravity, in g, that counts as one swing. Walking stays under 1. */

@@ -19,6 +19,8 @@ import {
 import { buildTargetLabel } from "@/features/sandbox/utils/labels";
 import type { Tone } from "@/lib/tone";
 
+import { VERDICT_COPY } from "./content";
+
 export type StatusMeta = { label: string; tone: Tone; icon: Icon };
 
 const CHAT_STATUS: Record<VerdictChatStatus, StatusMeta> = {
@@ -65,7 +67,8 @@ export function actionIcon(action: VerdictAction): Icon {
   return action.kind === "git" ? GIT_ACTIONS[action.action].icon : ACTION_KIND_ICONS[action.kind];
 }
 
-export function actionTitle(action: VerdictAction): string {
+/** `agent` is the name of what answers a prompt, when known. */
+export function actionTitle(action: VerdictAction, agent?: string): string {
   switch (action.kind) {
     case "git":
       return GIT_ACTIONS[action.action].label;
@@ -74,7 +77,7 @@ export function actionTitle(action: VerdictAction): string {
     case "command":
       return "Run command";
     case "prompt":
-      return "Ask Claude";
+      return agent ? VERDICT_COPY.ask(agent) : VERDICT_COPY.askAgent;
   }
 }
 

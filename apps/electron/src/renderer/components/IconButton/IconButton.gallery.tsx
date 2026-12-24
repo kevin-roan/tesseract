@@ -27,6 +27,11 @@ export default defineGalleryEntry({
         <IconButton icon="close" label={L.close} size={24} />
         <IconButton icon="more" label={L.more} size={22} />
       </GalleryRow>
+      <GalleryRow caption={L.dot}>
+        <IconButton icon="notifications" label={L.inbox} dot="info" />
+        <IconButton icon="notifications" label={L.inbox} dot="warning" />
+        <IconButton icon="notifications" label={L.inbox} dot="info" checked />
+      </GalleryRow>
       <GalleryRow caption={L.other}>
         <IconButton icon="down" label={L.down} variant="elevated" />
         <IconButton icon="delete" label={L.delete} size={24} destructive />

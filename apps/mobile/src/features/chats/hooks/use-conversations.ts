@@ -14,11 +14,13 @@ import {
   conversationPlace,
   filterConversations,
   groupConversations,
+  inChatRange,
   NO_PROJECT_KEY,
   type ConversationFilter,
   type ConversationGrouping,
 } from "../utils/conversations";
 import { projectLabel, projectNames } from "../utils/sessions";
+import { useChatRange } from "./use-chat-range";
 import { useSessions } from "./use-sessions";
 
 type ConversationsOptions = {
@@ -29,8 +31,9 @@ type ConversationsOptions = {
 /** The chat list of the active machine with its search, filters and grouping. */
 export function useConversations({ onProjectChange }: ConversationsOptions = {}) {
   const sandbox = useActiveSandbox();
-  const sessions = useSessions({ limit: CHAT_LIST_LIMIT });
-  const runs = useAgentRuns();
+  const { range, setRange, toggleRange, sessionsFilter, runsFilter } = useChatRange();
+  const sessions = useSessions({ limit: CHAT_LIST_LIMIT, ...sessionsFilter });
+  const runs = useAgentRuns(runsFilter ?? undefined);
   const inbox = useInbox();
   const projects = useProjects();
   const frameworks = useProjectFrameworks();
@@ -57,15 +60,17 @@ export function useConversations({ onProjectChange }: ConversationsOptions = {})
     setQuery("");
     setSearching(false);
     setOptionsOpen(false);
-  }, [sandbox?.id]);
+    setRange("recent");
+  }, [sandbox?.id, setRange]);
 
   const names = useMemo(() => projectNames(projects.data), [projects.data]);
   const projectName = useCallback((id: string | null) => projectLabel(id, names), [names]);
   const frameworkOf = useCallback((id: string | null) => (id ? frameworks.get(id) : undefined), [frameworks]);
-  const items = useMemo(
+  const history = useMemo(
     () => buildConversations({ sessions: sessions.data, runs: runs.data, inbox: inbox.data?.items }),
     [sessions.data, runs.data, inbox.data],
   );
+  const items = useMemo(() => inChatRange(history, range, now), [history, range, now]);
   const visible = useMemo(() => filterConversations(items, { filter, projectId, query, projectName }), [items, filter, projectId, query, projectName]);
   const sections = useMemo(
     () => groupConversations(visible, grouping, projectName, CHATS_TAB_COPY.noProject, now, frameworkOf),
@@ -86,6 +91,8 @@ export function useConversations({ onProjectChange }: ConversationsOptions = {})
     return [
       { id: "group-date", label: CHATS_TAB_COPY.groupDate, selected: grouping === "date", onPress: () => setGrouping("date") },
       { id: "group-project", label: CHATS_TAB_COPY.groupProject, selected: grouping === "project", onPress: () => setGrouping("project") },
+      { id: "range-recent", label: CHATS_TAB_COPY.rangeRecent, selected: range === "recent", onPress: () => setRange("recent") },
+      { id: "range-all", label: CHATS_TAB_COPY.rangeAll, selected: range === "all", onPress: () => setRange("all") },
       { id: "project-all", label: CHATS_TAB_COPY.allProjects, selected: projectId === null, onPress: () => setProjectId(null) },
       ...[...groups].map(([id, item]) => ({
         id: `project-${id}`,
@@ -94,7 +101,7 @@ export function useConversations({ onProjectChange }: ConversationsOptions = {})
         onPress: () => setProjectId(id),
       })),
     ];
-  }, [items, grouping, projectId, projectName, setProjectId]);
+  }, [items, grouping, range, setRange, projectId, projectName, setProjectId]);
 
   const projectChips = useMemo(() => {
     const groups = new Map<string, string>();
@@ -120,7 +127,10 @@ export function useConversations({ onProjectChange }: ConversationsOptions = {})
     sections,
     items,
     visible,
-    empty: items.length === 0,
+    empty: history.length === 0,
+    onlyOlder: history.length > 0 && items.length === 0,
+    range,
+    toggleRange,
     loading: sessions.isLoading || runs.isLoading,
     error: sessions.error ?? runs.error,
     refetch: () => {
@@ -143,7 +153,7 @@ export function useConversations({ onProjectChange }: ConversationsOptions = {})
     optionsOpen,
     openOptions: () => setOptionsOpen(true),
     closeOptions: () => setOptionsOpen(false),
-    narrowed: projectId !== null || grouping !== "project",
+    narrowed: projectId !== null || grouping !== "project" || range !== "recent",
     clear,
   };
 }

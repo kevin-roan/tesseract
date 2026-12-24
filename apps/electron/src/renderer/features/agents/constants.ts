@@ -19,6 +19,7 @@ export const META_SEPARATOR = " · ";
 export const NO_PROJECT_KEY = "";
 export const ALL_PROJECTS_KEY = "__all__";
 export const DEFAULT_MODEL_KEY = "";
+export const DEFAULT_EFFORT_KEY = "";
 export const BADGE_MAX = 99;
 
 export const RUNS_INTERVAL_MS = 10_000;
@@ -49,6 +50,11 @@ export const AGENTS_QUERY_KEYS = {
   shellLog: (runId: string, shellId: string) => ["agents", "shells", runId, shellId, "log"] as const,
   projects: ["projects"] as const,
 };
+
+export const OPENCODE_MODELS_KEY = ["agents", "opencode-models"] as const;
+/** opencode's model list changes only when providers are added on the host. */
+export const OPENCODE_MODELS_STALE_MS = 60_000;
+export const PROVIDERS_SECTION = "providers";
 
 export const FRAMEWORK_LOGOS: Readonly<Record<string, string | null>> = {
   expo: "react",

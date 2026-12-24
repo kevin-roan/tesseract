@@ -58,6 +58,7 @@ const sampleIssue = {
   priority: "none",
   assignee: null,
   assigneeName: null,
+  runWith: null,
   labels: [],
   sortOrder: 0,
   agentRunId: null,

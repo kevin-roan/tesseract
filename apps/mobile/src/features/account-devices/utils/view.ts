@@ -5,7 +5,7 @@ import type { PairedSandbox } from "@/features/sandbox/types";
 import { DEVICE_KIND_LABELS } from "@/features/account/utils/content";
 
 import type { ClaimAttempt, ClaimedMachine } from "../store/claims-store";
-import type { Computer, ComputerStatus } from "./computers";
+import { baseUrlOf, type Computer, type ComputerStatus } from "./computers";
 import { COMPUTER_STATUS_VIEW, COMPUTERS_COPY } from "./content";
 
 export type ComputerRow = {
@@ -74,4 +74,12 @@ export function computerRows(computers: readonly Computer[], state: ComputerRowS
       icon: ICONS[computer.kind] ?? DesktopIcon,
     };
   });
+}
+
+/** The rows not saved on this phone yet, neither through a claim nor by pairing the same address with a code. */
+export function unsavedRows(rows: readonly ComputerRow[], sandboxes: readonly PairedSandbox[]): ComputerRow[] {
+  const addresses = new Set(sandboxes.map(({ baseUrl }) => baseUrl));
+  const paired = ({ steps, host }: Computer) =>
+    steps.some((step) => step.service !== "host-shell" && addresses.has(baseUrlOf(step.host ?? host, step.port) ?? ""));
+  return rows.filter((row) => row.status === "claiming" || (!row.sandboxId && !paired(row.computer)));
 }

@@ -6,13 +6,14 @@ export type ProjectFilter = { projectId?: string };
 export type LogTail = { tail?: number };
 export type TicketParam = { ticket?: string };
 export type BuildOutputParams = { path: string; ticket?: string };
+export type ReceivedFileParams = { name: string; ticket?: string };
 export type ProjectPathParams = { path?: string };
 export type ProjectFileSearchParams = { q?: string; limit?: number };
 export type ProjectFileParams = { path: string; ticket?: string };
 export type AgentImageParams = { path: string };
 export type HostFoldersParams = { path?: string };
 export type UsageFilter = { days?: number };
-export type SessionsFilter = { limit?: number; projectId?: string };
+export type SessionsFilter = { limit?: number; projectId?: string; all?: boolean };
 export type InboxFilter = { limit?: number; unread?: boolean };
 export type VerdictFilter = { active?: boolean };
 export type SyncRequestFilter = { status?: (typeof SYNC_REQUEST_STATUSES)[number] };
@@ -20,7 +21,7 @@ export type DeployFilter = { status?: (typeof DEPLOY_STATUSES)[number]; containe
 /** `projectId`: a project id, or `"none"` for the issues without a project. */
 export type IssueFilter = { projectId?: string; status?: (typeof ISSUE_STATUSES)[number]; assignee?: (typeof ISSUE_ASSIGNEES)[number]; archived?: boolean };
 export type ForceParam = { force?: boolean };
-export type AgentRunFilter = { projectId?: string; archived?: boolean };
+export type AgentRunFilter = { projectId?: string; archived?: boolean; all?: boolean };
 export type TerminalPageParams = { ticket: string; session: string };
 export type VncPageParams = { ticket: string; password?: string | null };
 export type AppRunFilter = { projectId?: string };
@@ -106,6 +107,8 @@ export const restPaths = {
   buildOutputs: (query?: ProjectFilter) => api(`/outputs${buildQuery(query)}`),
   buildOutputDownload: (projectId: string, query: BuildOutputParams) =>
     api(`/projects/${segment(projectId)}/outputs/download${buildQuery(query)}`),
+  receivedFiles: () => api("/received"),
+  receivedFileDownload: (query: ReceivedFileParams) => api(`/received/download${buildQuery(query)}`),
   projectFiles: (id: string, query?: ProjectPathParams) => api(`/projects/${segment(id)}/files${buildQuery(query)}`),
   projectFileSearch: (id: string, query?: ProjectFileSearchParams) => api(`/projects/${segment(id)}/files/search${buildQuery(query)}`),
   projectFileDownload: (id: string, query: ProjectFileParams) => api(`/projects/${segment(id)}/files/download${buildQuery(query)}`),
@@ -144,6 +147,10 @@ export const restPaths = {
   uploadContent: (id: string, query?: TicketParam) => api(`/uploads/${segment(id)}/content${buildQuery(query)}`),
   transcriptions: () => api("/transcriptions"),
   stt: () => api("/stt"),
+  providers: () => api("/providers"),
+  provider: (id: string) => api(`/providers/${segment(id)}`),
+  providersRefresh: () => api("/providers/refresh"),
+  providersDefault: () => api("/providers/default"),
   events: () => api("/events"),
   hostWorkspace: () => api("/host/workspace"),
   hostFolders: (query?: HostFoldersParams) => api(`/host/folders${buildQuery(query)}`),
@@ -274,6 +281,8 @@ export const routePatterns = {
     taildropTargets: api("/taildrop/targets"),
     buildOutputs: api("/outputs"),
     buildOutputDownload: api("/projects/:id/outputs/download"),
+    receivedFiles: api("/received"),
+    receivedFileDownload: api("/received/download"),
     projectFiles: api("/projects/:id/files"),
     projectFileSearch: api("/projects/:id/files/search"),
     projectFileDownload: api("/projects/:id/files/download"),
@@ -312,6 +321,10 @@ export const routePatterns = {
     uploadContent: api("/uploads/:id/content"),
     transcriptions: api("/transcriptions"),
     stt: api("/stt"),
+    providers: api("/providers"),
+    provider: api("/providers/:id"),
+    providersRefresh: api("/providers/refresh"),
+    providersDefault: api("/providers/default"),
     events: api("/events"),
     hostWorkspace: api("/host/workspace"),
     hostFolders: api("/host/folders"),

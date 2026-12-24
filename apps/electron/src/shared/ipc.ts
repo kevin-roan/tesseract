@@ -14,6 +14,7 @@ import type { MetricsContract } from "./contracts/metrics";
 import type { OnboardingContract } from "./contracts/onboarding";
 import type { RemoteDesktopContract } from "./contracts/remoteDesktop";
 import type { SandboxContract } from "./contracts/sandbox";
+import type { SpeechContract } from "./contracts/speech";
 import type { SttContract } from "./contracts/stt";
 import type { SyncBackContract } from "./contracts/syncback";
 import type { TailnetContract } from "./contracts/tailnet";
@@ -42,6 +43,7 @@ export type IpcContract = {
   masterHost: MasterHostContract;
   claude: ClaudeContract;
   stt: SttContract;
+  speech: SpeechContract;
   metrics: MetricsContract;
   account: AccountContract;
   tailnet: TailnetContract;
@@ -67,6 +69,7 @@ export const SERVICE_NAMES = [
   "masterHost",
   "claude",
   "stt",
+  "speech",
   "metrics",
   "account",
   "tailnet",

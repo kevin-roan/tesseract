@@ -172,8 +172,8 @@ describe("drafts", () => {
   it("builds the create body", () => {
     expect(draftBody({ ...EMPTY_DRAFT, title: "  Fix it  " })).toEqual({ title: "Fix it", priority: "none", assignee: null });
     expect(
-      draftBody({ title: "Fix", description: " Body ", status: "todo", priority: "high", assignee: CLAUDE, labels: ["bug", "bug", " ui "], projectId: "mobile" }),
-    ).toEqual({ title: "Fix", description: "Body", status: "todo", priority: "high", assignee: "claude", labels: ["bug", "ui"] });
+      draftBody({ title: "Fix", description: " Body ", status: "todo", priority: "high", assignee: CLAUDE, labels: ["bug", "bug", " ui "], projectId: "mobile", choice: { agent: "opencode", providerId: "opencode", model: "openai/gpt-5", effort: "" } }),
+    ).toEqual({ title: "Fix", description: "Body", status: "todo", priority: "high", assignee: "claude", runWith: { agent: "opencode", providerId: "opencode", model: "openai/gpt-5" }, labels: ["bug", "ui"] });
     expect(draftBody({ ...EMPTY_DRAFT, title: "Ship", assignee: { assignee: "person", name: "Dana" } })).toEqual({
       title: "Ship",
       priority: "none",

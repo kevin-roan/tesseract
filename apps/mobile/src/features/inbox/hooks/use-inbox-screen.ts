@@ -4,10 +4,14 @@ import type { InboxItem } from "@tesseract/protocol";
 
 import type { HeaderAction } from "@/components/ui/header";
 import { useChatNavigation } from "@/features/chats/hooks/use-chat-navigation";
+import { useSessions } from "@/features/chats/hooks/use-sessions";
+import { CHAT_LIST_LIMIT } from "@/features/chats/utils/constants";
+import { chatTitleLookup } from "@/features/chats/utils/conversations";
 import { projectLabel, projectNames } from "@/features/chats/utils/sessions";
+import { useProjectFrameworks } from "@/features/sandbox/hooks/use-project-frameworks";
 import { useSandboxClient } from "@/features/sandbox/hooks/use-sandbox-client";
 import { useSandboxNavigation } from "@/features/sandbox/hooks/use-sandbox-navigation";
-import { useProjects } from "@/features/sandbox/hooks/use-sandbox-queries";
+import { useAgentRuns, useProjects } from "@/features/sandbox/hooks/use-sandbox-queries";
 import { useSandboxRefresh } from "@/features/sandbox/hooks/use-sandbox-refresh";
 import { describeError } from "@/features/sandbox/utils/errors";
 import { useVerdictNavigation } from "@/features/verdicts/hooks/use-verdict-navigation";
@@ -18,6 +22,7 @@ import {
   groupInbox,
   inboxProjectOptions,
   inboxTarget,
+  inboxTitle,
   isUnread,
   type InboxTarget,
 } from "../utils/group";
@@ -31,6 +36,9 @@ export function useInboxScreen() {
   const { sandbox, hydrated } = useSandboxClient();
   const inbox = useInbox();
   const projects = useProjects();
+  const frameworks = useProjectFrameworks();
+  const sessions = useSessions({ limit: CHAT_LIST_LIMIT });
+  const runs = useAgentRuns();
   const markRead = useMarkInboxRead();
   const { refreshing, refresh } = useSandboxRefresh();
   const { mutate } = markRead;
@@ -39,6 +47,7 @@ export function useInboxScreen() {
 
   const items = inbox.data?.items;
   const names = useMemo(() => projectNames(projects.data), [projects.data]);
+  const chatTitle = useMemo(() => chatTitleLookup(sessions.data, runs.data), [sessions.data, runs.data]);
   const projectOptions = useMemo(() => inboxProjectOptions(items ?? [], names), [items, names]);
   // Fall back to every project once the chosen one has nothing left in the inbox.
   const projectFilter = projectOptions.some((option) => option.value === selectedProject)
@@ -90,6 +99,8 @@ export function useInboxScreen() {
     projectFilter,
     selectProject: setSelectedProject,
     projectName: (projectId: string | null) => projectLabel(projectId, names),
+    frameworkOf: (projectId: string | null) => (projectId ? frameworks.get(projectId) : undefined),
+    titleOf: (item: InboxItem) => inboxTitle(item, chatTitle(item)),
     unreadCount,
     attentionCount: inbox.data?.attentionCount ?? 0,
     loading: inbox.isLoading,

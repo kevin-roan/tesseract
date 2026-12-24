@@ -1,15 +1,14 @@
 import { BrowserWindow } from "electron";
 import { createLogger } from "../../core/log";
 import { eventChannel } from "../../shared/ipc";
-import { IpcError } from "../../shared/ipc-types";
 import { ROUTE } from "../../shared/routes";
-import { IPC_LABELS, WINDOW_LABELS } from "../labels";
+import { WINDOW_LABELS } from "../labels";
 import { deliverWhenReady, trackRendererLoad } from "../services/idle";
 import { currentSettings } from "../services/settings";
 import { sameRect } from "./capsule-placement";
 import { keepBorderless } from "./compositor-border";
 import { openInCompositor, placeInCompositor, windowPlacement } from "./compositor-placement";
-import { PREVIEW_GAP, PREVIEW_HIDE_DELAY_MS, PREVIEW_WINDOW } from "./config";
+import { PREVIEW_GAP, PREVIEW_WINDOW } from "./config";
 import { baseWindowOptions, loadRoute } from "./manager";
 import { previewRect } from "./preview-placement";
 import type { Rect } from "./window-state";
@@ -22,17 +21,13 @@ interface Preview {
   loaded: Promise<void>;
   /** Where it was last shown. */
   rect: Rect | null;
+  /** The conversation it was last asked to show. */
+  runId: string | null;
 }
 
 let preview: Preview | null = null;
-let hideTimer: ReturnType<typeof setTimeout> | null = null;
 /** Moves on every show and hide, so a slower earlier one stops. */
 let revision = 0;
-
-function cancelHide(): void {
-  if (hideTimer) clearTimeout(hideTimer);
-  hideTimer = null;
-}
 
 function createPreview(): Preview {
   const window = new BrowserWindow({
@@ -56,33 +51,38 @@ function createPreview(): Preview {
     if (preview?.window !== window) return;
     preview = null;
     revision += 1;
-    cancelHide();
   });
   window.webContents.setZoomFactor(currentSettings().zoom);
-  return { window, loaded: loadRoute(window, ROUTE.preview()), rect: null };
+  return { window, loaded: loadRoute(window, ROUTE.preview()), rect: null, runId: null };
 }
 
-function showRun(window: BrowserWindow, runId: string | null): void {
+/** Resolves once the page has the conversation; never for a window closed before its page is ready. */
+function showRun(window: BrowserWindow, runId: string): Promise<void> {
   const contents = window.webContents;
-  deliverWhenReady(contents, () => {
-    if (!contents.isDestroyed()) contents.send(eventChannel("window", "preview"), runId);
+  return new Promise((resolve) => {
+    deliverWhenReady(contents, () => {
+      if (contents.isDestroyed()) return;
+      contents.send(eventChannel("window", "preview"), runId);
+      resolve();
+    });
   });
 }
 
 /** Opens the preview in the free space next to `anchor`, or moves the open one to another conversation. */
-export async function showChatPreview(anchor: BrowserWindow, runId: string): Promise<void> {
-  cancelHide();
+async function showChatPreview(anchor: BrowserWindow, runId: string): Promise<void> {
   revision += 1;
   const started = revision;
   const current = () => revision === started;
   const target = (preview ??= createPreview());
+  target.runId = runId;
   const { window } = target;
   try {
     const [{ bounds, area, workArea }] = await Promise.all([windowPlacement(anchor), target.loaded]);
     if (!current()) return;
     const rect = previewRect(bounds, workArea, PREVIEW_WINDOW, PREVIEW_GAP);
-    if (!rect) return hideChatPreview();
-    showRun(window, runId);
+    if (!rect) return closeChatPreview();
+    await showRun(window, runId);
+    if (!current()) return;
     const visible = window.isVisible();
     if (visible && target.rect && sameRect(target.rect, rect)) return;
     if (!visible) await openInCompositor(window, COMPOSITOR_RULE, rect, area);
@@ -98,29 +98,14 @@ export async function showChatPreview(anchor: BrowserWindow, runId: string): Pro
   }
 }
 
-/** Closes the preview soon, leaving time to move the pointer into it or to another card. */
-export function releaseChatPreview(): void {
-  cancelHide();
-  hideTimer = setTimeout(hideChatPreview, PREVIEW_HIDE_DELAY_MS);
+/** Shows the conversation, or closes the preview when it is the one already there. */
+export async function toggleChatPreview(anchor: BrowserWindow, runId: string): Promise<void> {
+  if (preview?.runId === runId) closeChatPreview();
+  else await showChatPreview(anchor, runId);
 }
 
-export function holdChatPreview(window: BrowserWindow, held: boolean): void {
-  if (window !== preview?.window) throw new IpcError("forbidden", IPC_LABELS.notPreviewWindow);
-  if (!held) releaseChatPreview();
-  else if (window.isVisible()) cancelHide();
-}
-
-/** The page stays loaded so the next preview opens at once, but without a conversation, which would count as read. */
-export function hideChatPreview(): void {
-  cancelHide();
-  revision += 1;
-  if (!preview || preview.window.isDestroyed()) return;
-  preview.window.hide();
-  showRun(preview.window, null);
-}
-
+/** Destroys the window: one kept hidden for reuse can end up on screen with no conversation, as an empty panel. */
 export function closeChatPreview(): void {
-  cancelHide();
   revision += 1;
   const window = preview?.window;
   preview = null;

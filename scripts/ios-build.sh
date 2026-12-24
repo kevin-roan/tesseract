@@ -15,6 +15,7 @@
 #   BUILD_NUMBER            default: UTC timestamp; production: the latest TestFlight build + 1
 #   REMOTE_DIR              default: tesseract-build, relative to the Mac's home
 #   IOS_DEVICE              --install target (name or UDID); default: the only paired iPhone
+#   IOS_CHANNEL             overrides the profile's update channel, e.g. a TestFlight build on preview
 set -euo pipefail
 
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
@@ -23,7 +24,7 @@ for arg in "$@"; do
   case $arg in
     development|preview|production) PROFILE=$arg ;;
     --install) INSTALL=1 ;;
-    -h|--help) sed -n '2,18p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+    -h|--help) sed -n '2,19p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
     *) echo "Unknown argument: $arg" >&2; exit 64 ;;
   esac
 done
@@ -53,6 +54,8 @@ if [[ -z ${BUILD_NUMBER:-} && $PROFILE == production ]]; then
 fi
 BUILD_NUMBER=${BUILD_NUMBER:-$(date -u +%Y%m%d%H%M)}
 REMOTE_DIR=${REMOTE_DIR:-tesseract-build}
+IOS_CHANNEL=${IOS_CHANNEL:-}
+[[ $IOS_CHANNEL =~ ^[A-Za-z0-9._-]*$ ]] || { echo "Invalid IOS_CHANNEL: $IOS_CHANNEL" >&2; exit 64; }
 SSH=(ssh -o ServerAliveInterval=30 "$MAC_HOST")
 
 echo "==> Syncing to $MAC_HOST:$REMOTE_DIR"
@@ -74,7 +77,7 @@ rsync -az --files-from="$FILES" "$ROOT/" "$MAC_HOST:$REMOTE_DIR/repo/"
 
 # The keychain password goes over stdin to keep it off the command line. The unlock only holds for this SSH session.
 printf '%s\n' "${MAC_KEYCHAIN_PASSWORD:-}" | "${SSH[@]}" \
-  "zsh -l ~/$REMOTE_DIR/repo/scripts/ios-build-remote.sh $PROFILE $TEAM_ID $BUILD_NUMBER $ASC_KEY_ID $ASC_ISSUER_ID"
+  "zsh -l ~/$REMOTE_DIR/repo/scripts/ios-build-remote.sh $PROFILE $TEAM_ID $BUILD_NUMBER $ASC_KEY_ID $ASC_ISSUER_ID $IOS_CHANNEL"
 
 if [[ $PROFILE == production ]]; then
   echo "==> Build $BUILD_NUMBER uploaded. It shows up in TestFlight once Apple has processed it."

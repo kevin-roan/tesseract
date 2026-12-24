@@ -5,6 +5,7 @@ import { VERDICT_FOCUS_CLEAR_MS } from "../constants";
 import { useVerdictDialog } from "../dialog-store";
 import { groupVerdicts } from "../model";
 import { useChatSelection } from "../selection-store";
+import { useExpandedVerdicts } from "./use-expanded-verdicts";
 import { useVerdictActions } from "./use-verdict-actions";
 import { useVerdicts } from "./use-verdicts";
 
@@ -21,15 +22,19 @@ export function useVerdictsPage() {
   const navigateTo = useNavigateTo();
   const { params, at } = usePageParams<VerdictsPageParams>();
   const { openCreate, openEdit } = useVerdictDialog();
+  const { expandedIds, expand, toggleExpanded } = useExpandedVerdicts();
   const [focusId, setFocusId] = useState<string | null>(null);
   const [pendingDelete, setPendingDelete] = useState<Verdict | null>(null);
 
   const create = useCallback(() => openCreate(useChatSelection.getState().selection.ids), [openCreate]);
 
   useEffect(() => {
-    if (params?.verdictId) setFocusId(params.verdictId);
+    if (params?.verdictId) {
+      setFocusId(params.verdictId);
+      expand(params.verdictId);
+    }
     if (params?.create) create();
-  }, [at, params, create]);
+  }, [at, params, create, expand]);
 
   useEffect(() => {
     if (!focusId) return;
@@ -46,12 +51,15 @@ export function useVerdictsPage() {
     error: query.error?.message ?? null,
     groups,
     focusId,
+    expandedIds,
+    toggleExpanded,
     refresh: query.refresh,
     create,
     edit: openEdit,
     openChat: useCallback((runId: string) => navigateTo("agents", { runId }), [navigateTo]),
     runNow: actions.runNow,
     cancel: actions.cancel,
+    chooseAgent: actions.chooseAgent,
     pendingDelete,
     requestDelete: setPendingDelete,
     closeDelete: useCallback(() => setPendingDelete(null), []),

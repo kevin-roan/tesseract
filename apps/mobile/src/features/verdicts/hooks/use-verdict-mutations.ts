@@ -1,4 +1,4 @@
-import type { CreateVerdict } from "@tesseract/protocol";
+import type { CreateVerdict, UpdateVerdict } from "@tesseract/protocol";
 
 import { useSandboxMutation } from "@/features/sandbox/hooks/use-sandbox-mutations";
 
@@ -7,6 +7,12 @@ import { removeVerdict, storeVerdict } from "../api/cache";
 export const useCreateVerdict = () =>
   useSandboxMutation(
     (client, body: CreateVerdict) => client.createVerdict(body),
+    (queryClient, sandboxId, verdict) => storeVerdict(queryClient, sandboxId, verdict),
+  );
+
+export const useUpdateVerdict = () =>
+  useSandboxMutation(
+    (client, { verdictId, ...body }: UpdateVerdict & { verdictId: string }) => client.updateVerdict(verdictId, body),
     (queryClient, sandboxId, verdict) => storeVerdict(queryClient, sandboxId, verdict),
   );
 

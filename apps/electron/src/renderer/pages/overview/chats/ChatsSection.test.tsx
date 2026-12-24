@@ -32,6 +32,8 @@ function chat(overrides: Partial<ChatRowItem>): ChatRowItem {
 function fakeModel(overrides: Partial<OverviewChatsModel> = {}): OverviewChatsModel {
   return {
     filters: { view: "chats", status: "active", project: "__all__", grouping: "date", query: "" },
+    range: "recent",
+    setRange: vi.fn(),
     viewOptions: [
       { id: "chats", label: "Chats", count: 2 },
       { id: "projects", label: "Projects", count: 1 },

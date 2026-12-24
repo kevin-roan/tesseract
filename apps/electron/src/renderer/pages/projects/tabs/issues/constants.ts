@@ -34,5 +34,5 @@ export const PRIORITY_RANK: Record<IssuePriority, number> = { urgent: 0, high: 1
 
 export const GLYPH_SIZE = { glyph: 14, avatar: 18, spinner: 12 } as const;
 
-export const EMPTY_DRAFT: IssueDraft = { title: "", description: "", status: null, priority: "none", assignee: UNASSIGNED, labels: [], projectId: null };
+export const EMPTY_DRAFT: IssueDraft = { title: "", description: "", status: null, priority: "none", assignee: UNASSIGNED, labels: [], projectId: null, choice: null };
 export const EMPTY_ICON: IconName = "issues";

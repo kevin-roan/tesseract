@@ -1,4 +1,4 @@
-import { DEFAULT_AGENT_KIND, type AgentRun, type AgentRunMode, type InboxItem } from "@tesseract/protocol";
+import { DEFAULT_AGENT_KIND, type AgentRun, type AgentRunMode, type InboxItem, type Provider } from "@tesseract/protocol";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { describeError } from "../../../app/connection";
 import { useApiClient, useApiQuery } from "../../../app/data";
@@ -6,18 +6,20 @@ import { useNavigateTo } from "../../../app/navigation";
 import { useSettings } from "../../../app/settings";
 import { copyText } from "../../../components/CopyButton";
 import { showToast } from "../../../components/Toast";
-import { AGENTS_QUERY_KEYS } from "../../../features/agents/constants";
+import { AGENTS_QUERY_KEYS, DEFAULT_EFFORT_KEY } from "../../../features/agents/constants";
 import { useAgentAttachments } from "../../../features/agents/hooks/use-attachments";
 import { isClearCommand, newWindowPrompt } from "../../../features/agents/slash-commands";
 import { useStartInChatWindow } from "../../../features/agents/hooks/use-chat-window";
+import { useAgentProviders } from "../../../features/agents/hooks/use-agent-providers";
 import { useNow } from "../../../features/agents/hooks/use-now";
-import { agentModelKey, DEFAULT_MODE, runAgentModel } from "../../../features/agents/model";
+import { agentModelKey, DEFAULT_MODE } from "../../../features/agents/model";
+import { followUpBlock, keptEffort, runProvider, startChoice } from "../../../features/agents/providers";
 import { combineQueued, mergeDraft, queuedAttachments, useQueuedMessages, useQueueStore, type QueuedMessage } from "../../../features/agents/queue-store";
-import { ATTENTION_LABELS, CONVERSATION_LABELS, formatLabel, NEW_LABELS } from "../../../features/agents/labels";
+import { ATTENTION_LABELS, CONVERSATION_LABELS, FORK_LABELS, formatLabel, MANAGE_LABELS, NEW_LABELS } from "../../../features/agents/labels";
 import { useMarkSeen } from "../../../features/agents/seen-store";
 import { useTerminalsCache } from "../../../features/terminals/hooks/use-terminals-list";
 import { estimateGrid } from "../../../features/terminals/model";
-import { chatTitle, earlierRuns, runTitle, isRunning, projectName, type NameLookup } from "../timeline/run-info";
+import { chatTitle, earlierRuns, forkableTurn, forkOrigin, forkSource, runTitle, isRunning, projectName, type NameLookup } from "../timeline/run-info";
 import { HEADER_TICK_MS, IDLE_TICK_MS } from "./constants";
 import {
   buildNotices,
@@ -33,6 +35,7 @@ import {
 } from "./model";
 import type { ConversationViewProps } from "./types";
 import { useAccountCarry } from "./use-account-carry";
+import { useAttentionToasts } from "./use-attention-toasts";
 import { useRunFeed } from "./use-run-feed";
 import { useRunQuestion } from "./use-run-question";
 
@@ -64,7 +67,10 @@ export function useConversation(props: ConversationViewProps) {
   const { claudeChatTitles } = useSettings();
   const startInWindow = useStartInChatWindow();
   const navigate = useNavigateTo();
-  const feed = useRunFeed(runId, knownRun, active, onRunChanged);
+  /** The turn a new chat is about to be forked from: it is shown instead of `runId` until the first message or a cancel. */
+  const [forkDraft, setForkDraft] = useState<{ viewId: string; run: AgentRun } | null>(null);
+  const forkRun = forkDraft?.viewId === runId ? forkDraft.run : null;
+  const feed = useRunFeed(forkRun?.id ?? runId, forkRun ?? knownRun, active, onRunChanged);
   const run = feed.run;
   const running = isRunning(run);
   const question = useRunQuestion(run, feed.updateRun);
@@ -95,17 +101,31 @@ export function useConversation(props: ConversationViewProps) {
   /** `/clear`: the run stays in the history and the next message starts a fresh session. A turn cleared while it works stays on screen. */
   const [clearedChat, setClearedChat] = useState<{ runId: string; keepsTurn: boolean } | null>(null);
   const cleared = run !== null && clearedChat?.runId === run.id;
+  const forking = forkRun !== null && !cleared;
   const blank = cleared && !clearedChat.keepsTurn;
   const agent = run?.agent ?? DEFAULT_AGENT_KIND;
+  const { settings: providerSettings, known: providersKnown, manage: manageProviders } = useAgentProviders();
+  const provider = useMemo(() => runProvider(providerSettings, { agent, providerId: run?.providerId ?? null }), [providerSettings, agent, run?.providerId]);
+  const blocked = useMemo(() => (run && providersKnown ? followUpBlock(providerSettings, run) : null), [run, providersKnown, providerSettings]);
   const [chosenModel, setChosenModel] = useState<string | null>(null);
   const model = chosenModel ?? agentModelKey(agent, run?.model);
+  const [chosenEffort, setChosenEffort] = useState<string | null>(null);
+  const effort = chosenEffort ?? run?.effort ?? DEFAULT_EFFORT_KEY;
+  const changeModel = useCallback(
+    (_provider: Provider, next: string) => {
+      setChosenModel(next);
+      setChosenEffort(keptEffort(provider, next, effort));
+    },
+    [provider, effort],
+  );
+  const choice = useMemo(() => startChoice({ providerId: provider.id, agent, model, effort }), [provider.id, agent, model, effort]);
   const [chosenMode, setChosenMode] = useState<AgentRunMode | null>(null);
   const mode = chosenMode ?? run?.mode ?? DEFAULT_MODE;
   const terminals = useTerminalsCache();
   const followUp = followUpState(run);
   const carry = useAccountCarry(run, running);
   const { guard: guardAccount, holding: carryHolding } = carry;
-  /** While Claude works, replies are queued instead of blocked; they go out once the run ends. */
+  /** While the agent works, replies are queued instead of blocked; they go out once the run ends. */
   const queueing = run !== null && running;
   const attachments = useAgentAttachments(followUp === "ready" || queueing);
   const queued = useQueuedMessages(run?.id ?? null);
@@ -122,6 +142,7 @@ export function useConversation(props: ConversationViewProps) {
     setErrorNotice(null);
     setSending(false);
     setConfirmStop(false);
+    setForkDraft(null);
     if (continuedRunId.current === runId) {
       continuedRunId.current = null;
       return;
@@ -129,6 +150,7 @@ export function useConversation(props: ConversationViewProps) {
     continuedRunId.current = null;
     setDraft("");
     setChosenModel(null);
+    setChosenEffort(null);
     setChosenMode(null);
     clearAttachments();
   }, [runId, clearAttachments]);
@@ -206,10 +228,24 @@ export function useConversation(props: ConversationViewProps) {
   }, [run?.sessionId]);
 
   const items = useMemo(() => noticeItemsForRun(run, inboxItems), [run, inboxItems]);
+  useAttentionToasts(items, active, { openItem, markRead });
   /** The stopped run whose prompt is being edited: sending starts it again as a fresh run. */
   const [rerunOfId, setRerunOfId] = useState<string | null>(null);
   const rerunning = run !== null && rerunOfId === run.id;
-  const retryable = run !== null && (run.state === "cancelled" || run.state === "failed");
+  const openFork = useCallback(
+    (turn: AgentRun) => {
+      setClearedChat(null);
+      setRerunOfId(null);
+      setConfirmStop(false);
+      setErrorNotice(null);
+      setForkDraft({ viewId: runId, run: turn });
+    },
+    [runId],
+  );
+  const forkable = useMemo(() => (run && !forking && !cleared ? forkableTurn(run, allRuns) : null), [run, allRuns, forking, cleared]);
+  const fork = useMemo(() => (forkable ? () => openFork(forkable) : null), [forkable, openFork]);
+  const origin = useMemo(() => (run && !forking && !cleared ? forkOrigin(run, allRuns) : null), [run, allRuns, forking, cleared]);
+  const retryable = run !== null && !forking && (run.state === "cancelled" || run.state === "failed");
   const startRerun = useCallback(() => {
     if (!run) return;
     setRerunOfId(run.id);
@@ -217,8 +253,8 @@ export function useConversation(props: ConversationViewProps) {
   }, [run]);
   const notices = useMemo(() => {
     const base = buildNotices(
-      { link: feed.link, error: errorNotice, syncReport, items, cleared },
-      { dismissError: () => setErrorNotice(null), dismissSync: () => setSyncReport(null), openItem, markRead, restoreChat: () => setClearedChat(null) },
+      { link: feed.link, error: errorNotice, syncReport, cleared, forking, blocked: blocked?.message },
+      { dismissError: () => setErrorNotice(null), dismissSync: () => setSyncReport(null), restoreChat: () => setClearedChat(null), cancelFork: () => setForkDraft(null), ...(manageProviders ? { manageProviders } : {}) },
     );
     if (!retryable) return base;
     const message = rerunning
@@ -235,11 +271,11 @@ export function useConversation(props: ConversationViewProps) {
         ...(rerunning ? {} : { actionLabel: CONVERSATION_LABELS.editRerun, onAction: startRerun }),
       },
     ];
-  }, [feed.link, errorNotice, syncReport, items, cleared, openItem, markRead, retryable, rerunning, run?.state, startRerun]);
+  }, [feed.link, errorNotice, syncReport, cleared, forking, retryable, rerunning, run?.state, startRerun, blocked, manageProviders]);
 
   const sections = useMemo(
-    () => menuSections(run, { copySession, reload: feed.reload, discard, remove: () => manage("delete") }),
-    [run, copySession, feed.reload, discard, manage],
+    () => (forking ? [] : menuSections(run, { copySession, fork, reload: feed.reload, discard, remove: () => manage("delete") })),
+    [run, forking, fork, copySession, feed.reload, discard, manage],
   );
 
   const stop = useCallback(() => {
@@ -259,19 +295,32 @@ export function useConversation(props: ConversationViewProps) {
     );
   }, [client, feed, onRunChanged, run]);
 
+  /** The rerun takes the place of the stopped run, which moves to the archive. */
+  const archiveReplaced = useCallback(
+    (replaced: AgentRun) => {
+      client?.archiveAgentRuns({ ids: [replaced.id], archived: true }).then(
+        () => onRunChanged?.({ ...replaced, archivedAt: new Date().toISOString() }),
+        (error: unknown) => showToast(formatLabel(MANAGE_LABELS.failed, { error: describeError(error) }), { tone: "danger" }),
+      );
+    },
+    [client, onRunChanged],
+  );
+
   const startFollowUp = useCallback(
     (prompt: string, attachmentIds: string[], fromQueue: boolean) => {
-      const fresh = cleared || rerunOfId === run?.id;
-      if (!run || !client || (!fresh && !run.sessionId)) return Promise.reject(new Error("No Claude session to continue"));
+      const replaces = rerunOfId !== null && rerunOfId === run?.id;
+      const source = cleared || !run ? null : forking ? { runId: run.id } : replaces ? forkSource(run) : null;
+      const fresh = cleared || replaces || forking;
+      if (!run || !client || (!fresh && !run.sessionId)) return Promise.reject(new Error("No session to continue"));
       setSending(true);
       return client
         .startAgentRun({
           prompt,
           projectId: run.projectId ?? undefined,
           ...(fresh || !run.sessionId ? {} : { resumeSessionId: run.sessionId }),
-          ...(agent !== "claude" ? { agent } : {}),
+          ...(source ? { fork: source } : {}),
+          ...choice,
           ...(fresh && claudeChatTitles ? { autoTitle: true } : {}),
-          model: runAgentModel(agent, model),
           mode,
           attachmentIds: attachmentIds.length > 0 ? attachmentIds : undefined,
         })
@@ -286,10 +335,15 @@ export function useConversation(props: ConversationViewProps) {
               attachments.clear();
             }
             setErrorNotice(null);
+            setForkDraft(null);
             if (onFollowUpStarted) onFollowUpStarted(started);
             else {
               onRunChanged?.(started);
               onSelectRun(started.id);
+            }
+            if (replaces) {
+              setRerunOfId(null);
+              archiveReplaced(run);
             }
           },
           (error: unknown) => {
@@ -298,7 +352,7 @@ export function useConversation(props: ConversationViewProps) {
           },
         );
     },
-    [agent, attachments, claudeChatTitles, client, cleared, rerunOfId, model, mode, moveQueued, onFollowUpStarted, onRunChanged, onSelectRun, run],
+    [archiveReplaced, attachments, choice, claudeChatTitles, client, cleared, forking, rerunOfId, mode, moveQueued, onFollowUpStarted, onRunChanged, onSelectRun, run],
   );
 
   const clearScreen = useCallback(() => {
@@ -307,7 +361,7 @@ export function useConversation(props: ConversationViewProps) {
 
   const submit = useCallback(
     (text: string) => {
-      if (!run) return;
+      if (!run || blocked) return;
       if (isClearCommand(text) && !attachments.hasItems) {
         setDraft("");
         clearScreen();
@@ -315,7 +369,7 @@ export function useConversation(props: ConversationViewProps) {
       }
       const windowPrompt = newWindowPrompt(text);
       if (windowPrompt !== null) {
-        const input = { prompt: attachments.prompt(windowPrompt), projectId: run.projectId, attachmentIds: attachments.uploadIds, agent, model: runAgentModel(agent, model) };
+        const input = { prompt: attachments.prompt(windowPrompt), projectId: run.projectId, attachmentIds: attachments.uploadIds, ...choice };
         void startInWindow(input).then((started) => {
           if (!started) return;
           setDraft("");
@@ -343,7 +397,7 @@ export function useConversation(props: ConversationViewProps) {
       if (cleared || rerunning) void send();
       else guardAccount(() => void send());
     },
-    [agent, attachments, clearScreen, cleared, rerunning, enqueue, guardAccount, model, queueing, run, sending, startFollowUp, startInWindow],
+    [attachments, blocked, choice, clearScreen, cleared, rerunning, enqueue, guardAccount, queueing, run, sending, startFollowUp, startInWindow],
   );
 
   /**
@@ -360,7 +414,7 @@ export function useConversation(props: ConversationViewProps) {
       const { prompt } = combineQueued(messages);
       setDraft((current) => mergeDraft(current, prompt));
     };
-    if (finalState === "cancelled" || !resumable) {
+    if (finalState === "cancelled" || !resumable || blocked) {
       restore(takeQueued(queuedRunId));
       return;
     }
@@ -400,11 +454,13 @@ export function useConversation(props: ConversationViewProps) {
     header: {
       title: run ? (blank ? runTitle("") : chatTitle(run, claudeChatTitles)) : "",
       project: run ? projectName(run.projectId, names) : "",
-      actions: headerActions(run, sessions),
+      actions: forking ? { ...headerActions(run, sessions), terminalId: null, archive: false, unarchive: false } : headerActions(run, sessions),
+      fork,
+      origin: origin ? { label: FORK_LABELS.origin(chatTitle(origin, claudeChatTitles)), open: () => onSelectRun(origin.id) } : null,
       sections,
       stopping,
       openTerminal,
-      cli: run?.sessionId
+      cli: run?.sessionId && !forking && agent === "claude"
         ? { tooltip: running ? CONVERSATION_LABELS.switchToCliFork : CONVERSATION_LABELS.switchToCliResume, busy: openingCli, open: switchToCli }
         : null,
       manage,
@@ -414,23 +470,28 @@ export function useConversation(props: ConversationViewProps) {
     carry: { ...carry, dismiss: dismissCarry },
     cleared,
     blank,
+    openFork,
     notices,
     syncReport: setSyncReport,
     composer: {
       value: draft,
+      focusKey: forkRun?.id ?? null,
       onChange: setDraft,
       onSubmit: submit,
       busy: sending,
-      locked: queueing || cleared || rerunning ? null : lockedReason(followUp),
+      locked: blocked?.short ?? (queueing || cleared || rerunning ? null : lockedReason(followUp, provider.name)),
       queueing,
       queued,
       onRemoveQueued: (id: string) => {
         if (run) removeQueued(run.id, id);
       },
       attachments,
-      agent,
+      provider,
+      manageProviders,
       model,
-      onModelChange: setChosenModel,
+      onModelChange: changeModel,
+      effort,
+      onEffortChange: setChosenEffort,
       mode,
       onModeChange: setChosenMode,
       onClear: clearScreen,

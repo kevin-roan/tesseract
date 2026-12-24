@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import type { Upload } from "@tesseract/protocol";
 import { opencodeArgs } from "../../src/services/opencode";
-import { OpencodeStreamParser, parseOpencodeModels } from "../../src/services/opencode-stream";
+import { OpencodeStreamParser, parseOpencodeEfforts, parseOpencodeModels } from "../../src/services/opencode-stream";
 
 const session = "ses_d804ca063ffeqcblVViK21XN6h";
 const line = (body: Record<string, unknown>) => JSON.stringify({ timestamp: 1, sessionID: session, ...body });
@@ -55,6 +55,13 @@ describe("opencode stream", () => {
 
   test("no result when opencode printed nothing", () => {
     expect(new OpencodeStreamParser().finish()).toBeNull();
+  });
+
+  test("effort levels come from the models' variants; anything else reads as none", () => {
+    const data = [{ id: "a/b", providerID: "router", variants: [{ id: "minimal" }, { id: "--bad" }, null] }, { id: "plain", providerID: "x", variants: [] }, { id: "old", providerID: "x" }];
+    expect(parseOpencodeEfforts(JSON.stringify({ data }))).toEqual({ "router/a/b": ["minimal"] });
+    expect(parseOpencodeEfforts("unknown command api")).toEqual({});
+    expect(parseOpencodeEfforts("null")).toEqual({});
   });
 
   test("model list keeps provider/model lines", () => {

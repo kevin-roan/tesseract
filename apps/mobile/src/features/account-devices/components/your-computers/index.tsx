@@ -1,9 +1,9 @@
 import ListSection from "@/components/ui/list-section";
 import Notice from "@/components/ui/notice";
-import Row from "@/components/ui/row";
 
 import type { YourComputersState } from "../../hooks/use-your-computers";
 import { COMPUTERS_COPY } from "../../utils/content";
+import ComputerListRow from "../computer-list-row";
 
 export type YourComputersProps = { computers: YourComputersState; testID?: string };
 
@@ -20,19 +20,7 @@ const YourComputers = ({ computers, testID = "your-computers" }: YourComputersPr
       testID={testID}
     >
       {computers.rows.map((row) => (
-        <Row
-          key={row.id}
-          icon={row.icon}
-          title={row.title}
-          subtitle={row.error ?? row.subtitle}
-          subtitleLines={row.error ? 3 : 1}
-          value={row.actionLabel ?? undefined}
-          loading={row.status === "claiming"}
-          disabled={!row.actionLabel}
-          onPress={row.actionLabel ? () => computers.press(row) : undefined}
-          accessibilityLabel={[row.title, row.error ?? row.subtitle, row.actionLabel].filter(Boolean).join(", ")}
-          testID={`${testID}-${row.id}`}
-        />
+        <ComputerListRow key={row.id} row={row} onPress={computers.press} testID={`${testID}-${row.id}`} />
       ))}
     </ListSection>
   </>

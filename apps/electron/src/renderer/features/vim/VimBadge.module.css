@@ -1,0 +1,7 @@
+.badge {
+  flex: none;
+  color: var(--to-text-tertiary);
+  font: 400 11px/20px var(--to-font-sans);
+  white-space: nowrap;
+  user-select: none;
+}

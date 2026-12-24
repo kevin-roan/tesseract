@@ -105,7 +105,7 @@ describe("OverviewPage", () => {
     const notice = await screen.findByText("Claude needs you");
     const container = notice.closest("[role=status]") as HTMLElement;
     fireEvent.click(within(container).getByRole("button", { name: "Open Inbox" }));
-    expect(screen.getByTestId("location").textContent).toBe("/agents");
+    expect(screen.getByTestId("location").textContent).toBe("/inbox");
   });
 
   it.each([false, true])("shows the Claude plan usage per account (host: %s)", async (host) => {

@@ -10,8 +10,8 @@ export function useDesktopFloat(source: string) {
   const show = useFloatingScreenStore((state) => state.float);
 
   const float = useCallback(
-    (name: string) => {
-      if (sandboxId) show({ sandboxId, source, name });
+    (name: string, control: boolean) => {
+      if (sandboxId) show({ sandboxId, source, name, control });
     },
     [sandboxId, source, show],
   );

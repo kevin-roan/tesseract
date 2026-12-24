@@ -22,3 +22,8 @@ export const BuildOutputQuerySchema = z.object({
   path: z.string().min(1).max(4096),
 });
 export type BuildOutputQuery = z.infer<typeof BuildOutputQuerySchema>;
+
+export const ReceivedFileQuerySchema = z.object({
+  name: z.string().min(1).max(255).regex(/^[^/\\\0]+$/, "Invalid file name"),
+});
+export type ReceivedFileQuery = z.infer<typeof ReceivedFileQuerySchema>;

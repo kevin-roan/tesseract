@@ -1,7 +1,7 @@
 import { Linking } from "react-native";
 import { act, renderHook, waitFor } from "@testing-library/react-native";
 import { ApiError, TesseractClient } from "@tesseract/client";
-import type { Artifact, BuildOutput, TaildropTargets } from "@tesseract/protocol";
+import type { Artifact, BuildOutput, ReceivedFile, TaildropTargets } from "@tesseract/protocol";
 import { sampleArtifact, sampleProject } from "@tesseract/protocol/fixtures";
 
 import { useFileDownload } from "@/features/files/hooks/use-file-download";
@@ -67,10 +67,14 @@ const SETUP: BuildOutput = {
   modifiedAt: "2026-09-23T11:00:00.000Z",
 };
 
+const PHOTO: ReceivedFile = { name: "HEIF Image.heic", sizeBytes: 512, receivedAt: "2026-09-23T13:00:00.000Z" };
+
 const fake = {
   listArtifacts: jest.fn(),
   listBuildOutputs: jest.fn(),
   buildOutputDownloadUrl: jest.fn(),
+  listReceivedFiles: jest.fn(),
+  receivedFileDownloadUrl: jest.fn(),
   listProjects: jest.fn(),
   artifactDownloadUrl: jest.fn(),
   deleteArtifact: jest.fn(),
@@ -90,6 +94,8 @@ beforeEach(() => {
   fake.listProjects.mockReset().mockResolvedValue([sampleProject]);
   fake.listBuildOutputs.mockReset().mockResolvedValue([APK, SETUP]);
   fake.buildOutputDownloadUrl.mockReset().mockImplementation(async (output: BuildOutput) => `http://sandbox/v1/projects/${output.projectId}/outputs/download?ticket=t`);
+  fake.listReceivedFiles.mockReset().mockResolvedValue([]);
+  fake.receivedFileDownloadUrl.mockReset().mockResolvedValue("http://sandbox/v1/received/download?ticket=t");
   fake.artifactDownloadUrl.mockReset().mockImplementation(async (id: string) => `http://sandbox/v1/artifacts/${id}/download?ticket=t`);
   fake.deleteArtifact.mockReset().mockImplementation(async (id: string) => ({ ...shared, id }));
   fake.taildropTargets.mockReset().mockResolvedValue(TARGETS);
@@ -245,6 +251,33 @@ describe("useFilesScreen", () => {
         uri: `file:///document/downloads/builds/${SID}/notes_android_app_build_outputs_apk_release_app-release.apk/${Date.parse(APK.modifiedAt)}/app-release.apk`,
       },
     ]);
+  });
+
+  it("lists and downloads the files in the computer's Downloads/Tesseract folder", async () => {
+    fake.listArtifacts.mockResolvedValue([]);
+    fake.listReceivedFiles.mockResolvedValue([PHOTO]);
+    const { result } = await renderHook(() => useFilesScreen(), { wrapper: createWrapper(createTestQueryClient()) });
+    await waitFor(() => expect(result.current.received.files).toEqual([PHOTO]));
+    expect(result.current).toMatchObject({ empty: false, subtitle: "1 file", artifactCount: 0, showReceived: true });
+
+    mockFs.__setDownload(PHOTO.sizeBytes);
+    await act(async () => result.current.received.download(PHOTO));
+    await waitFor(() => expect(result.current.received.localStatus(PHOTO).downloaded).toBe(true));
+    expect(fake.receivedFileDownloadUrl).toHaveBeenCalledWith(PHOTO.name);
+
+    await act(async () => result.current.selectSource("agent"));
+    expect(result.current.showReceived).toBe(false);
+  });
+
+  it("still lists shared files when the controller is too old to list received ones, and reports other failures", async () => {
+    fake.listReceivedFiles.mockRejectedValue(new ApiError(404, "not_found", "No route"));
+    const old = await renderScreen();
+    expect(old.result.current.received).toMatchObject({ files: [], error: null });
+
+    fake.listReceivedFiles.mockRejectedValue(new ApiError(503, "unavailable", "Approve the prompt"));
+    const { result } = await renderScreen();
+    await waitFor(() => expect(result.current.received.error).toBe("Approve the prompt"));
+    expect(result.current.empty).toBe(false);
   });
 
   it("deletes a file only after confirmation", async () => {

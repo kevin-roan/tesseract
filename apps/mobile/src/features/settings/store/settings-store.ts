@@ -9,7 +9,7 @@ import { DEFAULT_ISLAND_DOCK, DEFAULT_ISLAND_PLACEMENT } from "@/features/island
 import { cornerDock, isIslandPlacement, isOrbDock } from "@/features/island/utils/placement";
 import { listStorage } from "@/features/sandbox/store/list-storage";
 
-import type { AppearancePreference, SpeechEngine } from "../types";
+import type { AppearancePreference, SpeechEngine, TerminalView } from "../types";
 import { DEFAULT_THEME_CHOICE, isAppearancePreference, themePatch, type AppearanceSettings } from "../utils/appearance";
 import { DEFAULT_APPEARANCE, DEFAULT_LIVE_ACTIVITY, DEFAULT_STT_PROVIDER, SETTINGS_STORE_NAME, SETTINGS_STORE_VERSION } from "../utils/constants";
 import { isSpeechEngine } from "../utils/stt";
@@ -27,6 +27,7 @@ type SettingsPrefs = {
   floatingFrame: Frame | null;
   /** Hides project names, chat titles and the computer in the floating chat. */
   incognito: boolean;
+  terminalView: TerminalView;
 } & AppearanceSettings;
 
 export type SettingsStore = SettingsPrefs & {
@@ -38,6 +39,7 @@ export type SettingsStore = SettingsPrefs & {
   setFloatOverApps: (floatOverApps: boolean) => void;
   setFloatingFrame: (floatingFrame: Frame) => void;
   toggleIncognito: () => void;
+  setTerminalView: (terminalView: TerminalView) => void;
   setAppearance: (appearance: AppearancePreference) => void;
   setTheme: (theme: ThemeId) => void;
 };
@@ -53,6 +55,7 @@ export const useSettingsStore = create<SettingsStore>()(
       floatOverApps: false,
       floatingFrame: null,
       incognito: false,
+      terminalView: "custom",
       appearance: DEFAULT_APPEARANCE,
       ...DEFAULT_THEME_CHOICE,
       setSttProvider: (sttProvider) => set({ sttProvider }),
@@ -64,6 +67,7 @@ export const useSettingsStore = create<SettingsStore>()(
       setFloatOverApps: (floatOverApps) => set({ floatOverApps }),
       setFloatingFrame: (floatingFrame) => set({ floatingFrame }),
       toggleIncognito: () => set((state) => ({ incognito: !state.incognito })),
+      setTerminalView: (terminalView) => set({ terminalView }),
       setAppearance: (appearance) => set({ appearance }),
       setTheme: (theme) => set(({ appearance }) => themePatch(theme, appearance)),
     }),
@@ -71,7 +75,7 @@ export const useSettingsStore = create<SettingsStore>()(
       name: SETTINGS_STORE_NAME,
       version: SETTINGS_STORE_VERSION,
       storage: createJSONStorage(() => listStorage),
-      partialize: ({ sttProvider, islandPlacement, islandDock, liveActivity, shakeToChat, floatOverApps, floatingFrame, incognito, appearance, darkTheme, lightTheme }): SettingsPrefs => ({
+      partialize: ({ sttProvider, islandPlacement, islandDock, liveActivity, shakeToChat, floatOverApps, floatingFrame, incognito, terminalView, appearance, darkTheme, lightTheme }): SettingsPrefs => ({
         sttProvider,
         islandPlacement,
         islandDock,
@@ -80,6 +84,7 @@ export const useSettingsStore = create<SettingsStore>()(
         floatOverApps,
         floatingFrame,
         incognito,
+        terminalView,
         appearance,
         darkTheme,
         lightTheme,
@@ -99,6 +104,7 @@ export const useSettingsStore = create<SettingsStore>()(
           ...(typeof saved.floatOverApps === "boolean" ? { floatOverApps: saved.floatOverApps } : {}),
           ...(isFrame(saved.floatingFrame) ? { floatingFrame: saved.floatingFrame } : {}),
           ...(typeof saved.incognito === "boolean" ? { incognito: saved.incognito } : {}),
+          ...(saved.terminalView === "custom" || saved.terminalView === "system" ? { terminalView: saved.terminalView } : {}),
           ...(isAppearancePreference(saved.appearance) ? { appearance: saved.appearance } : {}),
           darkTheme: resolveThemeId(saved.darkTheme, "dark"),
           lightTheme: resolveThemeId(saved.lightTheme, "light"),

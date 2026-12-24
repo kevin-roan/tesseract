@@ -13,6 +13,10 @@ export type IslandRun = {
   reply?: string | null;
   /** The pending question when a single tap can answer it; anything richer is answered in the chat. */
   question?: IslandQuestion | null;
+  /** Tool calls so far. */
+  steps?: number;
+  /** What the agent is doing now, e.g. "Editing index.ts". */
+  step?: string;
 };
 
 export type IslandQuestion = {
@@ -128,6 +132,79 @@ export type RecognizedText = {
 };
 
 export type ScreenCaptureSource = "app" | "screen";
+
+/** Opaque `#RRGGBB` colors of the app theme the widgets are drawn in. */
+export type WidgetPalette = {
+  background: string;
+  surface: string;
+  border: string;
+  track: string;
+  text: string;
+  secondary: string;
+  tertiary: string;
+  accent: string;
+  onAccent: string;
+  success: string;
+  warning: string;
+  danger: string;
+  info: string;
+};
+
+export type WidgetTask = {
+  id: string;
+  title: string;
+  project: string | null;
+  /** What it is doing now, one line. */
+  detail: string;
+  startedAt: string | null;
+  waiting: boolean;
+  /** 0-1; null when the task reports none. */
+  progress: number | null;
+  link: string;
+};
+
+export type WidgetChatState = "running" | "attention" | "succeeded" | "failed" | "idle";
+
+export type WidgetChat = {
+  id: string;
+  title: string;
+  place: string | null;
+  state: WidgetChatState;
+  updatedAt: string;
+  link: string;
+};
+
+export type WidgetTone = "ok" | "warning" | "danger";
+
+/** One Claude plan window. The native side shows it empty once `resetsAt` has passed. */
+export type WidgetLimit = {
+  id: string;
+  label: string;
+  ratio: number;
+  tone: WidgetTone;
+  resetsAt: string | null;
+};
+
+export type WidgetGauge = { id: "cpu" | "memory" | "disk"; label: string; ratio: number; detail: string };
+
+export type WidgetDay = { label: string; ratio: number };
+
+/** Everything the home and lock screen widgets render. Labels are ready to draw, except those that depend on the time. */
+export type WidgetSnapshot = {
+  version: 1;
+  updatedAt: string;
+  machine: string;
+  palettes: { light: WidgetPalette; dark: WidgetPalette };
+  tasks: WidgetTask[];
+  /** All running tasks, also those left out of `tasks`. */
+  taskCount: number;
+  chats: WidgetChat[];
+  limits: WidgetLimit[];
+  gauges: WidgetGauge[];
+  /** CPU load over the last hour, oldest first, 0-1. */
+  cpuHistory: number[];
+  usage: { tokensToday: string; tokensWeek: string; sessionsToday: number; messagesToday: number; days: WidgetDay[] };
+};
 
 export type IslandEvents = {
   onIslandAction: (event: IslandAction) => void;

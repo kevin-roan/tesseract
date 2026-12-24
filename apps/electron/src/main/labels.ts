@@ -69,7 +69,6 @@ export const IPC_LABELS = {
   invalidScreenshot: "A screenshot must be a PNG data URL",
   notDeviceWindow: "Only a device window can do this",
   notFloatingWindow: "Only the floating chat can be minimized to a capsule",
-  notPreviewWindow: "Only the chat preview can do this",
   refusedProtocol: (protocol: string) => `Refusing to open ${protocol} links`,
   invalidPath: "That path is not an absolute file path",
   invalidSettings: "Settings must be an object",
@@ -77,6 +76,7 @@ export const IPC_LABELS = {
   invalidTrayStatus: "The tray status must be text",
   invalidProjectId: "That is not a valid project id",
   invalidGitAction: "Pick pull, push or commit",
+  invalidSpeech: "There is no text to read aloud, or it is too long",
   invalidCommitMessage: "Write a commit message",
 } as const;
 

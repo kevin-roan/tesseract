@@ -1,5 +1,7 @@
 import type { InboxItem, InboxKind } from "@tesseract/protocol";
 
+import { inboxKindMeta } from "./kinds";
+
 export type InboxSectionId = "attention" | "unread" | "earlier";
 
 export type InboxSection = { id: InboxSectionId; title: string; items: InboxItem[] };
@@ -50,6 +52,10 @@ export function markItemsRead(items: readonly InboxItem[], ids: readonly string[
     item.readAt === null && (targets === null || targets.has(item.id)) ? { ...item, readAt } : item,
   );
 }
+
+/** "Completed" says nothing about which chat it was, so chat items take the chat's own title when it is known. */
+export const inboxTitle = (item: Pick<InboxItem, "kind" | "title">, chatTitle: string | null): string =>
+  (inboxKindMeta(item.kind).chat ? chatTitle : null) ?? item.title;
 
 export type InboxTarget =
   | { kind: "verdict"; id: string }

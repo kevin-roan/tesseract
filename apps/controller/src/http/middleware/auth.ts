@@ -4,7 +4,7 @@ import type { TicketStore } from "../../auth/tickets";
 import { tokensEqual } from "../../auth/token";
 
 const BEARER = /^Bearer\s+(\S+)\s*$/i;
-const TICKET_DOWNLOADS = [routePatterns.rest.artifactDownload, routePatterns.rest.buildOutputDownload, routePatterns.rest.projectFileDownload, routePatterns.rest.uploadContent].map(
+const TICKET_DOWNLOADS = [routePatterns.rest.artifactDownload, routePatterns.rest.buildOutputDownload, routePatterns.rest.projectFileDownload, routePatterns.rest.receivedFileDownload, routePatterns.rest.uploadContent].map(
   (pattern) => new RegExp(`^${pattern.replace(":id", "[^/]+")}$`),
 );
 
@@ -22,7 +22,7 @@ export type DeviceTokenCheck = (token: string) => boolean;
 
 /**
  * Bearer auth (the main token or a device token) for every /v1 route except GET /v1/health and POST /v1/auth/claim;
- * artifact, build output and project file downloads and upload content also accept a one-time ticket.
+ * artifact, build output, project file and received file downloads and upload content also accept a one-time ticket.
  */
 export function requireAuth(token: string, tickets: TicketStore, isDeviceToken: DeviceTokenCheck = () => false): MiddlewareHandler {
   return async (c, next) => {

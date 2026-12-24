@@ -122,7 +122,7 @@ function publish(state: SupervisorState): void {
  */
 export function hostTailnetDaemonEnv(): Record<string, string | undefined> {
   const account = hostTailnetControl() === "account" ? accountService().claim() : null;
-  return hostTailnetEnv(supervisor?.urls() ?? null, account, whoisSocket());
+  return hostTailnetEnv(supervisor?.urls() ?? null, account, whoisSocket(), taildropDir());
 }
 
 /** Fires on every node state change (onboarding follows the sign-in with it). */
@@ -158,7 +158,7 @@ async function detectTailscale(): Promise<void> {
 export function syncHostTailnet(options: { redetect?: boolean } = {}): Promise<HostTailnetState> {
   const run = async () => {
     if (options.redetect) await detectTailscale();
-    if (enabled()) await node().start(hostTailnetHostname(osHostname()));
+    if (enabled()) await node().start((await node().joinedHostname()) ?? hostTailnetHostname(osHostname()));
     else await node().stop();
     const state = hostTailnetState();
     broadcast("tailnet", "state", state);

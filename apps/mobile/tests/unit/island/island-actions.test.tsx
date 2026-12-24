@@ -1,6 +1,6 @@
 import { act, renderHook, waitFor } from "@testing-library/react-native";
 import { ApiError, TesseractClient } from "@tesseract/client";
-import { sampleAgentRun } from "@tesseract/protocol/fixtures";
+import { sampleAgentRun, sampleProviderSettings } from "@tesseract/protocol/fixtures";
 
 import { useFloatingChatStore } from "@/features/floating-chat/store/floating-chat-store";
 import { useQuickRunsStore } from "@/features/floating-chat/store/quick-runs-store";
@@ -18,6 +18,7 @@ import {
   completeAction,
   endActivity,
   startActivity,
+  updateActivity,
 } from "../../mocks/tesseract-island";
 import { TEST_SANDBOX, createTestQueryClient, createWrapper, resetSandboxState, seedActiveSandbox } from "../sandbox/helpers";
 
@@ -26,6 +27,7 @@ jest.mock("@/features/sandbox/hooks/use-sandbox-navigation", () => ({ useSandbox
 jest.mock("@/features/attachments/services/read-file", () => ({ fileSize: () => 4, readBase64: async () => "AAAA" }));
 
 const fake = {
+  providers: jest.fn(),
   health: jest.fn(),
   startAgentRun: jest.fn(),
   createUpload: jest.fn(),
@@ -47,6 +49,7 @@ beforeEach(() => {
   useQuickRunsStore.setState({ ids: [] });
   for (const fn of Object.values(fake)) fn.mockReset();
   fake.health.mockResolvedValue({});
+  fake.providers.mockResolvedValue(sampleProviderSettings);
   fake.startAgentRun.mockResolvedValue(started);
   fake.createUpload.mockResolvedValue({ id: "upl_1" });
   fake.getAgentRun.mockResolvedValue({ ...sampleAgentRun, events: [], pendingQuestion: question });
@@ -119,21 +122,52 @@ describe("island actions", () => {
   });
 });
 
-describe("pinned Live Activity", () => {
+describe("Live Activity with nothing running", () => {
   const idle = islandState({ sandbox: TEST_SANDBOX });
+  const busy = islandState({ sandbox: TEST_SANDBOX, runs: [{ ...sampleAgentRun, state: "running" }] });
+  const renderActivity = (state: typeof idle) =>
+    renderHook((props: { state: typeof idle }) => useLiveActivity(props.state), { wrapper: wrapper(), initialProps: { state } });
+  const settle = () => act(async () => new Promise((resolve) => setTimeout(resolve, 1_200)));
 
-  it("stays up with nothing running, tells the computer, and ends when unpinned", async () => {
-    await renderHook(() => useLiveActivity(idle), { wrapper: wrapper() });
-    expect(startActivity).not.toHaveBeenCalled();
-
+  it("does not start when the floating chat is minimized", async () => {
+    await renderActivity(idle);
     await act(async () => useFloatingChatStore.getState().minimize());
-    await waitFor(() => expect(startActivity).toHaveBeenCalledTimes(1));
-    const token = { kind: "activity" as const, token: "ab".repeat(32), activityId: "activity-1" };
-    await act(async () => __emitPushToken(token));
-    expect(fake.registerLiveActivity).toHaveBeenLastCalledWith({ ...token, pinned: true });
+    await settle();
+    expect(startActivity).not.toHaveBeenCalled();
+  });
 
-    await act(async () => useFloatingChatStore.getState().close());
-    expect(fake.registerLiveActivity).toHaveBeenLastCalledWith(token);
+  it("ends at once, without showing an empty state, and starts again for the same work", async () => {
+    const hook = await renderActivity(busy);
+    await waitFor(() => expect(startActivity).toHaveBeenCalledTimes(1));
+    await hook.rerender({ state: idle });
+    expect(endActivity).toHaveBeenCalledTimes(1);
+    expect(updateActivity).not.toHaveBeenCalled();
+    await hook.rerender({ state: busy });
+    await waitFor(() => expect(startActivity).toHaveBeenCalledTimes(2), { timeout: 3_000 });
+  });
+
+  it("drops a start that was still waiting", async () => {
+    const hook = await renderActivity(busy);
+    await waitFor(() => expect(startActivity).toHaveBeenCalledTimes(1));
+    await hook.rerender({ state: idle });
+    await hook.rerender({ state: busy });
+    await hook.rerender({ state: idle });
+    await settle();
+    expect(startActivity).toHaveBeenCalledTimes(1);
+  });
+
+  it("ends an activity whose work finished while it was starting", async () => {
+    let finish = () => {};
+    const start = startActivity.getMockImplementation()!;
+    startActivity.mockImplementationOnce(async (state) => {
+      await new Promise<void>((resolve) => (finish = resolve));
+      return start(state);
+    });
+    const hook = await renderActivity(busy);
+    await waitFor(() => expect(startActivity).toHaveBeenCalledTimes(1));
+    await hook.rerender({ state: idle });
+    expect(endActivity).not.toHaveBeenCalled();
+    await act(async () => finish());
     expect(endActivity).toHaveBeenCalledTimes(1);
   });
 });

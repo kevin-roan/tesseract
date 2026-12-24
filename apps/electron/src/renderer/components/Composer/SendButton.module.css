@@ -4,7 +4,6 @@
   align-items: center;
   justify-content: center;
   flex: none;
-  align-self: flex-end;
   padding: 0;
   border: none;
   border-radius: var(--to-radius-pill);

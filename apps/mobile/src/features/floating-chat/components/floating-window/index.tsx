@@ -13,7 +13,7 @@ import { FLOATING_CHAT_COPY } from "../../utils/constants";
 import FloatingChat, { type FloatingChatProps } from "../floating-chat";
 import createStyles from "./styles";
 
-export type FloatingWindowProps = Omit<FloatingChatProps, "host"> & {
+export type FloatingWindowProps = Omit<FloatingChatProps, "host" | "leave"> & {
   /** Minimized windows stay mounted, so drafts and queued replies survive. */
   open: boolean;
   /** Out of sight for a moment, e.g. while the screen under it is captured. */
@@ -25,7 +25,7 @@ export type FloatingWindowProps = Omit<FloatingChatProps, "host"> & {
 const FloatingWindow = ({ open, concealed = false, origin, ...chat }: FloatingWindowProps) => {
   const { theme, styles } = useThemeStyles(createStyles);
   const shown = open && !concealed;
-  const { drag, resize, style } = useWindowFrame(shown, origin);
+  const { drag, resize, style, content, leave } = useWindowFrame(shown, origin);
   useWindowBack(shown, chat.onMinimize);
 
   return (
@@ -37,14 +37,16 @@ const FloatingWindow = ({ open, concealed = false, origin, ...chat }: FloatingWi
       testID="floating-window"
     >
       <GestureHandlerRootView style={styles.clip}>
-        <WindowDragContext.Provider value={drag}>
-          <FloatingChat host="app" {...chat} />
-        </WindowDragContext.Provider>
-        <GestureDetector gesture={resize}>
-          <View style={styles.resize} collapsable={false} accessible accessibilityLabel={FLOATING_CHAT_COPY.resize}>
-            <NotchesIcon size={IconSize.xs} color={theme.colors.textTertiary} />
-          </View>
-        </GestureDetector>
+        <Animated.View style={[styles.content, content]}>
+          <WindowDragContext.Provider value={drag}>
+            <FloatingChat host="app" leave={leave} {...chat} />
+          </WindowDragContext.Provider>
+          <GestureDetector gesture={resize}>
+            <View style={styles.resize} collapsable={false} accessible accessibilityLabel={FLOATING_CHAT_COPY.resize}>
+              <NotchesIcon size={IconSize.xs} color={theme.colors.textTertiary} />
+            </View>
+          </GestureDetector>
+        </Animated.View>
       </GestureHandlerRootView>
     </Animated.View>
   );

@@ -105,7 +105,7 @@ function SheetBody({ issue, labelSuggestions, people, projects, actions, onClose
             <LabelsEditor labels={issue.labels} suggestions={labelSuggestions} onChange={sheet.set.labels} />
           </dd>
         </dl>
-        <ClaudeRunPanel issue={issue} onDispatch={sheet.dispatch} onViewRun={onViewRun} />
+        <ClaudeRunPanel key={issue.id} issue={issue} onChoose={sheet.set.runWith} onDispatch={sheet.dispatch} onViewRun={onViewRun} />
         <IssueDescription value={issue.description} onSave={sheet.set.description} />
         <IssueActivity
           issue={issue}

@@ -144,11 +144,21 @@ export const FINAL_AGENT_RUN_STATES = ["succeeded", "failed", "cancelled"] as co
 export const AGENT_RUN_MODES = ["plan", "acceptEdits", "bypassPermissions"] as const;
 /** `--model` aliases a run may ask for; Claude Code maps each to the latest model of that family. No model = the account's default. */
 export const AGENT_RUN_MODELS = ["opus", "sonnet", "haiku"] as const;
-/** Coding agents a run can use: Claude Code (`claude -p`) or opencode (`opencode run`). */
-export const AGENT_KINDS = ["claude", "opencode"] as const;
+/** Coding agents a run can use: Claude Code (`claude -p`), Codex (`codex exec`), OpenCode (`opencode run`), Antigravity (`agy -p`) or Cursor (`cursor-agent -p`). */
+export const AGENT_KINDS = ["claude", "codex", "opencode", "antigravity", "cursor"] as const;
 export const DEFAULT_AGENT_KIND = "claude";
 /** An opencode model, `provider/model`, e.g. `anthropic/claude-sonnet-4-5` or `opencode/big-pickle`. */
 export const OPENCODE_MODEL_PATTERN = /^[A-Za-z0-9][A-Za-z0-9._-]{0,63}\/[A-Za-z0-9][A-Za-z0-9._:@\/-]{0,191}$/;
+/** Any agent's model id, e.g. `opus`, `gpt-6-sol`, `anthropic/claude-sonnet-5` or Cursor's `name[effort=high]`. Never starts like an option. */
+export const AGENT_MODEL_PATTERN = /^[A-Za-z0-9][A-Za-z0-9._:@\/+=,[\]-]{0,255}$/;
+export const PROVIDER_ID_PATTERN = /^[a-z][a-z0-9-]{0,63}$/;
+/** `checking` until the first check ends; `error`: the CLI is there but does not work. */
+export const PROVIDER_STATES = ["checking", "ready", "not_installed", "signed_out", "disabled", "error"] as const;
+export const PROVIDER_AUTH_STATES = ["signed_in", "signed_out", "unknown"] as const;
+/** `--effort` levels Claude Code takes. No effort = the model's default. */
+export const CLAUDE_EFFORTS = ["low", "medium", "high", "xhigh", "max"] as const;
+/** An effort level. opencode names its own per model (its "variants"), e.g. `minimal` or `high`. */
+export const AGENT_EFFORT_PATTERN = /^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/;
 export const UPLOAD_KINDS = ["image", "pdf", "audio", "file"] as const;
 export const STT_PROFILES = ["off", "eco", "balanced", "performance"] as const;
 export const STT_ENGINE_NAMES = ["whisper.cpp", "openai-compatible", "gemini"] as const;
@@ -205,6 +215,8 @@ export const TAILNET_ENV = {
   hostname: "TESSERACT_TAILNET_HOSTNAME",
   /** `0` turns off tailnet auto-pairing (`POST /v1/auth/claim` without an assertion); on by default when an identity source exists. */
   autopair: "TESSERACT_TAILNET_AUTOPAIR",
+  /** Folder Taildrop files sent to this computer land in (`tesseract-tailnet up --taildrop-dir`). */
+  taildropDir: "TESSERACT_TAILDROP_DIR",
 } as const;
 /** Folder under the user's Downloads where the desktop host saves received Taildrop files. */
 export const TAILDROP_DIR_NAME = "Tesseract";
@@ -496,6 +508,7 @@ export const SERVER_EVENT_TYPES = [
   "project.deleted",
   "inbox.updated",
   "stt.updated",
+  "providers.updated",
   "sync.updated",
   "sync.changed",
   "app.updated",
@@ -508,6 +521,12 @@ export const SERVER_EVENT_TYPES = [
 ] as const;
 
 export const LIMITS = {
+  maxProviderPathLength: 1024,
+  maxProviderArgs: 32,
+  maxProviderArgLength: 1024,
+  maxProviderEnvVars: 64,
+  maxProviderEnvValueLength: 8192,
+  maxProviderModels: 500,
   ticketTtlMs: 60_000,
   eventsPingIntervalMs: 25_000,
   processStopGraceMs: 5_000,
@@ -535,6 +554,8 @@ export const LIMITS = {
   maxUsageDays: 90,
   defaultSessionsList: 20,
   maxSessionsList: 200,
+  /** Chats created within this many days are listed by default. */
+  recentChatDays: 30,
   defaultInboxList: 100,
   maxInboxList: 500,
   maxArtifactNoteLength: 500,

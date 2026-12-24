@@ -44,6 +44,8 @@ export const HOST_TAILNET_ENV = {
   tailnetHostname: TAILNET_ENV.hostname,
   /** ADR 0017: `tesseract-tailnet --whois-socket`, so the daemons can pair phones of the same Tailscale user. */
   whoisSocket: TAILNET_ENV.whoisSocket,
+  /** Where received Taildrop files land, so the host workspace can list them for phones. */
+  taildropDir: TAILNET_ENV.taildropDir,
   accountId: "TESSERACT_ACCOUNT_ID",
   accountUrl: "TESSERACT_ACCOUNT_URL",
   accountKeys: "TESSERACT_ACCOUNT_KEYS",

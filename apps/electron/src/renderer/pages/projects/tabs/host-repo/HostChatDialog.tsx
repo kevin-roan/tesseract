@@ -8,7 +8,7 @@ import { Text } from "../../../../components/Text";
 import { useComposerVoice } from "../../../../features/voice";
 import { ConversationView } from "../../../agents/conversation";
 import { AttachmentDrafts } from "../../../agents/shared/AttachmentDrafts";
-import { ModelPicker } from "../../../agents/shared/ModelPicker";
+import { ChoicePickers } from "../../../agents/shared/ChoicePickers";
 import { HOST_CHAT_WIDTH } from "./constants";
 import { useHostChat } from "./hooks/use-host-chat";
 import { HOST_REPO_LABELS as L } from "./labels";
@@ -78,11 +78,12 @@ function HostChat({ projectId }: { projectId: string }) {
             placeholder={L.chatPlaceholder}
             sendLabel={L.chatSend}
             busy={chat.busy}
+            locked={chat.choice.locked}
             hasAttachments={chat.attachments.hasItems}
             attachmentsBlocked={chat.attachments.blocked}
             onAttach={chat.attachments.attach}
             onDropFiles={chat.attachments.dropFiles}
-            properties={<ModelPicker value={chat.model} onChange={chat.setModel} />}
+            properties={<ChoicePickers state={chat.choice} />}
             tray={<AttachmentDrafts attachments={chat.attachments} />}
           />
           {chat.error ? <Notice tone="danger" message={chat.error} /> : null}

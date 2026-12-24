@@ -32,7 +32,12 @@ const ProjectChats = ({ chats, limit }: ProjectChatsProps) => {
 
   if (empty) {
     return (
-      <ListSection title={PROJECT_COPY.sections.chats} testID="project-chats">
+      <ListSection
+        title={PROJECT_COPY.sections.chats}
+        actionLabel={chats.hasOlder ? PROJECT_COPY.allChats : undefined}
+        onAction={chats.viewAll}
+        testID="project-chats"
+      >
         <EmptyState compact icon={ChatsCircleIcon} title={PROJECT_COPY.empty.chats} actionLabel={PROJECT_COPY.newChat} onAction={chats.newChat} />
       </ListSection>
     );
@@ -45,10 +50,10 @@ const ProjectChats = ({ chats, limit }: ProjectChatsProps) => {
           {chats.running.map(card)}
         </ListSection>
       ) : null}
-      {chats.loading || recent.length > 0 ? (
+      {chats.loading || recent.length > 0 || chats.hasOlder ? (
         <ListSection
           title={PROJECT_COPY.sections.chats}
-          actionLabel={truncated ? PROJECT_COPY.allChats : undefined}
+          actionLabel={truncated || chats.hasOlder ? PROJECT_COPY.allChats : undefined}
           onAction={chats.viewAll}
           loading={chats.loading}
           variant="plain"

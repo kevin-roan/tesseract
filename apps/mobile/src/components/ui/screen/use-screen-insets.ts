@@ -2,7 +2,7 @@ import { useContext } from "react";
 import { useAnimatedStyle } from "react-native-reanimated";
 import { SafeAreaInsetsContext } from "react-native-safe-area-context";
 
-import { useKeyboardCover } from "@/hooks/use-keyboard-height";
+import { useKeyboardCover } from "@/hooks/use-keyboard-cover";
 import { useTabBarSpace } from "@/hooks/use-tab-bar-space";
 
 /**

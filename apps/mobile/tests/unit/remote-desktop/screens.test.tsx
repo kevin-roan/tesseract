@@ -1,5 +1,5 @@
 import { act, fireEvent, render, renderHook, screen, waitFor, within } from "@testing-library/react-native";
-import { DeviceEventEmitter, Dimensions, StyleSheet } from "react-native";
+import type { ReactNode } from "react";
 import { ApiError, HostShellClient } from "@tesseract/client";
 
 import HostDesktopScreen from "@/app/host/desktop";
@@ -11,6 +11,9 @@ import { useDesktopSession } from "@/features/remote-desktop/hooks/use-desktop-s
 import { DESKTOP_COPY, DESKTOP_VIEW_COPY } from "@/features/remote-desktop/utils/content";
 import { useSandboxStore } from "@/features/sandbox/store/sandbox-store";
 
+import KeyboardCoverProvider from "@/providers/keyboard-cover-provider";
+
+import { moveKeyboard } from "../../mocks/keyboard-controller";
 import { injectJavaScript } from "../../mocks/react-native-webview";
 import { createTestQueryClient, createWrapper } from "../sandbox/helpers";
 import { desktopStatus, pageState, publisher } from "./fixtures";
@@ -42,7 +45,14 @@ const session = {
   authHeaders: () => ({ Authorization: "Bearer s" }),
 };
 
-const wrapper = () => createWrapper(createTestQueryClient());
+const wrapper = () => {
+  const Queries = createWrapper(createTestQueryClient());
+  return ({ children }: { children: ReactNode }) => (
+    <Queries>
+      <KeyboardCoverProvider>{children}</KeyboardCoverProvider>
+    </Queries>
+  );
+};
 
 beforeEach(() => {
   jest.clearAllMocks();
@@ -97,14 +107,21 @@ describe("sources screen", () => {
     expect(within(screen.getByTestId("desktop-source-window:1:0")).queryByTestId("desktop-float-window:1:0")).toBeNull();
 
     await fireEvent.press(button);
-    expect(useFloatingScreenStore.getState()).toMatchObject({ target: { sandboxId: "sbx_a", source: "window:1:0", name: "Inbox" }, open: true });
+    expect(useFloatingScreenStore.getState()).toMatchObject({ target: { sandboxId: "sbx_a", source: "window:1:0", name: "Inbox", control: true }, open: true });
     expect(mockRouter.push).not.toHaveBeenCalled();
     expect(screen.getByTestId("desktop-float-window:1:0").props.accessibilityState.selected).toBe(true);
     expect(screen.getByTestId("desktop-float-screen:10:0").props.accessibilityState.selected).toBe(false);
   });
 
+  it("floats view only when the list is set to view", async () => {
+    await render(<HostDesktopScreen />, { wrapper: wrapper() });
+    await fireEvent.press(await screen.findByTestId("desktop-access-view"));
+    await fireEvent.press(screen.getByTestId("desktop-float-window:1:0"));
+    expect(useFloatingScreenStore.getState().target).toMatchObject({ control: false });
+  });
+
   it("closes the floating window when its own source opens in the viewer", async () => {
-    const target = { sandboxId: "sbx_a", source: "window:1:0", name: "Inbox" };
+    const target = { sandboxId: "sbx_a", source: "window:1:0", name: "Inbox", control: false };
     useFloatingScreenStore.setState({ target, open: true });
     await render(<HostDesktopScreen />, { wrapper: wrapper() });
 
@@ -148,8 +165,19 @@ describe("viewer screen", () => {
     await open();
     await waitFor(() => expect(screen.getAllByText("Screen 10").length).toBeGreaterThan(0));
     await fireEvent.press(screen.getByLabelText(DESKTOP_VIEW_COPY.float));
-    expect(useFloatingScreenStore.getState()).toMatchObject({ target: { sandboxId: "sbx_a", source: "screen:10:0", name: "Screen 10" }, open: true });
+    expect(useFloatingScreenStore.getState()).toMatchObject({ target: { sandboxId: "sbx_a", source: "screen:10:0", name: "Screen 10", control: true }, open: true });
     expect(mockRouter.back).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([
+    [true, pageState({ control: true })],
+    [true, pageState({ controlPending: true })],
+    [false, pageState()],
+  ])("floats with control: %s, as the viewer had it", async (control, reported) => {
+    const webview = await open();
+    await post(webview, reported);
+    await fireEvent.press(screen.getByLabelText(DESKTOP_VIEW_COPY.float));
+    expect(useFloatingScreenStore.getState().target).toMatchObject({ control });
   });
 
   it("answers the page's ticket request", async () => {
@@ -188,21 +216,17 @@ describe("viewer screen", () => {
     expect(scripts()).toContain('{"kind":"keyboard","open":false}');
   });
 
-  it("lifts the shortcut bar above the iOS keyboard", async () => {
+  it("lifts the shortcut bar above the keyboard", async () => {
     const webview = await open();
     await post(webview, pageState({ control: true }));
     await fireEvent.press(screen.getByTestId("desktop-keyboard"));
-    const lift = () => StyleSheet.flatten(screen.getByTestId("desktop-key-bar").parent?.props.style).paddingBottom;
-    expect(lift()).toBe(0);
-    const screenY = Dimensions.get("window").height - 300;
-    await act(async () => {
-      DeviceEventEmitter.emit("keyboardWillChangeFrame", { duration: 0, endCoordinates: { screenY, height: 300 } });
-    });
-    expect(lift()).toBe(300);
-    await act(async () => {
-      DeviceEventEmitter.emit("keyboardWillHide", { duration: 0 });
-    });
-    expect(lift()).toBe(0);
+    // The style follows the keyboard on the UI thread, without rendering again.
+    const lifted = async (height: number) => {
+      await moveKeyboard(height);
+      await waitFor(() => expect(screen.getByTestId("desktop-key-bar").parent).toHaveAnimatedStyle({ paddingBottom: height }));
+    };
+    await lifted(300);
+    await lifted(0);
   });
 
   it("keeps retrying the ticket when the network is not back yet after resuming", async () => {

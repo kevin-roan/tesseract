@@ -162,6 +162,10 @@ export const HOST_OVERVIEW_LABELS = {
 } as const;
 
 export const CHATS_LABELS = {
+  range: "Chat history",
+  ranges: { recent: "Last 30 days", all: "All chats" },
+  olderTitle: "No chats in the last 30 days",
+  olderMessage: "Choose All chats to see older ones.",
   title: "Chats",
   search: "Search chats",
   views: { chats: "Chats", projects: "Projects" },

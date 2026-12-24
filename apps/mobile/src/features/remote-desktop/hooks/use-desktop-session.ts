@@ -74,6 +74,9 @@ export function useDesktopSession({ source, viewOnly, sandboxId, surface }: Desk
     [access, send],
   );
 
+  /** Whether this session has, awaits or will ask for control; another surface that takes over starts the same way. */
+  const keepsControl = useCallback(() => wantsControl.current, []);
+
   return {
     page: { ...page, handleMessage },
     state,
@@ -82,6 +85,7 @@ export function useDesktopSession({ source, viewOnly, sandboxId, surface }: Desk
     controlling: streaming && state?.control === true,
     control,
     setAccess,
+    keepsControl,
     badge: desktopBadge(state, page.connection),
     note: page.error ? describeHostError(page.error) : control.note ?? state?.message ?? null,
     send,

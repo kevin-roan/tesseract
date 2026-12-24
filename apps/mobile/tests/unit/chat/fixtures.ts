@@ -1,8 +1,12 @@
-import { CpuIcon, SparkleIcon } from "phosphor-react-native";
+import { CLAUDE_EFFORTS } from "@tesseract/protocol";
+import { sampleProviderSettings } from "@tesseract/protocol/fixtures";
+import { CpuIcon, GaugeIcon, SparkleIcon } from "phosphor-react-native";
 
 import type { ChatComposerState } from "@/features/chat/hooks/use-chat-composer";
-import { AGENT_OPTIONS, AGENT_SHEET } from "@/features/chat/utils/agents";
-import { AGENT_MODEL_OPTIONS, AGENT_MODEL_SHEET } from "@/features/chat/utils/models";
+import { AGENT_SHEET } from "@/features/chat/utils/agents";
+import { EFFORT_SHEET, effortOptions } from "@/features/chat/utils/efforts";
+import { AGENT_MODEL_SHEET, modelOptions } from "@/features/chat/utils/models";
+import { providerOptions } from "@/features/chat/utils/providers";
 import { AGENT_MODE_OPTIONS, AGENT_MODE_SHEET } from "@/features/chat/utils/modes";
 import { ATTACH_OPTIONS } from "@/features/attachments/utils/sources";
 
@@ -11,6 +15,8 @@ type Overrides = Partial<Omit<ChatComposerState, "voice" | "attachments" | "newP
   voice?: Partial<ChatComposerState["voice"]>;
   attachments?: Partial<ChatComposerState["attachments"]>;
 };
+
+const claude = sampleProviderSettings.providers[0]!;
 
 export function chatComposerState({ voice, attachments, newProject, ...overrides }: Overrides = {}): ChatComposerState {
   return {
@@ -32,21 +38,31 @@ export function chatComposerState({ voice, attachments, newProject, ...overrides
     },
     agent: {
       id: "claude",
+      kind: "claude",
       label: "Claude",
       description: "Claude Code, with your Claude accounts.",
       icon: SparkleIcon,
-      options: AGENT_OPTIONS,
+      options: providerOptions(sampleProviderSettings),
       sheet: AGENT_SHEET,
       fixed: false,
-      unavailable: false,
       select: jest.fn(),
     },
     model: {
       id: "default",
       label: "Default",
       icon: CpuIcon,
-      options: AGENT_MODEL_OPTIONS,
+      options: modelOptions(claude, claude.models),
       sheet: AGENT_MODEL_SHEET,
+      value: null,
+      select: jest.fn(),
+    },
+    effort: {
+      id: "default",
+      label: null,
+      icon: GaugeIcon,
+      iconColor: "textSecondary",
+      options: effortOptions(CLAUDE_EFFORTS),
+      sheet: EFFORT_SHEET,
       value: null,
       select: jest.fn(),
     },
@@ -115,6 +131,8 @@ export function chatComposerState({ voice, attachments, newProject, ...overrides
     sending: false,
     error: null,
     dismissError: jest.fn(),
+    problem: null,
+    manageProviders: jest.fn(),
     notice: null,
     dismissNotice: jest.fn(),
     ...overrides,

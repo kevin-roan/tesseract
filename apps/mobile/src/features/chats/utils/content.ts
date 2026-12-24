@@ -16,6 +16,12 @@ export const CHATS_TAB_COPY = {
   allProjects: "All projects",
   groupDate: "Group by date",
   groupProject: "Group by project",
+  rangeRecent: "Last 30 days",
+  rangeAll: "All chats",
+  olderTitle: "No chats in the last 30 days",
+  olderMessage: "Older chats are still on your computer.",
+  showAll: "Show all chats",
+  showRecent: "Show last 30 days",
   retry: "Retry",
   attention: "needs you",
   delete: "Delete chat",
@@ -28,6 +34,7 @@ export const CHATS_TAB_COPY = {
   deleteConfirm: "Delete",
   deleteFailed: "Could not delete",
   running: "running",
+  forked: "Fork",
 } as const;
 
 export const CHATS_SCREEN_COPY = {

@@ -7,6 +7,12 @@
   color: #d97757;
 }
 
-.opencode {
+.antigravity {
+  color: #4a86f7;
+}
+
+.codex,
+.opencode,
+.cursor {
   color: var(--to-text);
 }

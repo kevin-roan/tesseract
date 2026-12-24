@@ -113,5 +113,7 @@ export type SessionMessages = z.infer<typeof SessionMessagesSchema>;
 export const SessionsQuerySchema = z.object({
   limit: z.coerce.number<string | number | undefined>().int().min(1).max(LIMITS.maxSessionsList).optional(),
   projectId: ProjectIdSchema.optional(),
+  /** Every session, ignoring `limit`; older controllers ignore it. */
+  all: z.enum(["1", "0", "true", "false"]).optional(),
 });
 export type SessionsQuery = z.infer<typeof SessionsQuerySchema>;

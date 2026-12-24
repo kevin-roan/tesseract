@@ -33,7 +33,7 @@ export const MACHINE_TAB_COPY = {
   claudeAccounts: "Claude accounts",
   more: "More",
   files: "Files",
-  issues: "Issues",
+  terminals: "Terminals",
   analytics: "Analytics",
   activity: "Activity",
   devices: "Devices",

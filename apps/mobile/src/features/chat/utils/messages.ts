@@ -42,11 +42,9 @@ export function partitionAttachments(uploads: Upload[]): RunAttachments {
   };
 }
 
-type ChainRun = Pick<AgentRun, "id" | "sessionId" | "resumedSessionId" | "startedAt">;
+type ChainRun = Pick<AgentRun, "id" | "sessionId" | "resumedSessionId" | "startedAt" | "forkedFromRunId" | "forkedFromSessionId">;
 
-/** The run `run` followed up on: the newest earlier run of the session it resumed. */
-export function parentRun<T extends ChainRun>(runs: readonly T[], run: ChainRun): T | null {
-  const session = run.resumedSessionId ?? run.sessionId;
+function newestBefore<T extends ChainRun>(runs: readonly T[], run: ChainRun, session: string | null): T | null {
   if (!session) return null;
   let parent: T | null = null;
   for (const candidate of runs) {
@@ -56,22 +54,32 @@ export function parentRun<T extends ChainRun>(runs: readonly T[], run: ChainRun)
   return parent;
 }
 
-/**
- * The session a chat continues that no run of the app started, e.g. one begun with Claude in a terminal
- * or on the desktop: its earlier messages are not runs, so the feed cannot show them.
- */
-export function externalOrigin<T extends ChainRun>(runs: readonly T[] | undefined, firstTurn: ChainRun): string | null {
-  const session = firstTurn.resumedSessionId;
-  if (!session || !runs) return null;
-  return runs.some((candidate) => candidate.id !== firstTurn.id && candidate.sessionId === session && candidate.startedAt < firstTurn.startedAt) ? null : session;
+/** The run `run` followed up on in its own chat: the newest earlier run of the session it resumed. A fork's first run has none. */
+export const parentRun = <T extends ChainRun>(runs: readonly T[], run: ChainRun): T | null =>
+  newestBefore(runs, run, run.resumedSessionId ?? run.sessionId);
+
+/** The turn shown before `run`: the one it followed up on, or for a fork the one it was forked from, in the other chat. */
+function turnBefore<T extends ChainRun>(runs: readonly T[], run: ChainRun): T | null {
+  if (run.forkedFromRunId) return runs.find((candidate) => candidate.id === run.forkedFromRunId) ?? null;
+  return run.forkedFromSessionId ? newestBefore(runs, run, run.forkedFromSessionId) : parentRun(runs, run);
 }
 
-/** Every run the chat went through before `run`, oldest first, following each follow-up back to its parent. */
+/**
+ * The session a chat continues that no run of the app started, e.g. one begun with Claude in a terminal
+ * or on the desktop, or the one it was forked from: its earlier messages are not runs here, so the feed cannot show them.
+ */
+export function externalOrigin<T extends ChainRun>(runs: readonly T[] | undefined, firstTurn: ChainRun): string | null {
+  const session = firstTurn.forkedFromSessionId ?? firstTurn.resumedSessionId;
+  if (!session || !runs) return null;
+  return turnBefore(runs, firstTurn) ? null : session;
+}
+
+/** Every run the chat went through before `run`, oldest first, following follow-ups and forks back to where they came from. */
 export function earlierTurns<T extends ChainRun>(runs: readonly T[] | undefined, run: ChainRun): T[] {
   if (!runs) return [];
   const chain: T[] = [];
   const seen = new Set([run.id]);
-  for (let parent = parentRun(runs, run); parent && !seen.has(parent.id); parent = parentRun(runs, parent)) {
+  for (let parent = turnBefore(runs, run); parent && !seen.has(parent.id); parent = turnBefore(runs, parent)) {
     seen.add(parent.id);
     chain.push(parent);
   }

@@ -77,8 +77,8 @@ describe("islandState", () => {
 
   it("carries the latest reply and a question one tap can answer", () => {
     const pendingQuestion = { id: "q", questions: [{ question: "Ship it?", header: "", multiSelect: false, options: [{ label: "Yes", description: "" }] }] };
-    const [run] = islandState({ sandbox: SANDBOX, runs: [{ ...sampleAgentRun, pendingQuestion }], replies: { [sampleAgentRun.id]: "All\n**good**" }, now: NOW }).runs;
-    expect(run).toMatchObject({ reply: "All good", question: { id: "q", text: "Ship it?", options: ["Yes"] } });
+    const [run] = islandState({ sandbox: SANDBOX, runs: [{ ...sampleAgentRun, pendingQuestion }], events: { [sampleAgentRun.id]: [{ kind: "tool_use", seq: 1, ts: sampleAgentRun.startedAt, tool: "Bash", summary: "ls" }, { kind: "text", seq: 2, ts: sampleAgentRun.startedAt, text: "All\n**good**" }] }, now: NOW }).runs;
+    expect(run).toMatchObject({ reply: "All good", steps: 1, question: { id: "q", text: "Ship it?", options: ["Yes"] } });
   });
 
   it("falls back to empty usage, a generic name and no work", () => {

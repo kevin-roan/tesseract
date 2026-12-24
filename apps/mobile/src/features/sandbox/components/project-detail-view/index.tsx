@@ -62,7 +62,7 @@ const ProjectDetailView = ({ projectId, processId }: ProjectDetailViewProps) => 
     >
       <ProjectHero detail={detail} project={project} />
       <RuntimeSwitch runtime={runtime} testID="project-runtime-switch" />
-      <PillTabs variant="segmented" options={options} value={tab} onChange={select} testID="project-tabs" />
+      <PillTabs compact options={options} value={tab} onChange={select} testID="project-tabs" />
       {detail.actionError ? <Notice tone="danger" message={detail.actionError} /> : null}
 
       {tab === "overview" ? <ProjectOverview detail={detail} project={project} /> : null}

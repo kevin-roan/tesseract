@@ -67,22 +67,22 @@ describe("FloatingChat", () => {
     expect(openInMain).toHaveBeenCalledOnce();
   });
 
-  it("previews a card in its own window while hovered, and lets it close on leave and on open", async () => {
+  it("previews a card on right-click, not on hover, and closes it on Escape or a click", async () => {
     const previewChat = vi.fn();
     const undo = overrideIpcFixtures({ window: { previewChat } });
     renderRoutes(ROUTES, "/float");
     await send("Fix the build");
     const card = screen.getByRole("listitem");
     fireEvent.pointerEnter(card);
-    fireEvent.pointerLeave(card);
+    fireEvent.pointerDown(card, { button: 2 });
     expect(previewChat).not.toHaveBeenCalled();
-    fireEvent.pointerEnter(card);
+    expect(fireEvent.contextMenu(card)).toBe(false);
     await waitFor(() => expect(previewChat).toHaveBeenCalledExactlyOnceWith("run_quick_1"));
-    fireEvent.pointerLeave(card);
+    fireEvent.keyDown(card, { key: "Escape" });
     await waitFor(() => expect(previewChat).toHaveBeenLastCalledWith(null));
-    fireEvent.pointerEnter(card);
+    fireEvent.contextMenu(card);
     await waitFor(() => expect(previewChat).toHaveBeenLastCalledWith("run_quick_1"));
-    fireEvent.click(screen.getByRole("button", { name: "Fix the build" }));
+    fireEvent.pointerDown(document.body, { button: 0 });
     await waitFor(() => expect(previewChat).toHaveBeenLastCalledWith(null));
     undo();
   });

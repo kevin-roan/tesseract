@@ -61,6 +61,7 @@ export function useShortcutActions(): ShortcutActions {
       forward: () => navigate(1),
       toggleSidebar: () => mutate({ sidebarHidden: !sidebarHidden }),
       goOverview: () => navigateTo("overview"),
+      goInbox: () => navigateTo("inbox"),
       goChats: () => navigateTo("chats"),
       goProjects: () => navigateTo("projects"),
       goIssues: () => navigateTo("issues"),

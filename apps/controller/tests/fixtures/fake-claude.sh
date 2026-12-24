@@ -32,6 +32,7 @@ if [[ " $* " == *" --no-session-persistence "* ]]; then
   exit 0
 fi
 session="sess-fake-123"
+[[ " $* " == *" --fork-session "* ]] && session="sess-fork-$$"
 args="$*"
 args="${args//\"/}"
 args="${args//\\/}"

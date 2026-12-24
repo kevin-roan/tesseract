@@ -12,6 +12,8 @@ android {
     versionCode 1
     versionName '1.0.0'
   }
+  // The widgets draw with the same Inter files as the iOS widget extension.
+  sourceSets.main.assets.srcDirs += ['../../../targets/island/fonts']
 }
 
 dependencies {

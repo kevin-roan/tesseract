@@ -25,6 +25,10 @@ export const IslandRunSchema = z.object({
   reply: z.string().nullable().optional(),
   /** The pending question when a single tap can answer it; anything richer is answered in the chat. */
   question: IslandQuestionSchema.nullable().optional(),
+  /** Tool calls so far; left out before the first one. */
+  steps: CountSchema.optional(),
+  /** What the agent is doing now, e.g. "Editing index.ts"; left out once it has written text after its last tool call. */
+  step: z.string().optional(),
 });
 export type IslandRun = z.infer<typeof IslandRunSchema>;
 

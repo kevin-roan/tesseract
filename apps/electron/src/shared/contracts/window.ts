@@ -34,10 +34,8 @@ export type WindowContract = DefineContract<{
     openFloating(runId?: string): void;
     /** Minimizes the calling floating chat to a capsule, or opens it back up. */
     setFloatingCollapsed(collapsed: boolean): void;
-    /** Shows a conversation, read-only, in the free space next to the calling floating chat; null lets it close. */
+    /** Shows a conversation next to the floating chat, or closes the preview if it shows that one already or for null. */
     previewChat(runId: string | null): void;
-    /** Keeps the calling preview open while the pointer is in it. */
-    holdPreview(held: boolean): void;
     fitDevice(size: DeviceWindowSize): void;
     saveDeviceScreenshot(png: string): string;
     setAccelGuard(active: boolean): void;

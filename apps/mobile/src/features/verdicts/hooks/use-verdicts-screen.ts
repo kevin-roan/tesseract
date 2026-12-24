@@ -40,6 +40,7 @@ export function useVerdictsScreen() {
     filters,
     setFilter,
     empty: !query.isLoading && !query.error && all.length === 0,
+    hasVerdicts: all.length > 0,
     loading: query.isLoading,
     error: query.error ? describeError(query.error) : null,
     retry: () => void query.refetch(),

@@ -1,5 +1,7 @@
 # Island (Live Activity, share extension)
 
+The home and lock screen widgets share its native module and extension: [widgets.md](widgets.md).
+
 ## What lives where
 
 | Path | Purpose |
@@ -82,12 +84,15 @@ commands are non-final builds (`Build <target>`) followed by active processes, u
 Off by default on iOS, where push notifications report runs; Settings › Live Activity turns it on. While it is off the
 app withdraws its tokens from every paired computer (`api/live-activity.ts`), or they could still open one.
 
-- Any run or command, or a floating chat minimized into the island (`useFloatingChatStore.pinned`, persisted) → `startActivity(state)` (Android 13+ asks for the notification permission first).
+- Any run or command → `startActivity(state)` (Android 13+ asks for the notification permission first).
 - Changes → `updateActivity(state)`, throttled to 1 s and skipped when the JSON (minus `updatedAt`) is unchanged.
-- Nothing running and not pinned → one last update, then `endActivity()` after a 5 s grace.
-- Unpinning with nothing running ends it right away.
-- `onPushToken` → `client.registerLiveActivity({ kind, token, activityId, pinned? })` on the active sandbox, sent again when
-  `pinned` changes, so the controller leaves a pinned activity up.
+- Nothing running → `endActivity()` right away, with no empty state in between. Only an activity left over from before the
+  launch gets a 5 s grace, for the state to load.
+- A start that fails is logged (`[island]`, Settings › About › Send logs) and tried again when the app returns to the front.
+- The iOS module keeps the latest push tokens and sends them again when JS starts listening: iOS hands them out at launch,
+  before the island code is loaded.
+- `onPushToken` → `client.registerLiveActivity({ kind, token, activityId })` on the active sandbox. The app no longer sends
+  `pinned`; the controller still accepts it from older versions.
 
 ### Actions and deep links
 

@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+  <string name="widget_progress_name">Progress</string>
+  <string name="widget_progress_description">Agents, builds and commands running on your computer.</string>
+  <string name="widget_chat_name">Chat</string>
+  <string name="widget_chat_description">Start a chat and pick up recent ones.</string>
+  <string name="widget_overview_name">Overview</string>
+  <string name="widget_overview_description">Claude usage, tokens and performance at a glance.</string>
+  <string name="widget_empty_hint">Open Tesseract to fill this widget</string>
+</resources>

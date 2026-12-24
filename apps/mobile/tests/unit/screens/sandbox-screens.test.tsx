@@ -31,6 +31,7 @@ import { buildTargetOptions } from "@/features/sandbox/utils/labels";
 import { SYNC_ACTIONS } from "@/features/sandbox/utils/actions";
 import { projectTabs } from "@/features/sandbox/utils/project-tabs";
 import { describeSyncRequest, describeSyncSheet, SYNC_COPY, type SyncSheetMode } from "@/features/sandbox/utils/sync";
+import { useSettingsStore } from "@/features/settings/store/settings-store";
 import { useDisplayStore } from "@/features/sandbox/store/display-store";
 import { storageRows } from "@/features/storage/utils/content";
 import { injectJavaScript } from "../../mocks/react-native-webview";
@@ -76,6 +77,7 @@ jest.mock("@/features/sandbox/hooks/use-windows-sheet", () => ({
   useWindowsSheet: (visible: boolean, onClose: () => void) => mockHooks.windows(visible, onClose),
 }));
 jest.mock("@/features/sandbox/hooks/use-sandbox-navigation", () => ({ useSandboxNavigation: () => mockNav }));
+jest.mock("@/features/account-devices/hooks/use-your-computers", () => ({ useYourComputers: () => ({ signedIn: false }) }));
 jest.mock("@/features/sandbox/hooks/use-pair-screen", () => ({ usePairScreen: () => mockHooks.pair() }));
 jest.mock("@/features/attachments/hooks/use-upload-source", () => ({
   useUploadSource: () => ({ uri: "http://127.0.0.1:7700/v1/uploads/upl/content", headers: { Authorization: "Bearer t" } }),
@@ -136,6 +138,7 @@ beforeEach(() => {
   Object.values(mockNav).forEach((fn) => fn.mockClear());
   Object.values(mockHooks).forEach((fn) => fn.mockReset());
   mockHooks.hostProject.mockReturnValue({ kind: "hidden" });
+  useSettingsStore.setState({ terminalView: "system" });
 });
 
 describe("PairScreen", () => {
@@ -221,6 +224,7 @@ describe("AgentRunScreen", () => {
     composer: chatComposerState(),
     queued: { messages: [], onRemove: jest.fn() },
     history: [],
+    fork: { source: null, turns: null, canFork: () => false, newestId: null, start: jest.fn(), cancel: jest.fn() },
     headerActions: [headerAction("Stop run")],
     isLoading: false,
     loadError: null,
@@ -1240,6 +1244,31 @@ describe("TerminalScreen", () => {
     expect(screen.getByText("bash")).toBeOnTheScreen();
     expect(screen.getByText("Close refused")).toBeOnTheScreen();
     expect(screen.getByTestId("webview")).toBeOnTheScreen();
+  });
+
+  it("switches between the custom terminal and the system one", async () => {
+    mockParams = { id: "trm_1" };
+    useSettingsStore.setState({ terminalView: "custom" });
+    const page = session();
+    mockHooks.terminal.mockReturnValue({
+      nav: mockNav,
+      session: page,
+      headerActions: [],
+      title: "bash",
+      subtitle: undefined,
+      badge: { label: "Connected", tone: "success" },
+      closeError: null,
+    });
+    await render(<TerminalScreen />);
+
+    expect(screen.getByTestId("native-terminal")).toBeOnTheScreen();
+    expect(screen.queryByTestId("webview")).toBeNull();
+
+    await fireEvent.press(screen.getByTestId("terminal-view-system"));
+    expect(screen.getByTestId("webview")).toBeOnTheScreen();
+    expect(screen.queryByTestId("native-terminal")).toBeNull();
+    expect(page.reconnect).toHaveBeenCalled();
+    expect(useSettingsStore.getState().terminalView).toBe("system");
   });
 
   it("omits the footer without a close error", async () => {

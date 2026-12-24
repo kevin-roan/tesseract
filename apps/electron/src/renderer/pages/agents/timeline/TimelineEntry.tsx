@@ -11,9 +11,11 @@ export interface TimelineEntryProps {
   item: TimelineItem;
   run: AgentRun;
   now?: number;
+  /** Forks the chat after a turn; left out where that is not possible. */
+  onFork?: (run: AgentRun) => void;
 }
 
-function TimelineEntryView({ item, run, now }: TimelineEntryProps) {
+function TimelineEntryView({ item, run, now, onFork }: TimelineEntryProps) {
   switch (item.kind) {
     case "prompt":
       return <PromptCard text={item.text} startedAt={item.startedAt} attachments={item.attachments} />;
@@ -25,7 +27,7 @@ function TimelineEntryView({ item, run, now }: TimelineEntryProps) {
     case "system":
       return null;
     case "outcome":
-      return <RunOutcome item={item} run={run} now={now} />;
+      return <RunOutcome item={item} run={run} now={now} onFork={onFork} />;
   }
 }
 

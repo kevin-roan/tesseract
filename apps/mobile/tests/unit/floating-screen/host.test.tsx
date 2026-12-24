@@ -26,7 +26,7 @@ jest.mock("react-native-safe-area-context", () => require("react-native-safe-are
 jest.mock("@tesseract/client", () => ({ ...jest.requireActual("@tesseract/client"), HostShellClient: jest.fn() }));
 
 const HOST = { name: "Workstation", baseUrl: "http://100.64.0.9:7701", addedAt: "2026-12-21T10:00:00.000Z" };
-const TARGET = { sandboxId: "sbx_a", source: "screen:10:0", name: "Screen 10" };
+const TARGET = { sandboxId: "sbx_a", source: "screen:10:0", name: "Screen 10", control: false };
 const HIDDEN = { includeHiddenElements: true };
 const session = {
   desktopStatus: jest.fn(),
@@ -73,7 +73,7 @@ describe("<FloatingScreenHost />", () => {
     expect(session.desktopPageUrl).not.toHaveBeenCalled();
   });
 
-  it("starts view only with the source's name and four controls", async () => {
+  it("starts view only when floated so, with the source's name and four controls", async () => {
     await float();
     expect(session.desktopPageUrl).toHaveBeenCalledWith({ source: TARGET.source, view: "1" });
     expect(screen.getByText("Screen 10")).toBeOnTheScreen();
@@ -85,6 +85,15 @@ describe("<FloatingScreenHost />", () => {
       FLOATING_SCREEN_COPY.close,
     ]);
     expect(screen.getByTestId("floating-screen-access")).toBeDisabled();
+  });
+
+  it("asks for control from the start when floated with it", async () => {
+    store().float({ ...TARGET, control: true });
+    await render(<FloatingScreenHost />, { wrapper: createWrapper(createTestQueryClient()) });
+    await screen.findByTestId("webview");
+    expect(session.desktopPageUrl).toHaveBeenCalledWith({ source: TARGET.source });
+    await post(pageState({ control: true }));
+    expect(screen.getByLabelText(FLOATING_SCREEN_COPY.viewOnly)).toBeOnTheScreen();
   });
 
   it("lets the page fill the window and hide its own badge", async () => {

@@ -1,0 +1,102 @@
+.headerActions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.choice {
+  max-width: 280px;
+}
+
+.container {
+  container-type: inline-size;
+}
+
+.panel {
+  display: grid;
+  grid-template-columns: 248px minmax(0, 1fr);
+  gap: 24px;
+  align-items: start;
+}
+
+.master {
+  position: sticky;
+  top: 16px;
+  min-width: 0;
+}
+
+.list {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: 0;
+  padding: 4px;
+  list-style: none;
+  border: 1px solid var(--to-border);
+  border-radius: var(--to-radius-card);
+  background: var(--to-surface);
+}
+
+.item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding-right: 8px;
+  border-radius: var(--to-radius-sm);
+  transition: var(--to-state-transition);
+}
+
+.item:hover {
+  background: var(--to-background-element);
+}
+
+.item[data-selected] {
+  background: var(--to-background-selected);
+}
+
+.itemButton {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+  min-height: 48px;
+  padding: 6px 0 6px 10px;
+  border: none;
+  border-radius: inherit;
+  background: transparent;
+  color: var(--to-text);
+  text-align: left;
+}
+
+.itemText {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.itemName {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  min-width: 0;
+}
+
+.itemStatus {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+@container (max-width: 620px) {
+  .panel {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .master {
+    position: static;
+  }
+}

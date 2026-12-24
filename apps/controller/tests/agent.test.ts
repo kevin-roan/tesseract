@@ -2,7 +2,8 @@ import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { join } from "node:path";
 import { AgentRunDetailSchema, AgentRunSchema, AgentStreamMessageSchema, UploadSchema, type AgentRun, type AgentRunEvent, type AgentStreamMessage } from "@tesseract/protocol";
 import { AgentStreamParser, summarizeToolInput } from "../src/services/agent-stream";
-import { claudeArgs, gatedArgv } from "../src/services/agent-runs";
+import { gatedArgv } from "../src/services/agent-runs";
+import { claudeArgs } from "../src/services/claude-args";
 import { installFakeClaude, labelledPid, makeTempDir, processGone, removeTempDirs, startTestController, waitFor, writeFiles, type TestController } from "./helpers";
 
 const STREAM_ARGS = ["--input-format", "stream-json", "--permission-prompt-tool", "stdio", "--disallowedTools=EnterPlanMode,ExitPlanMode"];
@@ -371,6 +372,7 @@ describe("stream-json parser", () => {
     expect(claudeArgs("hi", "plan", { model: "opus", resumeSessionId: "abc" }).argv).toEqual([
       "-p", "--output-format", "stream-json", ...STREAM_ARGS, "--verbose", "--permission-mode", "plan", "--model", "opus", "--resume", "abc",
     ]);
+    expect(claudeArgs("hi", "plan", { model: "opus", effort: "xhigh" }).argv.slice(-4)).toEqual(["--model", "opus", "--effort", "xhigh"]);
   });
 });
 

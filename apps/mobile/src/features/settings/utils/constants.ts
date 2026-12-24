@@ -113,7 +113,7 @@ export const SETTINGS_COPY = {
   floatingChatTitle: "Floating chat",
   floatingChatFootnote:
     Platform.OS === "ios"
-      ? "iOS only lets the chat float inside Tesseract. Over other apps, use the Dynamic Island, or the Ask Tesseract shortcut with Back Tap or the Action button."
+      ? "iOS only lets the chat float inside Tesseract. Over other apps, use the Ask Tesseract shortcut with Back Tap or the Action button."
       : "The bubble opens the chat over any app. Android asks once for permission to display over other apps.",
   shakeToChatLabel: "Shake to open chat",
   floatOverAppsLabel: "Float over other apps",

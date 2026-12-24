@@ -272,7 +272,12 @@ describe("request schemas", () => {
     roundTrip(StartAgentRunSchema, { prompt: "go", agent: "claude", model: "opus" });
     rejects(StartAgentRunSchema, { prompt: "go", agent: "opencode", model: "opus" });
     rejects(StartAgentRunSchema, { prompt: "go", model: "anthropic/claude-sonnet-4-5" });
-    rejects(StartAgentRunSchema, { prompt: "go", agent: "codex" });
+    rejects(StartAgentRunSchema, { prompt: "go", agent: "gemini" });
+    roundTrip(StartAgentRunSchema, { prompt: "go", effort: "xhigh" });
+    roundTrip(StartAgentRunSchema, { prompt: "go", agent: "opencode", model: "opencode/big-pickle", effort: "minimal" });
+    rejects(StartAgentRunSchema, { prompt: "go", effort: "minimal" });
+    rejects(StartAgentRunSchema, { prompt: "go", agent: "opencode", effort: "high" });
+    rejects(StartAgentRunSchema, { prompt: "go", agent: "opencode", model: "opencode/big-pickle", effort: "a b" });
     for (const resumeSessionId of ["", "--dangerously-skip-permissions", "-x", ".hidden", "a b", "id;rm", "ü", `a${"b".repeat(256)}`]) {
       rejects(StartAgentRunSchema, { prompt: "go on", resumeSessionId });
     }

@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { useNavigateTo } from "../../app/navigation";
 import type { SidebarComposerSend } from "../../components/SidebarComposer";
+import { useDraftChoice } from "../../features/agents/hooks/use-draft-choice";
 import { useStartInChatWindow } from "../../features/agents/hooks/use-chat-window";
 import { useDraftAttachments } from "../../features/agents/hooks/use-draft-attachments";
 import { newWindowPrompt } from "../../features/agents/slash-commands";
@@ -12,10 +13,11 @@ export function useSidebarComposer() {
   const project = useComposerProject();
   const attachments = useDraftAttachments();
   const startInWindow = useStartInChatWindow();
+  const agentChoice = useDraftChoice();
   const send = ({ prompt, projectId }: SidebarComposerSend) => {
     const windowPrompt = newWindowPrompt(prompt);
     if (windowPrompt !== null) {
-      void startInWindow({ prompt: windowPrompt, projectId, attachmentIds: attachments.ids }).then((started) => {
+      void startInWindow({ prompt: windowPrompt, projectId, attachmentIds: attachments.ids, ...agentChoice.start }).then((started) => {
         if (!started) return;
         setValue("");
         attachments.clear();
@@ -31,5 +33,5 @@ export function useSidebarComposer() {
     setValue("");
     attachments.clear();
   };
-  return { value, setValue, projectId: project.projectId, setProjectId: project.setProjectId, attachments, send };
+  return { value, setValue, projectId: project.projectId, setProjectId: project.setProjectId, attachments, agent: agentChoice.choice?.agent ?? null, send };
 }

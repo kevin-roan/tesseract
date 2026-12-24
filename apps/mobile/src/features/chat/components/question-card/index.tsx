@@ -30,9 +30,12 @@ const QuestionCard = ({ question, busy, error, onAnswer }: QuestionCardProps) =>
 
   return (
     <View style={styles.card} testID="question-card">
-      {form.tabs.length > 1 ? <PillTabs compact variant="segmented" options={form.tabs} value={form.tab} onChange={form.setTab} testID="question-tabs" /> : null}
-      <Text variant="body">{item.question}</Text>
-      <ScrollView style={[styles.scroll, { maxHeight: height / 3 }]} contentContainerStyle={styles.options} keyboardShouldPersistTaps="handled">
+      {form.tabs.length > 1 ? <PillTabs compact options={form.tabs} value={form.tab} onChange={form.setTab} testID="question-tabs" /> : null}
+      {/* The question scrolls with its options, so with the keyboard up the answer field and the buttons still fit. */}
+      <ScrollView style={[styles.scroll, { maxHeight: height / 2 }]} contentContainerStyle={styles.options} keyboardShouldPersistTaps="handled" testID="question-scroll">
+        <Text variant="body" style={styles.question}>
+          {item.question}
+        </Text>
         {item.options.map((option) => (
           <QuestionOption
             key={option.label}

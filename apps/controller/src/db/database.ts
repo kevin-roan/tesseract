@@ -367,6 +367,19 @@ const MIGRATIONS: readonly string[] = [
   `
   ALTER TABLE live_activity_tokens ADD COLUMN pinned INTEGER NOT NULL DEFAULT 0;
   `,
+  `
+  ALTER TABLE agent_runs ADD COLUMN effort TEXT;
+  `,
+  `
+  ALTER TABLE issues ADD COLUMN run_with TEXT;
+  `,
+  `
+  ALTER TABLE agent_runs ADD COLUMN provider_id TEXT;
+  `,
+  `
+  ALTER TABLE agent_runs ADD COLUMN forked_from_session_id TEXT;
+  ALTER TABLE agent_runs ADD COLUMN forked_from_run_id TEXT;
+  `,
 ];
 
 export const SCHEMA_VERSION = MIGRATIONS.length;

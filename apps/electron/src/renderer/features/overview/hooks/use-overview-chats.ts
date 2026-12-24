@@ -3,8 +3,10 @@ import { useShallow } from "zustand/react/shallow";
 import { useNavigateTo } from "../../../app/navigation";
 import { useSettings } from "../../../app/settings";
 import { ALL_PROJECTS_KEY, NO_PROJECT_KEY } from "../../agents/constants";
+import { useChatRange } from "../../agents/chat-range";
 import { useAgentDetails } from "../../agents/hooks/use-agent-details";
 import { useAgentRuns, useArchivedRuns } from "../../agents/hooks/use-agent-runs";
+import { useSetChatRange } from "../../agents/hooks/use-chat-range";
 import { useNow } from "../../agents/hooks/use-now";
 import { useRunActions } from "../../agents/hooks/use-run-actions";
 import { useSeenRuns, useSeenRunsSync } from "../../agents/seen-store";
@@ -29,6 +31,8 @@ export function useOverviewChats(): OverviewChatsModel {
     useShallow(({ view, status, project, grouping, query }) => ({ view, status, project, grouping, query })),
   );
   const { runs } = useAgentRuns();
+  const range = useChatRange((state) => state.range);
+  const setRange = useSetChatRange();
   const archived = useArchivedRuns(filters.status === "archived", true).runs;
   const { projects } = useWorkspaceProjects();
   const { attention, sessions } = useAgentDetails();
@@ -52,8 +56,9 @@ export function useOverviewChats(): OverviewChatsModel {
         seen: { since, ids: seenIds },
         claudeTitles: claudeChatTitles,
         now,
+        range,
       }),
-    [filters, runs, archived, projects, attention, sessions, since, seenIds, claudeChatTitles, now],
+    [filters, runs, archived, projects, attention, sessions, since, seenIds, claudeChatTitles, now, range],
   );
 
   const actions = useMemo(
@@ -71,5 +76,5 @@ export function useOverviewChats(): OverviewChatsModel {
     [setters, navigate, setArchived],
   );
 
-  return { ...data, ...actions };
+  return { ...data, ...actions, range, setRange };
 }

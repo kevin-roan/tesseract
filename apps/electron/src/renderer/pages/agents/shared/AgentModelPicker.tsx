@@ -1,46 +1,57 @@
-import { AGENT_KINDS, type AgentKind } from "@tesseract/protocol";
+import type { Provider } from "@tesseract/protocol";
 import { useId } from "react";
+import { ActionButton } from "../../../components/ActionButton";
 import { Floating, MenuItem } from "../../../components/ActionMenu";
 import { AgentLogo } from "../../../components/AgentLogo";
+import { Icon } from "../../../components/Icon";
 import { OverlayScrollbar } from "../../../components/OverlayScrollbar";
 import { SearchField } from "../../../components/SearchField";
 import { Tooltip } from "../../../components/Tooltip";
-import { AGENT_LABELS, AGENT_MODEL_PICKER_LABELS } from "../../../features/agents/labels";
+import { AGENT_MODEL_PICKER_LABELS as L } from "../../../features/agents/labels";
 import { cx } from "../../../lib/cx";
-import { MODEL_SEARCH_MIN_OPTIONS, PILL_GLYPH_SIZE } from "./constants";
+import { CARET_SIZE, FAVORITES_KEY, GROUP_GLYPH_SIZE, PILL_GLYPH_SIZE } from "./constants";
+import { ProviderRail } from "./ProviderRail";
 import { useAgentModelPicker } from "./use-agent-model-picker";
 import styles from "./AgentModelPicker.module.css";
 
 export interface AgentModelPickerProps {
-  agent: AgentKind;
+  /** The ones to choose from; a follow-up passes only its chat's. */
+  providers: readonly Provider[];
+  /** The chosen one; null when none is turned on. */
+  provider: Provider | null;
   model: string;
-  /** A follow-up keeps its chat's agent: only that agent's models are offered. */
-  fixedAgent?: boolean;
+  /** A follow-up keeps its chat's provider: only the model changes. */
+  fixed?: boolean;
   disabled?: boolean;
-  onChange(agent: AgentKind, model: string): void;
+  /** Opens the provider settings. */
+  manage: (() => void) | null;
+  onPick(provider: Provider, model: string): void;
 }
 
-export function AgentModelPicker({ agent, model, fixedAgent = false, disabled = false, onChange }: AgentModelPickerProps) {
+export function AgentModelPicker({ providers, provider, model, fixed = false, disabled = false, manage, onPick }: AgentModelPickerProps) {
   const listId = useId();
-  const picker = useAgentModelPicker({ agent, model, onChange });
-  const agents = fixedAgent ? [agent] : AGENT_KINDS;
+  const picker = useAgentModelPicker({ providers, provider, model, manage, onPick });
+  const { browsed } = picker;
+  const problem = provider ? picker.issue : L.noneMessage;
+  const tooltip = picker.triggerIssue ?? (fixed ? L.fixed : L.picker);
   return (
     <>
-      <Tooltip label={picker.isOpen ? null : fixedAgent ? AGENT_LABELS.fixed : AGENT_MODEL_PICKER_LABELS.picker}>
+      <Tooltip label={picker.isOpen ? null : tooltip}>
         <button
           ref={picker.triggerRef}
           type="button"
-          aria-label={AGENT_MODEL_PICKER_LABELS.picker}
+          aria-label={L.picker}
           aria-haspopup="dialog"
           aria-expanded={picker.isOpen}
           aria-controls={picker.isOpen ? listId : undefined}
           disabled={disabled}
           data-open={picker.isOpen || undefined}
-          className={styles.trigger}
+          className={cx(styles.trigger, picker.triggerIssue !== null && styles.triggerDimmed)}
           onClick={picker.toggle}
         >
-          <AgentLogo agent={agent} size={PILL_GLYPH_SIZE} />
-          <span className={styles.label}>{picker.selectedLabel}</span>
+          {provider ? <AgentLogo agent={provider.agent} size={PILL_GLYPH_SIZE} /> : null}
+          <span className={styles.label}>{picker.triggerLabel}</span>
+          <Icon name="caret-down" size={CARET_SIZE} />
         </button>
       </Tooltip>
       <Floating
@@ -49,53 +60,61 @@ export function AgentModelPicker({ agent, model, fixedAgent = false, disabled = 
         onClose={picker.close}
         role="dialog"
         id={listId}
-        ariaLabel={AGENT_MODEL_PICKER_LABELS.picker}
+        ariaLabel={L.picker}
         className={styles.popover}
         bodyClassName={styles.body}
         ignoreRef={picker.triggerRef}
       >
-        {agents.length > 1 ? (
-          <div className={styles.rail} role="group" aria-label={AGENT_MODEL_PICKER_LABELS.agents}>
-            {agents.map((kind) => (
-              <Tooltip key={kind} label={AGENT_LABELS[kind]} placement="right">
-                <button
-                  type="button"
-                  aria-label={AGENT_LABELS[kind]}
-                  aria-pressed={kind === picker.browsing}
-                  className={cx(styles.railButton, kind === picker.browsing && styles.railActive)}
-                  onClick={() => picker.browse(kind)}
-                >
-                  <AgentLogo agent={kind} size={16} />
-                </button>
-              </Tooltip>
-            ))}
-          </div>
+        {!fixed && providers.length > 0 ? (
+          <ProviderRail
+            providers={providers}
+            selected={picker.onFavorites ? FAVORITES_KEY : (browsed?.id ?? null)}
+            favorites={picker.hasFavorites}
+            onBrowse={picker.browse}
+            onManage={picker.openSettings}
+          />
         ) : null}
         <div className={styles.main}>
-          {picker.total >= MODEL_SEARCH_MIN_OPTIONS ? (
+          {picker.searchable ? (
             <div className={styles.search}>
-              <SearchField
-                inputRef={picker.searchRef}
-                value={picker.query}
-                onChange={picker.setQuery}
-                placeholder={AGENT_MODEL_PICKER_LABELS.search}
-              />
+              <SearchField inputRef={picker.searchRef} value={picker.query} onChange={picker.setQuery} placeholder={L.search} />
             </div>
           ) : null}
-          <div ref={picker.listRef} role="listbox" aria-label={AGENT_LABELS[picker.browsing]} className={styles.list}>
-            {picker.options.map((option) => (
-              <MenuItem
-                key={option.id}
-                role="option"
-                aria-selected={picker.browsing === agent && option.id === model}
-                label={option.label}
-                selected={picker.browsing === agent && option.id === model}
-                showCheck
-                onClick={() => picker.pick(option.id)}
-              />
-            ))}
-            {picker.options.length === 0 ? <p className={styles.empty}>{AGENT_MODEL_PICKER_LABELS.empty}</p> : null}
-          </div>
+          {problem !== null ? (
+            <div className={styles.issue}>
+              {browsed ? <strong className={styles.issueName}>{browsed.name}</strong> : null}
+              <p className={styles.issueText}>{problem}</p>
+              {picker.openSettings ? <ActionButton size="sm" variant="secondary" icon="settings" label={L.manage} onClick={picker.openSettings} /> : null}
+            </div>
+          ) : (
+            <div ref={picker.listRef} role="listbox" aria-label={picker.onFavorites ? L.favorites : browsed?.name} className={styles.list}>
+              {picker.groups.map((group) => (
+                <div key={group.provider.id} role="group" aria-label={group.provider.name}>
+                  {picker.titled ? (
+                    <div className={styles.groupTitle} aria-hidden>
+                      <AgentLogo agent={group.provider.agent} size={GROUP_GLYPH_SIZE} />
+                      <span className={styles.label}>{group.provider.name}</span>
+                    </div>
+                  ) : null}
+                  {group.options.map((option) => {
+                    const selected = group.provider.id === provider?.id && option.id === model;
+                    return (
+                      <MenuItem
+                        key={option.id}
+                        role="option"
+                        aria-selected={selected}
+                        label={option.label}
+                        selected={selected}
+                        showCheck
+                        onClick={() => picker.pick(group.provider, option.id)}
+                      />
+                    );
+                  })}
+                </div>
+              ))}
+              {picker.groups.length === 0 ? <p className={styles.empty}>{L.empty}</p> : null}
+            </div>
+          )}
           <OverlayScrollbar target={picker.listRef} />
         </div>
       </Floating>

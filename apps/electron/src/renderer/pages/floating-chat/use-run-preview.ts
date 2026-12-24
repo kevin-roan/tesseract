@@ -1,36 +1,28 @@
-import { useCallback, useEffect, useRef } from "react";
+import { useCallback, useEffect } from "react";
 import { ipc } from "../../lib/ipc";
-import { RUN_PREVIEW } from "./constants";
 
-/** Previews a chat in its own window next to this one while the pointer rests on its card. */
+const preview = (runId: string | null) => void ipc.window.previewChat(runId).catch(() => undefined);
+
+/** Previews a chat in its own window next to this one on a right-click on its card, until a click elsewhere or Escape. */
 export function useRunPreview() {
-  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const shown = useRef(false);
+  const hide = useCallback(() => preview(null), []);
 
-  const cancel = useCallback(() => {
-    if (timer.current !== null) clearTimeout(timer.current);
-    timer.current = null;
-  }, []);
+  useEffect(() => {
+    const onPointerDown = (event: PointerEvent) => {
+      if (event.button === 0) hide();
+    };
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") hide();
+    };
+    window.addEventListener("pointerdown", onPointerDown, true);
+    window.addEventListener("keydown", onKeyDown, true);
+    return () => {
+      window.removeEventListener("pointerdown", onPointerDown, true);
+      window.removeEventListener("keydown", onKeyDown, true);
+      hide();
+    };
+  }, [hide]);
 
-  const hide = useCallback(() => {
-    cancel();
-    if (!shown.current) return;
-    shown.current = false;
-    void ipc.window.previewChat(null).catch(() => undefined);
-  }, [cancel]);
-
-  const show = useCallback(
-    (runId: string) => {
-      cancel();
-      timer.current = setTimeout(() => {
-        shown.current = true;
-        void ipc.window.previewChat(runId).catch(() => undefined);
-      }, RUN_PREVIEW.openDelayMs);
-    },
-    [cancel],
-  );
-
-  useEffect(() => hide, [hide]);
-
-  return { show, hide };
+  /** A second right-click on the previewed card closes it. */
+  return { toggle: preview, hide };
 }

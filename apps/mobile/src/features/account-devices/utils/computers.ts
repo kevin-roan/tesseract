@@ -94,7 +94,10 @@ export type PeerProbe = { peer: TailnetPeer; host: string; services: readonly Se
 
 type ProbedComputer = { computer: Computer; sandboxId?: string; localSandbox?: string };
 
-/** A host workspace naming a probed sandbox as its `localSandbox` absorbs it: one computer, claimed sandbox first. */
+/**
+ * A host workspace naming a probed sandbox as its `localSandbox` absorbs it: one computer, claimed sandbox first.
+ * The sandbox is optional there: one that refuses (an older image without the claim route) must not block the computer.
+ */
 function mergeLocalSandboxes(found: readonly ProbedComputer[]): Computer[] {
   const absorbed = new Set<ProbedComputer>();
   const merged = found.map((entry) => {
@@ -103,7 +106,7 @@ function mergeLocalSandboxes(found: readonly ProbedComputer[]): Computer[] {
       : undefined;
     if (!sandbox?.computer.host) return entry.computer;
     absorbed.add(sandbox);
-    const sandboxSteps = sandbox.computer.steps.map((claim) => ({ ...claim, host: sandbox.computer.host ?? undefined }));
+    const sandboxSteps = sandbox.computer.steps.map((claim) => ({ ...claim, required: false, host: sandbox.computer.host ?? undefined }));
     return { ...entry.computer, steps: [...sandboxSteps, ...entry.computer.steps] };
   });
   return merged.filter((_computer, index) => !absorbed.has(found[index] as ProbedComputer));

@@ -2,15 +2,16 @@ import { useMemo } from "react";
 import { usePageHeader } from "../../shell";
 import { useAgentEvents } from "../../features/agents/hooks/use-agent-events";
 import { useAgentAttachments } from "../../features/agents/hooks/use-attachments";
+import { useDraftChoice } from "../../features/agents/hooks/use-draft-choice";
 import { useAgentsParams } from "../../features/agents/hooks/use-agents-params";
 import { useConversationList } from "../../features/agents/hooks/use-conversation-list";
 import { useSplitLayout } from "../../features/agents/hooks/use-split-layout";
-import { useStartRun } from "../../features/agents/hooks/use-start-run";
+import { useStartRun, type StartRunInput } from "../../features/agents/hooks/use-start-run";
 import { useFileMentions } from "../../features/agents/hooks/use-file-mentions";
 import { useSlashCommands } from "../../features/agents/hooks/use-slash-commands";
 import { useStartInChatWindow } from "../../features/agents/hooks/use-chat-window";
 import { newWindowPrompt, withAppCommands } from "../../features/agents/slash-commands";
-import { projectOptions, runAgentModel } from "../../features/agents/model";
+import { projectOptions } from "../../features/agents/model";
 import { useAgentsUi } from "../../features/agents/store";
 import { DeleteConfirmHost } from "./DeleteConfirmHost";
 import { DetailStack } from "./detail/DetailStack";
@@ -26,11 +27,12 @@ export default function AgentsPage() {
   const attachments = useAgentAttachments();
 
   useAgentEvents();
-  useAgentsParams(runner.start, runner.ready);
+  const agentChoice = useDraftChoice();
+  useAgentsParams((input: StartRunInput) => (agentChoice.locked ? null : runner.start({ ...input, ...agentChoice.start })), runner.ready && !agentChoice.loading);
   usePageHeader({ actions: useMemo(() => <HeaderActions />, []) });
 
   const fileMentions = useFileMentions(ui.draft.projectId);
-  const claudeCommands = useSlashCommands(ui.draft.projectId);
+  const claudeCommands = useSlashCommands(ui.draft.projectId, agentChoice.choice?.agent ?? null);
   const slashCommands = useMemo(() => withAppCommands(claudeCommands), [claudeCommands]);
   const startInWindow = useStartInChatWindow();
 
@@ -41,8 +43,7 @@ export default function AgentsPage() {
         prompt: attachments.prompt(windowPrompt),
         projectId: ui.draft.projectId,
         attachmentIds: attachments.uploadIds,
-        agent: ui.draft.agent,
-        model: runAgentModel(ui.draft.agent, ui.draft.model),
+        ...agentChoice.start,
       });
       if (started) {
         ui.setDraft({ prompt: "" });
@@ -54,8 +55,7 @@ export default function AgentsPage() {
       prompt: attachments.prompt(text),
       projectId: ui.draft.projectId,
       attachmentIds: attachments.uploadIds,
-      agent: ui.draft.agent,
-      model: runAgentModel(ui.draft.agent, ui.draft.model),
+      ...agentChoice.start,
     });
     if (run) attachments.clear();
   };
@@ -63,6 +63,7 @@ export default function AgentsPage() {
   const newView = (
     <NewConversationView
       draft={ui.draft}
+      agentChoice={agentChoice}
       options={projectOptions(model.projects)}
       attachments={attachments}
       busy={runner.busy}

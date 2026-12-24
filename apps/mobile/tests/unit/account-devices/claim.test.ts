@@ -210,6 +210,22 @@ describe("tailnet claims (ADR 0017)", () => {
   const [desk] = computersFromProbes([{ peer, host: "desk.tail1.ts.net", services: [hello("host-workspace"), hello("host-shell")] }]);
   const tailnetContext = (fetch: unknown) => ({ ownerId: owner, credentials: { mode: "tailnet" as const }, fetch }) as Parameters<typeof claimComputer>[1];
 
+  it("connects the computer when its own sandbox is too old to be claimed", async () => {
+    const [merged] = computersFromProbes([
+      { peer: { ...peer, id: "nS", hostName: "box" }, host: "box.tail1.ts.net", services: [{ service: "sandbox", name: "box", version: "1", sandboxId: "box" }] },
+      { peer, host: "desk.tail1.ts.net", services: [{ ...hello("host-workspace"), localSandbox: "box" }, hello("host-shell")] },
+    ]);
+    const old = jsonResponse(401, { error: { code: "unauthorized", message: "Missing or invalid credentials" } });
+    const fetch = controllers({
+      "http://box.tail1.ts.net:7700": old,
+      "http://desk.tail1.ts.net:7702": claimed("dt_ws", "desk"),
+      "http://desk.tail1.ts.net:7701": claimed("dt_sh", "desk"),
+    });
+    const { sandbox } = await claimComputer(merged!, tailnetContext(fetch));
+    expect(useSandboxStore.getState().sandboxes.map(({ baseUrl }) => baseUrl)).toEqual(["http://desk.tail1.ts.net:7702"]);
+    expect(useHostStore.getState().hosts[sandbox.id]).toMatchObject({ baseUrl: "http://desk.tail1.ts.net:7701" });
+  });
+
   it("claims with the tailnet identity instead of an assertion and keeps the claim under the login", async () => {
     const fetch = controllers({
       "http://desk.tail1.ts.net:7702": claimed("dt_ws", "desk"),

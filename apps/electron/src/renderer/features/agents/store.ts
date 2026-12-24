@@ -1,14 +1,13 @@
 import { create } from "zustand";
-import { DEFAULT_AGENT_KIND, type AgentKind, type DeleteAgentRuns } from "@tesseract/protocol";
-import { ALL_PROJECTS_KEY, DEFAULT_MODEL_KEY, NO_PROJECT_KEY, type AgentFilter, type DetailView } from "./constants";
-import type { ModelKey } from "./model";
+import type { DeleteAgentRuns } from "@tesseract/protocol";
+import { ALL_PROJECTS_KEY, NO_PROJECT_KEY, type AgentFilter, type DetailView } from "./constants";
+import type { AgentChoice } from "./providers";
 
 export interface NewDraft {
   prompt: string;
   projectId: string;
-  agent: AgentKind;
-  /** A Claude `ModelKey`, or an opencode `provider/model`; `DEFAULT_MODEL_KEY` is the agent's default. */
-  model: ModelKey | string;
+  /** What the user picked; null follows the default provider. */
+  choice: AgentChoice | null;
 }
 
 export interface PendingDelete {
@@ -42,7 +41,7 @@ export interface AgentsUiActions {
   setPendingDelete(pending: PendingDelete | null): void;
 }
 
-export const EMPTY_DRAFT: NewDraft = { prompt: "", projectId: NO_PROJECT_KEY, agent: DEFAULT_AGENT_KIND, model: DEFAULT_MODEL_KEY };
+export const EMPTY_DRAFT: NewDraft = { prompt: "", projectId: NO_PROJECT_KEY, choice: null };
 
 export const INITIAL_AGENTS_UI: AgentsUiState = {
   filter: "all",
@@ -71,7 +70,7 @@ export const useAgentsUi = create<AgentsUiState & AgentsUiActions>((set) => ({
     })),
   closeDetail: () => set({ view: "empty", selectedRunId: null }),
   setDraft: (patch) => set((state) => ({ draft: { ...state.draft, ...patch } })),
-  resetDraft: () => set((state) => ({ draft: { ...EMPTY_DRAFT, agent: state.draft.agent, model: state.draft.model } })),
+  resetDraft: () => set((state) => ({ draft: { ...EMPTY_DRAFT, choice: state.draft.choice } })),
   setPendingDelete: (pendingDelete) => set({ pendingDelete }),
 }));
 

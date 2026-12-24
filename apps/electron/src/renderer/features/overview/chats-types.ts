@@ -1,3 +1,4 @@
+import type { ChatRange } from "@tesseract/protocol";
 import type { IconName } from "../../theme/icons";
 import type { Tone } from "../../theme/colors";
 
@@ -100,6 +101,8 @@ export type ChatsPlaceholder = { kind: "loading" } | { kind: "empty"; title: str
 /** Everything the Overview chat section renders. Produced by `useOverviewChats`. */
 export interface OverviewChatsModel {
   filters: ChatFilters;
+  range: ChatRange;
+  setRange: (range: ChatRange) => void;
   viewOptions: readonly FilterOption<ChatView>[];
   statusOptions: readonly FilterOption<ChatStatus>[];
   groupingOptions: readonly FilterOption<ChatGrouping>[];

@@ -13,12 +13,13 @@ import styles from "./QuickRuns.module.css";
 export interface QuickRunCardProps {
   chat: ChatRowItem;
   agent: AgentKind;
+  provider: string | null;
   machine: string | null;
   onOpen(): void;
   onSettle(): void;
 }
 
-export function QuickRunCard({ chat, agent, machine, onOpen, onSettle }: QuickRunCardProps) {
+export function QuickRunCard({ chat, agent, provider, machine, onOpen, onSettle }: QuickRunCardProps) {
   return (
     <article className={styles.card}>
       <div className={styles.line}>
@@ -45,6 +46,11 @@ export function QuickRunCard({ chat, agent, machine, onOpen, onSettle }: QuickRu
         <Text variant="caption" color="text-tertiary" tabular>
           {chat.time}
         </Text>
+        {provider ? (
+          <Text variant="caption" color="text-tertiary">
+            {provider}
+          </Text>
+        ) : null}
         <AgentLogo agent={agent} size={RUN_CARD.agentLogo} />
       </div>
     </article>

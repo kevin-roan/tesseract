@@ -1,7 +1,8 @@
 import type { AgentRun } from "@tesseract/protocol";
 import { describe, expect, it } from "vitest";
 import { buildTimeline } from "./model";
-import { activityLine, activitySummary, earlierRuns, formatBytes, formatTimer, plainText, previousRun, projectName, runBrief, runTitle, stateLabel, stateTone } from "./run-info";
+import { followUpIds, isFollowUp } from "../../../features/agents/model";
+import { activityLine, activitySummary, earlierRuns, forkableTurn, formatBytes, formatTimer, plainText, previousRun, projectName, runBrief, runTitle, stateLabel, stateTone } from "./run-info";
 
 const START = "2026-10-07T10:00:00.000Z";
 const NOW = Date.parse("2026-10-07T17:00:00.000Z") / 1000;
@@ -12,8 +13,10 @@ const run = (overrides: Partial<AgentRun> = {}): AgentRun => ({
   prompt: "Do it",
   title: null,
   agent: "claude",
+  providerId: null,
   mode: null,
   model: null,
+  effort: null,
   attachments: [],
   sessionId: "e06b331b-7f2e-4d8a",
   claudeAccountId: "claude-work",
@@ -89,5 +92,26 @@ describe("formatBytes", () => {
     expect(formatBytes(1536)).toBe("1.5 KB");
     expect(formatBytes(20 * 1024 * 1024)).toBe("20 MB");
     expect(formatBytes(150 * 1024)).toBe("150 KB");
+  });
+});
+
+describe("forked chats", () => {
+  const later = (id: string, minute: number, overrides: Partial<AgentRun>) => run({ id, startedAt: `2026-10-07T10:0${minute}:00.000Z`, forkedFromSessionId: null, ...overrides });
+  const first = later("run_1", 1, { sessionId: "original" });
+  const second = later("run_2", 2, { sessionId: "original" });
+  const fork = later("run_3", 3, { sessionId: "fork", forkedFromSessionId: "original", forkedFromRunId: "run_1" });
+  const reply = later("run_4", 4, { sessionId: "fork" });
+  const runs = [first, second, fork, reply];
+
+  it("show the copied turns but stay a chat of their own", () => {
+    expect(earlierRuns(reply, runs).map(({ id }) => id)).toEqual(["run_1", "run_3"]);
+    expect(isFollowUp(fork, runs)).toBe(false);
+    expect([...followUpIds(runs)]).toEqual(["run_2", "run_4"]);
+    expect(earlierRuns(reply, [fork, reply])).toEqual([fork]);
+  });
+
+  it("fork from their own newest finished turn", () => {
+    expect(forkableTurn({ ...reply, state: "running" }, runs)).toBe(fork);
+    expect(forkableTurn({ ...fork, state: "running", sessionId: null }, runs)).toBeNull();
   });
 });

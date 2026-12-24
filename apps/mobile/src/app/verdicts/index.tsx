@@ -1,5 +1,6 @@
-import { GavelIcon } from "phosphor-react-native";
+import { GavelIcon, PlusIcon } from "phosphor-react-native";
 
+import Button from "@/components/ui/button";
 import EmptyState from "@/components/ui/empty-state";
 import Header from "@/components/ui/header";
 import Notice from "@/components/ui/notice";
@@ -19,6 +20,9 @@ export default function VerdictsScreen() {
       onRefresh={screen.refresh}
       testID="verdicts-screen"
       header={<Header title={VERDICT_COPY.title} subtitle={VERDICT_COPY.subtitle} onBack={screen.back} actions={screen.headerActions} />}
+      footer={
+        screen.hasVerdicts ? <Button label={VERDICT_COPY.create} icon={PlusIcon} stretch onPress={screen.create} testID="verdicts-create" /> : undefined
+      }
     >
       {screen.error ? (
         <Notice tone="danger" title={VERDICT_COPY.failed} message={screen.error} actionLabel={VERDICT_COPY.retry} onAction={screen.retry} />

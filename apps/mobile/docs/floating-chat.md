@@ -9,12 +9,12 @@ The phone's version of the desktop quick chat (`apps/electron/src/renderer/pages
 | Window over Tesseract | yes | yes |
 | Window over other apps | no: iOS has no overlay API | yes, with "Display over other apps" |
 | Shake over other apps | no: motion only reaches the app in front | yes, from the overlay service |
-| Typing inside the island / notification | no: Live Activities cannot hold a text input, so the island shows buttons only | inline reply |
-| Voice from the island | yes, iOS 18+ (`AudioRecordingIntent`), opens the app before that | opens the window |
+| Typing inside the island / notification | no: Live Activities cannot hold a text input, so the island shows progress and buttons only | inline reply |
+| Voice from the island | no button: the island shows the run's progress instead (`StartRecordingIntent` is still in the code) | opens the window |
 | Dropping onto the island | no | no |
 | Dropping onto the chat window from another app | yes | yes |
 
-On iOS the stand-ins over other apps are the Dynamic Island buttons, the "Ask Tesseract" App Intent (Shortcuts, Siri,
+On iOS the stand-ins over other apps are the "Ask Tesseract" App Intent (Shortcuts, Siri,
 Action button, Back Tap) which asks for text without opening the app, and the Control Center control (iOS 18).
 
 ## Contract
@@ -26,6 +26,7 @@ Action button, Back Tap) which asks for text without opening the app, and the Co
   `completeAction(id, { ok, message })` once the controller accepted or refused it.
 - `IslandRun.reply` (≤ 140 chars, one line) and `IslandRun.question` (single question, single select, 1–4 options of ≤ 40
   chars, text ≤ 140) are optional: older controllers leave them out.
+  So are `IslandRun.steps` (tool calls so far) and `IslandRun.step` (the current one, ≤ 60 chars, never the command itself).
 - App group keys (iOS): `island.actions`, `island.focus`, `island.dictation`
   (`{ phase: "recording" | "sending" | "sent" | "failed", startedAt, message? }`), `island.result.<id>`; Darwin notifications
   `com.kevinroan.tesseract.island.{action,focus,shared,dictation,result}`.
@@ -37,7 +38,7 @@ Action button, Back Tap) which asks for text without opening the app, and the Co
   (`WINDOW_RESIZE_HANDLE`, kept free of controls in both hosts), clamped to the safe area and lifted above the keyboard.
   Position and size persist in the settings store (`floatingFrame`).
 - `island-host` renders the chat button and the window. Minimizing keeps the window mounted (`mounted`), so drafts and queued
-  replies survive; closing drops them.
+  replies survive; closing drops them. Both shrink the card into the chat button, at constant speed over `WINDOW_MOTION_MS`.
 - `FloatingHostContext` tells hooks where they run: `null` on the app's screens, `app` or `window` in the floating chat.
   `useTakesDrafts` gives island drafts to the floating composer first, `useOwnsQueue` lets only one view send a chat's queued replies.
 - `useScreenFocused` replaces `useIsFocused` in anything the floating chat uses: it is true where there is no navigator.

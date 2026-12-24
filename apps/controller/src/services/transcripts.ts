@@ -144,6 +144,30 @@ export function messageOf(line: string, fallbackId: string): Omit<SessionMessage
   return { id: asString(entry.uuid) ?? fallbackId, role, text, tools, at };
 }
 
+const MESSAGE_ID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
+
+/** Id of the last message Claude wrote in the main conversation up to `until` (ISO time); null when there is none. */
+export async function lastReplyId(path: string, until: string): Promise<string | null> {
+  const end = Date.parse(until);
+  let last: { id: string; at: number } | null = null;
+  await readLines(path, 0, (await stat(path)).size, (line) => {
+    if (!line.includes('"assistant"')) return;
+    let entry: unknown;
+    try {
+      entry = JSON.parse(line);
+    } catch {
+      return;
+    }
+    if (!isObject(entry) || entry.type !== "assistant" || entry.isSidechain === true) return;
+    if (!isObject(entry.message) || entry.message.model === SYNTHETIC_MODEL) return;
+    const id = asString(entry.uuid);
+    const at = Date.parse(asString(entry.timestamp) ?? "");
+    if (!id || !MESSAGE_ID.test(id) || !(at <= end)) return;
+    if (!last || at >= last.at) last = { id, at };
+  });
+  return (last as { id: string } | null)?.id ?? null;
+}
+
 export function applyLine(transcript: Transcript, line: string, fallbackKey: string): void {
   if (!line.trim()) return;
   let entry: unknown;

@@ -8,6 +8,7 @@ import {
   groupInbox,
   inboxProjectOptions,
   inboxTarget,
+  inboxTitle,
   isAttentionKind,
   markItemsRead,
   needsAttention,
@@ -103,6 +104,12 @@ describe("inbox item helpers", () => {
     expect(inboxKindMeta("file").label).toBe("Shared a file");
   });
 
+  it("titles chat items with the chat, and leaves the others alone", () => {
+    expect(inboxTitle({ kind: "completed", title: "Completed" }, "Fix the header")).toBe("Fix the header");
+    expect(inboxTitle({ kind: "completed", title: "Completed" }, null)).toBe("Completed");
+    expect(inboxTitle({ kind: "file", title: "report.pdf" }, "Fix the header")).toBe("report.pdf");
+  });
+
   it("titles the attention banner", () => {
     expect(attentionTitle(0)).toBeNull();
     expect(attentionTitle(1)).toBe("1 request needs you");
@@ -119,7 +126,7 @@ describe("shouldPresent", () => {
 });
 
 describe("notification data", () => {
-  const data = { url: "/inbox", sandboxId: "sbx_1", itemId: "inb_1", kind: "file", artifactId: "art_1", verdictId: null };
+  const data = { url: "/inbox", sandboxId: "sbx_1", itemId: "inb_1", kind: "file", artifactId: "art_1", verdictId: null, sessionId: null, agentRunId: null, terminalId: null, projectId: null };
 
   it("parses push data and rejects anything else", () => {
     expect(parseNotificationData(data)).toEqual(data);

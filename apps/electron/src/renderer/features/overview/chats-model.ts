@@ -1,4 +1,4 @@
-import type { AgentRun, ClaudeSession, InboxItem, Project } from "@tesseract/protocol";
+import { recentChatRuns, type AgentRun, type ChatRange, type ClaudeSession, type InboxItem, type Project } from "@tesseract/protocol";
 import { ALL_PROJECTS_KEY, NO_PROJECT_KEY } from "../agents/constants";
 import { formatRelativeTime, formatTokens, joinMeta, parseIso } from "../agents/format";
 import {
@@ -56,6 +56,8 @@ export type SessionActivity = Pick<ClaudeSession, "projectId" | "lastActiveAt">;
 
 export type OverviewChatsData = Omit<
   OverviewChatsModel,
+  | "range"
+  | "setRange"
   | "setView"
   | "setStatus"
   | "setProject"
@@ -82,6 +84,8 @@ export interface ChatsInput {
   seen: SeenRuns;
   claudeTitles: boolean;
   now: number;
+  /** Defaults to every chat. */
+  range?: ChatRange;
 }
 
 export interface ChatsContext {
@@ -388,9 +392,11 @@ export interface PlaceholderInput {
   archived: readonly AgentRun[] | null;
   projects: readonly Project[] | null;
   total: number;
+  /** Chats hidden only because they are older than the range. */
+  onlyOlder?: boolean;
 }
 
-export function chatsPlaceholder({ filters, runs, archived, projects, total }: PlaceholderInput): ChatsPlaceholder {
+export function chatsPlaceholder({ filters, runs, archived, projects, total, onlyOlder }: PlaceholderInput): ChatsPlaceholder {
   const filtered = isFiltered(filters);
   const empty = (title: string, message: string, canClear: boolean) => ({ kind: "empty" as const, title, message, canClear });
   if (filters.view === "projects") {
@@ -405,16 +411,21 @@ export function chatsPlaceholder({ filters, runs, archived, projects, total }: P
   if (filters.status === "archived" && filters.project === ALL_PROJECTS_KEY && !filters.query.trim()) {
     return empty(CHATS_LABELS.archivedEmptyTitle, CHATS_LABELS.archivedEmptyMessage, false);
   }
+  if (!filtered && onlyOlder) return empty(CHATS_LABELS.olderTitle, CHATS_LABELS.olderMessage, false);
   if (!filtered) return empty(CHATS_LABELS.emptyTitle, CHATS_LABELS.emptyMessage, false);
   return empty(CHATS_LABELS.noMatchTitle, CHATS_LABELS.noMatchMessage, true);
 }
 
 export function overviewChats(input: ChatsInput): OverviewChatsData {
   const { filters } = input;
-  const runs = input.runs?.filter((run) => !isArchived(run)) ?? null;
+  const history = input.runs?.filter((run) => !isArchived(run)) ?? null;
+  const runs =
+    history && input.range === "recent"
+      ? recentChatRuns(history, input.now * 1000, (run) => needsYou(run, input.attention))
+      : history;
   const archived = input.archived?.filter(isArchived) ?? null;
   const ctx = chatsContext({ ...input, runs, archived });
-  const projects = projectRows(input.projects ?? [], runs ?? [], input.sessions, filters.query, ctx);
+  const projects = projectRows(input.projects ?? [], history ?? [], input.sessions, filters.query, ctx);
   const groups = filters.view === "chats" ? groupChats(filterChats(filters, runs, archived, ctx), filters.grouping, ctx) : [];
   const total = filters.view === "chats" ? groups.reduce((sum, group) => sum + group.items.length, 0) : projects.length;
   return {
@@ -428,6 +439,13 @@ export function overviewChats(input: ChatsInput): OverviewChatsData {
     groups,
     projects,
     total,
-    placeholder: chatsPlaceholder({ filters, runs, archived, projects: input.projects, total }),
+    placeholder: chatsPlaceholder({
+      filters,
+      runs,
+      archived,
+      projects: input.projects,
+      total,
+      onlyOlder: runs?.length === 0 && (history?.length ?? 0) > 0,
+    }),
   };
 }

@@ -53,6 +53,7 @@ export function useHostTerminalSession(terminalId: string) {
   return {
     nav,
     page,
+    client,
     headerActions,
     title: terminal ? terminal.title || terminalKindLabel(terminal.kind) : "Host shell",
     subtitle: terminal?.cwd ?? host?.name,

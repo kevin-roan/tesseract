@@ -1,4 +1,4 @@
-import type { Artifact, ArtifactSource, TaildropTarget } from "@tesseract/protocol";
+import type { Artifact, ArtifactSource, ReceivedFile, TaildropTarget } from "@tesseract/protocol";
 import { FileArrowDownIcon, HammerIcon, PackageIcon, SparkleIcon, type Icon } from "phosphor-react-native";
 
 import type { BadgeProps } from "@/components/ui/badge";
@@ -28,6 +28,10 @@ export function fileSubtitle(artifact: Artifact, project: string | null): string
 
 export function fileMeta(artifact: Artifact, now: number = Date.now()): string {
   return join([artifact.platform ? capitalize(artifact.platform) : null, formatRelativeTime(artifact.createdAt, now)]);
+}
+
+export function receivedFileSubtitle(file: ReceivedFile, now: number = Date.now()): string {
+  return join([formatBytes(file.sizeBytes), formatRelativeTime(file.receivedAt, now)]);
 }
 
 export function filesSubtitle(shown: number, total: number): string | undefined {

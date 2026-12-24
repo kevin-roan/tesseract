@@ -1,5 +1,5 @@
-import { AGENT_RUN_MODELS, OPENCODE_MODEL_PATTERN, type AgentRunModel } from "@tesseract/protocol";
-import { BrainIcon, CpuIcon, FeatherIcon, LightningIcon, type Icon } from "phosphor-react-native";
+import { AGENT_RUN_MODELS, pickableModels, type AgentKind, type AgentRunModel, type Provider, type ProviderModel } from "@tesseract/protocol";
+import { BrainIcon, CpuIcon, FeatherIcon, LightningIcon, StarIcon, type Icon } from "phosphor-react-native";
 
 import type { ComposerOption } from "./options";
 
@@ -37,41 +37,46 @@ export const AGENT_MODEL_DETAILS: Record<AgentModelId, AgentModelDetails> = {
   },
 };
 
-export const AGENT_MODEL_OPTIONS: ComposerOption[] = ([DEFAULT_MODEL_ID, ...AGENT_RUN_MODELS] as const).map((id) => ({
-  id,
-  ...AGENT_MODEL_DETAILS[id],
-}));
+const CLAUDE_DEFAULT_OPTION: ComposerOption = { id: DEFAULT_MODEL_ID, ...AGENT_MODEL_DETAILS[DEFAULT_MODEL_ID] };
 
 export function isAgentModel(value: string): value is AgentRunModel {
   return (AGENT_RUN_MODELS as readonly string[]).includes(value);
 }
 
-export function modelId(model: AgentRunModel | null): AgentModelId {
-  return model ?? DEFAULT_MODEL_ID;
-}
+type ListedModel = Pick<ProviderModel, "id" | "label" | "favorite">;
 
-export const OPENCODE_MODEL_SHEET = {
-  title: "Select model",
-  footnote: "Models opencode can use on this computer. Default uses opencode's own setting.",
-} as const;
+type ModelSource = Pick<Provider, "agent" | "name">;
 
-const OPENCODE_DEFAULT_OPTION: ComposerOption = {
-  id: DEFAULT_MODEL_ID,
-  label: "Default",
-  description: "The model opencode is set to.",
-  icon: CpuIcon,
-};
+export const modelSheet = ({ agent, name }: ModelSource) =>
+  agent === "claude"
+    ? AGENT_MODEL_SHEET
+    : { title: AGENT_MODEL_SHEET.title, footnote: `Models ${name} can use on this computer. Default uses its own setting.` };
+
+const defaultModelOption = ({ agent, name }: ModelSource): ComposerOption =>
+  agent === "claude"
+    ? CLAUDE_DEFAULT_OPTION
+    : { id: DEFAULT_MODEL_ID, label: AGENT_MODEL_DETAILS.default.label, description: `The model ${name} is set to.`, icon: CpuIcon };
 
 /** `anthropic/claude-sonnet-4-5` → `claude-sonnet-4-5`, under its provider. */
-export function opencodeModelOption(model: string): ComposerOption {
-  const [provider, ...rest] = model.split("/");
-  return { id: model, label: rest.join("/") || model, description: provider };
+function splitModelId(id: string): Pick<ComposerOption, "label" | "description"> {
+  const [source, ...rest] = id.split("/");
+  return rest.length > 0 ? { label: rest.join("/"), description: source } : { label: id };
 }
 
-export function opencodeModelOptions(models: readonly string[]): ComposerOption[] {
-  return [OPENCODE_DEFAULT_OPTION, ...models.map(opencodeModelOption)];
+export function modelOption(agent: AgentKind, { id, label, favorite }: ListedModel): ComposerOption {
+  const star = favorite ? { icon: StarIcon } : {};
+  if (agent === "claude" && isAgentModel(id)) return { id, ...AGENT_MODEL_DETAILS[id], label, ...star };
+  if (label === id) return { id, ...splitModelId(id), ...star };
+  return { id, label, description: id, ...star };
 }
 
-export function isOpencodeModel(value: string): boolean {
-  return OPENCODE_MODEL_PATTERN.test(value);
+/** The provider's own default, then its models. */
+export function modelOptions(source: ModelSource, models: readonly ListedModel[]): ComposerOption[] {
+  return [defaultModelOption(source), ...models.map((model) => modelOption(source.agent, model))];
+}
+
+/** Models to pick from; `current` is listed even when the provider is gone or does not know it. */
+export function listedModels(provider: Provider | undefined, current: string | null): readonly ListedModel[] {
+  if (provider) return pickableModels(provider, current);
+  return current ? [{ id: current, label: current, favorite: false }] : [];
 }

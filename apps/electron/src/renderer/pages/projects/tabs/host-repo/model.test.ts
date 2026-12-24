@@ -34,13 +34,13 @@ describe("host repo model", () => {
     expect(hostFolder(null)).toBeNull();
   });
 
-  it("offers Claude on the host copy", () => {
+  it("offers a chat on the host copy", () => {
     expect(hostRepoButton("claude", "/home/me/app", null)).toMatchObject({
-      label: L.claude,
+      label: L.chat,
       icon: "agents",
       disabled: false,
       busy: false,
-      tooltip: "Chat with Claude in /home/me/app on this computer",
+      tooltip: "Chat with an agent in /home/me/app on this computer",
     });
     expect(hostRepoButton("claude", "/home/me/app", "claude")).toMatchObject({ label: L.opening, busy: true, disabled: true });
     expect(hostRepoButton("shell", "/home/me/app", "claude")).toMatchObject({ busy: false, disabled: true });

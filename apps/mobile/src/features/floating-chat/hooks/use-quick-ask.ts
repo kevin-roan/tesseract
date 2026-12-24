@@ -3,19 +3,19 @@ import { LIMITS, type AgentRun, type StartAgentRun } from "@tesseract/protocol";
 
 import { useUploadFile } from "@/features/attachments/hooks/use-upload-file";
 import { admitFiles, defaultPromptFor, uploadKindOf } from "@/features/attachments/utils/files";
-import { DEFAULT_AGENT } from "@/features/chat/utils/agents";
 import { DEFAULT_AGENT_MODE } from "@/features/chat/utils/modes";
 import { useIslandStore } from "@/features/island/store/island-store";
 import { fileFromUri, mergeDraftText } from "@/features/island/utils/shared";
 import { useStartAgentRun } from "@/features/sandbox/hooks/use-sandbox-mutations";
 import { describeError } from "@/features/sandbox/utils/errors";
+import { useDefaultChoice } from "@/features/chat/hooks/use-default-choice";
 import { completeAction, type IslandActionResult } from "@/modules/tesseract-island";
 
 import { reachComputer } from "../services/reach-computer";
 import { useQuickRunsStore } from "../store/quick-runs-store";
 
 /** What a chat asked from outside the app starts with: an untouched floating composer. */
-export const QUICK_ASK_DEFAULTS = { agent: DEFAULT_AGENT, mode: DEFAULT_AGENT_MODE, projectId: null } as const;
+export const QUICK_ASK_DEFAULTS = { mode: DEFAULT_AGENT_MODE, projectId: null } as const;
 
 export type QuickAsk = { id?: string; text?: string; uris?: string[] };
 
@@ -23,6 +23,7 @@ export type QuickAsk = { id?: string; text?: string; uris?: string[] };
 export function useQuickAsk() {
   const upload = useUploadFile();
   const { mutateAsync: start } = useStartAgentRun();
+  const defaultChoice = useDefaultChoice();
 
   return useCallback(
     async ({ id, text = "", uris = [] }: QuickAsk): Promise<AgentRun | null> => {
@@ -36,10 +37,12 @@ export function useQuickAsk() {
           const { accepted, rejected } = admitFiles(files, 0);
           if (rejected.length > 0) throw new Error(rejected.join(" "));
           await reachComputer();
+          const choice = await defaultChoice();
           const uploads = await Promise.all(accepted.map((file) => upload(file)));
           const { projectId, ...defaults } = QUICK_ASK_DEFAULTS;
           const body: StartAgentRun = {
             ...defaults,
+            ...choice,
             prompt: prompt || defaultPromptFor(accepted.map(({ mimeType }) => ({ kind: uploadKindOf(mimeType) }))),
             ...(projectId ? { projectId } : {}),
             ...(uploads.length > 0 ? { attachmentIds: uploads.map((item) => item.id) } : {}),
@@ -60,6 +63,6 @@ export function useQuickAsk() {
       if (id) await completeAction(id, result).catch(() => undefined);
       return run;
     },
-    [upload, start],
+    [upload, start, defaultChoice],
   );
 }

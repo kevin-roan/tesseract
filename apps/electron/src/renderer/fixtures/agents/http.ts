@@ -123,9 +123,9 @@ export default defineHttpFixtures([
   {
     method: "GET",
     path: rest.inbox,
-    respond: () => {
-      const items = state().items;
-      return { items, ...counts(items) };
+    respond: ({ query }) => {
+      const { items } = state();
+      return { items: query.get("unread") ? items.filter((item) => !item.readAt) : items, ...counts(items) };
     },
   },
   {
@@ -133,8 +133,8 @@ export default defineHttpFixtures([
     path: rest.inboxRead,
     respond: ({ body }) => {
       const world = state();
-      const ids = new Set(((body ?? {}) as { ids?: string[] }).ids ?? []);
-      world.items = world.items.filter((item) => !ids.has(item.id));
+      const { ids, all } = (body ?? {}) as IdsBody;
+      world.items = world.items.map((item) => (!item.readAt && (all || ids?.includes(item.id)) ? { ...item, readAt: minutesAgo(0) } : item));
       return counts(world.items);
     },
   },

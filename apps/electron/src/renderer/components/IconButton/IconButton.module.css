@@ -30,6 +30,22 @@
   opacity: 0.5;
 }
 
+.marked {
+  position: relative;
+  display: inline-flex;
+}
+
+.marked > svg {
+  mask-image: radial-gradient(circle at calc(100% - 3px) 3px, transparent 5px, #000 5.5px);
+}
+
+.dot {
+  position: absolute;
+  top: 0;
+  right: 0;
+  pointer-events: none;
+}
+
 .danger:hover:not(:disabled) {
   color: var(--to-danger);
 }

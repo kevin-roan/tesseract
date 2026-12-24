@@ -71,6 +71,24 @@ describe("toasts", () => {
     expect(screen.queryByText("Pairing link copied")).toBeNull();
   });
 
+  it("queues each placement on its own", () => {
+    render(<ToastHost scope="test" />);
+    act(() => {
+      showToast("Pick a branch", { scope: "test", title: "Claude has a question", placement: "bottom-right", timeoutMs: TOAST_TIMEOUT_MS.attention });
+      showToast("Copied", { scope: "test" });
+    });
+    expect(screen.getByText("Claude has a question").closest("[data-placement]")?.getAttribute("data-placement")).toBe("bottom-right");
+    expect(screen.getByText("Copied")).toBeTruthy();
+    act(() => {
+      vi.advanceTimersByTime(TOAST_TIMEOUT_MS.default);
+    });
+    expect(scopeQueue("test").map((item) => item.message)).toEqual(["Pick a branch"]);
+    act(() => {
+      vi.advanceTimersByTime(TOAST_TIMEOUT_MS.attention);
+    });
+    expect(scopeQueue("test")).toHaveLength(0);
+  });
+
   it("dismisses from the close button", () => {
     render(<ToastHost scope="test" />);
     act(() => {

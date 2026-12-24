@@ -6,16 +6,17 @@ import Header from "@/components/ui/header";
 import Screen from "@/components/ui/screen";
 import ChatList from "@/features/chats/components/chat-list";
 import { useChatsScreen } from "@/features/chats/hooks/use-chats-screen";
-import { CHATS_SCREEN_COPY } from "@/features/chats/utils/content";
+import { CHATS_SCREEN_COPY, CHATS_TAB_COPY } from "@/features/chats/utils/content";
 import { firstParam } from "@/features/sandbox/utils/routes";
 
 export default function ChatsScreen() {
   const params = useLocalSearchParams<{ projectId?: string }>();
   const chats = useChatsScreen(firstParam(params.projectId) ?? null);
-  const empty = !chats.loading && !chats.error && chats.items.length === 0;
+  const empty = !chats.loading && !chats.error && !chats.onlyOlder && chats.items.length === 0;
 
   return (
     <Screen
+      scroll={empty}
       refreshing={chats.refreshing}
       onRefresh={chats.refresh}
       header={
@@ -43,6 +44,10 @@ export default function ChatsScreen() {
           onRetry={chats.retry}
           onOpen={chats.open}
           projectName={chats.projectName}
+          refreshing={chats.refreshing}
+          onRefresh={chats.refresh}
+          rangeLabel={chats.range === "all" ? CHATS_TAB_COPY.showRecent : CHATS_TAB_COPY.showAll}
+          onToggleRange={chats.toggleRange}
         />
       )}
     </Screen>

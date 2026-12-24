@@ -315,7 +315,7 @@ Rules (detection, commands, readiness, viewers, the host emulator link):
 | Method | Path | Request | Response |
 |---|---|---|---|
 | GET | `/v1/agent/runs` | `?projectId=&archived=` | `AgentRun[]`: non-archived runs, or only archived ones with `archived=1` |
-| POST | `/v1/agent/runs` | `StartAgentRun { projectId?, prompt, mode?, attachmentIds?, resumeSessionId? }` | `201 AgentRun` (with `mode` and `attachments: Upload[]`) |
+| POST | `/v1/agent/runs` | `StartAgentRun { projectId?, prompt, mode?, attachmentIds?, resumeSessionId?, fork? }` | `201 AgentRun` (with `mode` and `attachments: Upload[]`) |
 | POST | `/v1/agent/runs/archive` | `{ ids, archived } \| { all: true, archived, projectId? }` | `{ count }`; running runs are skipped |
 | POST | `/v1/agent/runs/delete` | `{ ids } \| { all: true, projectId?, archived? }` | `{ count }`; deletes runs and their events; running runs are skipped |
 | GET | `/v1/agent/runs/:id` | none | `AgentRun & { events: AgentRunEvent[] }` |
@@ -330,7 +330,8 @@ The controller runs `claude -p` with streaming JSON output and
 `--permission-mode $TESSERACT_CLAUDE_PERMISSION_MODE` in the project directory,
 and condenses the stream into `AgentRunEvent`s (`text`, `tool_use`,
 `tool_result`, `system`). `sessionId` is Claude's session id: pass it as
-`resumeSessionId` to continue the conversation. `usage` (input, output,
+`resumeSessionId` to continue the conversation, or `fork: { runId }` to branch
+a new chat off after that run's reply (`canForkRun` says when). `usage` (input, output,
 cache read, cache write and total tokens) and `result` are filled in from
 Claude's final result message; there is no dollar cost.
 

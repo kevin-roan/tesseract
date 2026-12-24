@@ -9,6 +9,7 @@ import {
   type IssueStatus,
   type UpdateIssue,
 } from "@tesseract/protocol";
+import { startChoice } from "../../../../features/agents/providers";
 import { SORT_STEP } from "./constants";
 import type { AgentIndicator, ClaudeHint, DropPosition, IssueColumn, IssueDraft, IssueScope } from "./types";
 
@@ -165,6 +166,7 @@ export function draftBody(draft: IssueDraft): CreateIssue {
     priority: draft.priority,
     assignee: draft.assignee.assignee,
     ...(draft.assignee.assignee === "person" && draft.assignee.name ? { assigneeName: draft.assignee.name } : {}),
+    ...(draft.assignee.assignee === "claude" && draft.choice ? { runWith: startChoice(draft.choice) } : {}),
     ...(draft.labels.length > 0 ? { labels: normalizeLabels(draft.labels) } : {}),
   };
 }

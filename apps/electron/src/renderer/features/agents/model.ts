@@ -1,10 +1,12 @@
-import { AGENT_KINDS, AGENT_RUN_MODELS, AGENT_RUN_MODES, LIMITS, OPENCODE_MODEL_PATTERN, type AgentKind, type AgentModel, type AgentRun, type AgentRunMode, type AgentRunModel, type ClaudeAccountList, type ClaudeSession, type DeleteAgentRuns, type InboxItem, type Project } from "@tesseract/protocol";
-import type { Tone } from "../../theme/colors";
+import { AGENT_RUN_MODELS, AGENT_RUN_MODES, effortFitsAgent, LIMITS, modelFitsAgent, providerEfforts, type AgentKind, type AgentModel, type AgentRun, type AgentRunMode, type AgentRunModel, type ClaudeAccountList, type ClaudeSession, type DeleteAgentRuns, type InboxItem, type Project, type Provider } from "@tesseract/protocol";
+import type { ChoiceOption } from "../../components/ChoiceDropdown/model";
+import type { SemanticColor, Tone } from "../../theme/colors";
 import type { IconName } from "../../theme/icons";
 import {
   ALL_PROJECTS_KEY,
   ATTENTION_KINDS,
   BADGE_MAX,
+  DEFAULT_EFFORT_KEY,
   DEFAULT_MODEL_KEY,
   FINAL_STATES,
   NO_PROJECT_KEY,
@@ -15,7 +17,7 @@ import {
   type AgentFilter,
 } from "./constants";
 import { elapsedSeconds, formatDuration, formatRelativeTime, formatTokens, joinMeta, nowSeconds, pluralize } from "./format";
-import { ACCOUNT_PICKER_LABELS, AGENT_LABELS, AGENTS_LABELS, LIST_LABELS, MODE_LABELS, MODEL_LABELS, MANAGE_LABELS, STATE_LABELS } from "./labels";
+import { ACCOUNT_PICKER_LABELS, AGENTS_LABELS, EFFORT_LABELS, LIST_LABELS, MODE_LABELS, MODEL_LABELS, MANAGE_LABELS, STATE_LABELS } from "./labels";
 
 export type RunState = AgentRun["state"];
 export type ProjectNames = Readonly<Record<string, string>>;
@@ -90,51 +92,62 @@ export function projectOptions(projects: readonly Pick<Project, "id" | "name">[]
   return [{ id: NO_PROJECT_KEY, label: AGENTS_LABELS.noProjectOption }, ...sorted.map((project) => ({ id: project.id, label: project.name }))];
 }
 
-export type ModelKey = AgentRunModel | typeof DEFAULT_MODEL_KEY;
-
-export interface ModelOption {
-  id: ModelKey;
-  label: string;
-}
-
-export const MODEL_OPTIONS: readonly ModelOption[] = [
-  { id: DEFAULT_MODEL_KEY, label: MODEL_LABELS.default },
-  ...AGENT_RUN_MODELS.map((model) => ({ id: model, label: MODEL_LABELS[model] })),
-];
-
-export const AGENT_OPTIONS: readonly { id: AgentKind; label: string }[] = AGENT_KINDS.map((kind) => ({ id: kind, label: AGENT_LABELS[kind] }));
-
-/** Model choices for an agent: Claude's aliases, or the `provider/model`s opencode reports (a chosen one stays listed). */
-export function agentModelOptions(agent: AgentKind, opencodeModels: readonly string[], current = ""): readonly { id: string; label: string }[] {
-  if (agent === "claude") return MODEL_OPTIONS;
-  const models = current && !opencodeModels.includes(current) ? [current, ...opencodeModels] : opencodeModels;
-  return [{ id: DEFAULT_MODEL_KEY, label: AGENT_LABELS.opencodeDefault }, ...models.map((model) => ({ id: model, label: model }))];
-}
-
 export function filterOptions<T extends { label: string }>(options: readonly T[], query: string): readonly T[] {
   const needle = query.trim().toLowerCase();
   return needle ? options.filter((option) => option.label.toLowerCase().includes(needle)) : options;
 }
 
-/** The composer's model key for a run: its Claude alias, or its opencode `provider/model`. */
+/** The composer's model key for a run; a model that does not fit its agent shows as the default. */
 export function agentModelKey(agent: AgentKind, model: string | null | undefined): string {
-  return agent === "opencode" ? (model && OPENCODE_MODEL_PATTERN.test(model) ? model : DEFAULT_MODEL_KEY) : modelKey(model);
+  return model && modelFitsAgent({ agent, model }) ? model : DEFAULT_MODEL_KEY;
 }
 
 /** What a start request sends as `model`; the default (and a key that does not fit the agent) sends none. */
 export function runAgentModel(agent: AgentKind, key: string | null | undefined): AgentModel | undefined {
-  if (!key) return undefined;
-  if (agent === "opencode") return OPENCODE_MODEL_PATTERN.test(key) ? key : undefined;
-  return (AGENT_RUN_MODELS as readonly string[]).includes(key) ? (key as AgentRunModel) : undefined;
+  return agentModelKey(agent, key) || undefined;
 }
 
-/** Claude's model key for a run; an opencode `provider/model` shows as the default. */
-export function modelKey(model: string | null | undefined): ModelKey {
-  return (AGENT_RUN_MODELS as readonly string[]).includes(model ?? "") ? (model as AgentRunModel) : DEFAULT_MODEL_KEY;
+/** Effort choices for a provider's model (a chosen one stays listed); only the default when the model has no levels. */
+export function effortOptions(provider: Provider, model: string, current = ""): readonly ChoiceOption[] {
+  const levels = providerEfforts(provider, model);
+  const listed = current && !levels.includes(current) ? [current, ...levels] : levels;
+  return [
+    { id: DEFAULT_EFFORT_KEY, label: EFFORT_LABELS.default, ...effortLook(DEFAULT_EFFORT_KEY) },
+    ...listed.map((level) => ({ id: level, label: effortLabel(level), ...effortLook(level) })),
+  ];
 }
 
-export function runModel(key: ModelKey | null | undefined): AgentRunModel | undefined {
-  return key || undefined;
+/** Only its models have effort levels, so one has to be picked first. */
+export function effortNeedsModel(provider: Provider, model: string): boolean {
+  return !model && provider.defaultEfforts.length === 0 && provider.models.some(({ efforts }) => efforts.length > 0);
+}
+
+type EffortLook = { icon: IconName; iconColor: SemanticColor };
+
+/** Cool to hot as the model thinks harder. */
+const EFFORT_LOOKS: Readonly<Record<string, EffortLook>> = {
+  none: { icon: "effort-minimal", iconColor: "text-secondary" },
+  minimal: { icon: "effort-minimal", iconColor: "success" },
+  low: { icon: "effort-low", iconColor: "success" },
+  medium: { icon: "effort-medium", iconColor: "info" },
+  high: { icon: "effort-high", iconColor: "warning" },
+  xhigh: { icon: "effort-xhigh", iconColor: "danger" },
+  max: { icon: "effort-max", iconColor: "danger" },
+};
+
+/** The default and levels without a look of their own get the neutral gauge. */
+function effortLook(level: string): EffortLook {
+  return EFFORT_LOOKS[level] ?? { icon: "effort", iconColor: "text-secondary" };
+}
+
+function effortLabel(level: string): string {
+  return EFFORT_LABELS.levels[level] ?? level.charAt(0).toUpperCase() + level.slice(1);
+}
+
+/** What a start request sends as `effort`; the default (and a level that does not fit the agent) sends none. */
+export function runEffort(agent: AgentKind, model: string, effort: string): string | undefined {
+  if (!effort) return undefined;
+  return effortFitsAgent({ agent, model: runAgentModel(agent, model), effort }) ? effort : undefined;
 }
 
 export const DEFAULT_MODE: AgentRunMode = "bypassPermissions";
@@ -199,7 +212,13 @@ export function sortRecent<T extends Pick<AgentRun, "startedAt">>(runs: readonly
   return [...runs].sort((a, b) => (a.startedAt < b.startedAt ? 1 : a.startedAt > b.startedAt ? -1 : 0));
 }
 
+/** The turn shown above `run`: the one it followed up on or, for a fork's first turn, the one it was forked from. */
 export function previousRun(run: AgentRun, runs: readonly AgentRun[]): AgentRun | null {
+  if (run.forkedFromRunId) return runs.find((other) => other.id === run.forkedFromRunId) ?? null;
+  return previousTurn(run, runs);
+}
+
+function previousTurn(run: AgentRun, runs: readonly AgentRun[]): AgentRun | null {
   if (!run.sessionId) return null;
   let best: AgentRun | null = null;
   for (const other of runs) {
@@ -210,7 +229,7 @@ export function previousRun(run: AgentRun, runs: readonly AgentRun[]): AgentRun 
 }
 
 export function isFollowUp(run: AgentRun, runs: readonly AgentRun[]): boolean {
-  return previousRun(run, runs) !== null;
+  return previousTurn(run, runs) !== null;
 }
 
 export function followUpIds(runs: readonly AgentRun[]): Set<string> {

@@ -41,7 +41,7 @@ const ProjectFilesList = ({ screen }: ProjectFilesListProps) => (
             key={file.path}
             file={file}
             local={screen.localStatus(file)}
-            onOpen={() => screen.open(file.path)}
+            onOpen={() => (file.kind === "dir" ? screen.open(file.path) : screen.openFile(file.path))}
             onDownload={() => screen.download(file)}
             onShare={() => screen.share(file)}
             onTaildrop={screen.taildropAvailable ? () => screen.openTaildrop(file) : undefined}

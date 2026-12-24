@@ -44,10 +44,10 @@ Bottom tab bar (52dp, flat, hairline, no floating pill), four tabs. Switching is
 |---|---|---|
 | Chats | `(tabs)/index` | Agents: conversations grouped/filtered/searched; docked composer with project picker |
 | Projects | `(tabs)/projects` | Projects: All / Active / Idle pills, cards |
-| Terminals | `(tabs)/terminals` | Terminals list: shells, Claude sessions, new |
-| Machine | `(tabs)/machine` | Overview + Processes + entry rows: files, issues, analytics, devices, display (sandbox only), settings |
+| Issues | `(tabs)/issues` | Issues of every project: grouped by status, filter, new |
+| Machine | `(tabs)/machine` | Overview + Processes + entry rows: files, terminals (`sandbox/terminals`), analytics, devices, display (sandbox only), settings |
 
-Every tab header: machine switcher (name + status dot → sheet: switch, add, rename, remove) on the left, at most two
+Every tab header: machine switcher (name + status dot → sheet: switch, connect the other computers on the network, add, rename, remove) on the left, at most two
 actions on the right. Detail screens push with a compact header (back, title, subtitle, actions).
 
 ## Direct access

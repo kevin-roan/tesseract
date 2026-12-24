@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { ISSUE_ASSIGNEES, ISSUE_COMMENT_AUTHORS, ISSUE_NO_PROJECT, ISSUE_PRIORITIES, ISSUE_STATUSES, LIMITS } from "../constants";
-import { AgentKindSchema, AgentModelSchema, AgentRunModeSchema, AgentRunStateSchema } from "./agent";
-import { AgentRunIdSchema, IssueCommentIdSchema, IssueIdSchema, ProjectIdSchema, TimestampSchema } from "./primitives";
+import { AgentEffortSchema, AgentKindSchema, AgentModelSchema, AgentRunChoiceSchema, AgentRunModeSchema, AgentRunStateSchema, EFFORT_ISSUE, effortFitsAgent, MODEL_ISSUE, modelFitsAgent } from "./agent";
+import { AgentRunIdSchema, IssueCommentIdSchema, IssueIdSchema, ProjectIdSchema, ProviderIdSchema, TimestampSchema } from "./primitives";
 
 export const IssueStatusSchema = z.enum(ISSUE_STATUSES);
 export type IssueStatus = z.infer<typeof IssueStatusSchema>;
@@ -41,6 +41,8 @@ export const IssueSchema = z.object({
   assignee: IssueAssigneeSchema.nullable(),
   /** Who the issue is assigned to when `assignee` is `person`; null otherwise. */
   assigneeName: z.string().nullable().default(null),
+  /** What runs the issue; null uses the default provider. */
+  runWith: AgentRunChoiceSchema.nullable().default(null),
   labels: z.array(z.string()),
   /** Position inside its status column; lower first. */
   sortOrder: z.number(),
@@ -105,6 +107,7 @@ const CreateIssueFieldsSchema = z.object({
   /** Required when `assignee` is `person`; ignored otherwise. */
   assigneeName: IssueAssigneeNameSchema.nullable().optional(),
   labels: IssueLabelsSchema.optional(),
+  runWith: AgentRunChoiceSchema.nullable().optional(),
 });
 const createHasName = (value: { assignee?: IssueAssignee | null; assigneeName?: string | null }) =>
   value.assignee !== "person" || (value.assigneeName !== null && value.assigneeName !== undefined);
@@ -131,6 +134,8 @@ export const UpdateIssueSchema = z
     /** Kept from the issue when omitted while the assignee stays `person`. */
     assigneeName: IssueAssigneeNameSchema.nullable(),
     labels: IssueLabelsSchema,
+    /** Used by the issue's next run; null goes back to the default provider. */
+    runWith: AgentRunChoiceSchema.nullable(),
     sortOrder: z.number().finite(),
     /** Moves the issue to another project (null: no project); it gets the next number there. */
     projectId: ProjectIdSchema.nullable(),
@@ -151,12 +156,13 @@ export type CreateIssueComment = z.input<typeof CreateIssueCommentSchema>;
 
 /** `POST /v1/issues/:id/dispatch`: start (or restart) Claude on the issue now. */
 export const DispatchIssueSchema = z.object({
-  /** Defaults to Claude. */
+  /** A choice is kept as the issue's `runWith`. Without an agent, provider or model the issue's own one is used. */
   agent: AgentKindSchema.optional(),
+  providerId: ProviderIdSchema.optional(),
   mode: AgentRunModeSchema.optional(),
-  /** A Claude alias, or opencode's `provider/model`. */
   model: AgentModelSchema.optional(),
+  effort: AgentEffortSchema.optional(),
   /** Extra instructions appended to the issue prompt. */
   note: z.string().trim().min(1).max(LIMITS.maxIssueCommentLength).optional(),
-});
+}).refine(modelFitsAgent, MODEL_ISSUE).refine(effortFitsAgent, EFFORT_ISSUE);
 export type DispatchIssue = z.input<typeof DispatchIssueSchema>;

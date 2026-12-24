@@ -28,6 +28,7 @@ desktop app to the phone: same look, same pages, same controller API. It talks t
 | `features/shell`, `features/machines` | tab bar; Machine tab, machine switcher and notices |
 | `features/sandbox` | machine connection, queries, mutations, streams, projects, runs, terminals, display. The name predates direct access |
 | `features/{chat,chats,inbox,attachments,voice}` | composer, conversations, inbox |
+| `features/speech` | reading replies aloud ([Read aloud](#read-aloud)) |
 | `features/{issues,files,app-runs,storage}` | project tools |
 | `features/{host-shell,analytics,claude-account}` | host shell and devices, usage, Claude accounts |
 | `features/{onboarding,account,settings,tailnet,island}` | entry screens, settings, embedded tailnet, work indicator ([island.md](../../apps/mobile/docs/island.md)) |
@@ -119,20 +120,35 @@ block it. Routes are split with `Stack.Protected`:
 |---|---|
 | `(tabs)/index` | **Chats**: Claude Code sessions (`GET /v1/sessions`) and runs as one list, grouped by project by default (with the project's framework badge; chats outside every project by their `cwd` folder, else **Other**), or by date; All / Running / Needs you, search, project filter; docked composer. Chats appear on their own: nothing to sync or link |
 | `(tabs)/projects` | All / Active / Idle (and Websites when something listens), project cards with a chat button and a rename/remove menu; Active also lists running work with Stop. Projects come from the controller (auto-discovered from Claude Code chats); the empty state offers an optional **Open folder** |
-| `(tabs)/terminals` | shells and Claude sessions per project; new, close |
-| `(tabs)/machine` | resources, processes (log, stop), recent builds and chats, tailnet identity, and rows for files, issues, analytics, activity, devices, Claude accounts, display (sandbox only) and settings |
+| `(tabs)/issues` | issues of every project, grouped by status; filter, new |
+| `(tabs)/machine` | resources, processes (log, stop), recent builds and chats, tailnet identity, and rows for files, terminals, analytics, activity, devices, Claude accounts, display (sandbox only) and settings |
 | `(onboarding)/welcome` | **Pair with your computer**: continue with Tailscale (the desktop app signed in to the same account pairs on its own), or **Scan a pairing code** from the desktop app (desktop app, command line or server steps), a notice that Claude works on real files with no isolation, **Enter details by hand** and the account entry. No Docker or sandbox setup |
 | `pair` (modal) | QR scanner (`expo-camera`; a scanned code pairs at once) plus the manual form; `?manual=1` leaves out the scanner. The `tesseract://pair?…` deep link pre-fills the form and needs a tap on **Add computer**. Loopback addresses are explained: they point at the phone (still allowed, for simulators) |
-| `settings/index`, `settings/{account,voice,about}` | Accounts, appearance, voice, display input, work indicator, Live Activity; account and devices; speech to text (Gemini or whisper.cpp on the computer, or Apple dictation on an iPhone or iPad, which shows the words live and uploads nothing to the computer); app info and OTA updates |
+| `settings/index`, `settings/{account,voice,about}` | Accounts, appearance, voice, display input, work indicator, Live Activity; account and devices; the **Read aloud** controls; speech to text (Gemini or whisper.cpp on the computer, or Apple dictation on an iPhone or iPad, which shows the words live and uploads nothing to the computer); app info and OTA updates |
+| `settings/providers/index`, `settings/providers/[id]`, `settings/add-provider` | The computer's agent providers (`/v1/providers`): turn them on, the default for new chats, status with the install or sign-in command, API key, name and color, models (favorite, hide, reorder, add), paths and arguments, environment variables; add, delete or reset one. A computer too old for providers says so |
 | `sandbox/projects/new` | **Open folder** (browser over `client.hostFolders`, direct access only), **Clone** with a live log, **Create** |
 | `sandbox/projects/[id]` | pill tabs: Overview, Chats, Issues, Run, Builds, Git, Files, and Sync on a sandbox only |
 | `sandbox/builds/[id]` | stage, progress, live log, artifacts with download, cancel |
 | `sandbox/agent/[id]` | headless Claude run: streamed events, result, tokens used, continue (`resumeSessionId`), cancel |
+| `sandbox/terminals` | **Terminals** tile of the Machine tab: shells and Claude sessions per project; new, close |
 | `sandbox/terminal/[id]` | xterm page in a WebView (`shell` or `claude`) |
 | `island/[action]`, `island/run/[id]` | targets of `tesseract://island/{open,capture,share}` and `tesseract://island/run/<id>`: dispatch the island action (capture sheet, shared-items attach flow, open the run or the Chats tab) and leave the route at once |
 | `sandbox/display` | sandbox feature only (redirects home on a direct access machine with the flag off). noVNC page in a WebView, loaded only while `display.available` and `display.vnc.available` are true; otherwise it explains whether X or VNC is down and offers **Check again**. The single-use page URL is dropped during an outage so recovery fetches a fresh ticket |
 | `host/desktop/index` | **Screens & windows** tile of the Machine tab (shown once a host is paired): the computer's real screens and windows with previews, opened with control or view only. See [remote-desktop.md](remote-desktop.md) |
 | `host/desktop/view` | one screen or window live (`/ui/desktop` in a WebView): connection state and quality, View/Control, pointer modes, keyboard with a shortcut bar, landscape, full screen |
+
+## Read aloud
+
+The speaker button beside Copy reads one of Claude's replies with the device's own voices (`expo-speech`); no text leaves
+the phone. A bar under the messages shows the sentence being read, with skip, pause and speed. Speed, pitch, volume and
+voice are saved on the device and change from the bar or from Settings.
+
+- `services/speech-player` is the only writer of `useSpeechStore`; components read it with narrow selectors, because
+  progress changes many times per reply. A reply is read under its run id, so it keeps going when it becomes an earlier turn.
+- `useStopSpeechOnLeave` (in `useAgentRunScreen`) stops the reading once no open view shows that chat. Switching to
+  Changes, a follow-up turn, and expanding the floating chat keep it going.
+- The native module is looked up optionally: builds without it hide the button, the bar and the settings row. Adding it
+  changed the fingerprint, so it needs a new native build and does not arrive over the air.
 
 ## Devices (host shell)
 
@@ -198,8 +214,8 @@ The web target is for development only and has not been checked since the rewrit
 
 ## Dev build requirement
 
-`react-native-webview`, `expo-camera`, `expo-secure-store` and `expo-sqlite`
-are native modules. Use a development build: `bun run android` / `bun run ios`
+`react-native-webview`, `expo-camera`, `expo-secure-store`, `expo-sqlite` and
+`expo-speech` are native modules. Use a development build: `bun run android` / `bun run ios`
 in `apps/mobile` (`expo run:*`), or an EAS development build. Then run
 `bun run mobile` for Metro. Expo Go is not supported for this feature,
 because it ships its own module versions and cannot open custom `tesseract://`

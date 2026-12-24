@@ -3,6 +3,9 @@ import { setAudioModeAsync } from "expo-audio";
 import type { ExpoSpeechRecognitionModule } from "expo-speech-recognition";
 import { Platform } from "react-native";
 
+import { speechPlayer } from "@/features/speech/services/speech-player";
+import { setMicrophoneBusy } from "@/features/speech/store/microphone-store";
+
 import type { DictationTranscript } from "../types";
 import { DICTATION_COPY, DICTATION_SETTLE_MS, EMPTY_TRANSCRIPT, RECORDER_POLL_MS } from "../utils/constants";
 import { applyResult, dictationError, pickLocale, transcriptText, volumeToLevel } from "../utils/dictation";
@@ -38,6 +41,7 @@ export async function requestDictationPermission(): Promise<boolean> {
 
 export async function startDictation({ onTranscript, onLevel, onEnd }: DictationHandlers): Promise<DictationSession> {
   if (!native) throw new Error(DICTATION_COPY.unavailable);
+  speechPlayer.stop();
   await closing;
   const { locales } = await native.getSupportedLocales({});
   const lang = pickLocale(Intl.DateTimeFormat().resolvedOptions().locale, locales);
@@ -57,6 +61,7 @@ export async function startDictation({ onTranscript, onLevel, onEnd }: Dictation
     settled = true;
     if (timer) clearTimeout(timer);
     subscriptions.forEach((subscription) => subscription.remove());
+    setMicrophoneBusy(false);
     void setAudioModeAsync({ allowsRecording: false, playsInSilentMode: true })
       .catch(() => undefined)
       .then(release);
@@ -71,6 +76,7 @@ export async function startDictation({ onTranscript, onLevel, onEnd }: Dictation
     }, DICTATION_SETTLE_MS);
   };
 
+  setMicrophoneBusy(true);
   const subscriptions = [
     native.addListener("result", (event) => {
       if (cancelled) return;

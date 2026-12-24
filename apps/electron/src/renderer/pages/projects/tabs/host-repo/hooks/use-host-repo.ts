@@ -108,7 +108,7 @@ export function useHostRepo({ projectId, projectName, confidential = false, repo
       setChatProject(target.projectId);
       setChatOpen(true);
     } catch (error) {
-      say(L.claudeFailed(describeError(error)));
+      say(L.chatOpenFailed(describeError(error)));
     } finally {
       setBusy(null);
     }

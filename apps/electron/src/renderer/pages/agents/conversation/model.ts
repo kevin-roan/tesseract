@@ -1,22 +1,20 @@
 import type { AgentRun, ClaudeSession, InboxItem } from "@tesseract/protocol";
 import type { MenuSections } from "../../../components/ActionMenu";
-import { ATTENTION_LABELS, CLEAR_LABELS, CONVERSATION_LABELS, MANAGE_LABELS } from "../../../features/agents/labels";
+import { AGENT_MODEL_PICKER_LABELS, CLEAR_LABELS, CONVERSATION_LABELS, FORK_LABELS, MANAGE_LABELS } from "../../../features/agents/labels";
 import type { Tone } from "../../../theme/colors";
-import type { IconName } from "../../../theme/icons";
 import {
   canManage,
   followUpState,
   isArchived,
   isAttentionItem,
   isFileItem,
-  noticeStyle,
   terminalForRun,
   type FollowUpState,
 } from "../../../features/agents/model";
 import { SYNC_MENU_LABELS } from "./labels";
 import type { LinkState } from "./feed";
 
-export { canManage, followUpState, isArchived, isFileItem, noticeStyle, terminalForRun, type FollowUpState };
+export { canManage, followUpState, isArchived, isFileItem, terminalForRun, type FollowUpState };
 
 export type ManageAction = "archive" | "unarchive" | "delete";
 
@@ -29,8 +27,6 @@ export interface ConversationNotice {
   key: string;
   message: string;
   tone: Tone;
-  title?: string;
-  icon?: IconName;
   actionLabel?: string;
   onAction?: () => void;
   onDismiss?: () => void;
@@ -44,8 +40,8 @@ export interface HeaderActions {
   unarchive: boolean;
 }
 
-export function lockedReason(state: FollowUpState): string | null {
-  if (state === "running") return CONVERSATION_LABELS.followUpRunning;
+export function lockedReason(state: FollowUpState, name: string): string | null {
+  if (state === "running") return CONVERSATION_LABELS.followUpRunning(name);
   if (state === "no_session") return CONVERSATION_LABELS.followUpNoSession;
   return null;
 }
@@ -78,24 +74,33 @@ export interface NoticeInput {
   link: LinkState;
   error: string | null;
   syncReport: SyncReport | null;
-  items: readonly InboxItem[];
   cleared?: boolean;
+  /** The next message starts a fork of the chat. */
+  forking?: boolean;
+  /** Why the chat's provider can't go on. */
+  blocked?: string | null;
 }
 
 export interface NoticeHandlers {
   dismissError(): void;
   dismissSync(): void;
-  openItem(item: InboxItem): void;
-  markRead(item: InboxItem): void;
   restoreChat?(): void;
+  cancelFork?(): void;
+  manageProviders?: () => void;
 }
 
-export function buildNotices({ link, error, syncReport, items, cleared = false }: NoticeInput, handlers: NoticeHandlers): ConversationNotice[] {
+export function buildNotices({ link, error, syncReport, cleared = false, forking = false, blocked = null }: NoticeInput, handlers: NoticeHandlers): ConversationNotice[] {
   const notices: ConversationNotice[] = [];
   if (link === "reconnecting") notices.push({ key: "link", message: CONVERSATION_LABELS.reconnecting, tone: "warning" });
   else if (link === "polling") notices.push({ key: "link", message: CONVERSATION_LABELS.polling, tone: "info" });
+  if (blocked) {
+    notices.push({ key: "provider", message: blocked, tone: "warning", ...(handlers.manageProviders ? { actionLabel: AGENT_MODEL_PICKER_LABELS.manage, onAction: handlers.manageProviders } : {}) });
+  }
   if (cleared) {
     notices.push({ key: "cleared", message: CLEAR_LABELS.notice, tone: "info", actionLabel: CLEAR_LABELS.restore, onAction: handlers.restoreChat });
+  }
+  if (forking) {
+    notices.push({ key: "fork", message: FORK_LABELS.notice, tone: "info", actionLabel: FORK_LABELS.cancel, onAction: handlers.cancelFork });
   }
   if (error) {
     notices.push({ key: "error", message: error, tone: "danger", onDismiss: handlers.dismissError });
@@ -108,24 +113,12 @@ export function buildNotices({ link, error, syncReport, items, cleared = false }
       onDismiss: handlers.dismissSync,
     });
   }
-  for (const item of items) {
-    const style = noticeStyle(item);
-    const file = isFileItem(item);
-    notices.push({
-      key: `item-${item.id}`,
-      message: item.body,
-      title: item.title,
-      tone: style.tone,
-      icon: style.icon,
-      actionLabel: file ? ATTENTION_LABELS.download : ATTENTION_LABELS.markRead,
-      onAction: file ? () => handlers.openItem(item) : () => handlers.markRead(item),
-    });
-  }
   return notices;
 }
 
 export interface MenuHandlers {
   copySession(): void;
+  fork?: (() => void) | null;
   reload(): void;
   discard: (() => void) | null;
   remove(): void;
@@ -135,6 +128,7 @@ export function menuSections(run: AgentRun | null, handlers: MenuHandlers): Menu
   if (!run) return [];
   const general = [];
   if (run.sessionId) general.push({ id: "copy-session", label: CONVERSATION_LABELS.copySession, onSelect: handlers.copySession });
+  if (handlers.fork) general.push({ id: "fork", label: FORK_LABELS.menu, onSelect: handlers.fork });
   if (run.state !== "running") general.push({ id: "reload", label: CONVERSATION_LABELS.reload, onSelect: handlers.reload });
   const destructive = [];
   if (run.projectId && handlers.discard) destructive.push({ id: "discard", label: SYNC_MENU_LABELS.discard, onSelect: handlers.discard, danger: true });

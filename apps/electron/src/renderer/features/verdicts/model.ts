@@ -12,7 +12,8 @@ import {
 } from "@tesseract/protocol";
 import { runTitle } from "../../components/Sidebar";
 import { ALL_PROJECTS_KEY } from "../agents/constants";
-import { DEFAULT_MODE, matchesProjectFilter, modelKey, projectFilterOptions, projectName, runModel, type ProjectNames } from "../agents/model";
+import { DEFAULT_MODE, matchesProjectFilter, projectFilterOptions, projectName, type ProjectNames } from "../agents/model";
+import { savedChoice, startChoice } from "../agents/providers";
 import { profileLabel, targetLabel } from "../projects/model";
 import {
   ACTIVE_VERDICT_STATES,
@@ -126,7 +127,7 @@ export function createDraft(preset: ActionPreset, key: string, project: Pick<Pro
     case "command":
       return { key, kind: "command", command: "" };
     case "prompt":
-      return { key, kind: "prompt", prompt: "", mode: DEFAULT_MODE, model: modelKey(null) };
+      return { key, kind: "prompt", prompt: "", mode: DEFAULT_MODE, choice: null };
   }
 }
 
@@ -139,7 +140,7 @@ export function draftFromAction(action: VerdictAction, key: string): ActionDraft
     case "command":
       return { key, kind: "command", command: action.command };
     case "prompt":
-      return { key, kind: "prompt", prompt: action.prompt, mode: action.mode ?? DEFAULT_MODE, model: modelKey(action.model) };
+      return { key, kind: "prompt", prompt: action.prompt, mode: action.mode ?? DEFAULT_MODE, choice: savedChoice(action) };
   }
 }
 
@@ -163,8 +164,7 @@ export function draftToAction(draft: ActionDraft, projectId?: string): DraftResu
     case "prompt": {
       const prompt = draft.prompt.trim();
       if (!prompt) return { error: VERDICT_FORM_LABELS.errors.prompt };
-      const model = runModel(draft.model);
-      return { action: { kind: "prompt", prompt, mode: draft.mode, ...(model ? { model } : {}), ...scope } };
+      return { action: { kind: "prompt", prompt, mode: draft.mode, ...(draft.choice ? startChoice(draft.choice) : {}), ...scope } };
     }
   }
 }
@@ -270,6 +270,11 @@ export function progressRatio(progress: VerdictProgress): number {
   return progress.total === 0 ? 0 : progress.finished / progress.total;
 }
 
+/** The chat a collapsed verdict names: one that needs you, else a failed one, else the first. */
+export function leadChat(chats: readonly VerdictChat[]): VerdictChat | null {
+  return chats.find((chat) => chat.status === "attention") ?? chats.find((chat) => chat.status === "failed") ?? chats[0] ?? null;
+}
+
 export function isActiveVerdict(verdict: Pick<Verdict, "state">): boolean {
   return ACTIVE_VERDICT_STATES.includes(verdict.state);
 }
@@ -298,7 +303,8 @@ export function removeVerdict(verdicts: readonly Verdict[] | undefined, id: stri
   return (verdicts ?? []).filter((entry) => entry.id !== id);
 }
 
-export function actionSummary(action: VerdictAction): string {
+/** `agent` is the name of what answers a prompt, when known. */
+export function actionSummary(action: VerdictAction, agent: string | null = null): string {
   switch (action.kind) {
     case "git":
       return VERDICT_ACTION_LABELS.summary(VERDICT_ACTION_LABELS.git[action.action], action.message ?? null);
@@ -307,7 +313,7 @@ export function actionSummary(action: VerdictAction): string {
     case "command":
       return VERDICT_ACTION_LABELS.summary(VERDICT_ACTION_LABELS.command, action.command);
     case "prompt":
-      return VERDICT_ACTION_LABELS.summary(VERDICT_ACTION_LABELS.prompt, runTitle(action.prompt, action.prompt));
+      return VERDICT_ACTION_LABELS.summary(VERDICT_ACTION_LABELS.prompt(agent), runTitle(action.prompt, action.prompt));
   }
 }
 

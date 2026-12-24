@@ -1,6 +1,7 @@
 export const TERMINALS_COPY = {
   shell: "New shell",
   claude: "New agent session",
+  screen: "Terminals",
   title: "Sessions",
   ended: "Ended",
   empty: "No sessions. Start a shell or an agent session.",
@@ -16,4 +17,12 @@ export const TERMINALS_COPY = {
   startFailed: "Couldn't start the session",
   starting: "Starting the session…",
   tryAgain: "Try again",
+  viewLabel: "Terminal view",
+  customView: "Custom",
+  systemView: "System",
+  paste: "Paste",
+  copyAll: "Copy all",
+  copied: "Copied",
+  latest: "Latest ↓",
+  inputPlaceholder: "Type a command or message",
 } as const;
