@@ -16,6 +16,7 @@ export const PREFERENCES_GROUP_LABELS: Readonly<Record<PreferencesGroupId, strin
   connections: "Connections",
   devices: "Devices",
   sandbox: "Sandbox",
+  app: null,
 };
 
 export const SECTION_KEYWORDS: Readonly<Record<PreferencesSectionId, readonly string[]>> = {
@@ -31,7 +32,6 @@ export const SECTION_KEYWORDS: Readonly<Record<PreferencesSectionId, readonly st
   "host-shell": ["terminal", "server", "token", "tailnet", "network", "log"],
   "remote-desktop": ["screen sharing", "control", "view", "display"],
   android: ["emulator", "sdk", "java", "virtual device", "avd"],
-  "dynamic-island": ["live activity", "iphone", "ios", "apns", "push"],
   containers: ["docker", "tailnet policy"],
   sandbox: ["docker", "image", "build", "rebuild"],
 };

@@ -1,4 +1,5 @@
 import { spawn as nodeSpawn, type ChildProcess, type SpawnOptions } from "node:child_process";
+import { randomBytes } from "node:crypto";
 import { existsSync, readdirSync } from "node:fs";
 import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import { dirname } from "node:path";
@@ -8,7 +9,8 @@ import type { HostTailnetStatus } from "../../shared/contracts/tailnet";
 import { redact } from "../log";
 import { HOST_TAILNET, HOST_TAILNET_STDIN } from "./constants";
 import { HOST_TAILNET_LABELS as L } from "./labels";
-import { backoffMs, nodeDnsName, parseReceivedLine, parseStatusLine, tailnetUpArgs, tailnetUrls } from "./model";
+import { backoffMs, nodeDnsName, parseProxyLine, parseReceivedLine, parseStatusLine, tailnetUpArgs, tailnetUrls } from "./model";
+import type { TailnetProxy } from "./route";
 
 export type TailnetSpawn = (file: string, args: readonly string[], options: SpawnOptions) => ChildProcess;
 
@@ -28,6 +30,8 @@ export interface SupervisorState {
   log: string[];
   /** Taildrop files received this session, newest first. */
   received: string[];
+  /** The running node's `--proxy`; main process only. */
+  proxy: TailnetProxy | null;
 }
 
 export interface HostTailnetDeps {
@@ -53,7 +57,7 @@ export interface HostTailnetDeps {
   schedule?(callback: () => void, ms: number): () => void;
 }
 
-const OFF: SupervisorState = { status: "off", hostname: null, node: null, urls: null, error: null, log: [], received: [] };
+const OFF: SupervisorState = { status: "off", hostname: null, node: null, urls: null, error: null, log: [], received: [], proxy: null };
 
 function alive(child: ChildProcess): boolean {
   return child.exitCode === null && child.signalCode === null;
@@ -82,6 +86,7 @@ export class HostTailnetSupervisor {
   private attempt = 0;
   private startedAt = 0;
   private usedKey = false;
+  private readonly proxySecret = randomBytes(32).toString("hex");
   private account = false;
   private loggingOut = false;
   private cancelRetry: (() => void) | null = null;
@@ -179,7 +184,7 @@ export class HostTailnetSupervisor {
       this.set({ ...OFF, status: "missing", hostname, error: L.missing(binary ?? HOST_TAILNET.binary) });
       return;
     }
-    this.set({ status: "starting", hostname, node: null, error: null });
+    this.set({ status: "starting", hostname, node: null, error: null, proxy: null });
     const account = this.deps.account?.() ?? false;
     let authKey: string | null = null;
     let meta = this.meta ?? (await this.readMeta());
@@ -217,10 +222,15 @@ export class HostTailnetSupervisor {
       hostname,
       whoisSocket: this.deps.whoisSocket ?? null,
       taildropDir: this.deps.taildropDir ?? null,
+      proxy: true,
     });
     let child: ChildProcess;
     try {
-      child = (this.deps.spawn ?? nodeSpawn)(binary, args, { stdio: ["pipe", "pipe", "pipe"], windowsHide: true });
+      child = (this.deps.spawn ?? nodeSpawn)(binary, args, {
+        stdio: ["pipe", "pipe", "pipe"],
+        windowsHide: true,
+        env: { ...process.env, [HOST_TAILNET.proxySecretEnv]: this.proxySecret },
+      });
     } catch (error) {
       this.set({ status: "error", error: message(error) });
       this.scheduleRestart();
@@ -248,6 +258,8 @@ export class HostTailnetSupervisor {
 
   private onStdout(child: ChildProcess, line: string): void {
     if (child !== this.child) return;
+    const port = parseProxyLine(line);
+    if (port) return this.set({ proxy: { port, secret: this.proxySecret } });
     const node = parseStatusLine(line);
     if (!node) return this.appendLog(child, line);
     const meta = this.meta;
@@ -285,7 +297,7 @@ export class HostTailnetSupervisor {
     this.exit = null;
     if (!this.hostname || this.loggingOut) return;
     if (this.now() - this.startedAt >= HOST_TAILNET.stableMs) this.attempt = 0;
-    this.set({ status: "error", error: this.current.error ?? L.exited(code, signal), node: null });
+    this.set({ status: "error", error: this.current.error ?? L.exited(code, signal), node: null, proxy: null });
     this.scheduleRestart();
   }
 

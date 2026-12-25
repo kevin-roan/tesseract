@@ -39,6 +39,9 @@ export function SidebarRunList({ runs, onOpenRun, onSelectRun, onRunMenu, checke
             needsMe={run.needsMe}
             fork={run.fork}
             time={run.time}
+            projectName={run.projectName}
+            projectTint={run.projectTint}
+            projectColor={run.projectColor}
             checked={checked?.has(run.id) ?? false}
             onMenu={onRunMenu ? (point) => onRunMenu(run.id, point) : undefined}
             onClick={(event) => {

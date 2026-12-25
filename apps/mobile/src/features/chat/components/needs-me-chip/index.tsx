@@ -1,4 +1,4 @@
-import { CheckCircleIcon, CircleIcon } from "phosphor-react-native";
+import { BookmarkSimpleIcon } from "phosphor-react-native";
 
 import Pressable from "@/components/ui/pressable";
 import Text from "@/components/ui/text";
@@ -14,11 +14,10 @@ export type NeedsMeChipProps = {
   onToggle: () => void;
 };
 
-/** Marks the chat being written to, so the lists highlight it until the user has checked it. */
+/** Marks the chat being written to, so the lists show a bookmark on it until the user has checked it. */
 const NeedsMeChip = ({ active, disabled, onToggle }: NeedsMeChipProps) => {
   const { theme, styles } = useThemeStyles(createStyles);
-  const ink = active ? "background" : "success";
-  const Mark = active ? CheckCircleIcon : CircleIcon;
+  const ink = active ? "text" : "textSecondary";
   return (
     <Pressable
       accessibilityRole="button"
@@ -32,7 +31,7 @@ const NeedsMeChip = ({ active, disabled, onToggle }: NeedsMeChipProps) => {
       style={[styles.chip, active && styles.active]}
       testID="composer-needs-me"
     >
-      <Mark size={IconSize.xs} color={theme.colors[ink]} />
+      <BookmarkSimpleIcon size={IconSize.xs} weight={active ? "fill" : "regular"} color={theme.colors[ink]} />
       <Text variant="bodySmall" color={ink} numberOfLines={1} maxFontSizeMultiplier={MaxFontSizeMultiplier.chrome}>
         {NEEDS_ME_COPY.label}
       </Text>

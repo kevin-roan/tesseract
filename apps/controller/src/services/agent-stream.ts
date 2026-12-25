@@ -30,6 +30,8 @@ export type AgentStreamUpdate = {
   withdrawnRequest?: string;
   /** How many background agents are still at work (Claude's `system/background_tasks_changed`). */
   backgroundAgents?: number;
+  /** When the usage limit that refused a request resets, in milliseconds. */
+  limitResetsAt?: number;
 };
 
 type Json = Record<string, unknown>;
@@ -114,6 +116,8 @@ export class AgentStreamParser {
         return { events: this.toolResults(message), sessionId };
       case "result":
         return this.result(message, sessionId);
+      case "rate_limit_event":
+        return this.rateLimit(message, sessionId);
       case "control_request":
         return this.toolRequest(message);
       case "control_cancel_request": {
@@ -123,6 +127,12 @@ export class AgentStreamParser {
       default:
         return sessionId ? { events: [], sessionId } : null;
     }
+  }
+
+  private rateLimit(message: Json, sessionId: string | undefined): AgentStreamUpdate {
+    const info = isObject(message.rate_limit_info) ? message.rate_limit_info : {};
+    const refused = info.status === "rejected" && typeof info.resetsAt === "number" && Number.isFinite(info.resetsAt);
+    return { events: [], sessionId, ...(refused ? { limitResetsAt: (info.resetsAt as number) * 1_000 } : {}) };
   }
 
   private toolRequest(message: Json): AgentStreamUpdate | null {

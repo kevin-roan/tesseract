@@ -63,6 +63,11 @@
   color: var(--to-accent);
 }
 
+.mark[data-tinted] {
+  background: rgba(var(--project-tint), 0.16);
+  color: rgb(var(--project-tint));
+}
+
 .title {
   min-width: 0;
   margin: 0;

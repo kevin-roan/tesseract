@@ -3,7 +3,7 @@ import { runTitle, runTone, workspaceState, type SidebarProjectItem, type Sideba
 import { formatRelativeTime } from "../features/agents/format";
 import { forkLookup, type ForkLookup } from "../features/agents/model";
 import { isUnseenFinish, type SeenRuns } from "../features/agents/seen-runs";
-import { frameworkLogo } from "../features/agents/tints";
+import { frameworkLogo, projectBadge, projectBadges } from "../features/agents/tints";
 import { SIDEBAR_MODEL } from "./constants";
 import { SHELL_LABELS } from "./labels";
 
@@ -27,6 +27,8 @@ interface Bucket {
   id: string | null;
   name: string;
   logo: string | null;
+  tint: number | null;
+  color: string | null;
   confidential: boolean;
   runs: Chat[];
   /** Last Claude use: an app run or any Claude Code chat (terminal, CLI). */
@@ -82,20 +84,33 @@ export function sidebarRecentChats(
   seen: SeenRuns = NOTHING_SEEN,
   limit: number = SIDEBAR_MODEL.recentChats,
   forkOf: ForkLookup = forkLookup(runs, claudeTitles),
+  projects: readonly Project[] = [],
 ): SidebarRunItem[] {
+  const badges = projectBadges(projects);
+  const names = new Map(projects.map((project) => [project.id, project.name || project.id]));
   return sidebarChats(runs)
     .sort((a, b) => compareRuns(a.run, b.run))
     .filter(({ run }, index) => index < limit || run.needsMe)
-    .map(({ run, first }) => ({
-      id: run.id,
-      title: (claudeTitles && (run.title || first.title)) || runTitle(first.prompt, SHELL_LABELS.untitledRun),
-      tone: runTone(run.state),
-      running: run.state === "running",
-      unseen: isUnseenFinish(run, seen),
-      needsMe: run.needsMe ?? false,
-      fork: forkOf(run),
-      time: formatRelativeTime(run.startedAt, nowSeconds),
-    }));
+    .map(({ run, first }) => {
+      const badge = run.projectId && names.has(run.projectId) ? projectBadge(run.projectId, badges) : null;
+      return {
+        id: run.id,
+        title: (claudeTitles && (run.title || first.title)) || runTitle(first.prompt, SHELL_LABELS.untitledRun),
+        tone: runTone(run.state),
+        running: run.state === "running",
+        unseen: isUnseenFinish(run, seen),
+        needsMe: run.needsMe ?? false,
+        fork: forkOf(run),
+        time: formatRelativeTime(run.startedAt, nowSeconds),
+        ...(badge && run.projectId
+          ? {
+              projectName: names.get(run.projectId) ?? run.projectId,
+              projectTint: badge.tint,
+              projectColor: badge.color ?? null,
+            }
+          : {}),
+      };
+    });
 }
 
 export type SessionActivity = Pick<ClaudeSession, "projectId" | "lastActiveAt">;
@@ -111,11 +126,15 @@ export function sidebarProjectItems(
   forkOf: ForkLookup = forkLookup(runs, claudeTitles),
 ): SidebarProjectItem[] {
   const buckets = new Map<string | null, Bucket>();
+  const badges = projectBadges(projects);
   for (const project of projects) {
+    const badge = projectBadge(project.id, badges);
     buckets.set(project.id, {
       id: project.id,
       name: project.name || project.id,
       logo: frameworkLogo(project.framework),
+      tint: badge.tint,
+      color: badge.color ?? null,
       confidential: project.confidential,
       runs: [],
       claude: 0,
@@ -131,7 +150,7 @@ export function sidebarProjectItems(
     const key = run.projectId && buckets.has(run.projectId) ? run.projectId : null;
     let bucket = buckets.get(key);
     if (!bucket) {
-      bucket = { id: null, name: unassignedName, logo: null, confidential: false, runs: [], claude: 0, commit: 0 };
+      bucket = { id: null, name: unassignedName, logo: null, tint: null, color: null, confidential: false, runs: [], claude: 0, commit: 0 };
       buckets.set(null, bucket);
     }
     bucket.runs.push(chat);
@@ -157,6 +176,8 @@ export function sidebarProjectItems(
     id: bucket.id,
     name: bucket.name,
     logo: bucket.logo,
+    tint: bucket.tint,
+    color: bucket.color,
     confidential: bucket.confidential,
     running,
     older: anyRecent && !recent(bucket, running),

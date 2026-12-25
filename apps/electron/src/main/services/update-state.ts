@@ -54,6 +54,19 @@ export function reduceUpdate(state: UpdateState, event: UpdaterEvent): UpdateSta
   }
 }
 
+const NO_RELEASE_CODES: readonly unknown[] = ["ERR_UPDATER_CHANNEL_FILE_NOT_FOUND", "ERR_UPDATER_LATEST_VERSION_NOT_FOUND"];
+
+/** One line for the user: electron-updater puts the response headers and a stack trace in its messages (the log has them). */
+export function updateErrorMessage(error: unknown): string {
+  if (typeof error === "object" && error !== null) {
+    const { code, statusCode } = error as { code?: unknown; statusCode?: unknown };
+    if (NO_RELEASE_CODES.includes(code)) return UPDATE_LABELS.noRelease;
+    if (typeof statusCode === "number") return UPDATE_LABELS.serverError(statusCode);
+  }
+  const text = error instanceof Error ? error.message : String(error);
+  return text.split("\n", 1)[0]?.trim() ?? "";
+}
+
 export function releaseNotes(value: unknown): string | null {
   if (typeof value === "string") return value || null;
   if (!Array.isArray(value)) return null;

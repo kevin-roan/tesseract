@@ -179,6 +179,7 @@ import {
   type AgentRunSearch,
   type AgentRunSearchParams,
   type AnswerAgentQuestion,
+  type AutoResumeAgentRun,
   type ArchiveAgentRuns,
   type MarkAgentRun,
   type AgentStreamMessage,
@@ -253,6 +254,7 @@ import {
   type SetDefaultClaudeAccount,
   type SetProjectClaudeAccount,
   type RenameProject,
+  type SetProjectColor,
   type SetProjectHidden,
   type ClaudeImport,
   type ClaudeImportResult,
@@ -542,6 +544,10 @@ export class TesseractClient {
     return this.request("PUT", restPaths.projectHidden(id), { read: json(ProjectSchema), body, options });
   }
 
+  setProjectColor(id: string, body: SetProjectColor, options?: RequestOptions): Promise<Project> {
+    return this.request("PUT", restPaths.projectColor(id), { read: json(ProjectSchema), body, options });
+  }
+
   importClaude(body: ClaudeImport, options?: RequestOptions): Promise<ClaudeImportResult> {
     return this.request("POST", restPaths.claudeImport(), { read: json(ClaudeImportResultSchema), body, options });
   }
@@ -784,7 +790,12 @@ export class TesseractClient {
     return this.request("POST", restPaths.verdictCancel(id), { read: json(VerdictSchema), options });
   }
 
-  /** Runs the actions now, without waiting for the chats; 409 unless `watching`. */
+  /** Starts the failed and cancelled chats of a finished verdict again and watches them; 409 when there are none. */
+  retryVerdict(id: string, options?: RequestOptions): Promise<Verdict> {
+    return this.request("POST", restPaths.verdictRetry(id), { read: json(VerdictSchema), options });
+  }
+
+  /** Runs the actions now, whatever the chats' outcome; a finished verdict goes on from the first that did not succeed. 409 while `acting`. */
   runVerdict(id: string, options?: RequestOptions): Promise<Verdict> {
     return this.request("POST", restPaths.verdictRun(id), { read: json(VerdictSchema), options });
   }
@@ -1049,6 +1060,11 @@ export class TesseractClient {
   /** Marks the run's chat for the user to check, or clears the mark; returns the chat's newest run, which carries it. */
   markAgentRun(id: string, body: MarkAgentRun, options?: RequestOptions): Promise<AgentRun> {
     return this.request("POST", restPaths.agentRunNeedsMe(id), { read: json(AgentRunSchema), body, options });
+  }
+
+  /** Turns the automatic continuation of a chat that hit a usage limit on or off; 409 when the reset time is unknown or the chat has moved on. */
+  autoResumeAgentRun(id: string, body: AutoResumeAgentRun, options?: RequestOptions): Promise<AgentRun> {
+    return this.request("POST", restPaths.agentRunAutoResume(id), { read: json(AgentRunSchema), body, options });
   }
 
   listAgentShells(id: string, options?: RequestOptions): Promise<AgentShell[]> {

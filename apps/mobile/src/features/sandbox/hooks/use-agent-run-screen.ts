@@ -1,15 +1,16 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { router } from "expo-router";
-import { isFinalAgentRunState, type AgentRun, type AgentRunBrainContext } from "@tesseract/protocol";
+import { isFinalAgentRunState, nextTurn, type AgentRun, type AgentRunBrainContext } from "@tesseract/protocol";
 
 import { ArrowsClockwiseIcon, GitDiffIcon, StopIcon } from "phosphor-react-native";
 
 import type { HeaderAction } from "@/components/ui/header";
 import { brainChatOf, type BrainChat } from "@/features/brain/utils/contexts";
+import { useChatHandoff } from "@/features/chat/hooks/use-chat-handoff";
 import { useChatComposer, type ComposerFork } from "@/features/chat/hooks/use-chat-composer";
 import { combineQueued, useQueuedMessages, useQueueStore, type QueuedMessage } from "@/features/chat/store/queue-store";
 import type { DraftAttachment } from "@/features/attachments/types";
-import { earlierTurns, externalOrigin, lastText, latestTurnOf } from "@/features/chat/utils/messages";
+import { earlierTurns, externalOrigin, lastText, latestTurnOf, ownTurns } from "@/features/chat/utils/messages";
 import { CONVERSATION_COPY, FORK_COPY, QUESTION_COPY } from "@/features/chat/utils/content";
 import { useSessions } from "@/features/chats/hooks/use-sessions";
 import { forkOriginLookup } from "@/features/chats/utils/forks";
@@ -100,7 +101,6 @@ export function useAgentRunScreen(runId: string, switchRun?: (id: string) => voi
     () => (forkSource?.sessionId ? { from: { runId: forkSource.id }, sessionId: forkSource.sessionId } : null),
     [forkSource],
   );
-  const tools = useRunTools({ projectId, sessionId: run?.sessionId ?? null, running, onFork: newestForkId && !forkSource ? forkNewest : undefined });
   const syncAction = sync.action;
   const onStarted = useCallback(
     (next: AgentRun) => {
@@ -152,6 +152,19 @@ export function useAgentRunScreen(runId: string, switchRun?: (id: string) => voi
     onStarted,
     onClear,
   });
+  const handoff = useChatHandoff({ run, enabled: !cleared && !forkSource, composer, onStarted });
+  const { open: openHandoff } = handoff;
+  const startHandoff = useCallback(() => {
+    setTab("agent");
+    openHandoff();
+  }, [openHandoff]);
+  const tools = useRunTools({
+    projectId,
+    sessionId: run?.sessionId ?? null,
+    running,
+    onFork: newestForkId && !forkSource ? forkNewest : undefined,
+    onHandoff: handoff.available ? startHandoff : undefined,
+  });
   const speechIds = useMemo(() => (cleared ? [] : spokenIds(history, run)), [cleared, history, run]);
   useStopSpeechOnLeave(speechIds, Boolean((run && runs.data) || stream.loadError || runs.error));
   /** A chat first begun outside the app (terminal, desktop), or forked from one not listed, says so: its earlier messages are not runs here. */
@@ -183,15 +196,22 @@ export function useAgentRunScreen(runId: string, switchRun?: (id: string) => voi
   const finalState = run && !running ? run.state : null;
   const sessionId = run?.sessionId ?? null;
   const ownsQueue = useOwnsQueue(runId);
+  const limited = Boolean(run?.limitResetsAt);
+  const goesOn = Boolean(run?.autoResumeAt) || (run !== undefined && limited && nextTurn(run, runs.data ?? []) !== null);
+  /** Messages queued on a turn that hit a usage limit go out after the turn that continues it. */
   useEffect(() => {
-    if (!finalState || !ownsQueue || forkSource) return;
+    if (!ownsQueue) return;
+    for (const turn of ownTurns(history, run)) if (turn.limitResetsAt) moveQueued(turn.id, runId);
+  }, [ownsQueue, history, run, runId, moveQueued]);
+  useEffect(() => {
+    if (!finalState || !ownsQueue || forkSource || (limited && goesOn)) return;
     const restore = (messages: readonly QueuedMessage[]) => {
       if (messages.length === 0) return;
       const { prompt, brainContexts } = combineQueued(messages);
       setText((current) => mergeDraftText(current, prompt));
       if (brainContexts.length > 0) restoreContexts(brainContexts);
     };
-    if (finalState === "cancelled" || !sessionId) {
+    if (finalState === "cancelled" || !sessionId || limited) {
       restore(takeQueued(runId));
       return;
     }
@@ -203,7 +223,7 @@ export function useAgentRunScreen(runId: string, switchRun?: (id: string) => voi
         else restore([next, ...takeQueued(runId)]);
       })
       .catch(() => restore([next, ...takeQueued(runId)]));
-  }, [finalState, ownsQueue, forkSource, sessionId, runId, takeQueued, shiftQueued, moveQueued, sendQueued, setText, restoreContexts]);
+  }, [finalState, ownsQueue, forkSource, limited, goesOn, sessionId, runId, takeQueued, shiftQueued, moveQueued, sendQueued, setText, restoreContexts]);
   const retryRun = useRetryAgentRun(run, onStarted);
   const transcript = useMemo(
     () => (run ? toTranscript(stream.events, { startedAt: run.startedAt, endedAt: run.endedAt, running, shells: shells.runningCount }) : []),
@@ -239,6 +259,7 @@ export function useAgentRunScreen(runId: string, switchRun?: (id: string) => voi
   return {
     nav,
     run,
+    runs: runs.data,
     title: projectName(run?.projectId ?? null) ?? "Agent run",
     events: stream.events,
     transcript,
@@ -264,6 +285,7 @@ export function useAgentRunScreen(runId: string, switchRun?: (id: string) => voi
     reply: run && !running ? run.result?.trim() || replyText : null,
     cleared,
     fork,
+    handoff,
     canContinue: Boolean(run && !running && run.sessionId),
     /** Shown while Claude works too, so the next message can be drafted; sending waits for the run to end. */
     showComposer: Boolean(run && (running || run.sessionId || cleared)),

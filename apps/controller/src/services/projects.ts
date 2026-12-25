@@ -149,6 +149,14 @@ export class ProjectService {
     return project;
   }
 
+  async setColor(id: string, color: string | null): Promise<Project> {
+    const location = this.require(id);
+    this.repos.setProjectColor(location.id, color, nowIso());
+    const project = await this.describe(location);
+    this.hub.publish({ type: "project.updated", project });
+    return project;
+  }
+
   async gitDetails(id: string): Promise<GitDetails> {
     const location = this.require(id);
     const details = await this.git.details(location.path);
@@ -415,6 +423,7 @@ export class ProjectService {
     const trashPath = await this.takeOut(location);
     this.repos.setProjectName(location.id, null, nowIso());
     this.repos.setProjectHidden(location.id, false, nowIso());
+    this.repos.setProjectColor(location.id, null, nowIso());
     this.repos.forgetDiscovered(location.id);
     try {
       await this.syncBack.forget(location.id);
@@ -485,6 +494,7 @@ export class ProjectService {
       runtime: this.config.runtime,
       source: this.repos.discoveredProjectPath(location.id) === location.path ? "claude" : "user",
       hidden: this.repos.isProjectHidden(location.id),
+      color: this.repos.projectColor(location.id),
     };
   }
 }

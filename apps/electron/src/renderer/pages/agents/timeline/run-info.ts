@@ -1,4 +1,4 @@
-import { canForkRun, type AgentRun, type AgentRunFork, type AgentRunUsage } from "@tesseract/protocol";
+import { canForkRun, type AgentRun, type AgentRunUsage, type StartAgentRun } from "@tesseract/protocol";
 import { compactNumber, elapsedSeconds, formatDuration, formatTokens, joinMeta, nowSeconds } from "../../../features/agents/format";
 import { previousRun, stateLabel } from "../../../features/agents/model";
 import { ACTIVITY_LABELS, BRIEF_LABELS, USAGE_PARTS } from "./labels";
@@ -36,6 +36,11 @@ export function earlierRuns(run: AgentRun, runs: readonly AgentRun[]): AgentRun[
   return turns;
 }
 
+/** Whether `run` went on from a chat of another provider. */
+export function switchesProvider(run: AgentRun, before: AgentRun | null | undefined): boolean {
+  return Boolean(before) && (run.providerId ?? run.agent) !== (before?.providerId ?? before?.agent);
+}
+
 /** The Claude session a chat was started in outside Tesseract, and when its first run here took over. */
 export function outsideSession(run: AgentRun, runs: readonly AgentRun[]): { sessionId: string; until: string } | null {
   const first = earlierRuns(run, runs)[0] ?? run;
@@ -57,10 +62,13 @@ export function forkOrigin(run: AgentRun, runs: readonly AgentRun[]): AgentRun |
   return candidates.reduce<AgentRun | null>((newest, other) => (newest && newest.startedAt >= other.startedAt ? newest : other), null);
 }
 
-/** Where a rerun of `run` starts from, when it was the first turn of a fork. */
-export function forkSource(run: AgentRun): AgentRunFork | null {
-  if (run.forkedFromRunId) return { runId: run.forkedFromRunId };
-  return run.forkedFromSessionId ? { sessionId: run.forkedFromSessionId } : null;
+/** What a rerun of `run` copies again when it was the first turn of a copied chat; `source` is the run named by `forkedFromRunId`. */
+export function copySource(run: AgentRun, source: AgentRun | null): Pick<StartAgentRun, "fork" | "handoff"> {
+  if (run.forkedFromRunId) {
+    const from = { runId: run.forkedFromRunId };
+    return switchesProvider(run, source) ? { handoff: from } : { fork: from };
+  }
+  return run.forkedFromSessionId ? { fork: { sessionId: run.forkedFromSessionId } } : {};
 }
 
 const NO_REPLIES: readonly string[] = [];

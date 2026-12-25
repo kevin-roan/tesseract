@@ -9,10 +9,13 @@ import { displayButton } from "../emulator";
 import { DETAIL_LABELS } from "../labels";
 import { claudeAccountOptions } from "../model";
 import type { ProjectTabId } from "../types";
+import { projectBadge, projectBadges } from "../../agents/tints";
 import { useClaudeAccount } from "./use-claude-account";
 import { useHideProject } from "./use-hide-project";
 import { useProjectDetail } from "./use-project-detail";
 import { useRemoveProject } from "./use-remove-project";
+import { useSetProjectColor } from "./use-set-project-color";
+import { useWorkspaceProjects } from "./use-workspace";
 
 interface Options {
   projectId: string;
@@ -36,9 +39,19 @@ export function useDetailPage({ projectId, initialTab, tabAt, syncCount, refresh
     if (initialTab) setTab(initialTab);
   }, [initialTab, tabAt]);
 
+  const { projects: allProjects } = useWorkspaceProjects();
   const account = useClaudeAccount({ project, accounts: state.accounts, setProject: detail.setProject, report: detail.report });
   const removal = useRemoveProject(project, onRemoved);
   const hideProject = useHideProject();
+  const colorState = useSetProjectColor(detail.setProject);
+
+  const badge = useMemo(() => projectBadge(projectId, projectBadges(allProjects)), [allProjects, projectId]);
+  const changeColor = useCallback(
+    (color: string | null) => {
+      if (project) void colorState.setColor(project, color);
+    },
+    [colorState, project],
+  );
 
   const toggleHidden = useCallback(() => {
     if (project) void hideProject(project, !project.hidden);
@@ -105,6 +118,9 @@ export function useDetailPage({ projectId, initialTab, tabAt, syncCount, refresh
     refresh,
     copyPath,
     toggleHidden,
+    tint: badge.tint,
+    colorBusy: colorState.busy,
+    changeColor,
     removal,
     renameOpen,
     openRename: () => setRenameOpen(true),

@@ -22,7 +22,7 @@ import {
   FALLBACK_PACKAGE_MANAGER,
   FINISHED_CHAT_STATUSES,
 } from "./constants";
-import { CHAT_PICKER_LABELS, VERDICT_ACTION_LABELS, VERDICT_FORM_LABELS } from "./labels";
+import { CHAT_PICKER_LABELS, VERDICT_ACTION_LABELS, VERDICT_FORM_LABELS, VERDICTS_LABELS } from "./labels";
 import type { ActionDraft, ActionPreset, ChatChoice, ChatPickerFilters, ChatPickerStatus, ChatSelection, FormErrors, VerdictForm, VerdictProgress } from "./types";
 
 export const EMPTY_SELECTION: ChatSelection = { ids: [], anchor: null };
@@ -70,6 +70,11 @@ export function verdictChatChoices(chats: readonly VerdictChat[]): ChatChoice[] 
     errored: chat.status === "failed",
     activeAt: chat.updatedAt,
   }));
+}
+
+/** The chats already chosen come first, so opening a long list shows them. */
+export function pinnedFirst(choices: readonly ChatChoice[], pinned: readonly string[]): ChatChoice[] {
+  return [...choices.filter((chat) => pinned.includes(chat.id)), ...choices.filter((chat) => !pinned.includes(chat.id))];
 }
 
 function matchesPickerStatus(chat: ChatChoice, status: ChatPickerStatus): boolean {
@@ -331,6 +336,29 @@ export function actionPreset(action: Pick<VerdictAction, "kind"> & { action?: st
 
 export function canRunNow(verdict: Pick<Verdict, "state" | "actions">): boolean {
   return verdict.actions.length > 0 && verdict.state !== "acting";
+}
+
+export type RunIntent = "now" | "again" | "retry" | "anyway";
+
+/** What running the actions means for this verdict: the controller goes on from the first one that did not succeed. */
+export function runIntent({ state, actionResults }: Pick<Verdict, "state" | "actionResults">): RunIntent {
+  if (state === "watching") return "now";
+  if (actionResults.every((result) => result.state === "succeeded")) return "again";
+  return actionResults.some((result) => result.state === "failed") ? "retry" : "anyway";
+}
+
+/** How many chats a retry starts again; none while the verdict is active. */
+export function retryableChats(verdict: Pick<Verdict, "state" | "chats">): number {
+  return isActiveVerdict(verdict) ? 0 : verdict.chats.filter((chat) => chat.status === "failed" || chat.status === "cancelled").length;
+}
+
+/** Why a failed verdict failed; null for any other. */
+export function failureReason(verdict: Pick<Verdict, "state" | "chats" | "actionResults">): string | null {
+  if (verdict.state !== "failed") return null;
+  const action = verdict.actionResults.findIndex((result) => result.state === "failed");
+  if (action >= 0) return VERDICTS_LABELS.failure.action(action + 1);
+  const chats = retryableChats(verdict);
+  return chats > 0 ? VERDICTS_LABELS.failure.chats(chats, verdict.actionResults.length > 0) : null;
 }
 
 export function canEdit(verdict: Pick<Verdict, "state">): boolean {

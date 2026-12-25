@@ -59,6 +59,8 @@ export const UPDATE_LABELS = {
   readyTitle: "Update ready",
   readyBody: (version: string) => `Tesseract ${version} installs when you quit.`,
   notReady: "No update has been downloaded yet",
+  noRelease: "No release is published for this computer yet",
+  serverError: (status: number) => `The update server answered with an error (${status})`,
 } as const;
 
 export const IPC_LABELS = {

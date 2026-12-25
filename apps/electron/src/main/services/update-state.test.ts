@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { UpdateState } from "../../shared/contracts/updates";
 import { UPDATE_LABELS } from "../labels";
-import { reduceUpdate, releaseNotes, unsupportedReason, type UpdateEnvironment } from "./update-state";
+import { reduceUpdate, releaseNotes, unsupportedReason, updateErrorMessage, type UpdateEnvironment } from "./update-state";
 
 const packaged: UpdateEnvironment = { packaged: true, isTest: false, disabled: false, platform: "linux", appImage: true, linuxPackage: false };
 
@@ -48,6 +48,15 @@ describe("reduceUpdate", () => {
   it("records up-to-date checks and errors", () => {
     expect(reduceUpdate({ kind: "checking" }, { type: "not-available", at: "2026-10-07T00:00:00.000Z" })).toEqual({ kind: "up-to-date", checkedAt: "2026-10-07T00:00:00.000Z" });
     expect(reduceUpdate({ kind: "checking" }, { type: "error", message: "boom" })).toEqual({ kind: "error", message: "boom" });
+  });
+});
+
+describe("updateErrorMessage", () => {
+  it("keeps headers and stack traces out of the message", () => {
+    const missing = Object.assign(new Error('Cannot find channel "latest-linux.yml" update info: HttpError: 404\nHeaders: {}'), { code: "ERR_UPDATER_CHANNEL_FILE_NOT_FOUND" });
+    expect(updateErrorMessage(missing)).toBe(UPDATE_LABELS.noRelease);
+    expect(updateErrorMessage(Object.assign(new Error("503 \nHeaders: {}"), { statusCode: 503, code: "HTTP_ERROR_503" }))).toBe(UPDATE_LABELS.serverError(503));
+    expect(updateErrorMessage(new Error("net::ERR_INTERNET_DISCONNECTED\n    at x"))).toBe("net::ERR_INTERNET_DISCONNECTED");
   });
 });
 

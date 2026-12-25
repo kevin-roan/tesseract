@@ -364,6 +364,13 @@ claude -p --output-format stream-json --verbose --permission-mode <mode | $TESSE
   items keep their row, unlinked). Running runs are skipped by both.
 - `needs_me` marks a chat the user wants to check. It sits on the chat's newest run
   only: a follow-up takes it over, and only the user clears it.
+- A run that fails on a usage limit, whatever the provider, gets `limit_resets_at` from the time its
+  error names (`usage-limit`: "resets 2:20am (Asia/Kolkata)", "Resets in 58m44s", …) or, for Claude,
+  from its `rate_limit_event`. `auto_resume_at` is 30 s later. Every 5 s the controller continues the
+  chats that are due, as a new turn with the same provider, model, effort and mode. The turn asks
+  the agent to continue, or repeats the prompt if the agent never got to it. The times are stored, so
+  waits outlast controller restarts and sleep. A reply, cancelling, or archiving ends the wait.
+  Verdict steps do not wait; a verdict's chats and an issue's run count as running until then.
 - Cancel kills the process group. The run ends as `cancelled`. Anything the
   run left in its group or session (a dev server started with `&`) is stopped
   when it ends and reported as a `system` event.
@@ -542,6 +549,9 @@ project id) is the `subtitle` on iOS and leads the body (`<heading>: <body>`) on
 same item id is pushed at most once per 15 s, and the `completed`/`failed` outcome of an agent
 run once per run (6 h), so the Stop hook(s) and the run's end that bump one item send one push. Tokens whose ticket says `DeviceNotRegistered` are
 deleted; other errors and network failures are logged and never reach the inbox.
+Each token (also those of Live Activities) is stored with the device token that registered it: before a send, tokens
+of a revoked phone, or of an account that no longer owns the computer, are deleted. Registrations made with the main
+token, and those older than this check, only end with an unregister or the 24 h lease.
 `TESSERACT_EXPO_ACCESS_TOKEN` is sent as a bearer token when set; `TESSERACT_PUSH_URL=off` turns
 pushes off.
 

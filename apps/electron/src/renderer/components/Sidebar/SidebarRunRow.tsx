@@ -1,5 +1,6 @@
 import { CircleAlert, CircleCheck, CircleX, type LucideIcon } from "lucide-react";
 import type { MouseEvent } from "react";
+import { tintStyle } from "../../features/agents/tints";
 import { cx } from "../../lib/cx";
 import type { Tone } from "../../theme/colors";
 import { useContextMenu, type MenuPoint } from "../ActionMenu";
@@ -22,6 +23,9 @@ export interface SidebarRunRowProps {
   /** Where a forked chat came from. */
   fork?: ForkOrigin | null;
   time?: string;
+  projectName?: string | null;
+  projectTint?: number | null;
+  projectColor?: string | null;
   /** Part of the multi-selection (distinct from the open page). */
   checked?: boolean;
   onClick?: (event: MouseEvent<HTMLButtonElement>) => void;
@@ -36,14 +40,31 @@ const DONE: Partial<Record<Tone, { icon: LucideIcon; className: string }>> = {
   warning: { icon: CircleAlert, className: "doneWarning" },
 };
 
-export function SidebarRunRow({ title, tone = "neutral", running = false, unseen = false, needsMe = false, fork, time, checked = false, onClick, onMenu, className }: SidebarRunRowProps) {
+export function SidebarRunRow({
+  title,
+  tone = "neutral",
+  running = false,
+  unseen = false,
+  needsMe = false,
+  fork,
+  time,
+  projectName = null,
+  projectTint = null,
+  projectColor = null,
+  checked = false,
+  onClick,
+  onMenu,
+  className,
+}: SidebarRunRowProps) {
   const done = running ? undefined : DONE[tone];
   const menu = useContextMenu((point) => onMenu?.(point), { disabled: !onMenu });
+  const dotStyle = tintStyle(projectTint, projectColor);
+  const tooltip = [projectName ? `${projectName} · ${title}` : title, fork ? forkText(fork) : null].filter(Boolean).join("\n");
   return (
     <button
       type="button"
       className={cx(styles.runRow, fork && styles.forkRow, running && styles.running, unseen && styles.unseen, needsMe && styles.runNeedsMe, checked && styles.runChecked, className)}
-      title={fork ? `${title}\n${forkText(fork)}` : title}
+      title={tooltip}
       aria-pressed={checked || undefined}
       data-checked={checked || undefined}
       onClick={onClick}
@@ -64,7 +85,8 @@ export function SidebarRunRow({ title, tone = "neutral", running = false, unseen
         </Text>
         <ForkedFrom fork={fork} />
       </span>
-      {needsMe ? <Icon name="success" size={NEEDS_ME.sidebarIcon} label={NEEDS_ME_LABELS.label} className={styles.runMark} /> : null}
+      {dotStyle ? <span className={styles.runProjectDot} style={dotStyle} aria-hidden /> : null}
+      {needsMe ? <Icon name="needs-me" size={NEEDS_ME.sidebarIcon} label={NEEDS_ME_LABELS.label} className={styles.runMark} /> : null}
       {checked ? (
         <span className={styles.runCheck}>
           <Icon name="check" size={SIDEBAR.runCheckIcon} />

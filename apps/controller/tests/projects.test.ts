@@ -168,6 +168,21 @@ describe("REST", () => {
     expect(await hidden()).toBe(false);
   });
 
+  test("sets a project's color and clears it back to automatic", async () => {
+    const colorOf = async () => ProjectSchema.array().parse((await t.json("GET", "/v1/projects")).body).find((project) => project.id === "plain-node")?.color;
+    expect(await colorOf()).toBeNull();
+    const updated = await t.json("PUT", "/v1/projects/plain-node/color", { color: "  #3B82F6  " });
+    expect(updated.status).toBe(200);
+    expect(ProjectSchema.parse(updated.body)).toMatchObject({ id: "plain-node", color: "#3b82f6" });
+    expect(await colorOf()).toBe("#3b82f6");
+    expect((await t.json("PUT", "/v1/projects/plain-node/color", { color: "blue" })).status).toBe(400);
+    expect((await t.json("PUT", "/v1/projects/missing/color", { color: "#3b82f6" })).status).toBe(404);
+    const cleared = await t.json("PUT", "/v1/projects/plain-node/color", { color: null });
+    expect(cleared.status).toBe(200);
+    expect(ProjectSchema.parse(cleared.body).color).toBeNull();
+    expect(await colorOf()).toBeNull();
+  });
+
   test("creates an empty git project and rejects duplicates", async () => {
     const created = await t.json("POST", "/v1/projects", { name: "My New App" });
     expect(created.status).toBe(201);

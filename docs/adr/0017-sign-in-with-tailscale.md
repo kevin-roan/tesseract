@@ -90,6 +90,11 @@ the QR code path remains for them.
 - **Taildrop** needs the file-sharing capability, on by default in personal tailnets; it only targets the user's own
   devices, and admins can disable it.
 - **iOS** builds of the native library need macOS (`build-ios.sh`).
+- **Desktop reach.** The app's node can be on another tailnet than the computer's own Tailscale, and the OS has no
+  route to it. `up --proxy` serves an HTTP proxy to the node's MagicDNS names on loopback; the desktop app sends its
+  own `fetch`, `WebSocket` and Chromium traffic for that suffix (plain HTTP only) through it, and looks for machines
+  on both tailnets. Like the forwards, the proxy refuses the claim route, except with a per-run secret only the app's
+  main process has. The `tesseract` CLI does not use it.
 - **Phone apps and loopback.** Any app on the phone can reach the node's loopback forwards. They refuse the claim
   route, so another app cannot get a device token as the phone; endpoints behind a forward still need a token. Native
   binaries built before `Claim` keep the raw TCP forwards and cannot auto-claim (the module reports "update the app").

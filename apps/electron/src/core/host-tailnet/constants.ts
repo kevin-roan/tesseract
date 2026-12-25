@@ -12,6 +12,9 @@ export const HOST_TAILNET = {
   whoisSocket: "tailnet-whois.sock",
   /** Under the Downloads folder: where Taildrop files sent to this computer land (`--taildrop-dir`). */
   taildropDir: TAILDROP_DIR_NAME,
+  /** The secret `--proxy` wants in this header before it forwards a claim. */
+  proxySecretHeader: "x-tesseract-proxy-secret",
+  proxySecretEnv: "TESSERACT_TAILNET_PROXY_SECRET",
   receivedLimit: 5,
   /** How long Sign in with Tailscale waits for the node to report a login URL. */
   authUrlWaitMs: 15_000,
@@ -57,3 +60,6 @@ export const HOST_TAILNET_STDIN = { login: "login\n", logout: "logout\n" } as co
 /** Hidden files and Taildrop's own `.partial` / `.deleted` leftovers. */
 export const TAILDROP_IGNORED = /^\.|\.(partial|deleted)$/;
 export const TAILDROP_RECEIVED = /^taildrop: received (?<path>.+)$/;
+
+/** The stdout line of `--proxy`. */
+export const PROXY_LISTENING = /^proxy: 127\.0\.0\.1:(?<port>\d+)$/;

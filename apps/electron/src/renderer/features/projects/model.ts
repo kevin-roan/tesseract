@@ -279,7 +279,14 @@ export function groupByActivity(cards: readonly CardModel[]): CardGroup[] {
   );
 }
 
-export function cardModel(project: Project, processes: readonly ProcessInfo[], builds: readonly BuildJob[], runs: readonly AgentRun[], now: number = Date.now()): CardModel {
+export function cardModel(
+  project: Project,
+  processes: readonly ProcessInfo[],
+  builds: readonly BuildJob[],
+  runs: readonly AgentRun[],
+  now: number = Date.now(),
+  badge?: { tint: number | null; color?: string | null },
+): CardModel {
   const git = project.git;
   const lastCommit = git?.lastCommit ?? null;
   return {
@@ -295,6 +302,7 @@ export function cardModel(project: Project, processes: readonly ProcessInfo[], b
     tags: project.buildTargets.map(targetLabel),
     confidential: project.confidential ? { label: CONFIDENTIAL_LABEL, tone: "warning" } : null,
     hidden: project.hidden ?? false,
+    ...(badge ? { tint: badge.tint, color: badge.color ?? null } : project.color ? { color: project.color } : {}),
   };
 }
 

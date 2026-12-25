@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { tintStyle } from "../../features/agents/tints";
 import { cx } from "../../lib/cx";
 import { useContextMenu, type MenuPoint } from "../ActionMenu";
 import { Icon } from "../Icon";
@@ -14,6 +15,8 @@ import styles from "./Sidebar.module.css";
 export interface SidebarProjectRowProps {
   name: string;
   logo?: string | null;
+  tint?: number | null;
+  color?: string | null;
   unassigned?: boolean;
   confidential?: boolean;
   running?: number;
@@ -30,6 +33,8 @@ export interface SidebarProjectRowProps {
 export function SidebarProjectRow({
   name,
   logo = null,
+  tint = null,
+  color = null,
   unassigned = false,
   confidential = false,
   running = 0,
@@ -42,6 +47,7 @@ export function SidebarProjectRow({
   className,
 }: SidebarProjectRowProps) {
   const menu = useContextMenu((point) => onMenu?.(point), { disabled: !onMenu });
+  const indicatorStyle = unassigned || running > 0 ? undefined : tintStyle(tint, color);
   return (
     <div className={cx(styles.projectEntry, className)} data-expanded={expanded || undefined}>
       <SidebarItemRow
@@ -50,6 +56,7 @@ export function SidebarProjectRow({
         title={unassigned ? undefined : SIDEBAR_LABELS.openProject(name)}
         label={unassigned ? name : SIDEBAR_LABELS.openProject(name)}
         onActivate={unassigned ? onToggle : onOpen}
+        indicatorStyle={indicatorStyle}
         indicator={
           running > 0 ? (
             <Spinner size={SIDEBAR.projectIndicatorSpinner} className={styles.activitySpinner} />

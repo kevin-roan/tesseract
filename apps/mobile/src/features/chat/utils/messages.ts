@@ -86,6 +86,14 @@ export function earlierTurns<T extends ChainRun>(runs: readonly T[] | undefined,
   return chain.reverse();
 }
 
+/** The end of `history` (`earlierTurns` of `run`) that is `run`'s own chat, without the turns a fork was copied from. */
+export function ownTurns<T extends ChainRun>(history: readonly T[], run: ChainRun | undefined): readonly T[] {
+  const isCopy = (turn: ChainRun | undefined) => Boolean(turn?.forkedFromRunId ?? turn?.forkedFromSessionId);
+  if (isCopy(run)) return [];
+  const start = history.findLastIndex(isCopy);
+  return start === -1 ? history : history.slice(start);
+}
+
 /** The newest run of the chat `run` belongs to, following follow-ups forward. */
 export function latestTurnOf<T extends ChainRun>(runs: readonly T[] | undefined, run: T): T {
   if (!runs) return run;

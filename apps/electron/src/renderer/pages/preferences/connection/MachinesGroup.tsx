@@ -1,6 +1,7 @@
 import { ActionButton } from "../../../components/ActionButton";
 import { ActionMenu } from "../../../components/ActionMenu";
-import { PreferenceRow, SettingsActions, SettingsGroup } from "../../../components/PreferenceRows";
+import { ButtonRow, PreferenceRow, SettingsActions, SettingsGroup } from "../../../components/PreferenceRows";
+import { TailscaleSignInRow } from "../../../features/account/TailscaleSignInRow";
 import { RefreshButton } from "../shared/RefreshButton";
 import { SECTION_LABELS as L } from "./labels";
 import { MachineListRow } from "./MachineListRow";
@@ -13,7 +14,7 @@ export function MachinesGroup() {
       <SettingsGroup
         title={L.machinesGroup}
         description={L.machinesDescription}
-        headerSuffix={<RefreshButton disabled={group.refreshing} onClick={() => group.refreshStatus()} />}
+        headerSuffix={<RefreshButton disabled={group.refreshing} onClick={() => group.refresh()} />}
         actions={
           <SettingsActions>
             <ActionButton icon="add" label={L.machineAdd} onClick={group.openAdd} />
@@ -35,6 +36,17 @@ export function MachinesGroup() {
             onMore={(element) => group.openMenu(machine.id, element)}
           />
         ))}
+        {group.network.map((machine) => (
+          <ButtonRow
+            key={machine.id}
+            title={machine.title}
+            subtitle={machine.subtitle}
+            label={L.machineConnect}
+            disabled={group.connecting}
+            onActivate={machine.connect}
+          />
+        ))}
+        {group.needsSignIn ? <TailscaleSignInRow /> : null}
       </SettingsGroup>
       <ActionMenu anchor={group.menu.anchor} sections={group.sections} onClose={group.menu.close} ariaLabel={L.machinesGroup} />
     </>

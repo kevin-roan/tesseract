@@ -50,7 +50,7 @@ describe("nextSectionId", () => {
   it("moves through the sections and clamps at the ends", () => {
     expect(nextSectionId("connection", "ArrowDown")).toBe("account");
     expect(nextSectionId("appearance", "ArrowUp")).toBe("appearance");
-    expect(nextSectionId("appearance", "End")).toBe("dynamic-island");
+    expect(nextSectionId("appearance", "End")).toBe("about");
     expect(nextSectionId("stt", "Home")).toBe("appearance");
     expect(nextSectionId("stt", "x")).toBeNull();
   });

@@ -11,7 +11,7 @@ import { broadcast } from "../ipc/_framework/events";
 import { UPDATE_LABELS } from "../labels";
 import { showNotification } from "./notifications";
 import { setTrayUpdate } from "./tray";
-import { reduceUpdate, releaseNotes, unsupportedReason, type UpdaterEvent } from "./update-state";
+import { reduceUpdate, releaseNotes, unsupportedReason, updateErrorMessage, type UpdaterEvent } from "./update-state";
 
 const log = createLogger("updates");
 
@@ -42,10 +42,6 @@ function dispatch(event: UpdaterEvent): UpdateState {
   return set(reduceUpdate(state, event));
 }
 
-function message(error: unknown): string {
-  return error instanceof Error ? error.message : String(error);
-}
-
 function onReady(version: string): void {
   setTrayUpdate(version, () => void installUpdate());
   showNotification({ id: "update-ready", title: UPDATE_LABELS.readyTitle, body: UPDATE_LABELS.readyBody(version) });
@@ -67,7 +63,7 @@ async function load(): Promise<AppUpdater> {
     dispatch({ type: "progress", received: progress.transferred, total: progress.total || null, bytesPerSecond: progress.bytesPerSecond || null }),
   );
   updater.on("update-downloaded", (info) => dispatch({ type: "downloaded", version: info.version }));
-  updater.on("error", (error) => dispatch({ type: "error", message: message(error) }));
+  updater.on("error", (error) => dispatch({ type: "error", message: updateErrorMessage(error) }));
   return updater;
 }
 
@@ -91,7 +87,7 @@ export async function checkForUpdates(): Promise<UpdateState> {
     const result = await (await updater()).checkForUpdates();
     if (!result) return dispatch({ type: "not-available", at: new Date().toISOString() });
   } catch (error) {
-    return dispatch({ type: "error", message: message(error) });
+    return dispatch({ type: "error", message: updateErrorMessage(error) });
   }
   return state;
 }
@@ -102,7 +98,7 @@ export async function downloadUpdate(): Promise<UpdateState> {
   try {
     await (await updater()).downloadUpdate();
   } catch (error) {
-    return dispatch({ type: "error", message: message(error) });
+    return dispatch({ type: "error", message: updateErrorMessage(error) });
   }
   return state;
 }

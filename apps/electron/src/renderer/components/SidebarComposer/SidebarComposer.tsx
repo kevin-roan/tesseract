@@ -73,7 +73,7 @@ export function SidebarComposer({
   return (
     <Composer
       compact
-      propertiesLayout="stacked"
+      propertiesLayout="scroll"
       slashPlacement="above"
       value={value}
       onChange={onChange}

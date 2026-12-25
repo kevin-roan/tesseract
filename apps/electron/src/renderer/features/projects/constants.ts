@@ -30,6 +30,7 @@ export const LOG_SNAPSHOT_INTERVAL_MS = 2000;
 export const CLONE_LOG_HEIGHT = 260;
 export const CREATE_DIALOG_WIDTH = 520;
 export const RENAME_DIALOG_WIDTH = 460;
+export const COLOR_DIALOG_WIDTH = 420;
 export const RUN_DIALOG_WIDTH = 520;
 export const META_SEPARATOR = " · ";
 export const PARAGRAPH = "\n\n";
@@ -101,6 +102,7 @@ export const PROJECTS_ICONS = {
   warning: "warning",
   copy: "copy",
   rename: "rename",
+  color: "color",
   delete: "delete",
   hide: "hide",
   show: "show",

@@ -1,12 +1,15 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { describeError } from "../../../app/connection";
 import { useActionMenu, type MenuSections } from "../../../components/ActionMenu";
-import { MACHINE_LABELS, useMachines, type MachineRow } from "../../../features/machines";
+import { MACHINE_LABELS, machineAddress, useMachines, useNetworkMachines, type MachineRow } from "../../../features/machines";
+import { useHostTailnetState } from "../../../features/account/hooks/use-host-tailnet";
 import { usePreferencesToast } from "../shared/use-preferences-toast";
 import { SECTION_LABELS as L } from "./labels";
 
 export function useMachinesGroup() {
   const machines = useMachines();
+  const { machines: found, refresh: findNetwork, connect } = useNetworkMachines();
+  const tailnet = useHostTailnetState();
   const menu = useActionMenu();
   const toast = usePreferencesToast();
   const [menuId, setMenuId] = useState<string | null>(null);
@@ -16,6 +19,28 @@ export function useMachinesGroup() {
   useEffect(() => {
     refreshStatus(true);
   }, [refreshStatus]);
+
+  const onlinePeers = tailnet?.node?.peers.filter((peer) => peer.online).length ?? 0;
+  useEffect(() => {
+    findNetwork();
+  }, [findNetwork, tailnet?.status, onlinePeers]);
+
+  const refresh = useCallback(() => {
+    refreshStatus();
+    findNetwork();
+  }, [findNetwork, refreshStatus]);
+
+  const network = useMemo(
+    () =>
+      found.map((machine) => ({
+        id: machine.url,
+        title: machine.name,
+        subtitle: L.machineSubtitle([MACHINE_LABELS.network.kinds[machine.kind], machineAddress(machine.url), L.machineInNetwork]),
+        connect: () => connect(machine),
+      })),
+    [connect, found],
+  );
+  const needsSignIn = tailnet !== null && tailnet.status !== "running" && tailnet.status !== "missing";
 
   const openMenu = useCallback(
     (id: string, element: HTMLElement) => {
@@ -52,5 +77,5 @@ export function useMachinesGroup() {
 
   const subtitle = useCallback((machine: MachineRow) => L.machineSubtitle([machine.detail, machine.statusLabel, machine.hostLabel]), []);
 
-  return { ...machines, menu, sections, openMenu, menuTarget: target, subtitle };
+  return { ...machines, network, needsSignIn, refresh, menu, sections, openMenu, menuTarget: target, subtitle };
 }

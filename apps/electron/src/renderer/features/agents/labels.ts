@@ -201,6 +201,7 @@ export const QUESTION_LABELS = {
 
 export const CONVERSATION_LABELS = {
   openInMain: "Open in Tesseract",
+  closePreview: "Close preview",
   back: "Back",
   session: "Session {id}",
   you: "You",
@@ -221,6 +222,9 @@ export const CONVERSATION_LABELS = {
   loading: "Loading conversation…",
   loadFailedTitle: "Couldn't load this conversation",
   retry: "Try again",
+  retryRun: "Retry",
+  retryFailed: "Couldn't retry the run: {error}",
+  retrySourceGone: "The chat this one was copied from is no longer available.",
   dismiss: "Dismiss",
   jump: "Jump to latest",
   continues: "Continues “{title}”",
@@ -258,6 +262,17 @@ export const CONVERSATION_LABELS = {
   openPreviousChat: "Open previous chat",
   previousChatLoading: "Loading previous chat…",
   previousChatLoadFailed: "Couldn't load the previous chat.",
+} as const;
+
+export const LIMIT_LABELS = {
+  waiting: "Usage limit reached. This chat continues by itself at {time}, in {left}.",
+  resuming: "The usage limit has reset. Continuing this chat…",
+  limited: "Usage limit reached. It resets at {time}.",
+  reset: "The usage limit has reset.",
+  cancel: "Don't continue",
+  enable: "Continue automatically",
+  resume: "Continue now",
+  failed: "Couldn't change that: {error}",
 } as const;
 
 export const SESSION_LABELS = {
@@ -319,6 +334,22 @@ export const FORK_LABELS = {
   menu: "Fork chat",
   notice: "New chat forked from here. The original stays unchanged; your next message starts the fork.",
   cancel: "Cancel",
+} as const;
+
+export const HANDOFF_LABELS = {
+  menu: "Continue with another provider…",
+  notice: "Out of usage, or stuck? A copy of this chat can go on with another provider.",
+  action: "Continue with…",
+  title: "Continue with another provider",
+  body: (name: string) =>
+    `This chat is copied to ${name} as a new chat, and its text is sent to ${name}. The original chat and its history stay as they are.`,
+  providers: "Continue with",
+  message: (name: string) => `Message to ${name}`,
+  stopsResume: "This chat was going to continue by itself once its limit resets. That is turned off when the copy starts.",
+  confirm: "Copy and continue",
+  cancel: "Cancel",
+  failed: (error: string) => `Couldn't copy the chat: ${error}`,
+  switched: (name: string) => `Continued with ${name}`,
 } as const;
 
 export const CLEAR_LABELS = {

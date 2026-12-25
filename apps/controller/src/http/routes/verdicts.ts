@@ -23,4 +23,6 @@ export function registerVerdictRoutes(app: Hono, services: Services): void {
   app.post(rest.verdictCancel, (c) => c.json(verdicts.cancel(idParam(c, "verdict"))));
 
   app.post(rest.verdictRun, (c) => c.json(verdicts.run(idParam(c, "verdict"))));
+
+  app.post(rest.verdictRetry, (c) => c.json(verdicts.retry(idParam(c, "verdict"))));
 }

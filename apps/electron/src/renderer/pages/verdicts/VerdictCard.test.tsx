@@ -8,7 +8,7 @@ import { renderWithProviders } from "../../test/render";
 import { VerdictCard } from "./VerdictCard";
 
 function renderCard(expanded: boolean, verdict: Verdict = sampleVerdict) {
-  const handlers = { onToggle: vi.fn(), onOpenChat: vi.fn(), onRunNow: vi.fn(), onCancel: vi.fn(), onChooseAgent: vi.fn(), onEdit: vi.fn(), onDelete: vi.fn() };
+  const handlers = { onToggle: vi.fn(), onOpenChat: vi.fn(), onRunNow: vi.fn(), onRetryChats: vi.fn(), onCancel: vi.fn(), onChooseAgent: vi.fn(), onEdit: vi.fn(), onDelete: vi.fn() };
   renderWithProviders(
     <MemoryRouter>
       <VerdictCard verdict={verdict} expanded={expanded} focused={false} {...handlers} />
@@ -44,6 +44,34 @@ describe("VerdictCard", () => {
     fireEvent.click(screen.getByRole("button", { name: "OpenCode" }));
     fireEvent.click(screen.getByRole("option", { name: /Default/ }));
     expect(onChooseAgent).toHaveBeenCalledWith(watching, 0, { agent: "opencode", providerId: "opencode" });
+  });
+
+  it("says why a verdict failed and retries its failed chats, or runs the actions anyway", () => {
+    const chats = sampleVerdict.chats.map((chat) => ({ ...chat, status: "failed" as const, detail: "Quota reached" }));
+    const actionResults = sampleVerdict.actionResults.map((result) => ({ ...result, state: "skipped" as const }));
+    const { onRetryChats, onRunNow } = renderCard(true, { ...sampleVerdict, state: "failed", chats, actionResults });
+    expect(screen.getByText("2 chats did not succeed, so the actions were skipped.")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Retry 2 chats" }));
+    expect(onRetryChats).toHaveBeenCalledWith(sampleVerdict.id);
+    fireEvent.click(screen.getByRole("button", { name: "Sidebar bugs actions" }));
+    fireEvent.click(screen.getByRole("menuitem", { name: "Run actions anyway" }));
+    expect(onRunNow).toHaveBeenCalledWith(sampleVerdict.id);
+  });
+
+  it("retries a failed action and opens the chat it started", () => {
+    const verdict: Verdict = {
+      ...sampleVerdict,
+      state: "failed",
+      chats: sampleVerdict.chats.slice(0, 1),
+      actions: [{ kind: "prompt", prompt: "Ship it" }],
+      actionResults: [{ state: "failed", detail: "Usage limit reached", refId: "run_4d0f6h8j2l", startedAt: null, endedAt: null }],
+    };
+    const { onRunNow, onOpenChat } = renderCard(true, verdict);
+    expect(screen.getByText("Usage limit reached")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Open chat" }));
+    expect(onOpenChat).toHaveBeenCalledWith("run_4d0f6h8j2l");
+    fireEvent.click(screen.getByRole("button", { name: "Retry actions" }));
+    expect(onRunNow).toHaveBeenCalledWith(verdict.id);
   });
 
   it("offers no agents once the verdict is done", () => {

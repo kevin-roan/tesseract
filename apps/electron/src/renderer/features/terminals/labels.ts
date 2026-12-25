@@ -109,6 +109,8 @@ export const PANEL_LABELS = {
     right: "Move panel to the right",
   },
   hide: "Hide panel",
+  hideList: "Hide terminal list",
+  showList: "Show terminal list",
   zoomed: "Zoomed",
   unzoom: "Show the other panes",
   emptyTitle: "No terminals in this project",

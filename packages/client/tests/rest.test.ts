@@ -276,6 +276,14 @@ describe("REST endpoints", () => {
       response: { ...sampleAgentRun, needsMe: true },
     },
     {
+      name: "autoResumeAgentRun",
+      call: (c) => c.autoResumeAgentRun("run_1", { enabled: true }),
+      method: "POST",
+      path: "/v1/agent/runs/run_1/auto-resume",
+      body: { enabled: true },
+      response: { ...sampleAgentRun, autoResumeAt: "2026-01-02T03:04:05.000Z" },
+    },
+    {
       name: "deleteAgentRuns",
       call: (c) => c.deleteAgentRuns({ ids: ["run_q1w2e3r4t5"] }),
       method: "POST",

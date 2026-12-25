@@ -28,6 +28,12 @@ export const useRunVerdict = () =>
     (queryClient, sandboxId, verdict) => storeVerdict(queryClient, sandboxId, verdict),
   );
 
+export const useRetryVerdict = () =>
+  useSandboxMutation(
+    (client, verdictId: string) => client.retryVerdict(verdictId),
+    (queryClient, sandboxId, verdict) => storeVerdict(queryClient, sandboxId, verdict),
+  );
+
 export const useDeleteVerdict = () =>
   useSandboxMutation(
     (client, verdictId: string) => client.deleteVerdict(verdictId),

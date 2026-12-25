@@ -76,6 +76,17 @@
   padding-right: 68px;
 }
 
+.badge {
+  display: inline-flex;
+  flex: none;
+  border-radius: var(--to-radius-sm);
+}
+
+.badge[data-tinted] .badgeInner {
+  background: rgba(var(--project-tint), 0.14);
+  color: rgb(var(--project-tint));
+}
+
 .titles {
   display: flex;
   flex-direction: column;

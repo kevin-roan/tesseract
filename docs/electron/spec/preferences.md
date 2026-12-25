@@ -25,7 +25,7 @@ API: `openPreferences(pageId?: PageId)`. Unknown ids fall back to the first page
 GTK app actually creates a new dialog per call (quirk — do not copy: focus the existing one and switch page instead).
 
 Page registry (`sections/*/section.ts`, sorted by `order`; the first page is `appearance`). The sidebar shows the pages
-under their `group`: `general` (no heading), "Connections", "Devices" and "Sandbox" (only with the sandbox UI).
+under their `group`: `general` (no heading), "Connections", "Devices", "Sandbox" (only with the sandbox UI) and `app` (no heading), so About is always last.
 
 | order | id | Title (nav + breadcrumb) | Group | Icon key |
 |---|---|---|---|---|
@@ -34,15 +34,14 @@ under their `group`: `general` (no heading), "Connections", "Devices" and "Sandb
 | 20 | `claude` | "Claude" | `general` | `agents` |
 | 30 | `stt` | "Speech-to-text" | `general` | `microphone` |
 | 35 | `read-aloud` | "Read aloud" | `general` | `volumeUp` |
-| 40 | `about` | "About" | `general` | `info` |
 | 100 | `connection` | "Connection" | `connections` | `connection` |
 | 110 | `account` | "Account" | `connections` | `assignee` |
 | 120 | `host-shell` | "Host shell" | `connections` | `terminal` |
 | 130 | `remote-desktop` | "Remote desktop" | `connections` | `display` |
 | 200 | `android` | "Android" | `devices` | `smartphone` |
-| 210 | `dynamic-island` | "Dynamic Island" | `devices` | `activity` |
 | 300 | `containers` | "Containers" | `sandbox` | `server` |
 | 310 | `sandbox` | "Sandbox" | `sandbox` | `sandbox` |
+| 900 | `about` | "About" | `app` | `info` |
 
 Current layout (replaces the GTK measurements in §2.1–2.3 where they differ): sheet 1040 × 720; a 232px sidebar on
 `surface` with a right divider (search, grouped pages, profile button) and the page on `background`, edge to edge, with

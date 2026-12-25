@@ -1,4 +1,4 @@
-import { DEFAULT_AGENT_KIND, type AgentRun, type AgentRunMode, type InboxItem, type Provider } from "@tesseract/protocol";
+import { DEFAULT_AGENT_KIND, nextTurn, type AgentRun, type AgentRunMode, type InboxItem, type Provider } from "@tesseract/protocol";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { describeError } from "../../../app/connection";
 import { useApiClient, useApiQuery } from "../../../app/data";
@@ -13,17 +13,18 @@ import { useStartInChatWindow } from "../../../features/agents/hooks/use-chat-wi
 import { useAgentProviders } from "../../../features/agents/hooks/use-agent-providers";
 import { useNeedsMe } from "../../../features/agents/hooks/use-needs-me";
 import { useNow } from "../../../features/agents/hooks/use-now";
+import { useRetryRun } from "../../../features/agents/hooks/use-retry-run";
 import { agentModelKey, DEFAULT_MODE, previousRun } from "../../../features/agents/model";
 import { usePreviousChats } from "../../../features/agents/previous-chat-store";
 import { followUpBlock, keptEffort, runProvider, startChoice } from "../../../features/agents/providers";
 import { combineQueued, mergeDraft, queuedAttachments, useQueuedMessages, useQueueStore, type QueuedMessage } from "../../../features/agents/queue-store";
-import { ATTENTION_LABELS, CONVERSATION_LABELS, formatLabel, MANAGE_LABELS, NEW_LABELS } from "../../../features/agents/labels";
+import { ATTENTION_LABELS, CONVERSATION_LABELS, formatLabel, HANDOFF_LABELS, MANAGE_LABELS, NEW_LABELS } from "../../../features/agents/labels";
 import { useMarkSeen } from "../../../features/agents/seen-store";
 import { useBrainDraft } from "../../../features/brain/hooks/use-brain-draft";
 import { brainChatOf, toPick } from "../../../features/brain/model";
 import { useTerminalsCache } from "../../../features/terminals/hooks/use-terminals-list";
 import { estimateGrid } from "../../../features/terminals/model";
-import { chatTitle, earlierRuns, forkableTurn, forkLookup, forkOrigin, forkSource, runTitle, isRunning, projectName, type NameLookup } from "../timeline/run-info";
+import { chatTitle, copySource, earlierRuns, forkableTurn, forkLookup, forkOrigin, runTitle, isRunning, projectName, type NameLookup } from "../timeline/run-info";
 import { HEADER_TICK_MS, IDLE_TICK_MS } from "./constants";
 import {
   buildNotices,
@@ -39,7 +40,9 @@ import {
 } from "./model";
 import type { ConversationViewProps } from "./types";
 import { useAccountCarry } from "./use-account-carry";
+import { useHandoff } from "./use-handoff";
 import { useAttentionToasts } from "./use-attention-toasts";
+import { useLimitWait } from "./use-limit-wait";
 import { useMissingHistory } from "./use-missing-history";
 import { useRunFeed } from "./use-run-feed";
 import { useRunQuestion } from "./use-run-question";
@@ -87,7 +90,7 @@ export function useConversation(props: ConversationViewProps) {
     [run, mergedRuns, running],
   );
   useMarkSeen(seenIds, active);
-  const now = useNow(running ? HEADER_TICK_MS : IDLE_TICK_MS, active);
+  const now = useNow(running || run?.autoResumeAt ? HEADER_TICK_MS : IDLE_TICK_MS, active);
 
   const projects = useApiQuery(AGENTS_QUERY_KEYS.projects, (api, signal) => api.listProjects({ signal }), {
     enabled: givenNames === undefined,
@@ -119,7 +122,9 @@ export function useConversation(props: ConversationViewProps) {
     },
     [run?.id, updateRun, onRunChanged],
   );
+  const limitNotice = useLimitWait(cleared || forking ? null : run, mergedRuns, now, onMarked);
   const { toggle: needsMe, draft: startsMarked } = useNeedsMe(run, cleared || forking, onMarked);
+  const { connected: retryConnected, retry: retryAgentRun, isRetrying } = useRetryRun(mergedRuns);
   const agent = run?.agent ?? DEFAULT_AGENT_KIND;
   const { settings: providerSettings, known: providersKnown, manage: manageProviders } = useAgentProviders();
   const provider = useMemo(() => runProvider(providerSettings, { agent, providerId: run?.providerId ?? null }), [providerSettings, agent, run?.providerId]);
@@ -277,11 +282,46 @@ export function useConversation(props: ConversationViewProps) {
     setDraft(run.prompt);
     addBrain(run.brainContexts ?? []);
   }, [run, addBrain]);
+  const openStarted = useCallback(
+    (started: AgentRun) => {
+      if (onFollowUpStarted) onFollowUpStarted(started);
+      else {
+        onRunChanged?.(started);
+        onSelectRun(started.id);
+      }
+    },
+    [onFollowUpStarted, onRunChanged, onSelectRun],
+  );
+  const canRetryRun = retryConnected && run !== null && !forking && !cleared && !rerunning && run.state === "failed" && !run.archivedAt && !blocked;
+  const retrying = run !== null && isRetrying(run.id);
+  const retryRun = useCallback(() => {
+    if (run && canRetryRun) void retryAgentRun(run, openStarted);
+  }, [run, canRetryRun, retryAgentRun, openStarted]);
+  const handoff = useHandoff({
+    run: forking || cleared ? null : run,
+    settings: providerSettings,
+    mode,
+    autoTitle: claudeChatTitles,
+    draft: { text: draft, prompt: attachments.prompt, attachmentIds: attachments.uploadIds, brainContextIds: brain.ids, blocked: attachments.blocked || brain.blocked },
+    onStarted: (started) => {
+      setDraft("");
+      clearAttachments();
+      clearBrain();
+      openStarted(started);
+    },
+  });
+  const handoffRef = useRef(handoff.open);
+  handoffRef.current = handoff.open;
+  const canHandoff = handoff.open !== null;
+  const openHandoff = useMemo(() => (canHandoff ? () => handoffRef.current?.() : null), [canHandoff]);
+  const offersHandoff = canHandoff && !rerunning && (run?.state === "failed" || blocked !== null);
   const notices = useMemo(() => {
     const base = buildNotices(
       { link: feed.link, error: errorNotice, syncReport, cleared, forking, blocked: blocked?.message },
       { dismissError: () => setErrorNotice(null), dismissSync: () => setSyncReport(null), restoreChat: () => setClearedChat(null), cancelFork: () => setForkDraft(null), ...(manageProviders ? { manageProviders } : {}) },
     );
+    if (limitNotice) base.push(limitNotice);
+    if (offersHandoff && openHandoff) base.push({ key: "handoff", message: HANDOFF_LABELS.notice, tone: "info", actionLabel: HANDOFF_LABELS.action, onAction: openHandoff });
     if (!retryable) return base;
     const message = rerunning
       ? CONVERSATION_LABELS.rerunning
@@ -297,11 +337,11 @@ export function useConversation(props: ConversationViewProps) {
         ...(rerunning ? {} : { actionLabel: CONVERSATION_LABELS.editRerun, onAction: startRerun }),
       },
     ];
-  }, [feed.link, errorNotice, syncReport, cleared, forking, retryable, rerunning, run?.state, startRerun, blocked, manageProviders]);
+  }, [feed.link, errorNotice, syncReport, cleared, forking, retryable, rerunning, run?.state, startRerun, blocked, manageProviders, limitNotice, offersHandoff, openHandoff]);
 
   const sections = useMemo(
-    () => (forking ? [] : menuSections(run, { copySession, fork, reload: feed.reload, discard, remove: () => manage("delete") })),
-    [run, forking, fork, copySession, feed.reload, discard, manage],
+    () => (forking ? [] : menuSections(run, { copySession, fork, handoff: openHandoff, reload: feed.reload, discard, remove: () => manage("delete") })),
+    [run, forking, fork, openHandoff, copySession, feed.reload, discard, manage],
   );
 
   const stop = useCallback(() => {
@@ -335,23 +375,31 @@ export function useConversation(props: ConversationViewProps) {
   const startFollowUp = useCallback(
     (prompt: string, attachmentIds: string[], brainContextIds: string[], fromQueue: boolean) => {
       const replaces = rerunOfId !== null && rerunOfId === run?.id;
-      const source = cleared || !run ? null : forking ? { runId: run.id } : replaces ? forkSource(run) : null;
       const fresh = cleared || replaces || forking;
       if (!run || !client || (!fresh && !run.sessionId)) return Promise.reject(new Error("No session to continue"));
+      const findCopied = async () => {
+        if (cleared) return {};
+        if (forking) return { fork: { runId: run.id } };
+        if (!replaces) return {};
+        const sourceId = run.forkedFromRunId;
+        return copySource(run, sourceId ? (mergedRuns.find(({ id }) => id === sourceId) ?? (await client.getAgentRun(sourceId))) : null);
+      };
       setSending(true);
-      return client
-        .startAgentRun({
-          prompt,
-          projectId: run.projectId ?? undefined,
-          ...(fresh || !run.sessionId ? {} : { resumeSessionId: run.sessionId }),
-          ...(source ? { fork: source } : {}),
-          ...choice,
-          ...(claudeChatTitles ? { autoTitle: true } : {}),
-          mode,
-          ...(startsMarked || (replaces && run.needsMe) ? { needsMe: true } : {}),
-          attachmentIds: attachmentIds.length > 0 ? attachmentIds : undefined,
-          brainContextIds: brainContextIds.length > 0 ? brainContextIds : undefined,
-        })
+      return findCopied()
+        .then((copied) =>
+          client.startAgentRun({
+            prompt,
+            projectId: run.projectId ?? undefined,
+            ...(fresh || !run.sessionId ? {} : { resumeSessionId: run.sessionId }),
+            ...copied,
+            ...choice,
+            ...(claudeChatTitles ? { autoTitle: true } : {}),
+            mode,
+            ...(startsMarked || (replaces && run.needsMe) ? { needsMe: true } : {}),
+            attachmentIds: attachmentIds.length > 0 ? attachmentIds : undefined,
+            brainContextIds: brainContextIds.length > 0 ? brainContextIds : undefined,
+          }),
+        )
         .then(
           (started) => {
             setSending(false);
@@ -370,11 +418,7 @@ export function useConversation(props: ConversationViewProps) {
             }
             setErrorNotice(null);
             setForkDraft(null);
-            if (onFollowUpStarted) onFollowUpStarted(started);
-            else {
-              onRunChanged?.(started);
-              onSelectRun(started.id);
-            }
+            openStarted(started);
             if (replaces) {
               setRerunOfId(null);
               archiveReplaced(run);
@@ -444,6 +488,9 @@ export function useConversation(props: ConversationViewProps) {
   const finalState = run && !running ? run.state : null;
   const queuedRunId = run?.id ?? null;
   const resumable = Boolean(run?.sessionId);
+  const limited = Boolean(run?.limitResetsAt);
+  const waiting = Boolean(run?.autoResumeAt);
+  const continuation = useMemo(() => (run?.limitResetsAt ? nextTurn(run, mergedRuns) : null), [run, mergedRuns]);
   useEffect(() => {
     if (!finalState || !queuedRunId) return;
     const restore = (messages: readonly QueuedMessage[]) => {
@@ -452,7 +499,8 @@ export function useConversation(props: ConversationViewProps) {
       setDraft((current) => mergeDraft(current, prompt));
       addBrain(brainContexts);
     };
-    if (finalState === "cancelled" || !resumable || blocked) {
+    if (limited && (waiting || continuation)) return;
+    if (finalState === "cancelled" || !resumable || blocked || limited) {
       restore(takeQueued(queuedRunId));
       return;
     }
@@ -467,7 +515,26 @@ export function useConversation(props: ConversationViewProps) {
       showToast(message, { tone: "danger" });
     });
     // startFollowUp changes with every run update; only the run ending (or the account question being answered) should send the queue.
-  }, [finalState, queuedRunId, resumable, shiftQueued, takeQueued, carryHolding]);
+  }, [finalState, queuedRunId, resumable, shiftQueued, takeQueued, carryHolding, limited, waiting]);
+
+  /** The turn that went on by itself after a usage limit takes over the screen, unless the chat had moved on before it was opened. */
+  const waitedRunId = useRef<string | null>(null);
+  useEffect(() => {
+    if (!run) return;
+    if (!continuation) {
+      waitedRunId.current = run.autoResumeAt ? run.id : waitedRunId.current;
+      return;
+    }
+    if (waitedRunId.current !== run.id || sending || cleared || forking || rerunning) return;
+    waitedRunId.current = null;
+    continuedRunId.current = continuation.id;
+    onSelectRun(continuation.id);
+  }, [run, continuation, sending, cleared, forking, rerunning, onSelectRun]);
+  /** Replies queued on a turn that hit a limit go out after the turn that continues it. */
+  useEffect(() => {
+    if (!run) return;
+    for (const turn of earlierRuns(run, mergedRuns)) if (turn.limitResetsAt) moveQueued(turn.id, run.id);
+  }, [run, mergedRuns, moveQueued]);
 
   /** Closing the account question without an answer hands queued replies back as a draft. */
   const dismissCarry = useCallback(() => {
@@ -501,11 +568,16 @@ export function useConversation(props: ConversationViewProps) {
     header: {
       title: run ? (blank ? runTitle("") : chatTitle(run, claudeChatTitles)) : "",
       project: run ? projectName(run.projectId, names) : "",
-      actions: forking ? { ...headerActions(run, sessions), terminalId: null, archive: false, unarchive: false } : headerActions(run, sessions),
+      actions: forking
+        ? { ...headerActions(run, sessions), retry: false, terminalId: null, archive: false, unarchive: false }
+        : { ...headerActions(run, sessions), retry: canRetryRun },
       fork,
+      handoff: openHandoff,
       origin,
       sections,
       stopping,
+      retrying,
+      onRetry: canRetryRun ? retryRun : undefined,
       openTerminal,
       cli: run?.sessionId && !forking && agent === "claude"
         ? { tooltip: running ? CONVERSATION_LABELS.switchToCliFork : CONVERSATION_LABELS.switchToCliResume, busy: openingCli, open: switchToCli }
@@ -515,6 +587,7 @@ export function useConversation(props: ConversationViewProps) {
     },
     stopDialog: { open: confirmStop, close: () => setConfirmStop(false), confirm: stop },
     carry: { ...carry, dismiss: dismissCarry },
+    handoff: handoff.dialog,
     cleared,
     blank,
     openFork,

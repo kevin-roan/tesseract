@@ -11,15 +11,17 @@ describe("canForkRun", () => {
     expect(canForkRun({ ...run, sessionId: null }, [])).toBe(false);
   });
 
-  test("OpenCode chats fork from their newest turn only", () => {
-    const [first, last] = [{ ...run, agent: "opencode" } as const, { ...later, agent: "opencode" } as const];
-    expect(canForkRun(first, [first, last])).toBe(false);
-    expect(canForkRun(last, [first, last])).toBe(true);
+  test("chat-only agents fork from their newest turn only", () => {
+    for (const agent of ["opencode", "codex", "cursor", "antigravity"] as const) {
+      const [first, last] = [{ ...run, agent } as const, { ...later, agent } as const];
+      expect(canForkRun(first, [first, last])).toBe(false);
+      expect(canForkRun(last, [first, last])).toBe(true);
+    }
   });
 
-  test("not with other agents or a controller that cannot fork", () => {
-    expect(canForkRun({ ...run, agent: "codex" }, [])).toBe(false);
+  test("not when the controller cannot fork or the chat has no session", () => {
     expect(canForkRun({ ...run, forkedFromSessionId: undefined }, [])).toBe(false);
+    expect(canForkRun({ ...run, sessionId: null }, [])).toBe(false);
   });
 });
 

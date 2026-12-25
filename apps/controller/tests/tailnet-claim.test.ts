@@ -295,6 +295,53 @@ describe("sandbox tailnet claim", () => {
     expect((await send(second.baseUrl, "GET", "/v1/projects", claimed.token)).status).toBe(401);
   });
 
+  test("pushes end for a revoked phone and once another user owns the node", async () => {
+    let clock = Date.now();
+    const api = new FakeLocalApi();
+    const sent: string[][] = [];
+    controller = await startTestController({
+      env: { TESSERACT_PUSH_URL: "https://push.test/send" },
+      controller: {
+        claims: { tailnetFetch: api.fetch, now: () => clock },
+        push: {
+          fetch: async (_url, init) => {
+            const messages = JSON.parse(String(init.body)) as { to: string }[];
+            sent.push(messages.map((message) => message.to).sort());
+            return Response.json({ data: messages.map(() => ({ status: "ok" })) });
+          },
+        },
+      },
+    });
+    const t = controller;
+    const { inbox, push } = t.controller.services;
+    const register = async (token: string, name: string) => {
+      const body = JSON.stringify({ token: `ExponentPushToken[${name}]`, platform: "ios", deviceId: name });
+      expect((await send(t.baseUrl, "POST", "/v1/push/devices", token, body)).status).toBe(200);
+    };
+    const notify = async (title: string) => {
+      const count = sent.length;
+      inbox.add({ kind: "completed", title, body: "" });
+      await Bun.sleep(30);
+      return sent.slice(count).flat();
+    };
+
+    const phone = await claimOk(t.baseUrl);
+    api.whoisBody = whois({ StableID: "nTablet", Hostinfo: { Hostname: "tablet" } });
+    const tablet = await claimOk(t.baseUrl);
+    await register(phone.token, "phone");
+    await register(tablet.token, "tablet");
+    await register(TEST_TOKEN, "main");
+    expect(await notify("all")).toEqual(["ExponentPushToken[main]", "ExponentPushToken[phone]", "ExponentPushToken[tablet]"]);
+
+    expect((await send(t.baseUrl, "DELETE", `/v1/auth/devices/${tablet.deviceId}`, TEST_TOKEN)).status).toBe(204);
+    expect(await notify("revoked")).toEqual(["ExponentPushToken[main]", "ExponentPushToken[phone]"]);
+
+    api.statusBody = status({ UserID: 333 });
+    clock += 61_000;
+    expect(await notify("other owner")).toEqual(["ExponentPushToken[main]"]);
+    expect(push.list().map((device) => device.deviceId)).toEqual(["main"]);
+  });
+
   test("health names the service so phones can recognise it", async () => {
     const t = await startSandbox(new FakeLocalApi());
     const health = (await send(t.baseUrl, "GET", "/v1/health", null)).body;

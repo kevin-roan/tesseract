@@ -14,9 +14,12 @@ export interface TimelineEntryProps {
   now?: number;
   /** Forks the chat after a turn; left out where that is not possible. */
   onFork?: (run: AgentRun) => void;
+  /** Retries a failed run. */
+  onRetry?: () => void;
+  retrying?: boolean;
 }
 
-function TimelineEntryView({ item, run, now, onFork }: TimelineEntryProps) {
+function TimelineEntryView({ item, run, now, onFork, onRetry, retrying }: TimelineEntryProps) {
   switch (item.kind) {
     case "prompt":
       return <PromptCard text={item.text} startedAt={item.startedAt} attachments={item.attachments} brainContexts={run?.brainContexts} />;
@@ -28,7 +31,7 @@ function TimelineEntryView({ item, run, now, onFork }: TimelineEntryProps) {
     case "system":
       return null;
     case "outcome":
-      return run ? <RunOutcome item={item} run={run} now={now} onFork={onFork} /> : null;
+      return run ? <RunOutcome item={item} run={run} now={now} onFork={onFork} onRetry={onRetry} retrying={retrying} /> : null;
   }
 }
 

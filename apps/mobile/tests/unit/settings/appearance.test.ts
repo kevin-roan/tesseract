@@ -1,6 +1,6 @@
 import { Appearance } from "react-native";
 import { act, renderHook } from "@testing-library/react-native";
-import { THEME_IDS, themeById, themeLayers } from "@tesseract/protocol/themes";
+import { DEFAULT_THEME, THEME_IDS, themeById, themeLayers } from "@tesseract/protocol/themes";
 
 import { useAppScheme } from "@/features/settings/hooks/use-app-scheme";
 import { useSettingsStore } from "@/features/settings/store/settings-store";
@@ -42,11 +42,11 @@ describe("appearance", () => {
   it("drives the app scheme and the native color scheme from the setting", async () => {
     const setColorScheme = jest.spyOn(Appearance, "setColorScheme");
     const { result } = await renderHook(() => useAppScheme());
-    expect(result.current).toBe("graphite");
+    expect(result.current).toBe(DEFAULT_THEME.dark);
     expect(setColorScheme).toHaveBeenLastCalledWith("dark");
 
     await act(() => useSettingsStore.getState().setAppearance("light"));
-    expect(result.current).toBe("graphite-light");
+    expect(result.current).toBe(DEFAULT_THEME.light);
     expect(setColorScheme).toHaveBeenLastCalledWith("light");
 
     await act(() => useSettingsStore.getState().setAppearance("system"));
@@ -78,7 +78,7 @@ describe("themes", () => {
   it("restores saved themes and replaces unknown or wrong-mode ones with the default", async () => {
     seedKvStore(SETTINGS_STORE_NAME, JSON.stringify({ state: { darkTheme: "nord", lightTheme: "dracula" }, version: 1 }));
     await useSettingsStore.persist.rehydrate();
-    expect(useSettingsStore.getState()).toMatchObject({ darkTheme: "nord", lightTheme: "graphite-light" });
+    expect(useSettingsStore.getState()).toMatchObject({ darkTheme: "nord", lightTheme: DEFAULT_THEME.light });
   });
 
   it.each(THEME_IDS)("draws %s in the desktop app's colors", (scheme) => {

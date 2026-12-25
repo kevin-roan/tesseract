@@ -34,6 +34,10 @@ export interface DialogShellProps {
   describedBy?: string;
   className?: string;
   bodyClassName?: string;
+  /** Fixed sheet height; the window still caps it. */
+  height?: number;
+  /** The body has no padding or scroll of its own: its panes bring them. */
+  flush?: boolean;
   onExitComplete?: () => void;
   children?: ReactNode;
 }
@@ -57,6 +61,8 @@ export function DialogShell({
   describedBy,
   className,
   bodyClassName,
+  height,
+  flush = false,
   onExitComplete,
   children,
 }: DialogShellProps) {
@@ -73,7 +79,7 @@ export function DialogShell({
 
   const content = (
     <>
-      <header className={cx(styles.header, variant === "confirm" && styles.confirmHeader)}>
+      <header className={cx(styles.header, flush && styles.flushHeader, variant === "confirm" && styles.confirmHeader)}>
         <Breadcrumb title={title} titleId={titleId} context={variant === "confirm" ? null : context} />
         <div className={styles.trailing}>
           {headerTrailing}
@@ -83,12 +89,12 @@ export function DialogShell({
           <IconButton icon="close" label={DIALOG_LABELS.close} size={24} onClick={onClose} />
         </div>
       </header>
-      <div ref={bodyRef} className={cx(styles.body, bodyClassName)}>
+      <div ref={bodyRef} className={cx(styles.body, flush && styles.flush, bodyClassName)}>
         {children}
       </div>
       <OverlayScrollbar target={bodyRef} />
       {footerStart || footerEnd ? (
-        <footer className={styles.footer}>
+        <footer className={cx(styles.footer, flush && styles.flushFooter)}>
           <div className={styles.footerStart}>{footerStart}</div>
           <div className={styles.footerEnd}>{footerEnd}</div>
         </footer>
@@ -100,7 +106,7 @@ export function DialogShell({
     <motion.div
       ref={sheetRef}
       className={cx(styles.sheet, !modal && styles.inline, className)}
-      style={{ "--dialog-width": `${width}px` } as CSSProperties}
+      style={{ "--dialog-width": `${width}px`, height } as CSSProperties}
       role={role}
       aria-modal={modal || undefined}
       aria-labelledby={titleId}

@@ -17,7 +17,7 @@ export type DriverRun = {
   model?: string;
   effort?: string;
   resumeSessionId?: string;
-  /** Continue a copy of `resumeSessionId` under a new id. */
+  /** Continue a copy of `resumeSessionId` under a new id. With `prepareFork`, `resumeSessionId` already is the copy. */
   forkSession?: boolean;
   /** With `forkSession`: the message the copy ends with; without it the whole session is copied. */
   forkAt?: string;
@@ -31,6 +31,20 @@ export type DriverRun = {
 };
 
 export type DriverCommand = { argv: string[]; stdin: string };
+
+/** What a driver needs to copy a chat into a new session before that run starts. */
+export type ForkContext = {
+  /** The session to copy. */
+  sessionId: string;
+  /** The directory the run starts in. */
+  cwd: string;
+  /** The CLI binary the run will use. */
+  binary: string;
+  /** The environment the run will use. */
+  env: Env;
+  /** Aborted when the run is cancelled before it starts. */
+  signal: AbortSignal;
+};
 
 export type CliModel = { id: string; label: string; efforts: string[] };
 
@@ -60,7 +74,12 @@ export type AgentDriver = {
   knownModels: readonly CliModel[];
   knownEfforts: readonly string[];
   command(run: DriverRun): DriverCommand;
-  /** `prior` is what the resumed chat used so far, for CLIs that report a whole chat's tokens. */
+  /**
+   * Copies `sessionId` under a new session id before a fork's run starts, for CLIs without a fork flag.
+   * Agents that fork in `command` leave it out. The copy must leave the source untouched.
+   */
+  prepareFork?(context: ForkContext): Promise<string>;
+  /** `prior` is what the resumed or forked chat used so far, for CLIs that report a whole chat's tokens. */
   parser(prior: AgentRunUsage | null): StreamParser;
   probe(context: ProbeContext): Promise<ProbeFindings>;
 };

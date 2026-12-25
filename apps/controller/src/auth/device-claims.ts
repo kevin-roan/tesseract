@@ -235,6 +235,12 @@ export class DeviceClaims {
     return { devices: this.store.devices().map(publicDevice) };
   }
 
+  /** Ids of the device tokens that work now. Reads the tailnet owner first when that is due, so a new sign-in counts at once. */
+  async liveDeviceIds(): Promise<ReadonlySet<string>> {
+    if (this.now() - this.ownerCheckedAt >= OWNER_REFRESH_MS || this.ownerRefresh) await this.refreshOwner();
+    return new Set(this.owned().map((device) => device.id));
+  }
+
   revoke(id: string): void {
     if (!this.store.deleteDevice(id)) throw notFound(`Device ${id.slice(0, 80)} not found`);
     this.logger.info("revoked a device token", { device: id });

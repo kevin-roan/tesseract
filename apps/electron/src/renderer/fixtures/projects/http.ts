@@ -54,6 +54,11 @@ export default defineHttpFixtures([
   },
   {
     method: "PUT",
+    path: rest.projectColor,
+    respond: (request) => withProject(request, (project) => ({ ...project, color: (request.body as { color: string | null }).color })),
+  },
+  {
+    method: "PUT",
     path: rest.projectClaudeAccount,
     respond: (request) => withProject(request, (project) => ({ ...project, claudeAccountId: (request.body as { accountId: string | null }).accountId })),
   },

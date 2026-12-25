@@ -1,5 +1,5 @@
 import { EntryRow, PreferenceRow, PropertyRow, SettingsGroup } from "../../../../components/PreferenceRows";
-import { AccentPicker } from "../AccentPicker";
+import { AccentPicker } from "../../../../components/AccentPicker";
 import { IDENTITY_LABELS as L } from "../labels";
 import { SaveActions } from "./SaveActions";
 import type { ProviderGroupProps } from "./types";

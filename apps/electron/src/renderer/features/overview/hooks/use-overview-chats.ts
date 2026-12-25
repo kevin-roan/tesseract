@@ -2,18 +2,21 @@ import { useMemo } from "react";
 import { useShallow } from "zustand/react/shallow";
 import { useNavigateTo } from "../../../app/navigation";
 import { useSettings } from "../../../app/settings";
+import { showToast } from "../../../components/Toast";
 import { ALL_PROJECTS_KEY, NO_PROJECT_KEY } from "../../agents/constants";
 import { useChatRange } from "../../agents/chat-range";
 import { useAgentDetails } from "../../agents/hooks/use-agent-details";
 import { useAgentRuns, useArchivedRuns } from "../../agents/hooks/use-agent-runs";
 import { useSetChatRange } from "../../agents/hooks/use-chat-range";
 import { useNow } from "../../agents/hooks/use-now";
+import { useRetryRun } from "../../agents/hooks/use-retry-run";
 import { useRunActions } from "../../agents/hooks/use-run-actions";
 import { useSeenRuns, useSeenRunsSync } from "../../agents/seen-store";
 import { useWorkspaceProjects } from "../../projects/hooks/use-workspace";
 import { overviewChats } from "../chats-model";
 import { useChatFilters } from "../chats-store";
 import type { ChatFilters, OverviewChatsModel } from "../chats-types";
+import { CHATS_LABELS } from "../labels";
 
 export function useOverviewChats(): OverviewChatsModel {
   const setters = useChatFilters(
@@ -43,6 +46,7 @@ export function useOverviewChats(): OverviewChatsModel {
   const now = useNow();
   const navigate = useNavigateTo();
   const { setArchived } = useRunActions();
+  const { retry: retryRun } = useRetryRun(runs);
 
   const data = useMemo(
     () =>
@@ -70,10 +74,17 @@ export function useOverviewChats(): OverviewChatsModel {
         const { project } = useChatFilters.getState();
         navigate("agents", project === ALL_PROJECTS_KEY || project === NO_PROJECT_KEY ? { new: true } : { new: true, projectId: project });
       },
+      retry: (id: string) => {
+        const run = runs?.find((item) => item.id === id);
+        if (!run) return;
+        void retryRun(run, (started) =>
+          showToast(CHATS_LABELS.retrying, { action: { label: CHATS_LABELS.open, run: () => navigate("agents", { runId: started.id }) } }),
+        );
+      },
       archive: (id: string) => void setArchived([id], true),
       unarchive: (id: string) => void setArchived([id], false),
     }),
-    [setters, navigate, setArchived],
+    [setters, navigate, setArchived, runs, retryRun],
   );
 
   return { ...data, ...actions, range, setRange };

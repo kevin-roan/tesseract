@@ -17,6 +17,15 @@
   gap: 8px;
 }
 
+.groupHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-width: 0;
+  min-height: 30px;
+}
+
 .fields {
   display: flex;
   flex-direction: column;

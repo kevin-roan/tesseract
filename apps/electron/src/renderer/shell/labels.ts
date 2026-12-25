@@ -60,6 +60,7 @@ export const SHELL_LABELS = {
     open: "Open project",
     newConversation: "New conversation",
     rename: "Rename…",
+    color: "Color…",
     remove: "Remove from Tesseract…",
     delete: "Delete from sandbox…",
   },

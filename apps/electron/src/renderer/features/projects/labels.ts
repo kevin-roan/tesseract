@@ -113,6 +113,7 @@ export const DETAIL_LABELS = {
   location: "Location",
   storage: "Storage",
   claude: "Claude",
+  color: "Color",
   sandboxGroup: "Sandbox",
   directGroup: "Direct access",
   unlink: "Remove from Tesseract",
@@ -264,6 +265,16 @@ export const RENAME_LABELS = {
   cancel: "Cancel",
   renamed: (name: string) => `Renamed to ${name}`,
   reset: (id: string) => `${id} uses its detected name again`,
+} as const;
+
+export const COLOR_LABELS = {
+  title: "Project color",
+  group: "Project color",
+  none: "Automatic color",
+  custom: "Custom color",
+  hint: "Used in chats, the sidebar and project lists so you can tell projects apart at a glance.",
+  done: "Done",
+  failed: (name: string, error: string) => `Couldn't change ${name}'s color: ${error}`,
 } as const;
 
 export const HIDE_LABELS = {

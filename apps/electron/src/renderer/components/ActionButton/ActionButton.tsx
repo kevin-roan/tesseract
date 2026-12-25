@@ -7,15 +7,12 @@ import { Spinner } from "../Spinner";
 import { Tooltip } from "../Tooltip";
 import styles from "./ActionButton.module.css";
 
-export type ActionButtonVariant = "primary" | "secondary" | "flat" | "destructive" | "attention" | "link";
-export type ActionButtonTone = "danger" | "success" | "claude";
+export type ActionButtonVariant = "primary" | "solid" | "secondary" | "flat" | "destructive" | "attention" | "link";
 export type ActionButtonSize = "sm" | "md" | "dialog";
 
 export interface ActionButtonProps extends Omit<ButtonHTMLAttributes<HTMLButtonElement>, "children"> {
   label: string;
   variant?: ActionButtonVariant;
-  /** Tints a secondary button. */
-  tone?: ActionButtonTone;
   size?: ActionButtonSize;
   icon?: IconName | LucideIcon;
   /** A logo shown instead of an icon. */
@@ -31,7 +28,6 @@ export interface ActionButtonProps extends Omit<ButtonHTMLAttributes<HTMLButtonE
 export function ActionButton({
   label,
   variant = "secondary",
-  tone,
   size = "md",
   icon,
   mark,
@@ -61,7 +57,7 @@ export function ActionButton({
       type={type}
       aria-busy={busy || undefined}
       data-variant={variant}
-      className={cx(styles.button, styles[variant], tone && styles.tone, tone && styles[`tone-${tone}`], size !== "md" && styles[size], block && styles.block, muted && styles.muted, className)}
+      className={cx(styles.button, styles[variant], size !== "md" && styles[size], block && styles.block, muted && styles.muted, className)}
     >
       {lead ? (
         <span key={busy ? "busy" : "icon"} className={cx(styles.lead, busy && styles.leadEnter)}>

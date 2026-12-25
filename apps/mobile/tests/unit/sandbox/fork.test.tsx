@@ -54,6 +54,7 @@ const client = {
   startAgentRun: jest.fn(),
   listProjects: jest.fn(async () => [sampleProject]),
   listAgentRuns: jest.fn(),
+  getAgentRun: jest.fn(async () => ({ ...first, events: [] })),
   sessions: jest.fn(async () => [{ ...sampleClaudeSession, sessionId: "sess-1", agentRunId: null }]),
   status: jest.fn(async () => sampleStatus),
   getAgentRunChanges: jest.fn(async () => ({ patch: "", truncated: false })),
@@ -139,6 +140,7 @@ describe("forking a chat", () => {
   it("retries a fork without a session from the same reply", async () => {
     const { result } = await renderHook(() => useRetryAgentRun(forked, jest.fn()), { wrapper: wrapper() });
     await act(async () => result.current.retry());
+    await waitFor(() => expect(client.startAgentRun).toHaveBeenCalled());
     expect(client.startAgentRun.mock.calls[0]![0]).toMatchObject({ fork: { runId: "run_1" } });
   });
 });

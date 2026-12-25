@@ -14,8 +14,9 @@ import { ConversationDevices } from "./ConversationDevices";
 import { ConversationSyncSlot } from "./ConversationSyncSlot";
 import { ConversationView } from "./ConversationView";
 import type { ManageAction, SyncReport } from "./model";
+import type { ConversationPreviewControls } from "./types";
 
-export function ConversationPane({ runId, compact, autoFocus = false }: ConversationPaneProps) {
+export function ConversationPane({ runId, compact, autoFocus = false, preview }: ConversationPaneProps & { preview?: ConversationPreviewControls }) {
   usePreviousChatsSync();
   const { runs } = useAgentRuns();
   const archived = useArchivedRuns(false).runs;
@@ -63,6 +64,7 @@ export function ConversationPane({ runId, compact, autoFocus = false }: Conversa
       inboxItems={details.items}
       compact={compact}
       autoFocus={autoFocus || started}
+      preview={preview}
       discard={discard}
       syncReport={syncReport}
       onSyncReport={setSyncReport}

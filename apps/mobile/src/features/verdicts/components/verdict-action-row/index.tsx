@@ -17,13 +17,15 @@ export type VerdictActionRowProps = {
   result: VerdictActionResult | undefined;
   index: number;
   disabled?: boolean;
+  /** Opens the chat a prompt started. */
+  onOpenRun?: (runId: string) => void;
   /** Lets the user switch what answers a prompt; left out once the verdict can't change. */
   onChooseAgent?: (index: number, choice: AgentRunChoice) => void;
 };
 
 const createStyles = ({ spacing }: Theme) => StyleSheet.create({ picker: { paddingHorizontal: spacing.base, paddingBottom: spacing.md } });
 
-const VerdictActionRow = ({ action, result, index, disabled, onChooseAgent }: VerdictActionRowProps) => {
+const VerdictActionRow = ({ action, result, index, disabled, onOpenRun, onChooseAgent }: VerdictActionRowProps) => {
   const { styles } = useThemeStyles(createStyles);
   const { settings } = useProviders();
   const choose = useCallback((choice: AgentRunChoice) => onChooseAgent?.(index, choice), [onChooseAgent, index]);
@@ -31,17 +33,20 @@ const VerdictActionRow = ({ action, result, index, disabled, onChooseAgent }: Ve
   const state = actionStateMeta(result?.state ?? "pending");
   const title = `${index + 1}. ${actionTitle(action, agent?.label)}`;
   const subtitle = result?.detail ?? actionSubject(action) ?? undefined;
+  const runId = action.kind === "prompt" ? result?.refId : null;
   const testID = `verdict-action-${index}`;
   return (
     <View>
       <Row
         title={title}
         subtitle={subtitle}
-        subtitleLines={result?.state === "failed" ? 4 : 2}
+        subtitleLines={result?.state === "failed" ? 12 : 2}
         monoSubtitle={action.kind === "command" || result?.detail != null}
         icon={agent?.icon ?? actionIcon(action)}
         trailing={<Badge label={state.label} tone={state.tone} />}
         loading={result?.state === "running"}
+        chevron={Boolean(runId && onOpenRun)}
+        onPress={runId && onOpenRun ? () => onOpenRun(runId) : undefined}
         accessibilityLabel={[title, state.label, subtitle].filter(Boolean).join(", ")}
         testID={testID}
       />

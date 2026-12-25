@@ -491,8 +491,6 @@ export function buildSettingItems(snapshot: TuiConfigSnapshot, remote: RemoteSet
     booleanItem("system", SETTINGS_KEYS.sandboxAutostart, "Sandbox autostart", "Start local sandbox automatically", settings.sandboxAutostart),
     textItem("system", SETTINGS_KEYS.features, "Features", "Comma-separated optional features (sandbox)", settings.features),
     enumItem("system", SETTINGS_KEYS.remoteDesktopPolicy, "Remote desktop policy", "Phone access to computer screens", settings.remoteDesktopPolicy, plainOptions(DESKTOP_POLICIES)),
-    textItem("system", SETTINGS_KEYS.apnsKeyFile, "APNs key file", "Path to AuthKey .p8 file (empty disables)", settings.apnsKeyFile),
-    textItem("system", SETTINGS_KEYS.apnsTeamId, "APNs team ID", "Apple team ID (empty disables)", settings.apnsTeamId),
     textItem("system", ANDROID_CONFIG_KEYS.sdkRoot, "Android SDK root", "Absolute path to Android SDK", rawString(raw, ANDROID_CONFIG_KEYS.sdkRoot)),
     textItem("system", ANDROID_CONFIG_KEYS.avd, "Android AVD", "Default emulator AVD name", rawString(raw, ANDROID_CONFIG_KEYS.avd)),
     textItem("system", SANDBOX_CONFIG_KEYS.imageRef, "Sandbox image", "Container image reference override", rawString(raw, SANDBOX_CONFIG_KEYS.imageRef)),

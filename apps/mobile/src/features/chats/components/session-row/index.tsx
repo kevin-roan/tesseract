@@ -33,7 +33,6 @@ const SessionRow = ({ session, project, fork, needsMe = false, onOpen }: Session
       accessibilityLabel={[title, needsMe ? NEEDS_ME_COPY.label : null, subtitle, fork ? forkText(fork) : null, age].filter(Boolean).join(", ")}
       leading={<StatusDot tone={session.active ? "success" : "neutral"} live={session.active} />}
       trailing={needsMe ? <NeedsMeBadge /> : undefined}
-      highlight={needsMe ? "success" : undefined}
       onPress={() => onOpen(session)}
       testID={`chat-${session.sessionId}`}
     />

@@ -7,6 +7,7 @@ import EmptyState from "@/components/ui/empty-state";
 import IconButton from "@/components/ui/icon-button";
 import Notice from "@/components/ui/notice";
 import EarlierTurn from "@/features/chat/components/earlier-turn";
+import HandoffSheet from "@/features/chat/components/handoff-sheet";
 import RunMessage from "@/features/chat/components/run-message";
 import { CONVERSATION_COPY, FORK_COPY } from "@/features/chat/utils/content";
 import SpeechBar from "@/features/speech/components/speech-bar";
@@ -100,6 +101,7 @@ const RunFeed = ({ screen }: RunFeedProps) => {
         )}
       </View>
       <SpeechBar ids={speechIds} />
+      <HandoffSheet handoff={screen.handoff} />
     </View>
   );
 };

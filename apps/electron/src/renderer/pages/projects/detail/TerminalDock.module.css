@@ -51,6 +51,7 @@
 }
 
 .body {
+  position: relative;
   display: flex;
   flex: 1 1 auto;
   min-width: 0;
@@ -61,7 +62,7 @@
   display: flex;
   flex: none;
   flex-direction: column;
-  width: 188px;
+  width: 220px;
   min-height: 0;
   border-left: 1px solid var(--to-divider);
 }
@@ -74,6 +75,23 @@
   gap: 2px;
   height: 34px;
   padding: 0 6px;
+}
+
+.floatingTools {
+  position: absolute;
+  top: 5px;
+  right: 14px;
+  z-index: 1;
+  display: flex;
+  gap: 2px;
+  border-radius: var(--to-radius-md);
+  background: var(--to-surface);
+  opacity: 0.6;
+  transition: opacity var(--to-duration-fast) var(--to-ease-standard);
+}
+
+.floatingTools:is(:hover, :focus-within) {
+  opacity: 1;
 }
 
 .list {
@@ -174,7 +192,7 @@
   border: none;
 }
 
-.dock[data-zoom="terminal"] :is(.side, [role="separator"]) {
+.dock[data-zoom="terminal"] :is(.side, .floatingTools, [role="separator"]) {
   display: none;
 }
 

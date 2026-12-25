@@ -242,6 +242,10 @@
   color: var(--to-text-secondary);
 }
 
+.activity[data-tinted] {
+  color: rgb(var(--project-tint));
+}
+
 .activitySpinner {
   color: var(--to-info);
 }
@@ -408,6 +412,14 @@
   min-width: 0;
 }
 
+.runProjectDot {
+  flex: none;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: rgb(var(--project-tint));
+}
+
 .forkRow {
   align-items: flex-start;
   padding-block: 4px;
@@ -563,19 +575,14 @@
   min-width: 0;
 }
 
-.runNeedsMe,
-.runNeedsMe:hover {
-  background: var(--to-success-muted);
-  box-shadow: inset 2px 0 0 var(--to-success);
-}
-
 .runNeedsMe .runTitle {
   color: var(--to-text) !important;
 }
 
 .runMark {
   flex: none;
-  color: var(--to-success);
+  color: var(--to-text);
+  fill: currentColor;
 }
 
 .runChecked,

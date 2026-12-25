@@ -65,6 +65,7 @@ describe("route builders", () => {
     expect(restPaths.agentRunSearch({ q: "a b", limit: 5 })).toMatch(/^\/v1\/agent\/runs\/search\?q=a(\+|%20)b&limit=5$/);
     expect(restPaths.agentRunsArchive()).toBe("/v1/agent/runs/archive");
     expect(restPaths.agentRunNeedsMe("run_1")).toBe("/v1/agent/runs/run_1/needs-me");
+    expect(restPaths.agentRunAutoResume("run_1")).toBe("/v1/agent/runs/run_1/auto-resume");
     expect(restPaths.agentRunsDelete()).toBe("/v1/agent/runs/delete");
     expect(restPaths.processLogs("prc_1", { tail: 50 })).toBe("/v1/processes/prc_1/logs?tail=50");
     expect(restPaths.buildLogs("bld_1")).toBe("/v1/builds/bld_1/logs");

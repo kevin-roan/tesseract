@@ -71,7 +71,7 @@ export function RecordRow({
   const inline = actions.some((action) => action.labeled);
   const hoverActions = !inline && actions.length > 0 ? <RowActions actions={actions} /> : undefined;
   return (
-    <Row onActivate={onActivate} hoverActions={hoverActions} selected={selected} className={cx(styles.row, needsMe && styles.needsMe, className)}>
+    <Row onActivate={onActivate} hoverActions={hoverActions} selected={selected} className={cx(styles.row, className)}>
       {glyph ? (
         <Tooltip label={status?.label}>
           <span className={styles.leading} style={status?.live ? { color: cssVar(glyph.color) } : undefined}>

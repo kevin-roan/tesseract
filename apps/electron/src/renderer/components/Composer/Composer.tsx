@@ -4,6 +4,7 @@ import { VimBadge } from "../../features/vim/VimBadge";
 import { cx } from "../../lib/cx";
 import { IconButton } from "../IconButton";
 import { NeedsMeChip, type NeedsMeToggle } from "../NeedsMe";
+import { ScrollRow } from "../ScrollRow";
 import { RecordingBar } from "../Voice";
 import { AttachButton } from "./AttachButton";
 import { ATTACH_BUTTON_SIZE, COMPOSER_SIZE } from "./constants";
@@ -28,7 +29,7 @@ export interface ComposerSendTo {
   onSend(text: string): void;
 }
 
-export type ComposerPropertiesLayout = "inline" | "stacked";
+export type ComposerPropertiesLayout = "inline" | "stacked" | "scroll";
 
 export interface ComposerProps {
   value: string;
@@ -120,7 +121,6 @@ export function Composer({
   const hintsId = useId();
   const stoppable = onStop !== undefined && (busy || (value.trim() === "" && !hasAttachments));
   const recording = voice?.bar ?? null;
-  const stackedProperties = propertiesLayout === "stacked";
   const actionSize = large ? ATTACH_BUTTON_SIZE.large : compact ? ATTACH_BUTTON_SIZE.compact : ATTACH_BUTTON_SIZE.standard;
   useRefocusAfter(recording !== null, input.textareaRef);
 
@@ -176,16 +176,21 @@ export function Composer({
         </div>
         <VimBadge fieldRef={input.textareaRef} className={styles.mode} />
       </div>
-      {properties && stackedProperties ? (
+      {properties && propertiesLayout === "stacked" ? (
         <div className={styles.properties} hidden={recording !== null}>
           {properties}
         </div>
+      ) : null}
+      {properties && propertiesLayout === "scroll" ? (
+        <ScrollRow className={styles.scrollProperties} hidden={recording !== null}>
+          {properties}
+        </ScrollRow>
       ) : null}
       <div className={styles.bar} hidden={recording !== null}>
         <div className={styles.accessories}>
           {accessories}
         </div>
-        {properties && !stackedProperties ? <div className={styles.tools}>{properties}</div> : null}
+        {properties && propertiesLayout === "inline" ? <div className={styles.tools}>{properties}</div> : null}
         <span className={cx(styles.hint, isLocked && styles.hintLocked)} aria-live="polite">
           {isLocked ? locked : hint}
         </span>

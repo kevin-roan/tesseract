@@ -15,8 +15,8 @@ export interface PageDefinition {
   component: ViewComponent;
 }
 
-/** Headings of the Settings sidebar, in order; `general` has none. */
-export const PREFERENCES_GROUP_IDS = ["general", "connections", "devices", "sandbox"] as const;
+/** Groups of the Settings sidebar, in order; `general` and `app` have no heading. */
+export const PREFERENCES_GROUP_IDS = ["general", "connections", "devices", "sandbox", "app"] as const;
 export type PreferencesGroupId = (typeof PREFERENCES_GROUP_IDS)[number];
 
 export interface PreferencesSectionDefinition {

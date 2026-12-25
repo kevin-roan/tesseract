@@ -53,6 +53,26 @@ export function verdictSummary(verdict: Pick<Verdict, "chats" | "state">): strin
   return verdictStateMeta(verdict.state).label;
 }
 
+/** How many chats a retry starts again; none while the verdict is active. */
+export const retryableChats = (verdict: Pick<Verdict, "chats" | "state">): number =>
+  isActiveVerdict(verdict) ? 0 : verdict.chats.filter((chat) => chat.status === "failed" || chat.status === "cancelled").length;
+
+/** The controller goes on from the first follow-up that did not succeed. */
+export function runLabel({ state, actionResults }: Pick<Verdict, "state" | "actionResults">): string {
+  if (state === "watching") return VERDICT_COPY.runNow;
+  if (actionResults.every((result) => result.state === "succeeded")) return VERDICT_COPY.runAgain;
+  return actionResults.some((result) => result.state === "failed") ? VERDICT_COPY.retryActions : VERDICT_COPY.runAnyway;
+}
+
+/** Why a failed verdict failed; null for any other. */
+export function failureReason(verdict: Pick<Verdict, "state" | "chats" | "actionResults">): string | null {
+  if (verdict.state !== "failed") return null;
+  const step = verdict.actionResults.findIndex((result) => result.state === "failed");
+  if (step >= 0) return VERDICT_COPY.failedStep(step + 1);
+  const chats = retryableChats(verdict);
+  return chats > 0 ? VERDICT_COPY.failedChats(chats, verdict.actionResults.length > 0) : null;
+}
+
 export function sortVerdicts(verdicts: readonly Verdict[]): Verdict[] {
   return [...verdicts].sort((a, b) => Number(isActiveVerdict(b)) - Number(isActiveVerdict(a)) || b.updatedAt.localeCompare(a.updatedAt));
 }

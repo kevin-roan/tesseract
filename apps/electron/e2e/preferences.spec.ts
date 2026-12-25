@@ -16,9 +16,9 @@ test("switches settings pages and applies the theme", async () => {
   await dialog.getByRole("tab", { name: "Appearance" }).click();
   await expect(window).toHaveURL(/preferences=appearance/);
   await dialog.getByRole("radio", { name: /^Light/ }).click();
-  await expect(window.locator("html")).toHaveAttribute("data-scheme", "graphite-light");
+  await expect(window.locator("html")).toHaveAttribute("data-scheme", "tesseract-light");
   await dialog.getByRole("radio", { name: /^Dark/ }).click();
-  await expect(window.locator("html")).toHaveAttribute("data-scheme", "graphite");
+  await expect(window.locator("html")).toHaveAttribute("data-scheme", "tesseract");
 });
 
 test("changes the speech-to-text profile", async () => {

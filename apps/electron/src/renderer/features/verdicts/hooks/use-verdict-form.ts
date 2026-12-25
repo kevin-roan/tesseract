@@ -38,7 +38,8 @@ export interface VerdictFormModel {
   form: VerdictForm;
   name: string;
   namePlaceholder: string;
-  chats: ChatChoice[];
+  /** Changes when the form is filled anew, so the chat list starts over with it. */
+  session: number;
   choices: ChatChoice[];
   names: ProjectNames;
   /** The project every chat belongs to; null when they span several or have none. */
@@ -54,7 +55,7 @@ export interface VerdictFormModel {
   busy: boolean;
   setName(name: string): void;
   toggleChat(id: string): void;
-  removeChat(id: string): void;
+  clearChats(): void;
   toggleNotify(key: NotifyKey): void;
   setRequireSuccess(value: boolean): void;
   setActionProjectId(id: string): void;
@@ -84,6 +85,7 @@ export function useVerdictForm(): VerdictFormModel {
   const nextKey = useRef(0);
   const key = useCallback(() => `action-${(nextKey.current += 1)}`, []);
   const [form, setForm] = useState<VerdictForm>(() => emptyVerdictForm([], ""));
+  const [session, setSession] = useState(token);
   const [nameDraft, setNameDraft] = useState<string | null>(null);
   const [projectChoice, setProjectChoice] = useState<string | null>(null);
   const [errors, setErrors] = useState<FormErrors>(NO_ERRORS);
@@ -102,6 +104,7 @@ export function useVerdictForm(): VerdictFormModel {
     if (!target) return;
     reset();
     setErrors(NO_ERRORS);
+    setSession(token);
     if (target.mode === "create") {
       setForm(emptyVerdictForm(target.runIds, ""));
       setNameDraft(null);
@@ -118,7 +121,7 @@ export function useVerdictForm(): VerdictFormModel {
     () => form.runIds.map((id) => known.get(id) ?? { id, title: VERDICT_FORM_LABELS.untitledChat, projectId: null, running: false, errored: false, activeAt: null }),
     [form.runIds, known],
   );
-  const choices = useMemo(() => [...known.values()], [known]);
+  const choices = useMemo(() => [...chats.filter((chat) => !known.has(chat.id)), ...known.values()], [chats, known]);
   const shared = sharedProjectId(chats);
   const actionProjectId = shared ?? projectChoice;
   const actionProject = (projects ?? []).find((project) => project.id === actionProjectId) ?? null;
@@ -169,7 +172,7 @@ export function useVerdictForm(): VerdictFormModel {
     form,
     name,
     namePlaceholder,
-    chats,
+    session,
     choices,
     names,
     sharedProjectId: shared,
@@ -190,7 +193,7 @@ export function useVerdictForm(): VerdictFormModel {
         ...state,
         runIds: state.runIds.includes(id) ? state.runIds.filter((entry) => entry !== id) : [...state.runIds, id],
       })),
-    removeChat: (id) => update((state) => ({ ...state, runIds: state.runIds.filter((entry) => entry !== id) })),
+    clearChats: () => update((state) => ({ ...state, runIds: [] })),
     toggleNotify: (notifyKey) =>
       update((state) => ({ ...state, notify: { ...state.notify, [notifyKey]: !state.notify[notifyKey] } as VerdictNotify })),
     setRequireSuccess: (value) => update((state) => ({ ...state, requireSuccess: value })),

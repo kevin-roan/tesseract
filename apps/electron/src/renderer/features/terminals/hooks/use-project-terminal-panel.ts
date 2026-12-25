@@ -31,6 +31,8 @@ export function useProjectTerminalPanel(projectId: string, active = true) {
   const placement = useTerminalPanelStore((state) => state.placement);
   // Sizes persisted before a placement existed have no entry for it.
   const storedSize = useTerminalPanelStore((state) => state.sizes[state.placement] ?? PANEL_SIZE[state.placement].default);
+  const listHidden = useTerminalPanelStore((state) => state.listHidden);
+  const setListHidden = useTerminalPanelStore((state) => state.setListHidden);
   const setOpen = useTerminalPanelStore((state) => state.setOpen);
   const setStoredPlacement = useTerminalPanelStore((state) => state.setPlacement);
   const setStoredSize = useTerminalPanelStore((state) => state.setSize);
@@ -180,6 +182,7 @@ export function useProjectTerminalPanel(projectId: string, active = true) {
     placement,
     size,
     bounds,
+    listHidden,
     tabs,
     groups,
     activeId,
@@ -222,6 +225,10 @@ export function useProjectTerminalPanel(projectId: string, active = true) {
     resizePane: panes.resizePane,
     setPlacement: (next: PanelPlacement) => setStoredPlacement(next),
     setSize,
+    toggleList: () => {
+      setListHidden(!listHidden);
+      focusTerminal();
+    },
     onBannerAction,
     cancelConfirm: () => {
       setConfirmId(null);

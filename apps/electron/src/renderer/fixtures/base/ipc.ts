@@ -38,6 +38,7 @@ export default defineIpcFixtures({
     openBrain: () => undefined,
     setFloatingCollapsed: () => undefined,
     previewChat: () => undefined,
+    previewState: () => undefined,
     fitDevice: () => undefined,
     saveDeviceScreenshot: () => "/home/dev/Pictures/Tesseract.png",
   },

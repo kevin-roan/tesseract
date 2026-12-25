@@ -56,6 +56,7 @@ import type {
 import { IpcError } from "../../shared/ipc-types";
 import { mainContext } from "../context";
 import { hasFeature } from "../services/features";
+import { hostTailnetState, onTailnetRouteChanged } from "../services/host-tailnet";
 import { localHost, onLocalHostChanged } from "../services/local-host";
 import { storedConnection, tokenCipher } from "../services/token-cipher";
 import { defineService } from "./_framework/define";
@@ -386,7 +387,7 @@ async function network(): Promise<NetworkMachine[]> {
   const { fixtures, isTest } = mainContext();
   if (fixtures || isTest) return [];
   const saved = (await connectionSnapshot()).machines.map((item) => item.apiUrl);
-  networkFound = await discoverNetwork(runCommand, effectiveEnv(), saved);
+  networkFound = await discoverNetwork({ run: runCommand, env: effectiveEnv(), node: hostTailnetState().node }, saved);
   return networkFound;
 }
 
@@ -441,6 +442,7 @@ export default defineService(
       const stopLocalHost = onLocalHostChanged(() => {
         void changed().catch((error: unknown) => log.warn(`local host broadcast failed: ${String(error)}`));
       });
+      const stopRoute = onTailnetRouteChanged(() => void probeStatuses());
       const timer = setInterval(() => {
         if (windowsOpen()) void probeStatuses();
       }, MACHINE_STATUS.intervalMs);
@@ -448,6 +450,7 @@ export default defineService(
       return () => {
         clearInterval(timer);
         stopLocalHost();
+        stopRoute();
         cancelDiscovery();
         localDiscovery?.abort();
         localDiscovery = null;

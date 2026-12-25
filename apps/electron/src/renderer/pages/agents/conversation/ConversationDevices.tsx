@@ -20,6 +20,7 @@ export function ConversationDevices({ projectId, compact }: ConversationDevicesP
       <ActionButton
         label={DEVICE_WINDOW_LABELS.button}
         icon="smartphone"
+        variant="solid"
         tooltip={DEVICE_WINDOW_LABELS.tooltip}
         aria-label={DEVICE_WINDOW_LABELS.button}
         className={cx(styles.syncButton, compact && styles.syncCompact)}

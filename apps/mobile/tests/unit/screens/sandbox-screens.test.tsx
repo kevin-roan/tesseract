@@ -23,6 +23,8 @@ import ProjectScreen from "@/app/sandbox/projects/[id]";
 import NewProjectScreen from "@/app/sandbox/projects/new";
 import TerminalScreen from "@/app/sandbox/terminal/[id]";
 import { DEFAULT_ACCOUNT_CHOICE, projectAccountOptions } from "@/features/claude-account/utils/accounts";
+import { RUN_CHOICE_SHEET } from "@/features/chat/utils/agents";
+import type { ChatHandoffState } from "@/features/chat/hooks/use-chat-handoff";
 import { diffRows, parsePatch } from "@/features/diff/utils/parse-patch";
 import { toTranscript } from "@/features/chat/utils/transcript";
 import { buildConversations, type Conversation } from "@/features/chats/utils/conversations";
@@ -37,6 +39,41 @@ import { storageRows } from "@/features/storage/utils/content";
 import { injectJavaScript } from "../../mocks/react-native-webview";
 import { TEST_SITE } from "../sandbox/helpers";
 import { chatComposerState } from "../chat/fixtures";
+
+const chatHandoffState = (): ChatHandoffState => {
+  const { agent, model } = chatComposerState();
+  return {
+    available: false,
+    visible: false,
+    open: jest.fn(),
+    close: jest.fn(),
+    options: [],
+    target: null,
+    choice: {
+      agent: { ...agent, sheet: RUN_CHOICE_SHEET },
+      model,
+      effort: null,
+      request: { agent: "claude" },
+      chosen: null,
+      problem: null,
+      waiting: false,
+      manage: null,
+      sheet: null,
+      openSheet: jest.fn(),
+      closeSheet: jest.fn(),
+    },
+    message: "",
+    setMessage: jest.fn(),
+    tooLong: false,
+    blocked: null,
+    attached: 0,
+    stopsAutoResume: false,
+    canStart: false,
+    submit: jest.fn(),
+    starting: false,
+    error: null,
+  };
+};
 
 const mockNav = {
   back: jest.fn(),
@@ -225,6 +262,7 @@ describe("AgentRunScreen", () => {
     queued: { messages: [], onRemove: jest.fn() },
     history: [],
     fork: { source: null, turns: null, canFork: () => false, newestId: null, start: jest.fn(), cancel: jest.fn() },
+    handoff: chatHandoffState(),
     headerActions: [headerAction("Stop run")],
     isLoading: false,
     loadError: null,
@@ -235,6 +273,7 @@ describe("AgentRunScreen", () => {
     syncNotice: null,
     dismissSyncNotice: jest.fn(),
     retry: jest.fn(),
+    runs: [],
     canRetryRun: false,
     retryRun: jest.fn(),
     retryingRun: false,

@@ -17,6 +17,7 @@ import { EventHub } from "../../src/core/events";
 import { silentLogger } from "../../src/core/logger";
 import { openDatabase } from "../../src/db/database";
 import { Repositories } from "../../src/db/repositories";
+import type { AgentRunService } from "../../src/services/agent-runs";
 import { InboxService } from "../../src/services/inbox";
 import { commitMessage, VERDICT_RESTART_DETAIL, VerdictService } from "../../src/services/verdicts";
 import { makeTempDir, removeTempDirs, waitFor } from "../helpers";
@@ -29,6 +30,8 @@ let events: ServerEvent[];
 let clock: number;
 let started: StartAgentRun[];
 let cancelled: string[];
+let retried: string[];
+let resumed: Parameters<AgentRunService["onResumed"]>[0] | null;
 let gitCalls: { projectId: string; action: ProjectGitAction; message?: string }[];
 let gitFails: boolean;
 let processes: Map<string, ProcessInfo>;
@@ -74,6 +77,8 @@ beforeEach(() => {
   events = [];
   started = [];
   cancelled = [];
+  retried = [];
+  resumed = null;
   gitCalls = [];
   gitFails = false;
   processes = new Map();
@@ -96,6 +101,16 @@ beforeEach(() => {
         cancel: async (id) => {
           cancelled.push(id);
           return end(repos.agentRuns.get(id)!, "cancelled");
+        },
+        retry: (id) => {
+          const run = repos.agentRuns.get(id)!;
+          if (run.prompt === "stuck") throw conflict("This chat is archived");
+          retried.push(id);
+          return chatRun({ projectId: run.projectId, prompt: run.prompt, sessionId: run.sessionId, resumedSessionId: run.sessionId });
+        },
+        onResumed: (listener) => {
+          resumed = listener;
+          return () => undefined;
         },
       },
       projects: {
@@ -275,7 +290,7 @@ describe("verdicts", () => {
     const a = chatRun();
     const verdict = verdicts.create({ agentRunIds: [a.id], actions: [{ kind: "prompt", prompt: "Ship it" }, { kind: "command", command: "echo" }] });
     expect(verdicts.run(verdict.id).state).toBe("acting");
-    expect(() => verdicts.run(verdict.id)).toThrow("only a watching verdict");
+    expect(() => verdicts.run(verdict.id)).toThrow("already running its actions");
     await waitFor(() => current(verdict.id).actionResults[0]?.refId);
     const cancelledVerdict = verdicts.cancel(verdict.id);
     expect(cancelledVerdict.state).toBe("cancelled");
@@ -287,6 +302,79 @@ describe("verdicts", () => {
     await Bun.sleep(20);
     expect(current(verdict.id).state).toBe("cancelled");
     expect(() => verdicts.cancel(verdict.id)).toThrow("already cancelled");
+  });
+
+  test("retry starts the failed chats again and runs the actions once they succeed", async () => {
+    const [a, b, c, d] = [chatRun(), chatRun({ sessionId: null }), chatRun(), chatRun()];
+    const verdict = verdicts.create({ agentRunIds: [a.id, b.id, c.id, d.id], actions: [{ kind: "git", action: "push" }] });
+    expect(() => verdicts.retry(verdict.id)).toThrow("only a finished verdict");
+    end(a, "succeeded");
+    end(b, "failed", "Quota reached\nResets in 58m");
+    end(c, "cancelled");
+    end(d, "failed", "boom");
+    expect(current(verdict.id)).toMatchObject({ state: "failed", actionResults: [{ state: "skipped" }] });
+    expect(current(verdict.id).chats[1]?.detail).toBe("Quota reached\nResets in 58m");
+    end(chatRun({ sessionId: d.sessionId, resumedSessionId: d.sessionId }), "succeeded");
+
+    const again = verdicts.retry(verdict.id);
+    expect(retried).toEqual([b.id, c.id]);
+    expect(again).toMatchObject({ state: "watching", completedAt: null, actionResults: [{ state: "pending" }] });
+    expect(again.chats.map((chat) => chat.status)).toEqual(["succeeded", "running", "running", "succeeded"]);
+    for (const chat of again.chats.slice(1, 3)) end(repos.agentRuns.get(chat.agentRunId)!, "succeeded");
+    await waitFor(() => current(verdict.id).state === "done");
+    expect(gitCalls).toHaveLength(1);
+    expect(() => verdicts.retry(verdict.id)).toThrow("no failed chats");
+  });
+
+  test("a chat that cannot be retried is reported, and leaves the verdict alone when no other runs", () => {
+    const [stuck, other] = [chatRun({ prompt: "stuck" }), chatRun()];
+    const alone = verdicts.create({ agentRunIds: [stuck.id] });
+    const both = verdicts.create({ agentRunIds: [stuck.id, other.id] });
+    end(stuck, "failed", "boom");
+    end(other, "failed", "boom");
+    expect(() => verdicts.retry(alone.id)).toThrow("archived");
+    expect(current(alone.id).state).toBe("failed");
+    expect(verdicts.retry(both.id).state).toBe("watching");
+    expect(verdictItems().find((item) => item.verdictId === both.id)).toMatchObject({ title: "app: a chat could not be retried", body: "stuck: This chat is archived" });
+  });
+
+  test("a chat without a session is followed to the run that takes over", () => {
+    const run = chatRun({ sessionId: null });
+    const verdict = verdicts.create({ agentRunIds: [run.id] });
+    const next = chatRun({ sessionId: null });
+    resumed?.(run.id, next, false);
+    end(run, "failed", "limit");
+    expect(current(verdict.id)).toMatchObject({ state: "watching", chats: [{ agentRunId: next.id, status: "running" }] });
+  });
+
+  test("run on a finished verdict goes on from the action that failed, or starts over when all succeeded", async () => {
+    const a = chatRun();
+    end(a, "succeeded");
+    gitFails = true;
+    const verdict = verdicts.create({ agentRunIds: [a.id], actions: [{ kind: "command", command: "echo" }, { kind: "git", action: "push" }] });
+    await waitFor(() => current(verdict.id).state === "failed");
+    gitFails = false;
+    expect(verdicts.run(verdict.id).actionResults.map((result) => result.state)).toEqual(["succeeded", "pending"]);
+    await waitFor(() => current(verdict.id).state === "done");
+    expect(processes.size).toBe(1);
+    verdicts.run(verdict.id);
+    await waitFor(() => current(verdict.id).state === "done");
+    expect(processes.size).toBe(2);
+    expect(() => verdicts.run(verdicts.create({ agentRunIds: [a.id] }).id)).toThrow("no actions to run");
+  });
+
+  test("an action cancelled and run again is not settled by its earlier pass", async () => {
+    const verdict = verdicts.create({ agentRunIds: [chatRun().id], actions: [{ kind: "prompt", prompt: "Ship it" }] });
+    verdicts.run(verdict.id);
+    const first = await waitFor(() => current(verdict.id).actionResults[0]?.refId);
+    verdicts.cancel(verdict.id);
+    verdicts.run(verdict.id);
+    const second = await waitFor(() => current(verdict.id).actionResults[0]?.refId);
+    await Bun.sleep(20);
+    expect(second).not.toBe(first);
+    expect(current(verdict.id)).toMatchObject({ state: "acting", actionResults: [{ state: "running" }] });
+    end(repos.agentRuns.get(second!)!, "succeeded");
+    await waitFor(() => current(verdict.id).state === "done");
   });
 
   test("actions need a project when the chats span several", () => {

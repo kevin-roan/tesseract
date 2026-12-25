@@ -89,35 +89,17 @@
   background: color-mix(in srgb, currentColor 30%, transparent);
 }
 
-.tone {
-  background: color-mix(in srgb, var(--button-tone) 14%, transparent);
-  border-color: color-mix(in srgb, var(--button-tone) 36%, transparent);
-  color: color-mix(in srgb, var(--button-tone) 75%, var(--to-text));
+.solid {
+  background: var(--to-text);
+  color: var(--to-text-inverse);
 }
 
-.tone .lead {
-  color: var(--button-tone);
+.solid:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--to-text) 88%, var(--to-background));
 }
 
-.tone:hover:not(:disabled) {
-  background: color-mix(in srgb, var(--button-tone) 24%, transparent);
-  border-color: color-mix(in srgb, var(--button-tone) 60%, transparent);
-}
-
-.tone:active:not(:disabled) {
-  background: color-mix(in srgb, var(--button-tone) 34%, transparent);
-}
-
-.tone-danger {
-  --button-tone: var(--to-danger);
-}
-
-.tone-success {
-  --button-tone: var(--to-success);
-}
-
-.tone-claude {
-  --button-tone: #d97757;
+.solid:active:not(:disabled) {
+  background: color-mix(in srgb, var(--to-text) 76%, var(--to-background));
 }
 
 .attention {
@@ -213,11 +195,11 @@
   width: 100%;
 }
 
-.muted:not(.primary):not(.attention) {
+.muted:not(.primary):not(.solid):not(.attention) {
   color: var(--to-text-secondary);
 }
 
-.muted:not(.primary):not(.attention):hover:not(:disabled) {
+.muted:not(.primary):not(.solid):not(.attention):hover:not(:disabled) {
   color: var(--to-text);
 }
 

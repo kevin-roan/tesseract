@@ -124,7 +124,7 @@ describe("chat screens", () => {
     });
     await render(<ChatsScreen />);
     expect(screen.getByText("forked from another chat")).toBeOnTheScreen();
-    expect(screen.getByText("Needs me")).toBeOnTheScreen();
+    expect(screen.getByLabelText("Needs me")).toBeOnTheScreen();
     await fireEvent.press(screen.getByText(sampleClaudeSession.title!));
     expect(open).toHaveBeenCalledWith(sampleClaudeSession);
   });

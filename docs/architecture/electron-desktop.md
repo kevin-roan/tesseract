@@ -530,30 +530,35 @@ actions and old scripts that call the app with `--sync` keep working.
   bottom of the page while the sidebar is hidden), where clicking the sentence goes back to the chat. Windows without a
   sidebar stop reading instead, as does switching machines. It pauses while dictating.
 - **Fork a chat** (`forkDraft` in `use-conversation.ts`): the fork button under a reply (every finished turn for Claude, only the
-  newest for OpenCode, see `canForkRun`), **Fork chat** in the ⋯ menu or `chatFork` (Prefix f) shows the chat up to that turn.
+  newest for the other agents, see `canForkRun`), **Fork chat** in the ⋯ menu or `chatFork` (Prefix f) shows the chat up to that turn.
   Nothing is sent until the first message, which starts a new chat with `fork: { runId }`; Cancel goes back. The original is
   not touched, also while it is still working. The fork shows the copied turns (`previousRun`) but is listed, archived and
   deleted on its own; the "forked from …" line under its header title links to the original. Every list that names chats (sidebar,
   Overview, palette, inbox, project chats, quick cards, verdicts) shows a fork's origin with `ForkedFrom` ("forked from …", as GitHub does), from
   `forkLookup` in `features/agents/model.ts` (`chatForks` in the protocol package, which the phone uses too).
+- **Continue with another provider** (`use-handoff.ts`, `HandoffDialog`): offered below a failed chat, in the ⋯ menu and as
+  `chatHandoff` (Prefix Shift+F) once the turn has ended and another provider is ready. The dialog says that the chat is copied,
+  that the original stays as it is and that its text goes to the picked provider; confirming starts a new chat with
+  `handoff: { runId }` and opens it. In a confidential project only Claude providers are offered.
 - **`/new <prompt>`** in any Agents composer (also the sidebar one) starts a chat with that prompt in
   the same project and opens it in a chat window (`window.openChat(runId)`, route `/chat/<runId>`,
   window kind `chat`, one per run, closing it does not touch the chat). `/clear` and `/new` are
   listed among Claude's slash commands with the `app` tag. The follow-up composer's Clear chat button
   (Alt+C) does the same as `/clear` and keeps the draft. Clearing while the agent works hides the
   earlier turns but keeps the working turn on screen; a notice's Show chat undoes a clear.
-- **Needs me** (`components/NeedsMe`): a green chip above the input of every chat composer, shown once something is
+- **Needs me** (`components/NeedsMe`): a neutral bookmark chip above the input of every chat composer, shown once something is
   typed and as long as the chat is marked. In an open chat it saves at once (`useNeedsMe`); a new chat takes it along
-  with its first message. Marked chats are green in the sidebar, Overview, a project's Chats tab and quick chat cards,
-  and stay listed past the 30 days and the sidebar limits until the chip is clicked again. The mobile app does the same.
+  with its first message. Marked chats show a small filled bookmark (text colour, no row tint) in the sidebar, Overview, a project's Chats tab and quick chat cards,
+  and stay listed past the 30 days and the sidebar limits until the chip is clicked again. The mobile app does the same, with the same bookmark.
 - **Composer hints** (`components/Composer/use-composer-hints.ts`): `/` at the start lists commands; `$` lists
   skills and `@` searches the project's files (`GET /v1/projects/:id/files/search`), both anywhere in the text.
   A skill is inserted as `/name`, a file as `@path` (quoted when it has spaces).
 - **Chat preview** (`main/windows/preview-window.ts`, `pages/chat-preview/`, route `/preview/<runId>`): right-clicking a card in the
-  floating chat calls `window.previewChat(runId)`, which shows that chat read-only in a second window in the largest free
+  floating chat calls `window.previewChat(runId)`, which shows that chat with its reply box in a second window in the largest free
   space beside, above or below the floating chat (`preview-placement.ts`), never over it. It closes on a second
-  right-click on that card, a left click or Escape in the floating chat (`previewChat(null)`), or opening the chat. On Hyprland a window rule set before it shows makes it float
-  there without taking the focus (needs 0.57). The hidden page stays loaded without a chat, so nothing counts as read.
+  right-click on that card, a left click or Escape in the floating chat (`previewChat(null)`), its Close button, or opening the chat. While it holds an unsent draft or queued
+  replies (`window.previewState`) only that second right-click and Close close it. On Hyprland a window rule set before it shows makes it float
+  there without taking the focus (needs 0.57). Closing destroys the window.
 - **Incognito** (`app/incognito.ts`, setting `incognito`, the hat-and-glasses button at the end of every page
   header and in the quick chat titlebar, which stays open while device windows hide): hides what you work on from people looking at the screen. Not privacy: data, requests, ids and
   chats are unchanged and the text stays in the DOM. The setting sets `data-incognito` on `<html>`, so it

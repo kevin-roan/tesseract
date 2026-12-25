@@ -72,7 +72,7 @@ function makeService(options: { apns?: boolean; transport?: ApnsTransport; fakes
   };
   const transport = options.transport ?? fakeApns().transport;
   const service = new LiveActivityService(config, repos, sources, silentLogger, { transport, debounceMs: 10, now: options.now ?? (() => NOW) });
-  return { service, repos, fakes, config };
+  return { service, repos, fakes, config, sources };
 }
 
 const token = (kind: LiveActivityToken["kind"], value: string): LiveActivityToken => ({
@@ -345,6 +345,18 @@ describe("live activity pushes", () => {
     expect(apns.sent).toHaveLength(0);
     expect(repos.liveActivityTokens()).toEqual([]);
     await service.stop();
+  });
+
+  test("a phone that lost access gets nothing and does not hold back the others", async () => {
+    const apns = fakeApns();
+    const { repos, fakes, config, sources } = makeService({ transport: apns.transport });
+    const service = new LiveActivityService(config, repos, sources, silentLogger, { transport: apns.transport, now: () => NOW, liveDeviceIds: async () => new Set(["dvc_live"]) });
+    repos.saveLiveActivityToken(token("activity", ACTIVITY), "dvc_revoked");
+    repos.saveLiveActivityToken(token("push-to-start", STARTER), "dvc_live");
+    fakes.runs = [sampleAgentRun];
+    await service.refresh();
+    expect(apns.sent.map((request) => request.path)).toEqual([`/3/device/${STARTER}`]);
+    expect(service.list().map((record) => record.token)).toEqual([STARTER]);
   });
 
   test("an activity an older app pinned ends as well when nothing runs", async () => {

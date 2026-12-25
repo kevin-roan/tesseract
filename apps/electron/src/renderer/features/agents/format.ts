@@ -71,6 +71,13 @@ export function formatShortTime(iso: string | null | undefined, now: number = no
   return (sameYear ? SHORT_DATE : SHORT_DATE_WITH_YEAR).format(date);
 }
 
+/** "2:20 AM", with the date when it is not today. */
+export function formatMoment(iso: string, now: number = nowSeconds()): string {
+  const date = new Date(iso);
+  const time = date.toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" });
+  return date.toDateString() === new Date(now * 1000).toDateString() ? time : `${SHORT_DATE.format(date)}, ${time}`;
+}
+
 function formatUptime(seconds: number): string {
   const total = Math.max(0, Math.floor(seconds));
   if (total < MINUTE) return `${total}s`;

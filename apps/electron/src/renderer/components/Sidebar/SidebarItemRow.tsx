@@ -1,4 +1,4 @@
-import type { HTMLAttributes, ReactNode } from "react";
+import type { CSSProperties, HTMLAttributes, ReactNode } from "react";
 import { cx } from "../../lib/cx";
 import { Text } from "../Text";
 import styles from "./Sidebar.module.css";
@@ -6,6 +6,7 @@ import styles from "./Sidebar.module.css";
 export interface SidebarItemRowProps {
   name: string;
   indicator: ReactNode;
+  indicatorStyle?: CSSProperties;
   label?: string;
   title?: string;
   badges?: ReactNode;
@@ -21,6 +22,7 @@ export interface SidebarItemRowProps {
 export function SidebarItemRow({
   name,
   indicator,
+  indicatorStyle,
   label,
   title,
   badges,
@@ -41,7 +43,9 @@ export function SidebarItemRow({
         aria-current={selected ? "page" : undefined}
         onClick={onActivate}
       >
-        <span className={styles.activity}>{indicator}</span>
+        <span className={styles.activity} style={indicatorStyle} data-tinted={indicatorStyle ? "" : undefined}>
+          {indicator}
+        </span>
         <Text variant="label" color="text" className={styles.projectName}>
           {name}
         </Text>

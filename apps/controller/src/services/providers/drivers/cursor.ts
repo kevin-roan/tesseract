@@ -1,6 +1,7 @@
 import { AGENT_MODEL_PATTERN, PROVIDER_DRIVERS, type AgentRunMode, type AgentRunUsage, type ProviderAuth } from "@tesseract/protocol";
 import { truncate, type AgentEventBody, type AgentStreamResult, type AgentStreamUpdate } from "../../agent-stream";
 import { attachmentBlock, readableAttachments } from "../../attachments";
+import { forkCursorChat } from "../cursor-chats";
 import { asList, asObject, asString, findJson, finishedEvent, firstText, isObject, parseJsonLine, tokenCount, usageOf, type Json } from "../json";
 import type { AgentDriver, CliModel, DriverRun, StreamParser } from "../types";
 
@@ -178,6 +179,7 @@ export const cursorDriver: AgentDriver = {
   knownModels: [],
   knownEfforts: [],
   command,
+  prepareFork: forkCursorChat,
   parser: () => new CursorStreamParser(),
 
   async probe({ env, exec }) {

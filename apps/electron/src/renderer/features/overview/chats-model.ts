@@ -70,6 +70,7 @@ export type OverviewChatsData = Omit<
   | "openProject"
   | "showProjectChats"
   | "newChat"
+  | "retry"
   | "archive"
   | "unarchive"
 >;
@@ -136,7 +137,7 @@ export function chatsContext(input: Omit<ChatsInput, "filters" | "sessions">): C
 export function chatProject(projectId: string | null | undefined, ctx: Pick<ChatsContext, "names" | "badges">): ChatProject {
   if (!projectId) return NO_PROJECT_CHAT;
   const badge = projectBadge(projectId, ctx.badges);
-  return { id: projectId, name: projectName(projectId, ctx.names), logo: badge.logo, tint: badge.tint };
+  return { id: projectId, name: projectName(projectId, ctx.names), logo: badge.logo, tint: badge.tint, color: badge.color ?? null };
 }
 
 export function needsYou(run: Pick<AgentRun, "id" | "sessionId">, attention: readonly InboxItem[]): boolean {
@@ -165,6 +166,7 @@ export function chatRow(run: AgentRun, ctx: ChatsContext): ChatRowItem {
     followUp: ctx.followUps.has(run.id),
     fork: ctx.forkOf(run),
     preview: lastLine(run.state === "failed" ? (run.error ?? run.result) : (run.result ?? run.error)),
+    canRetry: !archived && run.state === "failed",
     canArchive: !archived && !running,
     canUnarchive: archived,
   };
@@ -337,7 +339,7 @@ export function projectRows(
     buckets.set(project.id, {
       row: {
         key: project.id,
-        project: { id: project.id, name: project.name || project.id, logo: frameworkLogo(project.framework), tint: badge.tint },
+        project: { id: project.id, name: project.name || project.id, logo: frameworkLogo(project.framework), tint: badge.tint, color: badge.color ?? null },
         framework: project.framework ?? null,
         chats: 0,
         running: 0,

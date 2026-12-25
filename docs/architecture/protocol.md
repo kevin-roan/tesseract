@@ -315,11 +315,12 @@ Rules (detection, commands, readiness, viewers, the host emulator link):
 | Method | Path | Request | Response |
 |---|---|---|---|
 | GET | `/v1/agent/runs` | `?projectId=&archived=` | `AgentRun[]`: non-archived runs, or only archived ones with `archived=1` |
-| POST | `/v1/agent/runs` | `StartAgentRun { projectId?, prompt, mode?, attachmentIds?, resumeSessionId?, fork?, needsMe? }` | `201 AgentRun` (with `mode` and `attachments: Upload[]`) |
+| POST | `/v1/agent/runs` | `StartAgentRun { projectId?, prompt, mode?, attachmentIds?, resumeSessionId?, fork?, handoff?, needsMe? }` | `201 AgentRun` (with `mode` and `attachments: Upload[]`) |
 | GET | `/v1/agent/runs/search` | `?q=&limit=` | `{ matches: [{ run, excerpt }] }`: chats whose messages contain every word of `q` |
 | POST | `/v1/agent/runs/archive` | `{ ids, archived } \| { all: true, archived, projectId? }` | `{ count }`; running runs are skipped |
 | POST | `/v1/agent/runs/delete` | `{ ids } \| { all: true, projectId?, archived? }` | `{ count }`; deletes runs and their events; running runs are skipped |
 | POST | `/v1/agent/runs/:id/needs-me` | `{ needsMe }` | `AgentRun`: the chat's newest run, now marked (or not) for the user to check |
+| POST | `/v1/agent/runs/:id/auto-resume` | `{ enabled }` | `AgentRun`: whether the chat continues by itself (`autoResumeAt`) once the usage limit that ended the run resets (`limitResetsAt`) |
 | GET | `/v1/agent/runs/:id` | none | `AgentRun & { events: AgentRunEvent[] }` |
 | POST | `/v1/uploads` | `CreateUpload { name, mimeType, data /* base64 */ }` | `201 Upload` (28 MiB body, 20 MiB file) |
 | GET | `/v1/uploads/:id/content` | bearer or `?ticket=` | file stream (single `Range` supported) |
@@ -338,7 +339,9 @@ The controller runs `claude -p` with streaming JSON output and
 and condenses the stream into `AgentRunEvent`s (`text`, `tool_use`,
 `tool_result`, `system`). `sessionId` is Claude's session id: pass it as
 `resumeSessionId` to continue the conversation, or `fork: { runId }` to branch
-a new chat off after that run's reply (`canForkRun` says when). `usage` (input, output,
+a new chat off after that run's reply (`canForkRun` says when), or
+`handoff: { runId }` with a `providerId` to continue a copy of the chat with another
+provider (`handoffProviders` says which). `usage` (input, output,
 cache read, cache write and total tokens) and `result` are filled in from
 Claude's final result message; there is no dollar cost.
 

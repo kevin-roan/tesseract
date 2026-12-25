@@ -52,7 +52,7 @@ function DraftEditor({ draft, project, suggestions, error, onPatch }: Pick<Actio
       if (targets.length === 0) {
         return (
           <Text variant="caption" color="text-tertiary">
-            {L.noBuildTargets}
+            {project ? L.noBuildTargets : L.buildNeedsProject}
           </Text>
         );
       }
@@ -108,10 +108,10 @@ export function ActionDraftRow({ draft, index, count, project, suggestions, erro
   return (
     <div className={styles.action} data-invalid={error ? true : undefined}>
       <div className={styles.actionHeader}>
-        <Text variant="caption" color="text-tertiary" tabular className={styles.actionIndex}>
+        <Text variant="caption" color="text-secondary" tabular className={styles.actionIndex}>
           {index + 1}
         </Text>
-        <Icon name={PRESET_ICONS[preset]} size={14} />
+        <Icon name={PRESET_ICONS[preset]} />
         <Text variant="label" className={styles.grow}>
           {L.presets[preset]}
         </Text>

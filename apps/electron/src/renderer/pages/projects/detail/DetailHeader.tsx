@@ -1,13 +1,14 @@
 import type { Project } from "@tesseract/protocol";
 import type { ReactNode } from "react";
+import { AccentPicker } from "../../../components/AccentPicker";
 import { ActionButton } from "../../../components/ActionButton";
 import { ActionGroup } from "../../../components/ActionGroup";
 import { IconButton } from "../../../components/IconButton";
 import { ProjectLogo } from "../../../components/ProjectLogo";
 import { Text } from "../../../components/Text";
-import { frameworkLogo } from "../../../features/agents/tints";
+import { frameworkLogo, tintStyle } from "../../../features/agents/tints";
 import { PROJECTS_ICONS } from "../../../features/projects/constants";
-import { DETAIL_LABELS, HIDE_LABELS } from "../../../features/projects/labels";
+import { COLOR_LABELS, DETAIL_LABELS, HIDE_LABELS } from "../../../features/projects/labels";
 import type { PropertyRowModel } from "../../../features/projects/types";
 import { PropertyChips } from "./PropertyChips";
 import { StorageChip } from "./StorageChip";
@@ -16,25 +17,45 @@ import styles from "./ProjectDetail.module.css";
 export interface DetailHeaderProps {
   project: Project;
   title: string;
+  tint: number | null;
   properties: readonly PropertyRowModel[];
   accountSlot?: ReactNode;
+  colorBusy?: boolean;
   removing: boolean;
   onAsk(): void;
   onCopyPath(): void;
   onRename(): void;
   onToggleHidden(): void;
+  onColorChange(color: string | null): void;
   onDelete(): void;
   onError(error: unknown): void;
   children?: ReactNode;
 }
 
-export function DetailHeader({ project, title, properties, accountSlot, removing, onAsk, onCopyPath, onRename, onToggleHidden, onDelete, onError, children }: DetailHeaderProps) {
+export function DetailHeader({
+  project,
+  title,
+  tint,
+  properties,
+  accountSlot,
+  colorBusy = false,
+  removing,
+  onAsk,
+  onCopyPath,
+  onRename,
+  onToggleHidden,
+  onColorChange,
+  onDelete,
+  onError,
+  children,
+}: DetailHeaderProps) {
   const hasClaudeRow = properties.some((row) => row.id === "claude");
+  const markTint = tintStyle(tint, project.color);
   return (
     <section className={styles.card} aria-label={title}>
       <div className={styles.titleRow}>
         <div className={styles.titleBlock}>
-          <span className={styles.mark}>
+          <span className={styles.mark} style={markTint} data-tinted={markTint ? "" : undefined}>
             <ProjectLogo slug={frameworkLogo(project.framework)} />
           </span>
           <Text as="h1" variant="h1" selectable className={styles.title} redact>
@@ -78,6 +99,14 @@ export function DetailHeader({ project, title, properties, accountSlot, removing
         ) : null}
         <ActionGroup label={DETAIL_LABELS.storage} icon={PROJECTS_ICONS.storage}>
           <StorageChip projectId={project.id} report={onError} />
+        </ActionGroup>
+        <ActionGroup label={DETAIL_LABELS.color} icon={PROJECTS_ICONS.color}>
+          <AccentPicker
+            value={project.color ?? null}
+            onChange={onColorChange}
+            disabled={colorBusy}
+            labels={{ group: COLOR_LABELS.group, none: COLOR_LABELS.none, custom: COLOR_LABELS.custom }}
+          />
         </ActionGroup>
         <ActionGroup label={DETAIL_LABELS.location} icon={PROJECTS_ICONS.folder}>
           <Text variant="code" color="text-secondary" selectable className={styles.path} redact>

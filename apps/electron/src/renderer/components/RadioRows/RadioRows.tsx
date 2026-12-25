@@ -1,4 +1,4 @@
-import { useCallback, useMemo } from "react";
+import { useCallback, useMemo, type ReactNode } from "react";
 import { PreferenceRow } from "../PreferenceRows";
 import { RadioIndicator } from "./RadioIndicator";
 import { useRadioKeys } from "./use-radio-keys";
@@ -8,6 +8,7 @@ export interface RadioChoice<T extends string = string> {
   id: T;
   title: string;
   subtitle?: string;
+  icon?: ReactNode;
   available?: boolean;
 }
 
@@ -46,7 +47,12 @@ export function RadioRows<T extends string = string>({ choices, value, onSelect,
             subtitle={choice.subtitle}
             disabled={disabled}
             tabIndex={choice.id === focusable ? 0 : -1}
-            prefix={<RadioIndicator checked={checked} className={styles.rowRadio} />}
+            prefix={
+              <>
+                <RadioIndicator checked={checked} className={styles.rowRadio} />
+                {choice.icon}
+              </>
+            }
             onActivate={() => select(choice.id)}
             onKeyDown={(event) => onArrow(event, choice.id)}
           />

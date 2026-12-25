@@ -15,6 +15,9 @@ export interface SidebarRunItem {
   /** Where a forked chat came from. */
   fork?: ForkOrigin | null;
   time?: string;
+  projectName?: string | null;
+  projectTint?: number | null;
+  projectColor?: string | null;
 }
 
 export interface SidebarProjectItem {
@@ -22,6 +25,8 @@ export interface SidebarProjectItem {
   name: string;
   /** Framework logo slug (`theme/logos`); null shows the generic project glyph. */
   logo: string | null;
+  tint?: number | null;
+  color?: string | null;
   confidential?: boolean;
   running: number;
   /** Not used lately: listed only once the user shows older projects. */

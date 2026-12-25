@@ -1,5 +1,8 @@
 .scroller {
   composes: to-overlay-scrollbar from global;
+  display: flex;
+  /* Reversed, so the scroll starts at the composer and stays there when the terminal panel takes height. */
+  flex-direction: column-reverse;
   height: 100%;
   overflow-x: hidden;
   overflow-y: auto;
@@ -7,6 +10,7 @@
 
 .column {
   display: flex;
+  flex: none;
   flex-direction: column;
   gap: 12px;
   min-height: 100%;

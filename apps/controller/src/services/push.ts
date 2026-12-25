@@ -9,11 +9,15 @@ import { snippet } from "./inbox";
 
 export type PushFetch = (url: string, init: RequestInit) => Promise<Response>;
 
+/** Ids of the device tokens that may use this controller now; what others registered is dropped, not pushed to. */
+export type LiveDeviceIds = () => Promise<ReadonlySet<string>>;
+
 export type PushOptions = {
   fetch?: PushFetch;
   timeoutMs?: number;
   dedupeMs?: number;
   runDedupeMs?: number;
+  liveDeviceIds?: LiveDeviceIds;
 };
 
 type Json = Record<string, unknown>;
@@ -64,6 +68,7 @@ export class PushService {
   private readonly timeoutMs: number;
   private readonly dedupeMs: number;
   private readonly runDedupeMs: number;
+  private readonly liveDeviceIds: LiveDeviceIds | null;
   /** Dedupe key → expiry (epoch ms). */
   private readonly recent = new Map<string, number>();
 
@@ -77,18 +82,13 @@ export class PushService {
     this.timeoutMs = options.timeoutMs ?? DEFAULT_TIMEOUT_MS;
     this.dedupeMs = options.dedupeMs ?? DEFAULT_DEDUPE_MS;
     this.runDedupeMs = options.runDedupeMs ?? DEFAULT_RUN_DEDUPE_MS;
+    this.liveDeviceIds = options.liveDeviceIds ?? null;
   }
 
-  register(input: RegisterPushDevice): PushDevice {
+  register(input: RegisterPushDevice, authDeviceId: string | null = null): PushDevice {
     const now = nowIso();
-    return this.repos.savePushDevice({
-      token: input.token,
-      platform: input.platform,
-      name: input.name ?? null,
-      deviceId: input.deviceId ?? null,
-      createdAt: now,
-      updatedAt: now,
-    });
+    const device = { token: input.token, platform: input.platform, name: input.name ?? null, deviceId: input.deviceId ?? null, createdAt: now, updatedAt: now };
+    return this.repos.savePushDevice(device, authDeviceId);
   }
 
   unregister(token: string): PushDevice {
@@ -129,7 +129,7 @@ export class PushService {
 
   private async send(item: InboxItem): Promise<void> {
     const url = this.config.push.url;
-    const devices = this.liveDevices();
+    const devices = url === null ? [] : await this.liveDevices();
     if (url === null || devices.length === 0) return;
     const data: PushData = {
       url: "/inbox",
@@ -156,7 +156,11 @@ export class PushService {
     }
   }
 
-  private liveDevices(): PushDevice[] {
+  private async liveDevices(): Promise<PushDevice[]> {
+    if (this.liveDeviceIds) {
+      const orphaned = this.repos.deletePushDevices(this.repos.orphanedPushTokens("push_devices", await this.liveDeviceIds()));
+      if (orphaned.length > 0) this.logger.info("removed push devices that lost access", { count: orphaned.length });
+    }
     const devices = this.repos.pushDevices();
     const now = Date.now();
     const lapsed = this.repos.deletePushDevices(devices.filter((device) => isLapsed(device, now)).map((device) => device.token));

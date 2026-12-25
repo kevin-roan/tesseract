@@ -10,6 +10,14 @@ export interface ConversationSyncContext {
   report(report: SyncReport | null): void;
 }
 
+/** The conversation sits in the preview window: a short header, and the window is told about unsent messages. */
+export interface ConversationPreviewControls {
+  onExpand(runId: string): void;
+  onClose(): void;
+  /** Whether the reply box holds text, files or brain contexts. */
+  onUnsentChange(unsent: boolean): void;
+}
+
 export interface ConversationViewProps {
   runId: string;
   run?: AgentRun | null;
@@ -34,5 +42,6 @@ export interface ConversationViewProps {
   onMarkRead?(item: InboxItem): void;
   onOpenItem?(item: InboxItem): void;
   onOpenTerminal?(terminalId: string): void;
+  preview?: ConversationPreviewControls;
   className?: string;
 }

@@ -6,7 +6,7 @@ import { trackRendererLoad } from "../services/idle";
 import { keepBorderless } from "./compositor-border";
 import { FLOAT_WINDOW, TRANSPARENT_BACKGROUND } from "./config";
 import { applyCapsule, isCollapsed, markCollapsed } from "./floating-capsule";
-import { closeChatPreview, toggleChatPreview } from "./preview-window";
+import { dismissChatPreview, toggleChatPreview } from "./preview-window";
 import { baseWindowOptions, focusWindow, loadRoute } from "./manager";
 import { emitWindowState } from "./state";
 import { initWindowZoom } from "./zoom";
@@ -17,7 +17,7 @@ let floating: BrowserWindow | null = null;
 export async function setFloatingCollapsed(window: BrowserWindow, collapsed: boolean): Promise<void> {
   if (window !== floating) throw new IpcError("forbidden", IPC_LABELS.notFloatingWindow);
   if (isCollapsed(window) === collapsed) return;
-  if (collapsed) closeChatPreview();
+  if (collapsed) dismissChatPreview();
   const state = markCollapsed(window, collapsed);
   emitWindowState(window);
   await applyCapsule(window, state);
@@ -26,7 +26,7 @@ export async function setFloatingCollapsed(window: BrowserWindow, collapsed: boo
 /** Previews a conversation next to the floating chat when asked from its card. */
 export async function previewFromFloating(window: BrowserWindow, runId: string | null): Promise<void> {
   if (window !== floating) throw new IpcError("forbidden", IPC_LABELS.notFloatingWindow);
-  if (runId === null) closeChatPreview();
+  if (runId === null) dismissChatPreview();
   else if (!isCollapsed(window)) await toggleChatPreview(window, runId);
 }
 
@@ -60,9 +60,9 @@ export async function openFloatingWindow(runId?: string): Promise<BrowserWindow>
   window.on("closed", () => {
     if (floating !== window) return;
     floating = null;
-    closeChatPreview();
+    dismissChatPreview();
   });
-  window.on("hide", closeChatPreview);
+  window.on("hide", dismissChatPreview);
   initWindowZoom(window, "float");
   window.once("ready-to-show", () => window.show());
   await loadRoute(window, ROUTE.float(runId));

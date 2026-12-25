@@ -58,6 +58,7 @@ export function useVerdictsPage() {
     edit: openEdit,
     openChat: useCallback((runId: string) => navigateTo("agents", { runId }), [navigateTo]),
     runNow: actions.runNow,
+    retryChats: actions.retryChats,
     cancel: actions.cancel,
     chooseAgent: actions.chooseAgent,
     pendingDelete,

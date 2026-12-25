@@ -1,7 +1,7 @@
 import { useMutation, useQueryClient, type QueryClient } from "@tanstack/react-query";
 import type { TesseractClient } from "@tesseract/client";
 import type {
-  AnswerAgentQuestion,
+  AnswerAgentQuestion, AutoResumeAgentRun,
   ClearProjectStorage,
   CreateProject,
   CreateProvider,
@@ -199,6 +199,12 @@ export const useCancelAgentRun = () =>
 export const useMarkAgentRun = () =>
   useSandboxMutation(
     (client, { runId, ...body }: MarkAgentRun & { runId: string }) => client.markAgentRun(runId, body),
+    (queryClient, sandboxId, run) => storeAgentRun(queryClient, sandboxId, run),
+  );
+
+export const useAutoResumeAgentRun = () =>
+  useSandboxMutation(
+    (client, { runId, ...body }: AutoResumeAgentRun & { runId: string }) => client.autoResumeAgentRun(runId, body),
     (queryClient, sandboxId, run) => storeAgentRun(queryClient, sandboxId, run),
   );
 

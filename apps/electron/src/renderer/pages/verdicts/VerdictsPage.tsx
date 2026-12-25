@@ -36,6 +36,7 @@ function VerdictGroup({ title, verdicts, page }: { title: string; verdicts: read
             onToggle={page.toggleExpanded}
             onOpenChat={page.openChat}
             onRunNow={page.runNow}
+            onRetryChats={page.retryChats}
             onCancel={page.cancel}
             onChooseAgent={page.chooseAgent}
             onEdit={page.edit}

@@ -19,7 +19,7 @@ export function ConversationSync({ state, compact }: ConversationSyncProps) {
           key={button.id}
           label={button.label}
           icon={button.icon}
-          variant={button.variant}
+          variant={button.variant === "secondary" ? "solid" : button.variant}
           disabled={button.disabled}
           tooltip={button.tooltip}
           aria-label={button.label}

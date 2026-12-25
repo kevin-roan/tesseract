@@ -17,6 +17,7 @@ export { dialogMachineId, openMachineDialog, useMachineDialogs, type MachineDial
 export { useMachines, type MachinesApi } from "./hooks/use-machines";
 export { useMachineActionSections, useMachineMenuSections } from "./hooks/use-machine-menu";
 export { useMachineSwitcher } from "./hooks/use-machine-switcher";
+export { useNetworkMachines } from "./hooks/use-network-machines";
 export { useRenameMachine } from "./hooks/use-rename-machine";
 export { useAddMachine } from "./hooks/use-add-machine";
 export { useHostLinkMachine } from "./hooks/use-host-link-machine";

@@ -10,11 +10,13 @@ export interface CheckboxProps extends Omit<ButtonHTMLAttributes<HTMLButtonEleme
   onChange?(checked: boolean): void;
   label?: string;
   ariaLabel?: string;
+  /** A second line under the label. */
+  description?: ReactNode;
   /** Shown after the label, at the end of a full-width row. */
   trailing?: ReactNode;
 }
 
-export function Checkbox({ checked, onChange, label, ariaLabel, trailing, disabled, className, onClick, type = "button", ...rest }: CheckboxProps) {
+export function Checkbox({ checked, onChange, label, ariaLabel, description, trailing, disabled, className, onClick, type = "button", ...rest }: CheckboxProps) {
   const mixed = checked === "mixed";
   const on = checked === true || mixed;
   const path = mixed ? CHECK_GLYPH.mixedPath : CHECK_GLYPH.checkPath;
@@ -45,7 +47,14 @@ export function Checkbox({ checked, onChange, label, ariaLabel, trailing, disabl
           />
         </svg>
       </span>
-      {label ? <span className={styles.label}>{label}</span> : null}
+      {label && description ? (
+        <span className={styles.text}>
+          <span className={styles.label}>{label}</span>
+          {description}
+        </span>
+      ) : label ? (
+        <span className={styles.label}>{label}</span>
+      ) : null}
       {trailing}
     </button>
   );

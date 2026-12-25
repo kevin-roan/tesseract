@@ -1,6 +1,6 @@
 import type { AgentRun, ClaudeSession, InboxItem } from "@tesseract/protocol";
 import type { MenuSections } from "../../../components/ActionMenu";
-import { AGENT_MODEL_PICKER_LABELS, CLEAR_LABELS, CONVERSATION_LABELS, FORK_LABELS, MANAGE_LABELS } from "../../../features/agents/labels";
+import { AGENT_MODEL_PICKER_LABELS, CLEAR_LABELS, CONVERSATION_LABELS, FORK_LABELS, HANDOFF_LABELS, MANAGE_LABELS } from "../../../features/agents/labels";
 import type { Tone } from "../../../theme/colors";
 import {
   canManage,
@@ -34,6 +34,7 @@ export interface ConversationNotice {
 
 export interface HeaderActions {
   stop: boolean;
+  retry: boolean;
   terminalId: string | null;
   sync: boolean;
   archive: boolean;
@@ -63,6 +64,7 @@ export function headerActions(run: AgentRun | null, sessions: readonly ClaudeSes
   const archived = isArchived(run);
   return {
     stop: run?.state === "running",
+    retry: run?.state === "failed" && !archived,
     terminalId: terminalForRun(run, sessions),
     sync: Boolean(run?.projectId),
     archive: manageable && !archived,
@@ -119,6 +121,7 @@ export function buildNotices({ link, error, syncReport, cleared = false, forking
 export interface MenuHandlers {
   copySession(): void;
   fork?: (() => void) | null;
+  handoff?: (() => void) | null;
   reload(): void;
   discard: (() => void) | null;
   remove(): void;
@@ -129,6 +132,7 @@ export function menuSections(run: AgentRun | null, handlers: MenuHandlers): Menu
   const general = [];
   if (run.sessionId) general.push({ id: "copy-session", label: CONVERSATION_LABELS.copySession, onSelect: handlers.copySession });
   if (handlers.fork) general.push({ id: "fork", label: FORK_LABELS.menu, onSelect: handlers.fork });
+  if (handlers.handoff) general.push({ id: "handoff", label: HANDOFF_LABELS.menu, onSelect: handlers.handoff });
   if (run.state !== "running") general.push({ id: "reload", label: CONVERSATION_LABELS.reload, onSelect: handlers.reload });
   const destructive = [];
   if (run.projectId && handlers.discard) destructive.push({ id: "discard", label: SYNC_MENU_LABELS.discard, onSelect: handlers.discard, danger: true });

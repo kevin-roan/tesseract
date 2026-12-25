@@ -588,7 +588,8 @@ describe("WebSocket frames match @tesseract/protocol", () => {
     expect((await rest(VerdictListSchema, "GET", "/v1/verdicts?active=1")).map((verdict) => verdict.id)).not.toContain(created.id);
     await restError("conflict", await t.request("PATCH", `/v1/verdicts/${created.id}`, { name: "late" }));
     await restError("conflict", await t.request("POST", `/v1/verdicts/${created.id}/cancel`));
-    await restError("conflict", await t.request("POST", `/v1/verdicts/${created.id}/run`));
+    await restError("conflict", await t.request("POST", `/v1/verdicts/${created.id}/retry`));
+    expect((await rest(VerdictSchema, "POST", `/v1/verdicts/${created.id}/run`, undefined, 200)).state).toBe("acting");
     await restError("bad_request", await t.request("POST", "/v1/verdicts", { agentRunIds: [] }));
     await restError("not_found", await t.request("POST", "/v1/verdicts", { agentRunIds: ["run_0123456789ab"] }));
     await restError("not_found", await t.request("GET", "/v1/verdicts/iss_0123456789"));

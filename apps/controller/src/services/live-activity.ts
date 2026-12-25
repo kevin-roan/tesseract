@@ -20,7 +20,7 @@ import type { EventHub } from "../core/events";
 import type { Logger } from "../core/logger";
 import type { Repositories } from "../db/repositories";
 import { APNS_HOSTS, ApnsTokenSigner, Http2ApnsTransport, loadApnsKey, type ApnsRequest, type ApnsTransport } from "./apns";
-import { isLapsed, PUSH_TITLE } from "./push";
+import { isLapsed, PUSH_TITLE, type LiveDeviceIds } from "./push";
 
 export type IslandSources = {
   /** Every stored agent run (the running ones become `runs`, the rest count towards `runsToday`). */
@@ -48,6 +48,7 @@ export type LiveActivityOptions = {
   /** Seconds after which iOS shows the content as stale. */
   staleAfterSec?: number;
   now?: () => number;
+  liveDeviceIds?: LiveDeviceIds;
 };
 
 export type ActivityEvent = "start" | "update" | "end";
@@ -86,6 +87,7 @@ export class LiveActivityService {
   private readonly dismissAfterSec: number;
   private readonly staleAfterSec: number;
   private readonly now: () => number;
+  private readonly liveDeviceIds: LiveDeviceIds | null;
   private readonly signer: ApnsTokenSigner | null;
   private readonly host: string;
   private readonly topic: string;
@@ -111,6 +113,7 @@ export class LiveActivityService {
     this.dismissAfterSec = options.dismissAfterSec ?? DEFAULT_DISMISS_AFTER_SEC;
     this.staleAfterSec = options.staleAfterSec ?? DEFAULT_STALE_AFTER_SEC;
     this.now = options.now ?? Date.now;
+    this.liveDeviceIds = options.liveDeviceIds ?? null;
     this.host = APNS_HOSTS[config.apns.environment];
     this.topic = `${config.apns.bundleId}.push-type.liveactivity`;
     this.signer = this.createSigner();
@@ -120,9 +123,9 @@ export class LiveActivityService {
     return this.signer !== null;
   }
 
-  register(input: RegisterLiveActivity): LiveActivityToken {
+  register(input: RegisterLiveActivity, authDeviceId: string | null = null): LiveActivityToken {
     const now = new Date(this.now()).toISOString();
-    const record = this.repos.saveLiveActivityToken({ kind: input.kind, token: input.token.toLowerCase(), activityId: input.activityId, ...(input.pinned ? { pinned: true } : {}), createdAt: now, updatedAt: now });
+    const record = this.repos.saveLiveActivityToken({ kind: input.kind, token: input.token.toLowerCase(), activityId: input.activityId, ...(input.pinned ? { pinned: true } : {}), createdAt: now, updatedAt: now }, authDeviceId);
     if (input.kind === "activity" && this.current) void this.push(this.current, [record], this.eventFor(this.current));
     return record;
   }
@@ -287,7 +290,7 @@ export class LiveActivityService {
       this.logger.debug("live activity changed; APNs is not configured", { runs: next.runs.length, commands: next.commands.length });
       return;
     }
-    const tokens = this.liveTokens();
+    const tokens = await this.liveTokens();
     const activities = tokens.filter((record) => record.kind === "activity");
     if (activities.length > 0) {
       await this.push(next, activities, this.eventFor(next), { minor });
@@ -300,7 +303,11 @@ export class LiveActivityService {
     if (started && starters.length > 0) await this.push(next, starters, "start", { started });
   }
 
-  private liveTokens(): LiveActivityToken[] {
+  private async liveTokens(): Promise<LiveActivityToken[]> {
+    if (this.liveDeviceIds) {
+      const orphaned = this.repos.deleteLiveActivityTokens(this.repos.orphanedPushTokens("live_activity_tokens", await this.liveDeviceIds()));
+      if (orphaned.length > 0) this.logger.info("removed live activity tokens that lost access", { count: orphaned.length });
+    }
     const tokens = this.repos.liveActivityTokens();
     const now = this.now();
     const lapsed = this.repos.deleteLiveActivityTokens(tokens.filter((record) => isLapsed(record, now)).map((record) => record.token));

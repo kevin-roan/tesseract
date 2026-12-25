@@ -37,8 +37,9 @@ export async function endSession(): Promise<void> {
 /** Signing out also forgets the computers this phone claimed through the account, with their device tokens. */
 export async function signOut(api: AccountApi = accountApi(), queryClient?: QueryClient): Promise<void> {
   const token = useAccountStore.getState().session?.token;
-  if (token) await api.signOut(token).catch(() => undefined);
+  // First, while the computers are still reachable: they are told to stop pushing to this phone.
   await forgetClaimedMachines(undefined, queryClient).catch(() => undefined);
+  if (token) await api.signOut(token).catch(() => undefined);
   await endSession();
 }
 

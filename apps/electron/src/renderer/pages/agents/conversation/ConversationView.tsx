@@ -1,5 +1,5 @@
 import { useIsPresent } from "motion/react";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useScopedClient } from "../../../app/data";
 import { ConfirmDialog } from "../../../components/ConfirmDialog";
 import { EmptyState } from "../../../components/EmptyState";
@@ -22,6 +22,8 @@ import { AccountCarryDialog } from "./AccountCarryDialog";
 import { AgentShells } from "./AgentShells";
 import { ConversationHeader } from "./ConversationHeader";
 import { FollowUpComposer } from "./FollowUpComposer";
+import { HandoffDialog } from "./HandoffDialog";
+import { PreviewHeader } from "./PreviewHeader";
 import { QuestionCard } from "./QuestionCard";
 import { RunningWork } from "./RunningWork";
 import type { ConversationViewProps } from "./types";
@@ -40,7 +42,7 @@ export function ConversationView(props: ConversationViewProps) {
 }
 
 function ConversationViewInner(props: ConversationViewProps) {
-  const { compact = false, active = true, autoFocus, renderSync, className } = props;
+  const { compact = false, active = true, autoFocus, renderSync, preview, className } = props;
   const onScreen = useIsPresent() && active;
   const model = useConversation(props);
   const scoped = useScopedClient() !== null;
@@ -77,31 +79,51 @@ function ConversationViewInner(props: ConversationViewProps) {
       ? renderSync({ projectId: run.projectId, compact, running: model.running, report: model.syncReport })
       : null;
 
+  const unsent = composer.value.trim() !== "" || composer.attachments.hasItems || composer.brain.hasItems;
+  const onUnsentChange = preview?.onUnsentChange;
+  useEffect(() => onUnsentChange?.(unsent), [onUnsentChange, unsent]);
+
   return (
     <section className={cx(styles.conversation, className)} data-compact={compact || undefined} aria-label={header.title || undefined}>
-      <ConversationHeader
-        run={run}
-        title={header.title}
-        project={header.project}
-        actions={header.actions}
-        sections={header.sections}
-        origin={header.origin}
-        stopping={header.stopping}
-        sync={sync}
-        onStop={header.requestStop}
-        onOpenTerminal={header.openTerminal}
-        cli={scoped ? null : header.cli}
-        shell={shell}
-        onManage={header.manage}
-        onBack={props.onBack}
-        diff={diff}
-      />
+      {preview ? (
+        <PreviewHeader run={run} title={header.title} project={header.project} fork={header.origin?.fork} onExpand={() => preview.onExpand(run?.id ?? props.runId)} onClose={preview.onClose} />
+      ) : (
+        <ConversationHeader
+          run={run}
+          title={header.title}
+          project={header.project}
+          actions={header.actions}
+          sections={header.sections}
+          origin={header.origin}
+          stopping={header.stopping}
+          retrying={header.retrying}
+          sync={sync}
+          onStop={header.requestStop}
+          onRetry={header.onRetry}
+          onOpenTerminal={header.openTerminal}
+          cli={scoped ? null : header.cli}
+          shell={shell}
+          onManage={header.manage}
+          onBack={props.onBack}
+          diff={diff}
+        />
+      )}
       <TerminalDock panel={terminalPanel}>
       <div className={styles.content}>
       {diffProject && diffOpen ? <DiffPanel key={`${diffProject}:${run?.id}`} projectId={diffProject} runId={run?.id} onClose={() => setDiffOpen(false)} /> : null}
       <Crossfade id={model.body} className={styles.body} layerClassName={styles.bodyLayer}>
         {model.blank ? null : model.body === "timeline" && run ? (
-          <RunTimeline run={run} events={model.events} runs={visibleRuns} now={model.now} onFork={model.openFork} onOpenRun={props.onSelectRun} before={before} />
+          <RunTimeline
+            run={run}
+            events={model.events}
+            runs={visibleRuns}
+            now={model.now}
+            onFork={model.openFork}
+            onRetry={header.onRetry}
+            retrying={header.retrying}
+            onOpenRun={props.onSelectRun}
+            before={before}
+          />
         ) : model.body === "error" ? (
           <EmptyState
             title={CONVERSATION_LABELS.loadFailedTitle}
@@ -159,6 +181,7 @@ function ConversationViewInner(props: ConversationViewProps) {
         onClose={stopDialog.close}
       />
       <AccountCarryDialog carry={model.carry} />
+      <HandoffDialog handoff={model.handoff} />
       </div>
       </TerminalDock>
     </section>

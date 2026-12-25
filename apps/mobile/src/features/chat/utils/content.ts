@@ -17,8 +17,8 @@ export const COMPOSER_COPY = {
 
 export const NEEDS_ME_COPY = {
   label: "Needs me",
-  mark: "Highlights this chat so you check it later",
-  clear: "Removes the highlight once you checked it",
+  mark: "Marks this chat so you check it later",
+  clear: "Removes the mark once you checked it",
 } as const;
 
 export const COMPOSER_PROVIDER_COPY = {
@@ -69,6 +69,18 @@ export const CONVERSATION_COPY = {
     `${title ? `“${title}” was` : "This chat was"} started outside the app, in a terminal or on the desktop. Its earlier messages aren't shown here.`,
 } as const;
 
+export const LIMIT_COPY = {
+  title: "Usage limit reached",
+  waiting: (time: string, left: string) => `This chat continues by itself at ${time}, in ${left}.`,
+  resuming: "Continuing this chat…",
+  limited: (time: string) => `It resets at ${time}.`,
+  resetTitle: "The usage limit has reset",
+  reset: "Continue where the chat left off.",
+  cancel: "Don't continue",
+  enable: "Continue automatically",
+  resume: "Continue now",
+} as const;
+
 export const FORK_COPY = {
   fromHere: "Fork chat from here",
   title: "New chat from here",
@@ -78,6 +90,23 @@ export const FORK_COPY = {
   placeholder: "Message the new chat…",
   originTitle: "Forked chat",
   originMessage: (title: string | null) => `Forked from ${title ? `“${title}”` : "another chat"}. Its earlier messages aren't shown here.`,
+} as const;
+
+export const HANDOFF_COPY = {
+  action: "Continue with another provider",
+  actionDetail: "Copy this chat to a new one with another agent",
+  title: "Continue with…",
+  providers: "Provider",
+  message: "First message",
+  tooLong: "This message is too long.",
+  copied: (name: string) => `This chat is copied to ${name} as a new chat. The original chat and its history stay as they are.`,
+  shared: (name: string) => `The text of this chat is sent to ${name}.`,
+  autoResume: "The original no longer continues by itself when its limit resets.",
+  attached: (count: number) => `${pluralize(count, "attachment")} from your draft ${count === 1 ? "goes" : "go"} along.`,
+  uploading: "Waiting for your attachments to upload.",
+  uploadFailed: "An attachment didn't upload. Close this and retry or remove it in the message box.",
+  sourceGone: "The chat this one was copied from no longer exists, so it can't be tried again.",
+  confirm: "Copy and continue",
 } as const;
 
 export const queuedLabel = (count: number): string =>

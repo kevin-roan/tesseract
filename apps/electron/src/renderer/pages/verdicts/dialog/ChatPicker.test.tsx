@@ -1,8 +1,7 @@
 import { fireEvent, render, screen } from "@testing-library/react";
-import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
-import { skipMotionInTests } from "../../../components/DialogShell/skip-motion";
+import { describe, expect, it, vi } from "vitest";
 import type { ChatChoice } from "../../../features/verdicts/types";
-import { ChatPickerDialog, type ChatPickerDialogProps } from "./ChatPickerDialog";
+import { ChatPicker, type ChatPickerProps } from "./ChatPicker";
 
 const choices: ChatChoice[] = [
   { id: "a", title: "Pull the changes", projectId: "alpha", running: true, errored: false, activeAt: null },
@@ -11,17 +10,16 @@ const choices: ChatChoice[] = [
   { id: "d", title: "Ask again", projectId: null, running: false, errored: true, activeAt: null },
 ];
 
-function renderPicker(props: Partial<ChatPickerDialogProps> = {}) {
+function renderPicker(props: Partial<ChatPickerProps> = {}) {
   const onToggle = vi.fn();
   render(
-    <ChatPickerDialog
-      open
+    <ChatPicker
       choices={choices}
       selected={["b"]}
       names={{ alpha: "Alpha", beta: "Beta" }}
       initialProject={null}
       onToggle={onToggle}
-      onClose={vi.fn()}
+      onClear={vi.fn()}
       {...props}
     />,
   );
@@ -30,16 +28,10 @@ function renderPicker(props: Partial<ChatPickerDialogProps> = {}) {
 
 const titles = () => screen.queryAllByRole("checkbox").map((row) => row.title);
 
-let restoreMotion: () => void;
-beforeAll(() => {
-  restoreMotion = skipMotionInTests();
-});
-afterAll(() => restoreMotion());
-
-describe("ChatPickerDialog", () => {
+describe("ChatPicker", () => {
   it("filters by status", () => {
     renderPicker();
-    expect(titles()).toHaveLength(4);
+    expect(titles()).toEqual(["Fix the border", "Pull the changes", "Update flutter", "Ask again"]);
     fireEvent.click(screen.getByRole("radio", { name: "Running 1" }));
     expect(titles()).toEqual(["Pull the changes"]);
     fireEvent.click(screen.getByRole("radio", { name: "Completed 2" }));
@@ -58,11 +50,17 @@ describe("ChatPickerDialog", () => {
 
   it("starts on the given project and searches titles", () => {
     renderPicker({ initialProject: "alpha" });
-    expect(titles()).toEqual(["Pull the changes", "Fix the border"]);
+    expect(titles()).toEqual(["Fix the border", "Pull the changes"]);
     fireEvent.change(screen.getByRole("searchbox"), { target: { value: "BORDER" } });
     expect(titles()).toEqual(["Fix the border"]);
     fireEvent.change(screen.getByRole("searchbox"), { target: { value: "nothing" } });
     expect(screen.getByText("No chats match these filters.")).toBeTruthy();
+  });
+
+  it("says when there are no chats at all", () => {
+    renderPicker({ choices: [], selected: [] });
+    expect(screen.getByText("No chats yet.")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Clear" })).toBeNull();
   });
 
   it("toggles chats and keeps the selection count", () => {
@@ -71,5 +69,13 @@ describe("ChatPickerDialog", () => {
     expect(screen.getByRole("checkbox", { checked: true }).title).toBe("Fix the border");
     fireEvent.click(screen.getByRole("checkbox", { name: /Update flutter/ }));
     expect(onToggle).toHaveBeenCalledWith("c");
+  });
+
+  it("clears the selection and shows why the form was refused", () => {
+    const onClear = vi.fn();
+    renderPicker({ onClear, error: "Pick at least one chat." });
+    fireEvent.click(screen.getByRole("button", { name: "Clear" }));
+    expect(onClear).toHaveBeenCalled();
+    expect(screen.getByRole("alert").textContent).toBe("Pick at least one chat.");
   });
 });

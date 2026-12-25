@@ -38,6 +38,8 @@ export type WindowContract = DefineContract<{
     setFloatingCollapsed(collapsed: boolean): void;
     /** Shows a conversation next to the floating chat, or closes the preview if it shows that one already or for null. */
     previewChat(runId: string | null): void;
+    /** From the preview window: the turn it shows now, and whether it holds text, files or queued replies not sent yet. */
+    previewState(runId: string | null, unsent: boolean): void;
     fitDevice(size: DeviceWindowSize): void;
     saveDeviceScreenshot(png: string): string;
     setAccelGuard(active: boolean): void;

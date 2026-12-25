@@ -13,7 +13,13 @@
   border: 1px solid var(--to-border-strong);
   border-radius: 50%;
   background: var(--accent-swatch, transparent);
+  cursor: pointer;
   transition: var(--to-state-transition);
+}
+
+.swatch:disabled {
+  cursor: default;
+  opacity: 0.5;
 }
 
 .swatch[aria-pressed="true"],

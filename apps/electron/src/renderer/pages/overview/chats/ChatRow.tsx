@@ -6,7 +6,6 @@ import { StatusBadge } from "../../../components/StatusBadge";
 import { Text } from "../../../components/Text";
 import { Icon } from "../../../components/Icon";
 import { Tooltip } from "../../../components/Tooltip";
-import { cx } from "../../../lib/cx";
 import type { ChatRowItem } from "../../../features/overview/chats-types";
 import { CHATS_LABELS as L } from "../../../features/overview/labels";
 import { ChatStateGlyph } from "./ChatStateGlyph";
@@ -21,11 +20,11 @@ export interface ChatRowProps extends ChatActionHandlers {
   onOpen(id: string): void;
 }
 
-export function ChatRow({ item, showProject, onOpen, archive, unarchive }: ChatRowProps) {
-  const actions = useChatActions(item, { archive, unarchive });
+export function ChatRow({ item, showProject, onOpen, retry, archive, unarchive }: ChatRowProps) {
+  const actions = useChatActions(item, { retry, archive, unarchive });
   return (
     <Row
-      className={cx(styles.row, item.needsMe && styles.needsMe)}
+      className={styles.row}
       label={item.title}
       onActivate={() => onOpen(item.id)}
       hoverActions={actions.length ? <RowActions actions={actions} /> : null}

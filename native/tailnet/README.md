@@ -26,9 +26,12 @@ func DeleteWaitingFile(name string) error
 - `tailnet.go`: the package-level API, one node per process.
 - `internal/node`: the node itself (status, forwarders, serve listeners); tests run several.
 - `cmd/tesseract-tailnet`: `up --state-dir D [--login-server URL] [--auth-key K] [--hostname H] [--serve PORT=ADDR ...]
-  [--whois-socket PATH] [--taildrop-dir DIR]` prints one status JSON per line on stdout, logs on stderr, stops on
+  [--whois-socket PATH] [--taildrop-dir DIR] [--proxy]` prints one status JSON per line on stdout, logs on stderr, stops on
   SIGTERM/SIGINT. `--whois-socket` serves tailscaled-compatible `GET /localapi/v0/status` and
-  `GET /localapi/v0/whois?addr=` (socket mode 0600); `--taildrop-dir` moves received files there. Stdin lines:
+  `GET /localapi/v0/whois?addr=` (socket mode 0600); `--taildrop-dir` moves received files there. `--proxy` serves an
+  HTTP proxy (absolute-form requests and `CONNECT`, plain HTTP only) to the tailnet's MagicDNS names on a random
+  loopback port, printed on stdout as `proxy: 127.0.0.1:PORT`; it refuses `/v1/auth/claim` unless the request has
+  `X-Tesseract-Proxy-Secret` equal to `TESSERACT_TAILNET_PROXY_SECRET`. Stdin lines:
   `login` (new login URL), `logout` (log out, wipe state, exit). `version` prints the build.
 
 Log uploads to Tailscale are disabled. On Android, Taildrop gets a plain-filesystem store

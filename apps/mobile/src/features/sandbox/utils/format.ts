@@ -53,6 +53,14 @@ export function formatDuration(seconds: number): string {
   return formatUptime(total);
 }
 
+/** "2:20 AM", with the date when it is not today. */
+export function formatMoment(iso: string, now: number = Date.now()): string {
+  const date = new Date(iso);
+  const time = date.toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" });
+  if (date.toDateString() === new Date(now).toDateString()) return time;
+  return `${date.toLocaleDateString("en-US", { month: "short", day: "numeric" })}, ${time}`;
+}
+
 export function elapsedSeconds(startIso: string | null, endIso: string | null, now: number = Date.now()): number | null {
   if (!startIso) return null;
   const start = Date.parse(startIso);

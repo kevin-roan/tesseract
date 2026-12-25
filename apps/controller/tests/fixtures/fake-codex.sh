@@ -24,7 +24,9 @@ esac
 prompt="$(cat)"
 prompt="${prompt//$'\n'/ }"
 args="${*//\"/}"
-echo '{"type":"thread.started","thread_id":"thread-1"}'
+thread="thread-1"
+[[ "$*" == *" fork "* ]] && thread="thread-fork"
+printf '{"type":"thread.started","thread_id":"%s"}\n' "$thread"
 echo '{"type":"turn.started"}'
 printf '{"type":"item.completed","item":{"id":"a","type":"agent_message","text":"args: %s"}}\n' "$args"
 printf '{"type":"item.completed","item":{"id":"b","type":"agent_message","text":"home=%s key=%s run=%s prompt=%s"}}\n' "${CODEX_HOME:-}" "${CODEX_API_KEY:+set}" "${TESSERACT_AGENT_RUN_ID:+set}" "${prompt}"
@@ -34,4 +36,6 @@ if [[ "$prompt" == crash* ]]; then
 fi
 tokens=100
 [[ "$*" == *" resume "* ]] && tokens=250
+[[ "$*" == *" fork "* ]] && tokens=400
+[[ "$*" == *" resume thread-fork "* ]] && tokens=600
 printf '{"type":"turn.completed","usage":{"input_tokens":%s,"cached_input_tokens":40,"output_tokens":10}}\n' "$tokens"

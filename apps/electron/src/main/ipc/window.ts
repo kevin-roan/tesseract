@@ -6,7 +6,7 @@ import { defineService, type HandlerContext } from "./_framework/define";
 import { zoomWindow } from "../app/zoom";
 import { IPC_LABELS } from "../labels";
 import { createChatWindow, isRunId } from "../windows/chat-window";
-import { closeChatPreview } from "../windows/preview-window";
+import { dismissChatPreview, syncChatPreview } from "../windows/preview-window";
 import { openFloatingWindow, previewFromFloating, setFloatingCollapsed } from "../windows/floating-window";
 import { createDeviceWindow, fitDevice, saveDeviceScreenshot } from "../windows/device-window";
 import { dispatchCommand } from "../services/commands";
@@ -58,14 +58,18 @@ export default defineService(
       if (runId !== null && !isRunId(runId)) throw new IpcError("invalid_argument", IPC_LABELS.invalidRunId);
       await previewFromFloating(windowOf(context), runId);
     },
+    previewState: (context, runId, unsent) => {
+      if (runId !== null && !isRunId(runId)) throw new IpcError("invalid_argument", IPC_LABELS.invalidRunId);
+      syncChatPreview(windowOf(context), runId, unsent === true);
+    },
     openInMain: async (_context, runId) => {
       if (!isRunId(runId)) throw new IpcError("invalid_argument", IPC_LABELS.invalidRunId);
-      closeChatPreview();
+      dismissChatPreview();
       await dispatchCommand({ type: "navigate", page: "agents", params: { runId } });
     },
     openBrain: async (_context, contextId) => {
       if (contextId !== undefined && !BrainContextIdSchema.safeParse(contextId).success) throw new IpcError("invalid_argument", IPC_LABELS.invalidBrainContextId);
-      closeChatPreview();
+      dismissChatPreview();
       await dispatchCommand({ type: "navigate", page: "brain", params: contextId ? { contextId } : {} });
     },
     fitDevice: (context, size) => fitDevice(windowOf(context), size),

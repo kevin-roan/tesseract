@@ -39,7 +39,7 @@ const OUTPUT_LINES = 40;
 
 export type VerdictDeps = {
   inbox: Pick<InboxService, "add">;
-  agentRuns: Pick<AgentRunService, "start" | "cancel">;
+  agentRuns: Pick<AgentRunService, "start" | "cancel" | "retry" | "onResumed">;
   projects: Pick<ProjectService, "require" | "runGit">;
   builds: Pick<BuildService, "start" | "cancel" | "get">;
   processes: Pick<ProcessService, "start" | "stop" | "get" | "logTail">;
@@ -50,6 +50,7 @@ type Started = (refId: string, stop: () => Promise<unknown>) => void;
 
 const isFinalChat = (status: VerdictChatStatus) => FINAL_CHAT_STATUSES.includes(status);
 const isFinalVerdict = (state: VerdictState) => (FINAL_VERDICT_STATES as readonly VerdictState[]).includes(state);
+const isUnsuccessful = (chat: VerdictChat) => chat.status === "failed" || chat.status === "cancelled";
 const isTruthy = (flag: VerdictQuery["active"]) => flag === "1" || flag === "true";
 const pending = (): VerdictActionResult => ({ state: "pending", detail: null, refId: null, startedAt: null, endedAt: null });
 const plural = (count: number, word: string) => `${count} ${word}${count === 1 ? "" : "s"}`;
@@ -83,6 +84,8 @@ const sameChat = (a: VerdictChat, b: VerdictChat) =>
 export class VerdictService {
   /** Verdict id → stops the action it is running. */
   private readonly stops = new Map<string, () => Promise<unknown>>();
+  /** Verdict id → its current pass over the actions; one that was cancelled and run again leaves the old pass behind. */
+  private readonly passes = new Map<string, symbol>();
 
   constructor(
     private readonly repos: Repositories,
@@ -152,16 +155,59 @@ export class VerdictService {
     return this.finish(verdict, "cancelled", CANCELLED_DETAIL);
   }
 
-  /** Runs the actions now without waiting for the chats; 409 unless `watching`. */
+  /**
+   * Runs the actions now, whatever the chats' outcome. A final verdict goes on from the first action that did not
+   * succeed, or runs them all again when every one did; 409 while `acting` or without actions to run again.
+   */
   run(id: string): Verdict {
     const verdict = this.require(id);
-    if (verdict.state !== "watching") throw conflict(`Verdict ${id} is ${verdict.state}; only a watching verdict can run its actions`);
-    return this.begin(verdict);
+    if (verdict.state === "acting") throw conflict(`Verdict ${id} is already running its actions`);
+    if (verdict.state === "watching") return this.begin(verdict);
+    if (verdict.actions.length === 0) throw conflict(`Verdict ${id} has no actions to run`);
+    const from = verdict.actionResults.findIndex((result) => result.state !== "succeeded");
+    const actionResults = verdict.actionResults.map((result, index) => (index < from ? result : pending()));
+    return this.begin({ ...verdict, actionResults, completedAt: null });
+  }
+
+  /**
+   * Starts the failed and cancelled chats of a final verdict again and watches them; the actions start over once all
+   * finished. Chats that went on since count as they are now. 409 when not final, or when no chat needs a retry.
+   */
+  retry(id: string): Verdict {
+    const verdict = this.require(id);
+    if (!isFinalVerdict(verdict.state)) throw conflict(`Verdict ${id} is ${verdict.state}; only a finished verdict can retry its chats`);
+    if (!verdict.chats.some(isUnsuccessful)) throw conflict(`Verdict ${id} has no failed chats to retry`);
+    const failures: { chat: VerdictChat; error: unknown }[] = [];
+    const chats = verdict.chats.map((before) => {
+      const run = this.repos.agentRuns.get(before.agentRunId);
+      if (!run) {
+        if (isUnsuccessful(before)) failures.push({ chat: before, error: notFound(`Agent run ${before.agentRunId} not found`) });
+        return before;
+      }
+      const latest = this.latestRun(run);
+      const chat = this.observe(before, latest);
+      if (!isUnsuccessful(chat)) return chat;
+      try {
+        return this.observe(chat, this.deps.agentRuns.retry(latest.id));
+      } catch (error) {
+        failures.push({ chat, error });
+        return chat;
+      }
+    });
+    const [failure] = failures;
+    if (failure && chats.every((chat) => isFinalChat(chat.status))) throw failure.error;
+    const next = this.save({ ...verdict, chats, actionResults: verdict.actions.map(pending), state: "watching", updatedAt: nowIso(), completedAt: null });
+    this.logger.info("verdict retried", { id, failures: failures.length });
+    for (const { chat, error } of failures) {
+      this.notify(next, "a chat could not be retried", `${chat.title}: ${errorMessage(error)}`, chat.projectId);
+    }
+    return this.settleIfFinished(next);
   }
 
   delete(id: string): Verdict {
     const verdict = this.require(id);
     this.stopAction(id);
+    this.passes.delete(id);
     this.repos.deleteVerdict(id);
     this.hub.publish({ type: "verdict.deleted", id });
     return verdict;
@@ -169,10 +215,15 @@ export class VerdictService {
 
   /** Follows runs and the inbox to keep watched chats current. Returns the unsubscribe function. */
   follow(): () => void {
-    return this.hub.subscribe((event) => {
+    const unfollow = this.deps.agentRuns.onResumed((previousId, run) => this.runResumed(previousId, run));
+    const unsubscribe = this.hub.subscribe((event) => {
       if (event.type === "agent.updated") this.runUpdated(event.run);
       else if (event.type === "inbox.updated" && event.item?.kind !== "verdict") this.refreshWatching(() => true);
     });
+    return () => {
+      unfollow();
+      unsubscribe();
+    };
   }
 
   /** After a restart: verdicts stopped mid-action fail, watching ones catch up with their runs. */
@@ -181,6 +232,15 @@ export class VerdictService {
       this.actionsEnded(this.finish(verdict, "failed", VERDICT_RESTART_DETAIL));
     }
     this.refreshWatching(() => true);
+  }
+
+  /** A chat without a session cannot be followed to the run that takes over from it, so it is pointed there. */
+  private runResumed(previousId: string, run: AgentRun): void {
+    for (const verdict of this.repos.verdicts.where("state = 'watching'")) {
+      if (!verdict.chats.some((chat) => chat.agentRunId === previousId)) continue;
+      const chats = verdict.chats.map((chat) => (chat.agentRunId === previousId ? this.observe(chat, run) : chat));
+      this.save({ ...verdict, chats, updatedAt: nowIso() });
+    }
   }
 
   private runUpdated(run: AgentRun): void {
@@ -210,7 +270,7 @@ export class VerdictService {
 
   private chatChanged(verdict: Verdict, chat: VerdictChat): void {
     const { notify } = verdict;
-    const body = chat.detail ? `${chat.title}: ${chat.detail}` : chat.title;
+    const body = chat.detail ? `${chat.title}: ${snippet(chat.detail)}` : chat.title;
     if (chat.status === "attention" && notify.attention) this.notify(verdict, "needs attention", body, chat.projectId);
     else if (chat.status === "failed" && notify.failure) this.notify(verdict, "a chat failed", body, chat.projectId);
     else if (isFinalChat(chat.status) && notify.eachFinished) this.notify(verdict, `a chat ${chat.status}`, body, chat.projectId);
@@ -218,7 +278,7 @@ export class VerdictService {
 
   private settleIfFinished(verdict: Verdict): Verdict {
     if (verdict.state !== "watching" || !verdict.chats.every((chat) => isFinalChat(chat.status))) return verdict;
-    const unsuccessful = verdict.chats.filter((chat) => chat.status !== "succeeded").length;
+    const unsuccessful = verdict.chats.filter(isUnsuccessful).length;
     const summary = `${plural(verdict.chats.length, "chat")} finished${unsuccessful > 0 ? `, ${unsuccessful} without success` : ""}`;
     if (verdict.requireSuccess && unsuccessful > 0) {
       const failed = this.finish(verdict, "failed", null);
@@ -238,33 +298,44 @@ export class VerdictService {
     if (verdict.actions.length === 0) return this.finish(verdict, "done", null);
     const acting = this.save({ ...verdict, state: "acting", updatedAt: nowIso() });
     this.logger.info("verdict acting", { id: verdict.id, actions: verdict.actions.length });
-    void Promise.resolve().then(() => this.runActions(verdict.id));
+    const pass = Symbol(verdict.id);
+    this.passes.set(verdict.id, pass);
+    void Promise.resolve().then(() => this.runActions(verdict.id, pass));
     return acting;
   }
 
-  private async runActions(id: string): Promise<void> {
+  private async runActions(id: string, pass: symbol): Promise<void> {
+    const acting = () => {
+      const verdict = this.passes.get(id) === pass ? this.repos.verdicts.get(id) : null;
+      return verdict?.state === "acting" ? verdict : null;
+    };
     for (let index = 0; ; index += 1) {
-      const verdict = this.repos.verdicts.get(id);
-      if (!verdict || verdict.state !== "acting") return;
+      const verdict = acting();
+      if (!verdict) return;
       const action = verdict.actions[index];
       if (!action) {
         this.actionsEnded(this.finish(verdict, "done", null));
         return;
       }
+      if (verdict.actionResults[index]?.state === "succeeded") continue;
       this.setResult(verdict, index, { state: "running", startedAt: nowIso() });
       let outcome: Outcome;
       try {
         outcome = await this.perform(verdict, action, (refId, stop) => {
+          const current = acting();
+          if (!current) {
+            stop().catch((error: unknown) => this.logger.warn("could not stop a verdict action", { id, error }));
+            return;
+          }
           this.stops.set(id, stop);
-          const current = this.repos.verdicts.get(id);
-          if (current?.state === "acting") this.setResult(current, index, { refId });
+          this.setResult(current, index, { refId });
         });
       } catch (error) {
         outcome = { ok: false, detail: errorMessage(error) };
       }
+      const current = acting();
+      if (!current) return;
       this.stops.delete(id);
-      const current = this.repos.verdicts.get(id);
-      if (!current || current.state !== "acting") return;
       const ended = this.setResult(current, index, { state: outcome.ok ? "succeeded" : "failed", detail: tail(outcome.detail ?? ""), endedAt: nowIso() });
       if (!outcome.ok) {
         this.logger.info("verdict action failed", { id, index, kind: action.kind });
@@ -352,6 +423,7 @@ export class VerdictService {
   /** Final state: a running action fails with `runningDetail` (when given), pending ones are skipped. */
   private finish(verdict: Verdict, state: VerdictState, runningDetail: string | null): Verdict {
     const now = nowIso();
+    this.passes.delete(verdict.id);
     const actionResults = verdict.actionResults.map((result): VerdictActionResult => {
       if (result.state === "pending") return { ...result, state: "skipped" };
       if (result.state === "running") return { ...result, state: "failed", detail: runningDetail ?? result.detail, endedAt: now };
@@ -405,6 +477,8 @@ export class VerdictService {
   private observe(chat: VerdictChat, run: AgentRun): VerdictChat {
     const sessionId = run.sessionId ?? chat.sessionId;
     const ask = run.state === "running" ? this.repos.unreadInboxFor(ATTENTION_KINDS, { sessionId, agentRunId: run.id })[0] : undefined;
+    /** A chat that continues by itself once a usage limit resets has not ended. */
+    const waiting = Boolean(run.autoResumeAt);
     const outcome = run.state === "succeeded" ? run.result : run.state === "running" ? null : run.error;
     const next: VerdictChat = {
       ...chat,
@@ -412,8 +486,8 @@ export class VerdictService {
       sessionId,
       projectId: run.projectId ?? chat.projectId,
       title: (sessionId ? this.repos.chatTitle(sessionId) : null) ?? chat.title,
-      status: ask ? "attention" : run.state,
-      detail: ask ? snippet(ask.body || ask.title) : outcome ? snippet(outcome) : null,
+      status: ask ? "attention" : waiting ? "running" : run.state,
+      detail: ask ? snippet(ask.body || ask.title) : !outcome ? null : run.state === "failed" ? tail(outcome) : snippet(outcome),
     };
     return sameChat(next, chat) ? chat : { ...next, updatedAt: nowIso() };
   }

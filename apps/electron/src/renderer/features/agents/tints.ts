@@ -1,12 +1,13 @@
 import type { Project } from "@tesseract/protocol";
 import type { CSSProperties } from "react";
 import type { Tone } from "../../theme/colors";
-import { PROJECT_TINT_COUNT } from "../../../shared/themes";
+import { PROJECT_TINT_COUNT, rgbTriplet } from "../../../shared/themes";
 import { FRAMEWORK_LOGOS } from "./constants";
 
 export interface ProjectBadge {
   logo: string | null;
   tint: number | null;
+  color?: string | null;
 }
 
 export const NO_PROJECT_BADGE: ProjectBadge = { logo: null, tint: null };
@@ -35,7 +36,9 @@ export function frameworkLogo(framework: string | null | undefined): string | nu
   return FRAMEWORK_LOGOS[framework ?? "unknown"] ?? null;
 }
 
-export function projectBadges(projects: readonly Pick<Project, "id" | "framework">[] | null | undefined): Record<string, ProjectBadge> {
+export function projectBadges(
+  projects: readonly (Pick<Project, "id" | "framework"> & { color?: string | null })[] | null | undefined,
+): Record<string, ProjectBadge> {
   const badges: Record<string, ProjectBadge> = {};
   const taken = new Set<number>();
   const sorted = [...(projects ?? [])].sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
@@ -49,7 +52,11 @@ export function projectBadges(projects: readonly Pick<Project, "id" | "framework
       }
     }
     taken.add(tint);
-    badges[project.id] = { logo: frameworkLogo(project.framework), tint };
+    badges[project.id] = {
+      logo: frameworkLogo(project.framework),
+      tint,
+      ...(project.color ? { color: project.color } : {}),
+    };
   }
   return badges;
 }
@@ -67,8 +74,14 @@ export function runMark(state: string): RunMark {
   return { tone: "info", badge: null, live: false };
 }
 
-export function tintStyle(tint: number | null): CSSProperties | undefined {
-  return tint === null ? undefined : ({ "--project-tint": `var(--to-tint-${tint})` } as CSSProperties);
+export function tintValue(tint: number | null | undefined, color?: string | null): string | null {
+  if (color) return rgbTriplet(color);
+  return tint === null || tint === undefined ? null : `var(--to-tint-${tint})`;
+}
+
+export function tintStyle(tint: number | null | undefined, color?: string | null): CSSProperties | undefined {
+  const value = tintValue(tint, color);
+  return value === null ? undefined : ({ "--project-tint": value } as CSSProperties);
 }
 
 export function projectBadge(projectId: string | null | undefined, badges: Readonly<Record<string, ProjectBadge>>): ProjectBadge {

@@ -1,14 +1,17 @@
 import { View } from "react-native";
+import { ArrowsLeftRightIcon } from "phosphor-react-native";
 
 import Markdown from "@/components/markdown";
 import ReferencedImages from "@/features/attachments/components/referenced-images";
+import Button from "@/components/ui/button";
 import Notice from "@/components/ui/notice";
 import Text from "@/components/ui/text";
 import ReplyActions from "@/features/chat/components/reply-actions";
-import { CONVERSATION_COPY } from "@/features/chat/utils/content";
+import { CONVERSATION_COPY, HANDOFF_COPY } from "@/features/chat/utils/content";
 import { useThemeStyles } from "@/hooks/use-theme-styles";
 
 import type { AgentRunScreenState } from "../../hooks/use-agent-run-screen";
+import LimitNotice from "../limit-notice";
 import RunShells from "../run-shells";
 import createStyles from "./styles";
 
@@ -30,6 +33,10 @@ const Outcome = ({ screen }: OutcomeProps) => {
           actionLabel={CONVERSATION_COPY.retry}
           onAction={screen.canRetryRun && !screen.retryingRun ? screen.retryRun : undefined}
         />
+      ) : null}
+      {screen.run?.limitResetsAt ? <LimitNotice run={screen.run} runs={screen.runs} /> : null}
+      {screen.run?.state === "failed" && screen.handoff.available ? (
+        <Button label={HANDOFF_COPY.action} icon={ArrowsLeftRightIcon} variant="secondary" size="sm" onPress={screen.handoff.open} testID="run-handoff" />
       ) : null}
       {screen.retryRunError ? <Notice tone="danger" message={screen.retryRunError} /> : null}
       {screen.brief || screen.reply ? (

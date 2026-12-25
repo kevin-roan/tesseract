@@ -1,5 +1,6 @@
-import { fireEvent, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, screen, waitFor } from "@testing-library/react";
 import { MotionGlobalConfig } from "motion/react";
+import { useState } from "react";
 import { routePatterns, type AgentRun, type ProviderSettings, type StartAgentRun } from "@tesseract/protocol";
 import { sampleProviderSettings } from "@tesseract/protocol/fixtures";
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
@@ -19,14 +20,26 @@ function Shortcuts() {
 
 function renderView(props: Partial<ConversationViewProps> & { runId: string }) {
   const onSelectRun = vi.fn();
+  let shown = props;
+  let refresh = () => {};
+  function View() {
+    const [, setVersion] = useState(0);
+    refresh = () => setVersion((version) => version + 1);
+    return <ConversationView runs={CONVERSATION_RUNS} names={{ tesseract: "tesseract" }} onSelectRun={onSelectRun} {...shown} />;
+  }
   const element = (
     <>
       <Shortcuts />
-      <ConversationView runs={CONVERSATION_RUNS} names={{ tesseract: "tesseract" }} onSelectRun={onSelectRun} {...props} />
+      <View />
     </>
   );
   const view = renderRoutes([{ path: "/", element }], "/");
-  return { ...view, onSelectRun };
+  const rerenderView = (next: typeof props) =>
+    act(() => {
+      shown = next;
+      refresh();
+    });
+  return { ...view, onSelectRun, rerenderView };
 }
 
 function NewChatProbe() {
@@ -112,6 +125,41 @@ describe("ConversationView", () => {
       fireEvent.click(screen.getByRole("button", { name: "Needs me" }));
       await waitFor(() => expect(screen.getByRole("button", { name: "Needs me" }).getAttribute("aria-pressed")).toBe("true"));
       expect(bodies).toEqual([{ needsMe: true }]);
+    } finally {
+      httpFixtures.splice(0, routes.length);
+    }
+  });
+
+  it("counts down to the reset of a usage limit and follows the chat once it continues", async () => {
+    const at = new Date(Date.now() + 3_600_000).toISOString();
+    const run: AgentRun = { ...conversationDoneRun, state: "failed", error: "You've hit your 5-hour limit", limitResetsAt: at, autoResumeAt: at };
+    let current = run;
+    const bodies: unknown[] = [];
+    const routes = [
+      { method: "GET" as const, path: routePatterns.rest.agentRun, respond: () => ({ ...current, events: [] }) },
+      {
+        method: "POST" as const,
+        path: routePatterns.rest.agentRunAutoResume,
+        respond: ({ body }: { body?: unknown }) => {
+          bodies.push(body);
+          current = { ...run, autoResumeAt: (body as { enabled: boolean }).enabled ? at : null };
+          return current;
+        },
+      },
+    ];
+    httpFixtures.unshift(...routes);
+    try {
+      const { onSelectRun, rerenderView } = renderView({ runId: run.id, run, runs: [run] });
+      expect(await screen.findByText(/^Usage limit reached\. This chat continues by itself at .+, in (59m|1h)/)).toBeTruthy();
+      fireEvent.click(await screen.findByRole("button", { name: "Don't continue" }));
+      fireEvent.click(await screen.findByRole("button", { name: "Continue automatically" }));
+      await screen.findByRole("button", { name: "Don't continue" });
+      expect(bodies).toEqual([{ enabled: false }, { enabled: true }]);
+      expect(onSelectRun).not.toHaveBeenCalled();
+
+      const next: AgentRun = { ...run, id: "run_continued1", state: "running", error: null, limitResetsAt: null, autoResumeAt: null, resumedSessionId: run.sessionId, startedAt: at };
+      rerenderView({ runId: run.id, run, runs: [next, run] });
+      await waitFor(() => expect(onSelectRun).toHaveBeenCalledWith(next.id));
     } finally {
       httpFixtures.splice(0, routes.length);
     }
@@ -270,6 +318,37 @@ describe("ConversationView", () => {
     renderView({ runId: "run_missing" });
     expect(await screen.findByText("Couldn't load this conversation")).toBeTruthy();
     expect(screen.getByRole("button", { name: "Try again" })).toBeTruthy();
+  });
+
+  it("retries a failed run from the header and error notice", async () => {
+    const failed: AgentRun = { ...conversationDoneRun, id: "run_failed_retry", state: "failed", error: "Quota reached" };
+    const started: StartAgentRun[] = [];
+    const routes = [
+      { method: "GET" as const, path: routePatterns.rest.agentRun, respond: () => ({ ...failed, events: [] }) },
+      {
+        method: "POST" as const,
+        path: routePatterns.rest.agentRuns,
+        respond: ({ body }: { body?: unknown }) => {
+          started.push(body as StartAgentRun);
+          return { ...failed, id: `run_retried_${started.length}`, state: "running", error: null };
+        },
+      },
+    ];
+    httpFixtures.unshift(...routes);
+    try {
+      const { onSelectRun } = renderView({ runId: failed.id, run: failed, runs: [failed] });
+      const buttons = await screen.findAllByRole("button", { name: "Retry" });
+      expect(buttons).toHaveLength(2);
+      fireEvent.click(buttons[0]!);
+      await waitFor(() => expect(onSelectRun).toHaveBeenCalledWith("run_retried_1"));
+      expect(started[0]).toMatchObject({ prompt: failed.prompt, resumeSessionId: failed.sessionId, agent: failed.agent });
+
+      const refreshed = await screen.findAllByRole("button", { name: "Retry" });
+      fireEvent.click(refreshed[1]!);
+      await waitFor(() => expect(onSelectRun).toHaveBeenCalledWith("run_retried_2"));
+    } finally {
+      httpFixtures.splice(0, routes.length);
+    }
   });
 
   it("forwards manage actions and renders the sync slot", async () => {

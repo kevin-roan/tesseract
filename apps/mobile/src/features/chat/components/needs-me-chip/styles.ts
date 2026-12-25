@@ -15,9 +15,8 @@ export default function createStyles({ colors, spacing, radius }: Theme) {
       paddingHorizontal: spacing.md,
       borderRadius: radius.pill,
       borderWidth: BorderWidth.thin,
-      borderColor: colors.success,
-      backgroundColor: colors.successMuted,
+      borderColor: colors.border,
     },
-    active: { backgroundColor: colors.success },
+    active: { backgroundColor: colors.backgroundSelected },
   });
 }

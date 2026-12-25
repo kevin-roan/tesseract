@@ -6,7 +6,7 @@ import { accountApi, type AccountApi } from "@/features/account/api/client";
 import { pairHost } from "@/features/host-shell/api/pairing";
 import { useHostStore } from "@/features/host-shell/store/host-store";
 import { pairSandbox } from "@/features/sandbox/api/pairing";
-import { removePairedSandbox } from "@/features/sandbox/api/removal";
+import { removeSignedOutSandboxes } from "@/features/sandbox/api/removal";
 import { useSandboxStore } from "@/features/sandbox/store/sandbox-store";
 import type { PairedSandbox } from "@/features/sandbox/types";
 import { TailnetUnavailableError, isTailnetAvailable, tailnetClaimFetch } from "@/features/tailnet";
@@ -122,9 +122,7 @@ async function forgetClaims(dropped: readonly ClaimedMachine[], queryClient?: Qu
       await useHostStore.getState().forget(claim.sandboxId).catch(() => undefined);
     }
   }
-  for (const sandboxId of computers) {
-    if (saved.has(sandboxId)) await removePairedSandbox(sandboxId, queryClient).catch(() => undefined);
-  }
+  await removeSignedOutSandboxes([...computers].filter((id) => saved.has(id)), queryClient);
 }
 
 /**

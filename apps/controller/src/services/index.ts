@@ -209,7 +209,8 @@ export function createServices(config: Config, options: ServiceOptions = {}): Se
   const terminals = new TerminalService(config, repos, hub, projects, claudeAccounts, logger.child("terminals"), LIMITS.terminalScrollbackBytes, stopGraceMs);
   const inbox = new InboxService(repos, hub, logger.child("inbox"));
   inbox.follow(hub);
-  const push = new PushService(config, repos, logger.child("push"), options.push);
+  const liveDeviceIds = () => claims.liveDeviceIds();
+  const push = new PushService(config, repos, logger.child("push"), { liveDeviceIds, ...options.push });
   push.follow(hub);
   const artifacts = new ArtifactService(config, repos, hub, inbox, projects, logger.child("artifacts"));
   const buildOutputs = new BuildOutputService(projects);
@@ -229,6 +230,7 @@ export function createServices(config: Config, options: ServiceOptions = {}): Se
   const issues = new IssueService(repos, hub, projects, agentRuns, logger.child("issues"));
   issues.reconcile();
   issues.follow();
+  agentRuns.watchLimits();
   const verdicts = new VerdictService(repos, hub, { inbox, agentRuns, projects, builds, processes }, logger.child("verdicts"));
   verdicts.reconcile();
   verdicts.follow();
@@ -264,7 +266,7 @@ export function createServices(config: Config, options: ServiceOptions = {}): Se
       sandboxName: async () => (await identity.selfNode())?.hostName ?? null,
     },
     logger.child("live-activity"),
-    options.liveActivity,
+    { liveDeviceIds, ...options.liveActivity },
   );
   liveActivity.start(hub);
   const runtime = new RuntimeMirror(

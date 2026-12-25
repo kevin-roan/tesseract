@@ -2,7 +2,7 @@ import { PROVIDER_DRIVERS } from "@tesseract/protocol";
 import { ChoiceDropdown } from "../../../../components/ChoiceDropdown";
 import { FieldGroup, FormDialog, FormEntry, FormField } from "../../../../components/FormDialog";
 import { EntryRow, SettingsGroup } from "../../../../components/PreferenceRows";
-import { AccentPicker } from "../AccentPicker";
+import { AccentPicker } from "../../../../components/AccentPicker";
 import styles from "../editor/Editor.module.css";
 import { ADD_LABELS as L, API_KEY_LABELS, IDENTITY_LABELS } from "../labels";
 import { RuntimeFields } from "../RuntimeFields";

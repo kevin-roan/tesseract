@@ -29,7 +29,7 @@ export const ISSUE_ENV = "TESSERACT_ISSUE_ID";
 const PROMPT_COMMENTS = 20;
 const RESTART_ERROR = "The controller restarted before this finished";
 
-type IssueRunner = Pick<AgentRunService, "start" | "cancel">;
+type IssueRunner = Pick<AgentRunService, "start" | "cancel" | "onResumed">;
 type IssueProjects = Pick<ProjectService, "require">;
 type RunOptions = { prompt: string; mode?: DispatchIssue["mode"]; choice?: AgentRunChoice; resumeSessionId?: string };
 
@@ -189,10 +189,15 @@ export class IssueService {
 
   /** Keeps issues in step with their agent runs, and drops a deleted project's issues. Returns the unsubscribe function. */
   follow(): () => void {
-    return this.hub.subscribe((event) => {
+    const unfollow = this.agentRuns.onResumed((previousId, run, retried) => this.runResumed(previousId, run, retried));
+    const unsubscribe = this.hub.subscribe((event) => {
       if (event.type === "agent.updated") this.runUpdated(event.run);
       else if (event.type === "project.deleted") this.projectDeleted(event.id);
     });
+    return () => {
+      unfollow();
+      unsubscribe();
+    };
   }
 
   /** After a restart: issues whose run is no longer running get the outcome stored in `agent_runs`. */
@@ -200,7 +205,7 @@ export class IssueService {
     const stale = this.repos.issues.where("agent_state = 'running'");
     for (const issue of stale) {
       const run = issue.agentRunId === null ? null : this.repos.agentRuns.get(issue.agentRunId);
-      if (run?.state === "running") continue;
+      if (run?.state === "running" || run?.autoResumeAt) continue;
       this.runEnded(issue, run ?? { state: "failed", sessionId: null, result: null, error: RESTART_ERROR, id: issue.agentRunId });
     }
     if (stale.length > 0) this.logger.info("reconciled issues with their agent runs", { count: stale.length });
@@ -211,11 +216,21 @@ export class IssueService {
     const issue = this.repos.issueForAgentRun(run.id);
     if (!issue || issue.agentRunId !== run.id) return;
     if (run.state !== "running") {
-      if (issue.agentState === "running") this.runEnded(issue, run);
+      if (issue.agentState === "running" && !run.autoResumeAt) this.runEnded(issue, run);
       return;
     }
     if (issue.agentState === run.state && (run.sessionId === null || issue.sessionId === run.sessionId)) return;
     this.save({ ...issue, agentState: run.state, sessionId: run.sessionId ?? issue.sessionId, updatedAt: nowIso() });
+  }
+
+  /** The chat went on after a usage limit or a retry: the issue follows its new run. */
+  private runResumed(previousId: string, run: AgentRun, retried: boolean): void {
+    const issue = this.repos.issueForAgentRun(previousId);
+    if (!issue || isClosed(issue.status)) return;
+    const moved = issue.status === "in_progress" ? issue : this.moved(issue, "in_progress");
+    const next: Issue = { ...moved, agentRunId: run.id, agentState: run.state, sessionId: run.sessionId ?? issue.sessionId, updatedAt: nowIso() };
+    this.save(next);
+    this.addComment(next, "system", `${retried ? "The run was retried" : "The usage limit has reset"}; the agent continues (${run.id})`, run.id);
   }
 
   private runEnded(issue: Issue, run: Pick<AgentRun, "state" | "sessionId" | "result" | "error"> & { id: string | null }): void {

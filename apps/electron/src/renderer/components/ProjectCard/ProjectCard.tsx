@@ -3,6 +3,7 @@ import { IconBadge } from "../IconBadge";
 import { IconButton } from "../IconButton";
 import { StatusBadge } from "../StatusBadge";
 import { formatLabel } from "../Composer";
+import { tintStyle } from "../../features/agents/tints";
 import { cx } from "../../lib/cx";
 import { PROJECT_CARD_ICONS } from "./constants";
 import { PROJECT_CARD_LABELS } from "./labels";
@@ -20,12 +21,15 @@ export interface ProjectCardProps<T extends ProjectCardModel = ProjectCardModel>
 export function ProjectCard<T extends ProjectCardModel>({ model, onOpen, onAsk, onToggleHidden, className }: ProjectCardProps<T>) {
   const askLabel = formatLabel(PROJECT_CARD_LABELS.ask, { title: model.title });
   const hideLabel = formatLabel(model.hidden ? PROJECT_CARD_LABELS.show : PROJECT_CARD_LABELS.hide, { title: model.title });
+  const badgeStyle = tintStyle(model.tint, model.color);
   return (
     <div className={cx(styles.card, onToggleHidden && styles.hideable, className)} data-project-id={model.id}>
       <button type="button" className={styles.pressable} aria-label={model.title} onClick={() => onOpen(model.id)}>
         <div className={styles.surface}>
           <div className={styles.top}>
-            <IconBadge icon={PROJECT_CARD_ICONS.badge} size="card" />
+            <span className={styles.badge} style={badgeStyle} data-tinted={badgeStyle ? "" : undefined}>
+              <IconBadge icon={PROJECT_CARD_ICONS.badge} size="card" className={styles.badgeInner} />
+            </span>
             <span className={styles.titles}>
               <span className={styles.title} data-private="">{model.title}</span>
               {model.subtitle ? <span className={styles.subtitle} data-private="">{model.subtitle}</span> : null}

@@ -91,6 +91,7 @@ function ProjectDetailView({ projectId, initialTab, tabAt, onBack, onRemoved }: 
                 <DetailHeader
                   project={project}
                   title={page.title}
+                  tint={page.tint}
                   properties={page.properties}
                   accountSlot={
                     page.accountOptions ? (
@@ -103,11 +104,13 @@ function ProjectDetailView({ projectId, initialTab, tabAt, onBack, onRemoved }: 
                       />
                     ) : null
                   }
+                  colorBusy={page.colorBusy}
                   removing={page.removal.checking}
                   onAsk={page.actions.ask}
                   onCopyPath={page.copyPath}
                   onRename={page.openRename}
                   onToggleHidden={page.toggleHidden}
+                  onColorChange={page.changeColor}
                   onDelete={() => void page.removal.start()}
                   onError={detail.report}
                 >

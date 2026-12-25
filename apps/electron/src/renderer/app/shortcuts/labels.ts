@@ -38,6 +38,7 @@ export const SHORTCUT_TITLES = {
   chatStop: "Chat: Stop",
   chatClear: "Chat: Clear",
   chatFork: "Chat: Fork",
+  chatHandoff: "Chat: Continue With Another Provider",
   chatArchive: "Chat: Archive",
   shellOpen: "Shell: Open",
   shellNew: "Shell: New",

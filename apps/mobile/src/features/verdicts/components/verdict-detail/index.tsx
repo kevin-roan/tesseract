@@ -1,5 +1,5 @@
 import { StyleSheet, View } from "react-native";
-import { PlayIcon, StopIcon } from "phosphor-react-native";
+import { ArrowClockwiseIcon, PlayIcon, StopIcon } from "phosphor-react-native";
 
 import Badge from "@/components/ui/badge";
 import Button from "@/components/ui/button";
@@ -46,35 +46,57 @@ const VerdictDetail = ({ screen }: VerdictDetailProps) => {
             {VERDICT_COPY.requireSuccess}
           </Text>
         ) : null}
-        {screen.active ? (
+        {screen.failure ? (
+          <Text variant="bodySmall" color="danger">
+            {screen.failure}
+          </Text>
+        ) : null}
+        {screen.retryable > 0 ? (
+          <Button
+            label={VERDICT_COPY.retryChats(screen.retryable)}
+            icon={ArrowClockwiseIcon}
+            variant="secondary"
+            size="sm"
+            stretch
+            loading={screen.retrying}
+            disabled={screen.running}
+            accessibilityHint={VERDICT_COPY.retryChatsHint}
+            onPress={screen.retryChats}
+            testID="verdict-retry"
+          />
+        ) : null}
+        {screen.canRun || screen.active ? (
           <View style={styles.buttons}>
             {screen.canRun ? (
               <View style={styles.button}>
                 <Button
-                  label={VERDICT_COPY.runNow}
+                  label={screen.runLabel}
                   icon={PlayIcon}
-                  variant="secondary"
+                  variant={screen.retryable > 0 ? "ghost" : "secondary"}
                   size="sm"
                   stretch
                   loading={screen.running}
-                  accessibilityHint={VERDICT_COPY.runNowHint}
+                  disabled={screen.retrying}
+                  accessibilityHint={screen.active ? VERDICT_COPY.runNowHint : VERDICT_COPY.runFinishedHint}
                   onPress={screen.runNow}
                   testID="verdict-run"
                 />
               </View>
             ) : null}
-            <View style={styles.button}>
-              <Button
-                label={VERDICT_COPY.cancel}
-                icon={StopIcon}
-                variant="ghost"
-                size="sm"
-                stretch
-                loading={screen.cancelling}
-                onPress={screen.cancel}
-                testID="verdict-cancel"
-              />
-            </View>
+            {screen.active ? (
+              <View style={styles.button}>
+                <Button
+                  label={VERDICT_COPY.cancel}
+                  icon={StopIcon}
+                  variant="ghost"
+                  size="sm"
+                  stretch
+                  loading={screen.cancelling}
+                  onPress={screen.cancel}
+                  testID="verdict-cancel"
+                />
+              </View>
+            ) : null}
           </View>
         ) : null}
       </Card>
@@ -91,7 +113,8 @@ const VerdictDetail = ({ screen }: VerdictDetailProps) => {
             result={verdict.actionResults[index]}
             index={index}
             disabled={screen.updating}
-            onChooseAgent={screen.canRun ? screen.chooseAgent : undefined}
+            onOpenRun={screen.openRun}
+            onChooseAgent={screen.canEdit ? screen.chooseAgent : undefined}
           />
         ))}
       </ListSection>

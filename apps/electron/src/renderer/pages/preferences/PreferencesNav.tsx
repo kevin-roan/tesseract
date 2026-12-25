@@ -40,7 +40,7 @@ export function PreferencesNav({ title, sections, selected, search, onSelect, on
       ) : (
         <div className={styles.navList} role="tablist" aria-orientation="vertical" onKeyDown={onKeyDown}>
           {groupSections(sections).map((group) => (
-            <div key={group.id} className={styles.navGroup} role="presentation">
+            <div key={group.id} className={styles.navGroup} data-group={group.id} role="presentation">
               {PREFERENCES_GROUP_LABELS[group.id] ? (
                 <Text variant="overline" color="text-tertiary" className={styles.overline}>
                   {PREFERENCES_GROUP_LABELS[group.id]}

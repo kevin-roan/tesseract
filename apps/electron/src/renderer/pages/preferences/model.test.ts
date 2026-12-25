@@ -13,7 +13,7 @@ const search = (query: string) =>
 
 describe("groupSections", () => {
   it("keeps every section in order and drops empty groups", () => {
-    expect(groupSections(PREFERENCES_SECTIONS).map((group) => group.id)).toEqual(["general", "connections", "devices"]);
+    expect(groupSections(PREFERENCES_SECTIONS).map((group) => group.id)).toEqual(["general", "connections", "devices", "app"]);
     const all = preferencesSectionsFor(true);
     expect(groupSections(all).flatMap((group) => group.sections)).toEqual(all);
   });

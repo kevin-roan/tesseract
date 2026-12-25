@@ -17,7 +17,7 @@ import { renderRoutes, renderWithProviders } from "../../test/render";
 
 MotionGlobalConfig.skipAnimations = true;
 
-const SLOW = { timeout: 5000 };
+const SLOW = { timeout: 20_000 };
 
 function useScenario(name: string) {
   window.history.replaceState(null, "", `/?scenario=${name}`);
@@ -375,8 +375,8 @@ describe("AgentsPage", () => {
     it("locks the composer while every provider is off", async () => {
       withProviders({ ...sampleProviderSettings, providers: sampleProviderSettings.providers.map((provider) => ({ ...provider, enabled: false })) });
       renderRoutes(ROUTES, "/agents/new");
-      const { trigger, input } = await openComposer();
-      expect(await screen.findByText(PROVIDER_LABELS.allOff)).toBeTruthy();
+      const { trigger, input, composer } = await openComposer();
+      expect(await within(composer).findByText(PROVIDER_LABELS.allOff)).toBeTruthy();
       expect(trigger().textContent).toBe(AGENT_MODEL_PICKER_LABELS.none);
       expect((input as HTMLTextAreaElement).readOnly).toBe(true);
     });

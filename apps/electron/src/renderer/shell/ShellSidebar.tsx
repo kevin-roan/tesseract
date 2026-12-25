@@ -41,6 +41,7 @@ import { useSidebarProjects } from "./hooks/use-sidebar-projects";
 import { useOpenSpokenChat } from "./hooks/use-open-spoken-chat";
 import { useProjectMenu } from "./hooks/use-project-menu";
 import { useSidebarVerdicts } from "./hooks/use-sidebar-verdicts";
+import { ProjectColorDialog } from "../pages/projects/dialogs/ProjectColorDialog";
 import { RenameProjectDialog } from "../pages/projects/dialogs/RenameProjectDialog";
 import { RemoveProjectDialog } from "../pages/projects/dialogs/RemoveProjectDialog";
 import { useSidebarVisibility } from "./hooks/use-sidebar-visibility";
@@ -320,7 +321,10 @@ export function ShellSidebar({ collapsed }: ShellSidebarProps) {
         <ActionMenu anchor={verdicts.runMenu.anchor} sections={verdicts.runMenu.sections} onClose={verdicts.runMenu.close} ariaLabel={verdicts.runMenu.ariaLabel} />
         <ActionMenu anchor={projectMenu.anchor} sections={projectMenu.sections} onClose={projectMenu.close} ariaLabel={projectMenu.ariaLabel} />
         {projectMenu.target ? (
-          <RenameProjectDialog open={projectMenu.renameOpen} project={projectMenu.target} onRenamed={() => {}} onClose={projectMenu.closeRename} />
+          <>
+            <RenameProjectDialog open={projectMenu.renameOpen} project={projectMenu.target} onRenamed={() => {}} onClose={projectMenu.closeRename} />
+            <ProjectColorDialog open={projectMenu.colorOpen} project={projectMenu.target} onClose={projectMenu.closeColor} />
+          </>
         ) : null}
         <RemoveProjectDialog
           prompt={projectMenu.removal.prompt}

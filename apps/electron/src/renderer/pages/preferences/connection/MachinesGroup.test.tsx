@@ -35,6 +35,16 @@ vi.mock("../../../app/connection", async (importOriginal) => ({
   useConnectionStatus: () => "online",
 }));
 
+const network = vi.hoisted(() => ({
+  machines: [{ url: "http://studio-host.tail1234.ts.net:7702", name: "studio", kind: "computer" as const }],
+  refresh: vi.fn(),
+  connect: vi.fn(),
+}));
+vi.mock("../../../features/machines/hooks/use-network-machines", () => ({ useNetworkMachines: () => network }));
+
+const tailnet = vi.hoisted(() => ({ state: null as unknown }));
+vi.mock("../../../features/account/hooks/use-host-tailnet", () => ({ useHostTailnetState: () => tailnet.state }));
+
 const { MachinesGroup } = await import("./MachinesGroup");
 const { useMachineDialogs } = await import("../../../features/machines");
 
@@ -76,6 +86,20 @@ describe("MachinesGroup", () => {
     expect((remove as HTMLButtonElement).disabled).toBe(true);
     expect(screen.queryByRole("menuitem", { name: "Switch" })).toBeNull();
     expect(screen.queryByRole("menuitem", { name: "Link host…" })).toBeNull();
+  });
+
+  it("lists the machines of the network and connects to one", () => {
+    renderGroup();
+    expect(screen.getByText("Computer · studio-host.tail1234.ts.net:7702 · In your network")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Connect" }));
+    expect(network.connect).toHaveBeenCalledWith(network.machines[0]);
+  });
+
+  it("offers the Tailscale sign-in while the node is signed out", () => {
+    tailnet.state = { status: "needs_login", keyExpiry: null };
+    renderGroup();
+    expect(screen.getByRole("button", { name: "Sign in with Tailscale" })).toBeTruthy();
+    tailnet.state = null;
   });
 
   it("opens the add dialog", () => {

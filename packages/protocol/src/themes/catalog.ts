@@ -2,6 +2,31 @@ import type { ThemeMode, ThemePalette } from "./types";
 
 export const THEMES = [
   {
+    id: "tesseract",
+    name: "Tesseract",
+    mode: "dark",
+    background: "#000000",
+    sunken: "#07090D",
+    surface: "#0B0E13",
+    elevated: "#121720",
+    text: "#F2F5F9",
+    textSecondary: "#A1ABB8",
+    textTertiary: "#727D8C",
+    accent: "#204A73",
+    red: "#E56B73",
+    orange: "#E09F67",
+    yellow: "#E5C06E",
+    green: "#68C38A",
+    cyan: "#5AB8C9",
+    blue: "#5B9BD5",
+    purple: "#9E82D9",
+    terminal: "#000000",
+    ansi: [
+      "#1A2029", "#E56B73", "#68C38A", "#E5C06E", "#5B9BD5", "#9E82D9", "#5AB8C9", "#F2F5F9",
+      "#525E6E", "#F08A91", "#85D4A2", "#F0D18C", "#7FB4E3", "#B8A2E6", "#7CCBD9", "#FFFFFF",
+    ],
+  },
+  {
     id: "graphite",
     name: "Graphite",
     mode: "dark",
@@ -334,6 +359,31 @@ export const THEMES = [
     ],
   },
   {
+    id: "tesseract-light",
+    name: "Tesseract Light",
+    mode: "light",
+    background: "#F5F7FA",
+    sunken: "#E8ECF1",
+    surface: "#FFFFFF",
+    elevated: "#FFFFFF",
+    text: "#000000",
+    textSecondary: "#4A5563",
+    textTertiary: "#6E7A8A",
+    accent: "#204A73",
+    red: "#C4313E",
+    orange: "#B45309",
+    yellow: "#946800",
+    green: "#1A7F44",
+    cyan: "#0E7490",
+    blue: "#204A73",
+    purple: "#6D48B8",
+    terminal: "#FFFFFF",
+    ansi: [
+      "#000000", "#C4313E", "#1A7F44", "#946800", "#204A73", "#6D48B8", "#0E7490", "#6E7A8A",
+      "#4A5563", "#A6232F", "#146636", "#785300", "#163554", "#553499", "#0A5A70", "#9AA5B4",
+    ],
+  },
+  {
     id: "graphite-light",
     name: "Graphite Light",
     mode: "light",
@@ -614,7 +664,7 @@ export type ThemeId = (typeof THEMES)[number]["id"];
 
 export const THEME_IDS: readonly ThemeId[] = THEMES.map((theme) => theme.id);
 
-export const DEFAULT_THEME: Record<ThemeMode, ThemeId> = { dark: "graphite", light: "graphite-light" };
+export const DEFAULT_THEME: Record<ThemeMode, ThemeId> = { dark: "tesseract", light: "tesseract-light" };
 
 const BY_ID = new Map<string, ThemePalette>(THEMES.map((theme) => [theme.id, theme]));
 

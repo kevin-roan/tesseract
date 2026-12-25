@@ -26,6 +26,17 @@ export const VERDICTS_LABELS = {
   menu: (name: string) => `${name} actions`,
   runNow: "Run now",
   runNowTooltip: "Run the actions now, without waiting for the chats",
+  runAnyway: "Run actions anyway",
+  runAgain: "Run actions again",
+  retryActions: "Retry actions",
+  retryChats: (count: number) => (count === 1 ? "Retry chat" : `Retry ${count} chats`),
+  retryChatsTooltip: "Start the chats that did not succeed again, then run the actions once all finish",
+  failure: {
+    action: (index: number) => `Action ${index} failed, so the verdict stopped there.`,
+    chats: (count: number, skipped: boolean) =>
+      `${count === 1 ? "1 chat" : `${count} chats`} did not succeed${skipped ? ", so the actions were skipped" : ""}.`,
+  },
+  openRun: "Open chat",
   cancel: "Stop watching",
   delete: "Delete",
   edit: "Edit…",
@@ -72,9 +83,7 @@ export const VERDICT_FORM_LABELS = {
   name: "Name",
   namePlaceholder: "Verdict name",
   chats: "Chats",
-  addChat: "Add chats…",
   noChats: "Pick at least one chat.",
-  removeChat: (title: string) => `Remove ${title}`,
   notify: "Notify me when",
   notifyOptions: {
     attention: "A chat needs me",
@@ -83,9 +92,11 @@ export const VERDICT_FORM_LABELS = {
     allFinished: "All finish",
   } satisfies Record<NotifyKey, string>,
   actions: "Then, once all finish",
+  actionsEmpty: "Optional. Add steps to run after the last chat finishes.",
   actionsHint: "Run in order; a failing action skips the rest.",
   requireSuccess: "Only if every chat succeeded",
-  addAction: "Add",
+  summary: (chats: number, steps: number) =>
+    [chats === 0 ? "No chats picked yet" : chats === 1 ? "1 chat" : `${chats} chats`, steps === 0 ? null : steps === 1 ? "1 step" : `${steps} steps`].filter(Boolean).join(" · "),
   presets: {
     commit: "Commit",
     push: "Push",
@@ -100,6 +111,7 @@ export const VERDICT_FORM_LABELS = {
   commitMessage: "Commit message (optional: summarises the chats)",
   buildTarget: "Build target",
   noBuildTargets: "This project has no build targets.",
+  buildNeedsProject: "Pick a project to choose what to build.",
   buildProfile: "Profile",
   command: "Command, e.g. bun run electron:dist",
   prompt: "What should the agent do?",
@@ -113,6 +125,7 @@ export const VERDICT_FORM_LABELS = {
     name: "Enter a name.",
   },
   defaultName: (count: number, project: string | null) => {
+    if (count === 0) return "";
     const chats = count === 1 ? "1 chat" : `${count} chats`;
     return project ? `${project} · ${chats}` : chats;
   },
@@ -120,7 +133,7 @@ export const VERDICT_FORM_LABELS = {
 } as const;
 
 export const CHAT_PICKER_LABELS = {
-  title: "Add chats",
+  title: "Chats",
   search: "Search chats…",
   status: "Status",
   statuses: { all: "All", running: "Running", completed: "Completed", errored: "Errored" } satisfies Record<ChatPickerStatus, string>,
@@ -131,8 +144,9 @@ export const CHAT_PICKER_LABELS = {
   running: "Running",
   errored: "Errored",
   empty: "No chats match these filters.",
+  none: "No chats yet.",
   selected: (count: number) => (count === 1 ? "1 selected" : `${count} selected`),
-  done: "Done",
+  clear: "Clear",
 } as const;
 
 export const VERDICT_ACTION_LABELS = {

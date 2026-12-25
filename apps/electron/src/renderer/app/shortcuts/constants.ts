@@ -62,6 +62,7 @@ const NAMED: Record<keyof typeof T, ShortcutDefinition> = {
   chatStop: { title: T.chatStop, group: "chat", bindings: prefix("Ctrl+C") },
   chatClear: { title: T.chatClear, group: "chat", bindings: app("Alt+C") },
   chatFork: { title: T.chatFork, group: "chat", bindings: prefix("f") },
+  chatHandoff: { title: T.chatHandoff, group: "chat", bindings: prefix("Shift+F") },
   chatArchive: { title: T.chatArchive, group: "chat", bindings: prefix("&") },
 
   shellOpen: { title: T.shellOpen, group: "terminal", bindings: prefix("p") },

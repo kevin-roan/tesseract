@@ -13,9 +13,9 @@ import { describeError } from "@/features/sandbox/utils/errors";
 import { confirm } from "@/lib/confirm";
 
 import { VERDICT_COPY } from "../utils/content";
-import { isActiveVerdict, verdictProgress } from "../utils/progress";
+import { failureReason, isActiveVerdict, retryableChats, runLabel, verdictProgress } from "../utils/progress";
 import { verdictStateMeta } from "../utils/status";
-import { useCancelVerdict, useDeleteVerdict, useRunVerdict, useUpdateVerdict } from "./use-verdict-mutations";
+import { useCancelVerdict, useDeleteVerdict, useRetryVerdict, useRunVerdict, useUpdateVerdict } from "./use-verdict-mutations";
 import { useVerdictNavigation } from "./use-verdict-navigation";
 import { useVerdict } from "./use-verdict-queries";
 
@@ -31,6 +31,7 @@ export function useVerdictScreen(verdictId: string) {
   const query = useVerdict(verdictId);
   const cancel = useCancelVerdict();
   const run = useRunVerdict();
+  const retry = useRetryVerdict();
   const remove = useDeleteVerdict();
   const { mutateAsync: updateVerdict, isPending: updating } = useUpdateVerdict();
   const { refreshing, refresh } = useSandboxRefresh();
@@ -43,6 +44,12 @@ export function useVerdictScreen(verdictId: string) {
   const runNow = useCallback(() => {
     run.mutateAsync(verdictId).catch(reportFailure);
   }, [run, verdictId]);
+
+  const retryChats = useCallback(() => {
+    retry.mutateAsync(verdictId).catch(reportFailure);
+  }, [retry, verdictId]);
+
+  const openRun = useCallback((runId: string) => sandboxNav.agentRun(runId), [sandboxNav]);
 
   const actions = verdict?.actions;
   const chooseAgent = useCallback(
@@ -82,7 +89,14 @@ export function useVerdictScreen(verdictId: string) {
     progress: verdict ? verdictProgress(verdict) : null,
     state: verdict ? verdictStateMeta(verdict.state) : null,
     active,
-    canRun: verdict?.state === "watching",
+    canEdit: verdict?.state === "watching",
+    canRun: verdict ? verdict.state === "watching" || (!active && verdict.actions.length > 0) : false,
+    runLabel: verdict ? runLabel(verdict) : VERDICT_COPY.runNow,
+    retryable: verdict ? retryableChats(verdict) : 0,
+    failure: verdict ? failureReason(verdict) : null,
+    retryChats,
+    retrying: retry.isPending,
+    openRun,
     missing: !verdict && query.error instanceof ApiError && query.error.status === 404,
     error: query.error ? describeError(query.error) : null,
     retry: () => void query.refetch(),

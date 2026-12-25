@@ -18,6 +18,8 @@ export interface ProjectCardModel {
   tags: readonly string[];
   confidential?: ToneLabel | null;
   hidden?: boolean;
+  tint?: number | null;
+  color?: string | null;
 }
 
 export function gridColumnTemplate(minWidth: number, gap: number, maxColumns: number): string {

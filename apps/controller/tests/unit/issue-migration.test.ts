@@ -27,10 +27,14 @@ describe("issues migration", () => {
     old.run("ALTER TABLE agent_runs DROP COLUMN forked_from_run_id");
     old.run("ALTER TABLE agent_runs DROP COLUMN brain_contexts");
     old.run("ALTER TABLE agent_runs DROP COLUMN needs_me");
+    old.run("ALTER TABLE agent_runs DROP COLUMN limit_resets_at");
+    old.run("ALTER TABLE agent_runs DROP COLUMN auto_resume_at");
     old.run("DROP INDEX inbox_by_verdict");
     old.run("ALTER TABLE inbox DROP COLUMN verdict_id");
     old.run("DROP TABLE verdicts");
     old.run("ALTER TABLE live_activity_tokens DROP COLUMN pinned");
+    old.run("ALTER TABLE live_activity_tokens DROP COLUMN auth_device_id");
+    old.run("ALTER TABLE push_devices DROP COLUMN auth_device_id");
     old.run("PRAGMA user_version = 22");
     old.close();
 

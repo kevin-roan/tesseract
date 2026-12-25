@@ -29,6 +29,8 @@ export interface CardModel {
   tags: string[];
   confidential: ToneLabel | null;
   hidden: boolean;
+  tint?: number | null;
+  color?: string | null;
 }
 
 export interface CardGroup {

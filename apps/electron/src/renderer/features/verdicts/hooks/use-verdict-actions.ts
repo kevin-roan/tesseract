@@ -8,6 +8,7 @@ import { useVerdictsCache } from "./use-verdicts-cache";
 
 export interface VerdictActions {
   runNow(id: string): Promise<void>;
+  retryChats(id: string): Promise<void>;
   cancel(id: string): Promise<void>;
   chooseAgent(verdict: Verdict, index: number, choice: AgentRunChoice): Promise<void>;
   remove(id: string): Promise<void>;
@@ -27,6 +28,7 @@ export function useVerdictActions(): VerdictActions {
     };
     return {
       runNow: (id) => call(() => client?.runVerdict(id), cache.upsert),
+      retryChats: (id) => call(() => client?.retryVerdict(id), cache.upsert),
       cancel: (id) => call(() => client?.cancelVerdict(id), cache.upsert),
       chooseAgent: (verdict, index, choice) => call(() => client?.updateVerdict(verdict.id, { actions: withActionChoice(verdict.actions, index, choice) }), cache.upsert),
       remove: (id) => call(() => client?.deleteVerdict(id), (verdict) => cache.remove(verdict.id)),

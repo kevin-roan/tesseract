@@ -1,6 +1,7 @@
 import { AGENT_MODEL_PATTERN, type AgentRunMode, type AgentRunUsage } from "@tesseract/protocol";
 import { truncate, type AgentEventBody, type AgentStreamResult, type AgentStreamUpdate } from "../../agent-stream";
 import { attachmentBlock, readableAttachments } from "../../attachments";
+import { forkAcpSession } from "../acp";
 import { asObject, asString, finishedEvent, firstText, parseJsonLine, tokenCount, usageOf, type Json } from "../json";
 import { ProbeError, type AgentDriver, type CliModel, type DriverRun, type StreamParser } from "../types";
 
@@ -144,6 +145,7 @@ export const antigravityDriver: AgentDriver = {
   knownModels: [],
   knownEfforts: [],
   command,
+  prepareFork: ({ binary, ...context }) => forkAcpSession({ ...context, argv: [binary, "acp"], name: "Antigravity" }),
   parser: () => new AntigravityStreamParser(),
 
   /** It has no command for its sign-in; it lists models only when signed in. */

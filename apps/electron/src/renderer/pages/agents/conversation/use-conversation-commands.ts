@@ -38,6 +38,7 @@ export function useConversationCommands({ model, panel, diff, scoped, enabled }:
         if (header.actions.stop && !header.stopping) header.requestStop();
       },
       chatFork: () => header.fork?.(),
+      chatHandoff: () => header.handoff?.(),
       chatArchive: () => {
         if (header.actions.archive) header.manage("archive");
         else if (header.actions.unarchive) header.manage("unarchive");

@@ -43,7 +43,7 @@ describe("panelTabs", () => {
 
 describe("panel sizing", () => {
   it("leaves room for the page content", () => {
-    expect(panelBounds("bottom", 800)).toEqual({ min: 140, max: 640 });
+    expect(panelBounds("bottom", 800)).toEqual({ min: 140, max: 540 });
     expect(panelBounds("right", 1000)).toEqual({ min: 280, max: 680 });
   });
 

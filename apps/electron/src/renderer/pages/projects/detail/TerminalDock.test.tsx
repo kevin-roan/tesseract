@@ -47,7 +47,7 @@ describe("project terminal dock", () => {
   afterEach(() => {
     projectTerminalSessions.reset();
     useProjectTerminalsUi.getState().reset();
-    useTerminalPanelStore.setState({ openProjects: [], placement: "bottom", groups: {} });
+    useTerminalPanelStore.setState({ openProjects: [], placement: "bottom", listHidden: false, groups: {} });
     restore();
     resetFixtureTerminals();
   });
@@ -78,5 +78,20 @@ describe("project terminal dock", () => {
 
     fireEvent.click(within(panel).getByRole("button", { name: "Hide panel" }));
     await waitFor(() => expect(screen.queryByRole("complementary", { name: "Project terminals" })).toBeNull());
+  });
+
+  it("hides the terminal list and brings it back", async () => {
+    renderRoutes([{ path: "/:pageId/*", element: <Page /> }], "/projects/tesseract");
+    const sandbox = await screen.findByRole("group", { name: "Sandbox" });
+    fireEvent.click(within(sandbox).getByRole("button", { name: "Shell" }));
+    const panel = await screen.findByRole("complementary", { name: "Project terminals" });
+    await within(panel).findByRole("tab", { name: "Shell" });
+
+    fireEvent.click(within(panel).getByRole("button", { name: "Hide terminal list" }));
+    expect(within(panel).queryByRole("tablist")).toBeNull();
+    expect(within(panel).getByRole("button", { name: "Hide panel" })).toBeTruthy();
+
+    fireEvent.click(within(panel).getByRole("button", { name: "Show terminal list" }));
+    expect(within(panel).getByRole("tab", { name: "Shell" })).toBeTruthy();
   });
 });

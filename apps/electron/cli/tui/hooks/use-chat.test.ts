@@ -154,7 +154,9 @@ describe("use-chat", () => {
       turns: buildSessionTurnsFromRuns([{ ...makeRun(), events: [] }]),
     };
     expect(canForkActiveChat(withRun)).toEqual({ allowed: true, mode: "turn", lastRunId: "run_1" });
-    expect(canForkActiveChat({ ...withRun, agent: "codex" })).toEqual({ allowed: false, mode: null, lastRunId: null });
+    expect(canForkActiveChat({ ...withRun, agent: "codex" })).toEqual({ allowed: true, mode: "chat", lastRunId: "run_1" });
+    expect(canForkActiveChat({ ...withRun, agent: "cursor" })).toEqual({ allowed: true, mode: "chat", lastRunId: "run_1" });
+    expect(canForkActiveChat({ ...withRun, agent: "antigravity" })).toEqual({ allowed: true, mode: "chat", lastRunId: "run_1" });
 
     expect(formatIncognito("northwind", false)).toBe("northwind");
     expect(formatIncognito("northwind", true)).toBe("••••");

@@ -22,7 +22,7 @@ import { projectOfPath } from "../core/project-links";
 import { nowIso } from "../core/time";
 import type { Repositories } from "../db/repositories";
 import { truncate } from "./agent-stream";
-import { chatRuns, historyFromRuns, historyFromTranscript, renderHistory } from "./brain-source";
+import { chatHistory, chatRuns, renderHistory } from "./brain-source";
 import { brainInput, brainInstructions, contentSummary, parseBrainReply, type BrainText } from "./brain-text";
 import { claudeAccountEnv, type ClaudeAccountResolver } from "./claude-accounts";
 import { locateSession } from "./claude-sessions";
@@ -235,9 +235,7 @@ export class BrainService {
     if (!binary) throw unavailable(`${name} (${runtime.command}) is not installed ${this.config.runtime === "host" ? "on this computer" : "in this sandbox"}`);
     const isClaude = driver.agent === "claude";
     const runs = run ? chatRuns(this.repos, run.id) : [];
-    const transcript = isClaude && sessionId ? this.accounts.transcriptPath(sessionId) : null;
-    const fromTranscript = transcript ? await historyFromTranscript(transcript) : null;
-    const history = fromTranscript?.entries.length ? fromTranscript : historyFromRuns(this.repos, runs);
+    const history = await chatHistory(this.repos, this.accounts, runs, { agent: driver.agent, sessionId });
     if (history.entries.length === 0) throw conflict("This chat has nothing to remember yet");
     const attached = [...new Set(runs.flatMap(({ brainContexts }) => brainContexts ?? []).map(({ id }) => id))].flatMap((id) => {
       const text = this.repos.brainContexts.get(id) ? this.read(id) : "";

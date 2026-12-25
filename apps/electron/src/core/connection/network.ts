@@ -7,6 +7,7 @@ import {
   restPaths,
   type ClaimService,
   type ServiceHello,
+  type TailnetStatus,
 } from "@tesseract/protocol";
 import type { ConnectionInput, NetworkMachine } from "../../shared/contracts/connection";
 import { hostTailnetHostname } from "../host-tailnet/model";
@@ -47,6 +48,17 @@ export function ownPeersFromStatus(stdout: string): NetworkPeer[] {
     const ips = peer.TailscaleIPs ?? [];
     const host = dns || ips.find((ip) => !ip.includes(":"));
     return host ? [{ name: peer.HostName || host, host, aliases: [host, ...ips.map(trimDot)] }] : [];
+  });
+}
+
+/** The same for the app's own node, which can be on another tailnet than this computer's Tailscale (ADR 0017). */
+export function ownPeersFromNode(node: TailnetStatus | null): NetworkPeer[] {
+  const owner = node?.state === "running" ? node.selfUser?.loginName : null;
+  if (!node || !owner) return [];
+  return node.peers.flatMap((peer) => {
+    const host = trimDot(peer.dnsName ?? "");
+    if (!host || !peer.online || peer.tags?.length || peer.userLoginName !== owner) return [];
+    return [{ name: peer.hostName || host, host, aliases: [host, ...peer.ips.map(trimDot)] }];
   });
 }
 
@@ -104,12 +116,24 @@ export async function probeNetwork(
     .sort((a, b) => a.name.localeCompare(b.name));
 }
 
-/** Empty when this computer has no running Tailscale: its peers can't be reached then. */
-export async function discoverNetwork(run: typeof runCommand, env: NodeJS.ProcessEnv, saved: readonly string[]): Promise<NetworkMachine[]> {
-  const result = await run("tailscale", ["status", "--json"], { timeoutMs: NETWORK.statusTimeoutMs, env });
-  if (result.code !== 0) return [];
+export interface NetworkSources {
+  run: typeof runCommand;
+  env: NodeJS.ProcessEnv;
+  /** The app's own node; its peers are reached through `installTailnetDispatcher`. */
+  node: TailnetStatus | null;
+}
+
+async function systemPeers({ run, env }: NetworkSources): Promise<NetworkPeer[]> {
+  const result = await run("tailscale", ["status", "--json"], { timeoutMs: NETWORK.statusTimeoutMs, env }).catch(() => null);
+  if (result?.code !== 0) return [];
   const own = hostTailnetHostname(osHostname());
-  return probeNetwork(ownPeersFromStatus(result.stdout).filter((peer) => peer.name.toLowerCase() !== own), saved);
+  return ownPeersFromStatus(result.stdout).filter((peer) => peer.name.toLowerCase() !== own);
+}
+
+/** Machines on the tailnets this app reaches: its own node's and this computer's Tailscale. */
+export async function discoverNetwork(sources: NetworkSources, saved: readonly string[], fetchImpl?: FetchLike): Promise<NetworkMachine[]> {
+  const peers = new Map([...(await systemPeers(sources)), ...ownPeersFromNode(sources.node)].map((peer) => [peer.host, peer]));
+  return probeNetwork([...peers.values()], saved, fetchImpl);
 }
 
 /** Pairs by this computer's tailnet identity (`POST /v1/auth/claim`, ADR 0017). Null when the machine refuses. */

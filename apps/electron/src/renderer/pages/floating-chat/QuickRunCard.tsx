@@ -7,7 +7,6 @@ import { ProjectLogo } from "../../components/ProjectLogo";
 import { StatusBadge } from "../../components/StatusBadge";
 import { Text } from "../../components/Text";
 import type { ChatRowItem } from "../../features/overview/chats-types";
-import { cx } from "../../lib/cx";
 import { ChatStateGlyph } from "../overview/chats/ChatStateGlyph";
 import { RUN_CARD } from "./constants";
 import { FLOATING_CHAT_LABELS as L } from "./labels";
@@ -24,7 +23,7 @@ export interface QuickRunCardProps {
 
 export function QuickRunCard({ chat, agent, provider, machine, onOpen, onSettle }: QuickRunCardProps) {
   return (
-    <article className={cx(styles.card, chat.needsMe && styles.needsMe)}>
+    <article className={styles.card}>
       <div className={styles.line}>
         <ProjectLogo slug={chat.project.logo} className={styles.muted} />
         <Text variant="bodySmall" color="text-secondary" redact className={styles.grow}>

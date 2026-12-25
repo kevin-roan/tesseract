@@ -33,8 +33,10 @@ Set, in `infra/compose/.env` (or the controller's environment):
 All three of key file, key id and team id are required together; setting only some of them
 stops the controller with a `ConfigError`. Restart the controller afterwards.
 
-On a computer that runs Tesseract Desktop, set the key file and team id in Preferences › Dynamic Island instead.
-The key id is read from the file name.
+On a computer that runs Tesseract Desktop, run `tesseract config set apnsKeyFile <path>` and
+`tesseract config set apnsTeamId <team id>` instead. The key id is read from the file name. The desktop app has no
+settings page for this: only the app's publisher has the key. **Never ship the `.p8` in the app or the repo**: it can
+push to every phone with Tesseract. Without it a user's Live Activity updates only while the app is open.
 
 ### Sandbox vs production
 

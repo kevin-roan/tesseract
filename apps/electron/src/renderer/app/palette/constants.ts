@@ -53,6 +53,7 @@ export const CHAT_COMMANDS: readonly PaletteKeyCommand[] = [
   { id: "chatStop", icon: "stop", needs: "chat" },
   { id: "chatClear", icon: "clear", needs: "chat" },
   { id: "chatFork", icon: "fork", needs: "chat" },
+  { id: "chatHandoff", icon: "forward", needs: "chat" },
   { id: "chatArchive", icon: "archive", needs: "chat" },
   { id: "chatOpenWindow", icon: "external", needs: "chat" },
 ];

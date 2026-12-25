@@ -31,7 +31,7 @@ export function NeedsMeChip({ toggle, typing }: NeedsMeChipProps) {
           onMouseDown={(event) => event.preventDefault()}
           onClick={onToggle}
         >
-          <Icon name={active ? "success" : "status-todo"} size={NEEDS_ME.chipIcon} />
+          <Icon name="needs-me" size={NEEDS_ME.chipIcon} />
           {L.label}
         </button>
       </Tooltip>

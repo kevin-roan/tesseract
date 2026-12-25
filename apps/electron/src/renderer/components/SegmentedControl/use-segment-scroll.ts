@@ -1,26 +1,9 @@
-import { useCallback, useEffect, useRef, useState, type WheelEvent } from "react";
-
-const EDGE_TOLERANCE = 1;
+import { useEffect } from "react";
+import { useScrollFade } from "../ScrollRow";
 
 export function useSegmentScroll(enabled: boolean, value: string | null) {
-  const ref = useRef<HTMLDivElement | null>(null);
-  const [fades, setFades] = useState({ start: false, end: false });
-
-  const measure = useCallback(() => {
-    const track = ref.current;
-    if (!track) return;
-    const start = track.scrollLeft > EDGE_TOLERANCE;
-    const end = track.scrollLeft + track.clientWidth < track.scrollWidth - EDGE_TOLERANCE;
-    setFades((current) => (current.start === start && current.end === end ? current : { start, end }));
-  }, []);
-
-  useEffect(() => {
-    const track = ref.current;
-    if (!enabled || !track || typeof ResizeObserver === "undefined") return;
-    const observer = new ResizeObserver(measure);
-    observer.observe(track);
-    return () => observer.disconnect();
-  }, [enabled, measure]);
+  const scroll = useScrollFade(enabled);
+  const { ref, measure } = scroll;
 
   useEffect(() => {
     const track = ref.current;
@@ -30,20 +13,7 @@ export function useSegmentScroll(enabled: boolean, value: string | null) {
     if (!segment) return;
     const left = segment.offsetLeft - (track.clientWidth - segment.offsetWidth) / 2;
     track.scrollTo?.({ left, behavior: "smooth" });
-  }, [enabled, value, measure]);
+  }, [enabled, value, ref, measure]);
 
-  const onWheel = useCallback(
-    (event: WheelEvent<HTMLDivElement>) => {
-      if (enabled && event.deltaX === 0) event.currentTarget.scrollLeft += event.deltaY;
-    },
-    [enabled],
-  );
-
-  return {
-    ref,
-    fadeStart: enabled && fades.start,
-    fadeEnd: enabled && fades.end,
-    onWheel: enabled ? onWheel : undefined,
-    onScroll: enabled ? measure : undefined,
-  };
+  return scroll;
 }

@@ -36,6 +36,6 @@ describe("registries", () => {
   });
 
   it("hides the containers and sandbox preferences by default", () => {
-    expect(PREFERENCES_SECTIONS.map((section) => section.id)).toEqual(["appearance", "keybindings", "providers", "claude", "stt", "read-aloud", "about", "connection", "account", "host-shell", "remote-desktop", "android", "dynamic-island"]);
+    expect(PREFERENCES_SECTIONS.map((section) => section.id)).toEqual(["appearance", "keybindings", "providers", "claude", "stt", "read-aloud", "connection", "account", "host-shell", "remote-desktop", "android", "about"]);
   });
 });

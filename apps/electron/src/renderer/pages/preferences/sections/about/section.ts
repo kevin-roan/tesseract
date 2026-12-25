@@ -7,8 +7,8 @@ export default definePreferencesSection({
   id: "about",
   title: ABOUT_LABELS.title,
   icon: "info",
-  group: "general",
-  order: 40,
+  group: "app",
+  order: 900,
   keywords: SECTION_KEYWORDS.about,
   component: lazy(() => import("../../about/AboutPreferences")),
 });

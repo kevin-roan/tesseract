@@ -48,7 +48,6 @@ const ConversationRow = ({ item, detail, age, onOpen, onLongPress, selecting = f
             </>
           ) : undefined
         }
-        highlight={item.needsMe ? "success" : undefined}
         selected={selected}
         disabled={disabled}
         accessibilityLabel={[item.title, item.needsMe ? NEEDS_ME_COPY.label : null, item.attention ? CHATS_TAB_COPY.attention : null, item.state, detail, item.fork ? forkText(item.fork) : null, age].filter(Boolean).join(", ")}

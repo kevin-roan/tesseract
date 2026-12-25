@@ -36,7 +36,7 @@ const ChatCard = ({ item, now, onOpen }: ChatCardProps) => {
   return (
     <Card
       padded={false}
-      style={[styles.card, running && styles.running, item.needsMe && styles.needsMe]}
+      style={[styles.card, running && styles.running]}
       onPress={() => onOpen(item)}
       accessibilityLabel={[item.title, state, item.needsMe ? NEEDS_ME_COPY.label : null, item.attention ? PROJECT_COPY.chatAttention : null, item.fork ? forkText(item.fork) : null, meta].filter(Boolean).join(", ")}
       testID={`project-chat-${item.id}`}

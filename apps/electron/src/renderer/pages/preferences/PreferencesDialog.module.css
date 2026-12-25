@@ -62,6 +62,11 @@
   gap: 2px;
 }
 
+/* About sits at the bottom of the sidebar, away from the headed groups. */
+.navGroup[data-group="app"] {
+  margin-top: auto;
+}
+
 .overline {
   padding: 4px 8px;
 }

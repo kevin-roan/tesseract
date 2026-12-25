@@ -318,7 +318,7 @@ export class ProviderService {
   }
 
   private settings(): ProviderSettings {
-    return { providers: this.saved.providers.map((provider) => this.describe(provider)), defaultSelection: this.saved.defaultSelection };
+    return { providers: this.saved.providers.map((provider) => this.describe(provider)), defaultSelection: this.saved.defaultSelection, handoff: true };
   }
 
   private saveProviders(providers: SavedProvider[]): void {

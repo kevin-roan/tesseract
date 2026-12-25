@@ -23,6 +23,8 @@ interface Preview {
   rect: Rect | null;
   /** The conversation it was last asked to show. */
   runId: string | null;
+  /** It holds a message that was not sent yet, which closing would lose. */
+  unsent: boolean;
 }
 
 let preview: Preview | null = null;
@@ -35,7 +37,6 @@ function createPreview(): Preview {
     ...PREVIEW_WINDOW,
     title: WINDOW_LABELS.preview,
     alwaysOnTop: true,
-    focusable: false,
     skipTaskbar: true,
     minimizable: false,
     maximizable: false,
@@ -53,7 +54,7 @@ function createPreview(): Preview {
     revision += 1;
   });
   initWindowZoom(window, "preview");
-  return { window, loaded: loadRoute(window, ROUTE.preview()), rect: null, runId: null };
+  return { window, loaded: loadRoute(window, ROUTE.preview()), rect: null, runId: null, unsent: false };
 }
 
 /** Resolves once the page has the conversation; never for a window closed before its page is ready. */
@@ -104,8 +105,20 @@ export async function toggleChatPreview(anchor: BrowserWindow, runId: string): P
   else await showChatPreview(anchor, runId);
 }
 
+/** Keeps up with the page: a reply moves the conversation to a new turn. */
+export function syncChatPreview(window: BrowserWindow, runId: string | null, unsent: boolean): void {
+  if (preview?.window !== window) return;
+  if (runId) preview.runId = runId;
+  preview.unsent = unsent;
+}
+
+/** Closes the preview because the user moved on, unless that would lose a message they have not sent yet. */
+export function dismissChatPreview(): void {
+  if (!preview?.unsent) closeChatPreview();
+}
+
 /** Destroys the window: one kept hidden for reuse can end up on screen with no conversation, as an empty panel. */
-export function closeChatPreview(): void {
+function closeChatPreview(): void {
   revision += 1;
   const window = preview?.window;
   preview = null;

@@ -25,6 +25,7 @@ function chat(overrides: Partial<ChatRowItem>): ChatRowItem {
     followUp: false,
     fork: null,
     preview: "",
+    canRetry: false,
     canArchive: true,
     canUnarchive: false,
     ...overrides,
@@ -77,6 +78,7 @@ function fakeModel(overrides: Partial<OverviewChatsModel> = {}): OverviewChatsMo
     openProject: vi.fn(),
     showProjectChats: vi.fn(),
     newChat: vi.fn(),
+    retry: vi.fn(),
     archive: vi.fn(),
     unarchive: vi.fn(),
     ...overrides,
@@ -110,6 +112,28 @@ describe("ChatsSection", () => {
     fireEvent.click(within(screen.getByLabelText("Fix the login screen")).getAllByRole("button", { name: "Archive" })[0]!);
     expect(model.archive).toHaveBeenCalledWith("run-1");
     expect(model.openChat).toHaveBeenCalledTimes(2);
+  });
+
+  it("shows a retry action only for failed chats", () => {
+    const model = fakeModel({
+      groups: [
+        {
+          key: "today",
+          label: "Today",
+          icon: null,
+          project: null,
+          items: [
+            chat({ id: "run-ok", title: "Finished chat", canRetry: false }),
+            chat({ id: "run-failed", title: "Broken chat", state: "failed", stateLabel: "Failed", canRetry: true }),
+          ],
+        },
+      ],
+    });
+    render(<ChatsSection model={model} />);
+    expect(within(screen.getByLabelText("Finished chat")).queryByRole("button", { name: "Retry" })).toBeNull();
+    fireEvent.click(within(screen.getByLabelText("Broken chat")).getByRole("button", { name: "Retry" }));
+    expect(model.retry).toHaveBeenCalledWith("run-failed");
+    expect(model.openChat).not.toHaveBeenCalled();
   });
 
   it("moves focus between rows with the arrow keys", () => {

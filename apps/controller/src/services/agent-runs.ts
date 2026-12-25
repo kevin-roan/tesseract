@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import {
   AGENT_SESSION_ID_PATTERN,
   AgentQuestionSchema,
@@ -12,11 +13,13 @@ import {
   type AgentRunDetail,
   type AgentRunEvent,
   type AgentRunFork,
+  type AgentRunHandoff,
   type AgentRunSearch,
   type AgentShell,
   type AgentShellLog,
   type AnswerAgentQuestion,
   type ArchiveAgentRuns,
+  type AutoResumeAgentRun,
   type DeleteAgentRuns,
   type GitDiff,
   type MarkAgentRun,
@@ -36,9 +39,12 @@ import type { Logger } from "../core/logger";
 import type { Repositories } from "../db/repositories";
 import type { Config } from "../config";
 import type { BrainService } from "./brain";
+import { handoffSource } from "./brain-source";
+import { handoffContexts, prepareHandoff, type ChatHandoff } from "./chat-handoff";
 import { claudeAccountEnv, type ClaudeAccountResolver } from "./claude-accounts";
 import { claudeHookArgs } from "./claude-hook-settings";
 import { resumeLocation } from "./claude-sessions";
+import { ISSUE_ENV } from "./issues";
 import { searchMessages } from "./message-search";
 import { CONFIDENTIAL_CLAUDE_ENV, redactSecrets, type ConfidentialProjects } from "./confidential";
 import { discoverShells, readShellLog } from "./agent-shells";
@@ -49,6 +55,7 @@ import { generateRunTitle, type RunTitleRequest } from "./run-titles";
 import type { GitService } from "./git";
 import { lastReplyId } from "./transcripts";
 import type { UploadService } from "./uploads";
+import { limitReset, resumeTime } from "./usage-limit";
 
 export type AgentEventListener = (event: AgentRunEvent) => void;
 
@@ -74,6 +81,9 @@ type LiveRun = ShellHost & {
   /** Background agents still at work: a result before they report back is not the run's answer. */
   backgroundAgents: number;
   cancelRequested: boolean;
+  /** Reset time of the usage limit the agent reported, in milliseconds. */
+  limitResetsAt: number | null;
+  unattended: boolean;
   /** Asked and not yet answered, oldest first; the run shows the first one. */
   questions: PendingQuestion[];
   stdinTimer: ReturnType<typeof setTimeout> | null;
@@ -92,6 +102,9 @@ const MAX_TRACKED_SHELLS = 32;
 const RESULT_EXIT_GRACE_MS = 3_000;
 /** How long stdin stays open after a result without turns, in case the prompt's own turn follows it. */
 const REPLAY_GRACE_MS = 1_000;
+const LIMIT_CHECK_MS = 5_000;
+const RESUME_PROMPT = "The usage limit that interrupted you has reset. Continue where you left off.";
+const RETRY_PROMPT = "Your last turn stopped before it finished. Continue where you left off.";
 const SKIPPED_MESSAGE = "The user skipped the question. Continue with your best judgement, or say what you still need to know.";
 
 /**
@@ -103,16 +116,48 @@ export function gatedArgv(argv: readonly string[]): string[] {
   return ["/bin/sh", "-c", 'IFS= read -r _ || exit 1; exec "$@"', "sh", ...argv];
 }
 
+const FORKED_SCRIPT = [
+  "IFS= read -r id || exit 1",
+  "placeholder=$1",
+  "shift",
+  'for arg do shift; case $arg in *"$placeholder") arg=${arg%"$placeholder"}$id ;; esac; set -- "$@" "$arg"; done',
+  'exec "$@"',
+].join("; ");
+
+/** `gatedArgv` for a chat that is still being copied: the line has the copy's id, which replaces `placeholder` at the end of an argument. */
+export function forkedArgv(argv: readonly string[], placeholder: string): string[] {
+  return ["/bin/sh", "-c", FORKED_SCRIPT, "sh", placeholder, ...argv];
+}
+
 /** What a fork copies: `sessionId` up to and including the message `at`, or all of it. */
 type ForkSource = { sessionId: string; runId: string | null; at?: string };
 
+type RunInput = Omit<StartAgentRun, "fork" | "handoff">;
+
 /** Internal start options, not part of the HTTP `StartAgentRun` body. */
-export type AgentRunStartOptions = { env?: Record<string, string>; unattended?: boolean; fork?: ForkSource };
+export type AgentRunStartOptions = {
+  env?: Record<string, string>;
+  unattended?: boolean;
+  fork?: ForkSource;
+  handoff?: ChatHandoff;
+  /** Id of the run that did not finish and that this one goes on from. */
+  resumes?: string;
+  /** The user asked for `resumes` to be taken up again, rather than the reset of its usage limit. */
+  retried?: boolean;
+};
+
+export type AgentResumeListener = (previousId: string, run: AgentRun, retried: boolean) => void;
+
+/** Whether the agent got to work before `error` ended the run; Claude also says the error as its reply. */
+const didWork = (events: readonly AgentRunEvent[], error: string | null): boolean =>
+  events.some((event) => event.kind === "tool_use" || (event.kind === "text" && event.text.trim() !== error?.trim()));
 
 export class AgentRunService {
   private readonly live = new Map<string, LiveRun>();
   private readonly replyListeners = new Set<() => void>();
   private readonly lingering = new Map<string, LingeringRun>();
+  private readonly resumeListeners = new Set<AgentResumeListener>();
+  private limitTimer: ReturnType<typeof setInterval> | null = null;
 
   constructor(
     private readonly config: Config,
@@ -163,12 +208,30 @@ export class AgentRunService {
     throw notFound("Changes were not tracked for this chat");
   }
 
-  /** Starts a run as `POST /v1/agent/runs` asks for it, looking up first what a `fork` copies. */
-  async request({ fork, ...input }: StartAgentRun): Promise<AgentRun> {
+  /** Starts a run as `POST /v1/agent/runs` asks for it, looking up first what a `fork` or `handoff` copies. */
+  async request({ fork, handoff, ...input }: StartAgentRun): Promise<AgentRun> {
+    if (handoff) return this.handOff(handoff, input);
     return this.start(input, fork ? { fork: await this.forkSource(fork, input) } : {});
   }
 
-  private async forkSource(fork: AgentRunFork, input: Omit<StartAgentRun, "fork">): Promise<ForkSource> {
+  /** Continues a copy of a chat with another provider; the copied chat stops waiting for its own provider's limit. */
+  private async handOff({ runId }: AgentRunHandoff, input: RunInput): Promise<AgentRun> {
+    const source = this.live.get(runId)?.run ?? this.repos.agentRuns.get(runId);
+    if (!source) throw notFound(`Agent run ${runId} not found`);
+    const { runtime } = this.providers.choose(input);
+    if (runtime.id === (source.providerId ?? source.agent)) throw badRequest(`This chat already runs with ${runtime.name}; continue or fork it instead`);
+    const handoff = this.prepareHandoff(source, input.projectId);
+    const text = await handoff.text();
+    const run = this.start({ ...input, brainContextIds: handoffContexts(input.brainContextIds, handoff) }, { handoff: { ...handoff, text: async () => text } });
+    this.setAutoResume(runId, null);
+    return run;
+  }
+
+  private prepareHandoff(source: AgentRun, projectId?: string): ChatHandoff {
+    return prepareHandoff({ config: this.config, repos: this.repos, accounts: this.accounts, brain: this.brain }, source, projectId);
+  }
+
+  private async forkSource(fork: AgentRunFork, input: RunInput): Promise<ForkSource> {
     const run = "runId" in fork ? (this.live.get(fork.runId)?.run ?? this.repos.agentRuns.get(fork.runId)) : null;
     if ("runId" in fork && !run) throw notFound(`Agent run ${fork.runId} not found`);
     if (run?.state === "running") throw conflict("This turn is still running; fork the chat once it ends");
@@ -192,8 +255,8 @@ export class AgentRunService {
     return { sessionId, runId: run.id, ...(at ? { at } : {}) };
   }
 
-  start(input: Omit<StartAgentRun, "fork">, options: AgentRunStartOptions = {}): AgentRun {
-    const { fork } = options;
+  start(input: RunInput, options: AgentRunStartOptions = {}): AgentRun {
+    const { fork, handoff } = options;
     /** The session the agent loads: the chat it continues, or the one it copies. */
     const sourceSessionId = fork?.sessionId ?? input.resumeSessionId;
     const { runtime, model, effort } = this.providers.choose({ ...input, resumeSessionId: sourceSessionId });
@@ -205,7 +268,8 @@ export class AgentRunService {
     }
     let cwd = this.config.workspace;
     let projectId: string | null = null;
-    if (input.projectId !== undefined) {
+    if (handoff) ({ cwd, projectId } = handoff);
+    else if (input.projectId !== undefined) {
       const location = locateConfiguredProject(this.config, input.projectId);
       if (!location.exists) throw notFound(`Project ${location.id} not found`);
       cwd = location.path;
@@ -225,7 +289,7 @@ export class AgentRunService {
       id: createId("agentRun"),
       projectId,
       prompt: input.prompt,
-      title: resumeSessionId !== undefined ? this.repos.chatTitle(resumeSessionId) : null,
+      title: resumeSessionId !== undefined ? this.repos.chatTitle(resumeSessionId) : (handoff?.title ?? null),
       agent: driver.agent,
       providerId: runtime.id,
       mode,
@@ -235,8 +299,8 @@ export class AgentRunService {
       brainContexts: brain?.contexts ?? [],
       sessionId: resumeSessionId ?? null,
       resumedSessionId: resumeSessionId ?? null,
-      forkedFromSessionId: fork?.sessionId ?? null,
-      forkedFromRunId: fork?.runId ?? null,
+      forkedFromSessionId: (fork ?? handoff)?.sessionId ?? null,
+      forkedFromRunId: (fork ?? handoff)?.runId ?? null,
       claudeAccountId: account?.id ?? null,
       state: "running",
       startedAt: nowIso(),
@@ -246,15 +310,19 @@ export class AgentRunService {
       error: null,
       pendingQuestion: null,
       needsMe: input.needsMe ?? lastTurn?.needsMe ?? false,
+      limitResetsAt: null,
+      autoResumeAt: null,
       archivedAt: null,
     };
-    const prior = resumeSessionId === undefined ? null : this.repos.chatUsage(resumeSessionId);
-    const { argv, stdin } = driver.command({
-      prompt: brain && !isClaude ? `${brain.text}\n\n${input.prompt}` : input.prompt,
+    const prior = sourceSessionId === undefined ? null : this.repos.chatUsage(sourceSessionId);
+    const prepareFork = fork ? driver.prepareFork : undefined;
+    const placeholder = prepareFork ? `fork-${randomUUID()}` : null;
+    const command = (context: string | undefined) => driver.command({
+      prompt: context && !isClaude ? `${context}\n\n${input.prompt}` : input.prompt,
       mode: mode ?? "bypassPermissions",
       model,
       effort,
-      resumeSessionId: sourceSessionId,
+      resumeSessionId: placeholder ?? sourceSessionId,
       forkSession: fork !== undefined,
       forkAt: fork?.at,
       attachments,
@@ -264,7 +332,7 @@ export class AgentRunService {
       ...(isClaude
         ? {
             claude: {
-              context: brain?.text,
+              context,
               permissionMode: input.mode ?? this.config.claudePermissionMode,
               hookArgs: claudeHookArgs(this.config, undefined, confidential),
               confidential: confidential ?? undefined,
@@ -273,14 +341,16 @@ export class AgentRunService {
           }
         : {}),
     });
+    const { argv } = command(brain?.text);
     const { CLAUDECODE: _nested, ...inherited } = childEnv();
     const env = runtime.env(account ? claudeAccountEnv(account, inherited) : inherited);
     const ready = this.baseline(run.id, cwd, resumeSessionId !== undefined);
+    const runEnv = { ...env, ...options.env, ...(isClaude ? {} : { PWD: cwd }), ...(confidential ? CONFIDENTIAL_CLAUDE_ENV : {}) };
     let proc: LiveRun["proc"];
     try {
-      proc = Bun.spawn(gatedArgv([binary, ...argv]), {
+      proc = Bun.spawn(placeholder ? forkedArgv([binary, ...argv], placeholder) : gatedArgv([binary, ...argv]), {
         cwd,
-        env: { ...env, ...options.env, ...(isClaude ? {} : { PWD: cwd }), ...(confidential ? CONFIDENTIAL_CLAUDE_ENV : {}), TESSERACT_AGENT_RUN_ID: run.id },
+        env: { ...runEnv, TESSERACT_AGENT_RUN_ID: run.id },
         stdin: "pipe",
         stdout: "pipe",
         stderr: "pipe",
@@ -289,24 +359,51 @@ export class AgentRunService {
     } catch (error) {
       throw unavailable(`Could not start ${runtime.name}: ${errorMessage(error)}`);
     }
-    this.launch(run, proc, stdin, runtime, driver.parser(prior), ready);
-    if (lastTurn) this.setNeedsMe(lastTurn.id, false);
+    const copy = fork && prepareFork ? this.copySession(run, proc, (signal) => prepareFork({ sessionId: fork.sessionId, cwd, binary, env: runEnv, signal })) : undefined;
+    const stdin = Promise.all([handoff?.text(), copy, ready]).then(
+      ([history, copyId = ""]) => `${copyId}\n${command([history, brain?.text].filter(Boolean).join("\n\n") || undefined).stdin}`,
+    );
+    this.launch(run, proc, stdin, runtime, driver.parser(prior), options.unattended === true);
+    if (options.resumes) for (const listener of this.resumeListeners) listener(options.resumes, { ...run }, options.retried === true);
+    const replacedId = options.resumes ?? lastTurn?.id;
+    if (replacedId) {
+      this.setNeedsMe(replacedId, false);
+      this.setAutoResume(replacedId, null);
+    }
     if (input.autoTitle) {
-      const context = lastTurn ? { title: run.title, prompt: lastTurn.prompt, reply: lastTurn.result } : undefined;
-      void this.writeTitle(run.id, { runtime, binary, prompt: input.prompt, context, model, env, uploadsDir: this.uploads.root, confidential: confidential !== null });
+      const titleContext = lastTurn ? { title: run.title, prompt: lastTurn.prompt, reply: lastTurn.result } : handoff?.titleContext;
+      void this.writeTitle(run.id, { runtime, binary, prompt: input.prompt, context: titleContext, model, env, uploadsDir: this.uploads.root, confidential: confidential !== null });
     }
     return { ...run };
   }
 
+  /** Copies a fork's chat while `proc` waits, and stops when that ends first. The run has the copy's id from then on. */
+  private async copySession(run: AgentRun, proc: LiveRun["proc"], copy: (signal: AbortSignal) => Promise<string>): Promise<string> {
+    const waiting = new AbortController();
+    void proc.exited.then(() => waiting.abort());
+    const id = await copy(waiting.signal);
+    waiting.signal.throwIfAborted();
+    run.sessionId = id;
+    this.commit(run);
+    return id;
+  }
+
   /**
-   * `ready` holds the agent back until the baseline snapshot is taken, so it cannot change files before it.
-   * `proc` runs `gatedArgv`: the leading newline starts the agent, the rest is its prompt.
+   * `stdin` holds the agent back until the baseline snapshot is taken, so it cannot change files before it, and until a
+   * chat that is handed over or forked has been copied. `proc` runs `gatedArgv` or `forkedArgv`: the first line starts
+   * the agent, the rest is its prompt, and without either it exits.
    */
-  private launch(run: AgentRun, proc: LiveRun["proc"], stdin: string, runtime: ProviderRuntime, parser: StreamParser, ready: Promise<void>): void {
-    void ready.then(() => {
-      this.writeStdin(proc, run.id, `\n${stdin}`);
-      if (!runtime.driver.interactive) void proc.stdin.end();
-    });
+  private launch(run: AgentRun, proc: LiveRun["proc"], stdin: Promise<string>, runtime: ProviderRuntime, parser: StreamParser, unattended: boolean): void {
+    void stdin.then(
+      (text) => {
+        this.writeStdin(proc, run.id, text);
+        if (!runtime.driver.interactive) void proc.stdin.end();
+      },
+      (error: unknown) => {
+        entry.stderr.push(`Could not copy the chat: ${errorMessage(error)}`);
+        void proc.stdin.end();
+      },
+    );
 
     const entry: LiveRun = {
       run,
@@ -319,6 +416,8 @@ export class AgentRunService {
       result: null,
       backgroundAgents: 0,
       cancelRequested: false,
+      limitResetsAt: null,
+      unattended,
       questions: [],
       stdinTimer: null,
       finished: Promise.resolve(run),
@@ -364,6 +463,7 @@ export class AgentRunService {
         entry.run.sessionId = update.sessionId;
         this.commit(entry.run);
       }
+      if (update.limitResetsAt !== undefined) entry.limitResetsAt = update.limitResetsAt;
       if (update.turnStarted) this.keepStdin(entry);
       if (update.turnStarted && entry.result) {
         entry.result = null;
@@ -448,12 +548,127 @@ export class AgentRunService {
       const stderrTail = entry.runtime.redact(entry.stderr.toArray().join("\n").trim());
       run.error = stderrTail || `${entry.runtime.name} exited with code ${proc.exitCode ?? proc.signalCode ?? "unknown"} without a result`;
     }
+    this.planResume(entry);
     if (entry.cancelRequested || !result) this.emit(entry, { kind: "system", text: run.state === "cancelled" ? "Run cancelled" : `Run failed: ${run.error}` });
     this.live.delete(run.id);
     entry.listeners.clear();
     this.commit(run);
     this.logger.info("agent run ended", { id: run.id, state: run.state });
     return { ...run };
+  }
+
+  /** A run that ended on a usage limit continues by itself after the reset, unless it is a step of something else, which has moved on by then. */
+  private planResume({ run, events, limitResetsAt, unattended }: LiveRun): void {
+    if (run.state !== "failed") return;
+    const now = Date.now();
+    const resetsAt = limitReset(run.error, now, limitResetsAt);
+    if (resetsAt === null) return;
+    run.limitResetsAt = new Date(resetsAt).toISOString();
+    if (unattended) return;
+    const earlier = run.resumedSessionId ? this.repos.agentRunsOfSession(run.resumedSessionId).find((turn) => turn.id !== run.id) : undefined;
+    const repeated = Boolean(earlier?.limitResetsAt) && !didWork(events, run.error);
+    run.autoResumeAt = new Date(resumeTime(resetsAt, now, repeated)).toISOString();
+    this.logger.info("agent run hit a usage limit; continuing later", { id: run.id, at: run.autoResumeAt });
+  }
+
+  /**
+   * Checks the stored times instead of holding a timer per run, so waits outlast restarts of the controller and the
+   * computer sleeping.
+   */
+  watchLimits(): void {
+    this.limitTimer ??= setInterval(() => this.resumeDue(), LIMIT_CHECK_MS);
+  }
+
+  resumeDue(now: number = Date.now()): void {
+    for (const run of this.repos.agentRuns.where("auto_resume_at <= ?", new Date(now).toISOString())) this.resume(run);
+  }
+
+  private resume(run: AgentRun): void {
+    const { id } = run;
+    try {
+      const next = this.takeUp(run, RESUME_PROMPT);
+      this.logger.info("usage limit reset; chat continued", { id, next: next.id });
+    } catch (error) {
+      this.logger.warn("could not continue a chat after its usage limit reset", { id, error });
+      run.autoResumeAt = null;
+      run.error = `${run.error}\n\nCould not continue by itself: ${errorMessage(error)}`;
+      this.commit(run);
+    }
+  }
+
+  /** Takes up a chat whose newest run failed or was cancelled, right away; 409 in any other case. */
+  retry(id: string): AgentRun {
+    const run = this.live.get(id)?.run ?? this.repos.agentRuns.get(id);
+    if (!run) throw notFound(`Agent run ${id} not found`);
+    if (run.state !== "failed" && run.state !== "cancelled") throw conflict(`Agent run ${id} is ${run.state}; only a failed or cancelled one can be retried`);
+    if (run.archivedAt) throw conflict("This chat is archived");
+    const next = this.takeUp(run, RETRY_PROMPT, true);
+    this.logger.info("agent run retried", { id, next: next.id });
+    return next;
+  }
+
+  /** Continues the chat as its next turn. A prompt the agent never got to is sent again as it was. */
+  private takeUp(run: AgentRun, prompt: string, retried = false): AgentRun {
+    const { id, sessionId } = run;
+    const continues = sessionId !== null && didWork(this.repos.agentEvents(id), run.error);
+    const issue = this.repos.issueForAgentRun(id);
+    const copied = sessionId ? {} : this.copiedChat(run);
+    const brainContextIds = (run.brainContexts ?? []).map((context) => context.id).filter((contextId) => this.repos.brainContexts.get(contextId));
+    return this.start(
+      {
+        prompt: continues ? prompt : run.prompt,
+        agent: run.agent,
+        ...(run.providerId ? { providerId: run.providerId } : {}),
+        ...(run.mode ? { mode: run.mode } : {}),
+        ...(run.model ? { model: run.model } : {}),
+        ...(run.effort ? { effort: run.effort } : {}),
+        ...(run.projectId ? { projectId: run.projectId } : {}),
+        ...(sessionId ? { resumeSessionId: sessionId } : {}),
+        ...(continues ? {} : { attachmentIds: run.attachments.map((upload) => upload.id), brainContextIds }),
+        needsMe: run.needsMe,
+      },
+      {
+        resumes: id,
+        retried,
+        ...(issue ? { env: { [ISSUE_ENV]: issue.id } } : {}),
+        ...copied,
+      },
+    );
+  }
+
+  /** What a run without a session of its own yet was started from, to copy it once more. */
+  private copiedChat(run: AgentRun): Pick<AgentRunStartOptions, "fork" | "handoff"> {
+    const { forkedFromRunId, forkedFromSessionId } = run;
+    if (forkedFromRunId && !this.repos.agentRuns.get(forkedFromRunId)) throw conflict("The chat this one was copied from is gone");
+    const source = handoffSource(this.repos, run);
+    if (source) return { handoff: this.prepareHandoff(source) };
+    return forkedFromSessionId ? { fork: { sessionId: forkedFromSessionId, runId: forkedFromRunId ?? null } } : {};
+  }
+
+  /** Calls back when a chat went on after a usage limit or a retry, before the run it goes on from is updated. */
+  onResumed(listener: AgentResumeListener): () => void {
+    this.resumeListeners.add(listener);
+    return () => this.resumeListeners.delete(listener);
+  }
+
+  private setAutoResume(id: string, at: string | null): void {
+    const run = this.repos.agentRuns.get(id);
+    if (!run || this.live.has(id) || (run.autoResumeAt ?? null) === at) return;
+    run.autoResumeAt = at;
+    this.commit(run);
+  }
+
+  /** Turns waiting for the usage limit on or off; turned on after the reset, the chat continues right away. */
+  autoResume(id: string, { enabled }: AutoResumeAgentRun): AgentRun {
+    const { limitResetsAt, archivedAt } = this.get(id);
+    if (enabled) {
+      if (!limitResetsAt) throw conflict("This run did not end on a usage limit with a known reset time");
+      if (archivedAt) throw conflict("This chat is archived");
+      if (this.repos.chatRunIds(id).at(-1) !== id) throw conflict("This chat has gone on since");
+    }
+    this.setAutoResume(id, enabled ? new Date(resumeTime(Date.parse(limitResetsAt!), Date.now())).toISOString() : null);
+    const { events: _events, ...run } = this.get(id);
+    return run;
   }
 
   /** Claude waits for more input until stdin closes, so it has to close once the prompt is answered. */
@@ -652,6 +867,7 @@ export class AgentRunService {
   async cancel(id: string, signal: StopSignal = DEFAULT_STOP_SIGNAL): Promise<AgentRun> {
     const entry = this.live.get(id);
     if (!entry) {
+      this.setAutoResume(id, null);
       const { events: _events, ...run } = this.get(id);
       return run;
     }
@@ -686,7 +902,10 @@ export class AgentRunService {
   archive(input: ArchiveAgentRuns): AgentRunBatchResult {
     const target = "ids" in input ? { ids: input.ids } : { all: true as const, projectId: input.projectId };
     const changed = this.repos.setAgentRunsArchived(target, input.archived ? nowIso() : null, [...this.live.keys()]);
-    for (const run of changed) this.hub.publish({ type: "agent.updated", run });
+    for (const run of changed) {
+      if (run.archivedAt) run.autoResumeAt = null;
+      this.commit(run);
+    }
     return { count: changed.length };
   }
 
@@ -714,6 +933,8 @@ export class AgentRunService {
   }
 
   async shutdown(): Promise<void> {
+    if (this.limitTimer) clearInterval(this.limitTimer);
+    this.limitTimer = null;
     await Promise.all([
       ...[...this.live.values()].map(async (entry) => {
         entry.cancelRequested = true;

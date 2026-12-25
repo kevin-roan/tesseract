@@ -2,7 +2,7 @@ import { z } from "zod";
 import { BUILD_TARGETS, FRAMEWORKS, GIT_REF_PATTERN, GIT_URL_PATTERN, PACKAGE_MANAGERS, PROJECT_KINDS, PROJECT_SOURCES } from "../constants";
 import { projectIdFromName } from "../ids";
 import { ProjectRuntimeSchema } from "./system";
-import { NameSchema, ProcessIdSchema, ProjectIdSchema, TimestampSchema } from "./primitives";
+import { AccentColorSchema, NameSchema, ProcessIdSchema, ProjectIdSchema, TimestampSchema } from "./primitives";
 
 export const FrameworkSchema = z.enum(FRAMEWORKS);
 export type Framework = z.infer<typeof FrameworkSchema>;
@@ -59,6 +59,8 @@ export const ProjectSchema = z.object({
   source: ProjectSourceSchema.optional(),
   /** Left out of the apps' project lists unless asked for. Older controllers omit it. */
   hidden: z.boolean().optional(),
+  /** User-chosen hex color (#rrggbb); null falls back to the automatic tint. Older controllers omit it. */
+  color: AccentColorSchema.nullable().optional(),
 });
 export type Project = z.infer<typeof ProjectSchema>;
 
@@ -130,6 +132,10 @@ export type RenameProject = z.infer<typeof RenameProjectSchema>;
 
 export const SetProjectHiddenSchema = z.object({ hidden: z.boolean() });
 export type SetProjectHidden = z.infer<typeof SetProjectHiddenSchema>;
+
+/** `color: null` clears the custom color, so the project falls back to its automatic tint. */
+export const SetProjectColorSchema = z.object({ color: AccentColorSchema.nullable() });
+export type SetProjectColor = z.infer<typeof SetProjectColorSchema>;
 
 export const CreateProjectResponseSchema = z.object({
   project: ProjectSchema,

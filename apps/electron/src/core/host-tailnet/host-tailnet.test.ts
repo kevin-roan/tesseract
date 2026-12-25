@@ -13,6 +13,7 @@ import {
   hostTailnetHostname,
   nodeDnsName,
   nodeLogin,
+  parseProxyLine,
   parseReceivedLine,
   parseStatusLine,
   tailnetBinaryPath,
@@ -144,6 +145,11 @@ describe("host tailnet model", () => {
     expect(whoisSocketPath("C:\\data", "win32")).toBeNull();
     expect(parseReceivedLine("taildrop: received /dl/photo (1).jpg")).toBe("/dl/photo (1).jpg");
     expect(parseReceivedLine("taildrop: something else")).toBeNull();
+  });
+
+  it("reads the port of --proxy", () => {
+    expect(parseProxyLine("proxy: 127.0.0.1:41234")).toBe(41234);
+    expect(parseProxyLine("proxy: 0.0.0.0:41234")).toBeNull();
   });
 
   it("reports the login URL only while a sign-in is needed", () => {

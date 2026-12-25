@@ -109,7 +109,7 @@ describe("overviewChats filtering", () => {
 describe("overviewChats rows", () => {
   it("maps a run to a row", () => {
     const [row] = overviewChats(input({ status: "attention" })).groups[0]!.items;
-    expect(row).toMatchObject({ id: "asking", title: "asking prompt", running: true, attention: true, canArchive: false, canUnarchive: false });
+    expect(row).toMatchObject({ id: "asking", title: "asking prompt", running: true, attention: true, canRetry: false, canArchive: false, canUnarchive: false });
     expect(row!.project).toMatchObject({ id: "beta", name: "beta" });
   });
 
@@ -117,6 +117,7 @@ describe("overviewChats rows", () => {
     const row = overviewChats(input({ project: NO_PROJECT_KEY })).groups[0]!.items[0]!;
     expect(row.preview).toBe("boom now");
     expect(row.project).toEqual({ id: null, name: CHATS_LABELS.noProject, logo: null, tint: null });
+    expect(row.canRetry).toBe(true);
     expect(row.canArchive).toBe(true);
   });
 
@@ -124,8 +125,9 @@ describe("overviewChats rows", () => {
     const since = (NOW - 2 * HOUR) * 1000;
     const today = overviewChats(input({ query: "today" }, { seen: { since, ids: [] } })).groups[0]!.items[0]!;
     expect(today.unseen).toBe(true);
+    expect(today.canRetry).toBe(false);
     const gone = overviewChats(input({ status: "archived" }, { archived: ARCHIVED })).groups[0]!.items[0]!;
-    expect(gone).toMatchObject({ archived: true, canArchive: false, canUnarchive: true, unseen: false });
+    expect(gone).toMatchObject({ archived: true, canRetry: false, canArchive: false, canUnarchive: true, unseen: false });
   });
 });
 

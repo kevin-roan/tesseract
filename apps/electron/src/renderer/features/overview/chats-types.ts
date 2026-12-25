@@ -31,6 +31,8 @@ export interface ChatProject {
   logo: string | null;
   /** Hue from `projectTint`, null for no project. */
   tint: number | null;
+  /** User-chosen hex color (#rrggbb), overrides `tint` when set. */
+  color?: string | null;
 }
 
 export interface ChatRowItem {
@@ -59,6 +61,7 @@ export interface ChatRowItem {
   fork: ForkOrigin | null;
   /** Last line of the result or error, may be empty. */
   preview: string;
+  canRetry: boolean;
   canArchive: boolean;
   canUnarchive: boolean;
 }
@@ -132,6 +135,7 @@ export interface OverviewChatsModel {
   /** Shows only this project's chats (Projects view → Chats view). */
   showProjectChats: (id: string | null) => void;
   newChat: () => void;
+  retry: (id: string) => void;
   archive: (id: string) => void;
   unarchive: (id: string) => void;
 }

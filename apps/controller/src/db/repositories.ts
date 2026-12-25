@@ -394,6 +394,8 @@ export class Repositories {
         result: (r) => r.result,
         error: (r) => r.error,
         needs_me: (r) => (r.needsMe ? 1 : 0),
+        limit_resets_at: (r) => r.limitResetsAt ?? null,
+        auto_resume_at: (r) => r.autoResumeAt ?? null,
         archived_at: (r) => r.archivedAt,
       },
       (row) => ({
@@ -421,6 +423,8 @@ export class Repositories {
         error: textOrNull(row, "error"),
         pendingQuestion: null,
         needsMe: row.needs_me === 1,
+        limitResetsAt: textOrNull(row, "limit_resets_at"),
+        autoResumeAt: textOrNull(row, "auto_resume_at"),
         archivedAt: textOrNull(row, "archived_at"),
       }),
       "started_at",
@@ -832,16 +836,17 @@ export class Repositories {
 
   /** Inserts or refreshes a device; a re-registered token keeps its `created_at`. */
   /** Upserts by token. A device id holds one token: the other builds registered from that phone are dropped. */
-  savePushDevice(device: PushDevice): PushDevice {
+  /** `authDeviceId`: the device token that registered it; null for the main token. */
+  savePushDevice(device: PushDevice, authDeviceId: string | null = null): PushDevice {
     return this.db.transaction(() => {
       if (device.deviceId !== null) this.db.query("DELETE FROM push_devices WHERE device_id = ? AND token <> ?").run(device.deviceId, device.token);
       const row = this.db
         .query<Row, Binding[]>(
-          `INSERT INTO push_devices (token, platform, name, device_id, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?)
-            ON CONFLICT(token) DO UPDATE SET platform = excluded.platform, name = excluded.name, device_id = excluded.device_id, updated_at = excluded.updated_at
+          `INSERT INTO push_devices (token, platform, name, device_id, auth_device_id, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?)
+            ON CONFLICT(token) DO UPDATE SET platform = excluded.platform, name = excluded.name, device_id = excluded.device_id, auth_device_id = excluded.auth_device_id, updated_at = excluded.updated_at
             RETURNING *`,
         )
-        .get(device.token, device.platform, device.name, device.deviceId, device.createdAt, device.updatedAt);
+        .get(device.token, device.platform, device.name, device.deviceId, authDeviceId, device.createdAt, device.updatedAt);
       return row ? pushDeviceFromRow(row) : device;
     })();
   }
@@ -919,6 +924,23 @@ export class Repositories {
     this.db.query("INSERT INTO hidden_projects (project_id, hidden_at) VALUES (?, ?) ON CONFLICT(project_id) DO NOTHING").run(projectId, at);
   }
 
+  projectColor(projectId: string): string | null {
+    const row = this.db.query<Row, [string]>("SELECT color FROM project_colors WHERE project_id = ?").get(projectId);
+    return row ? text(row, "color") : null;
+  }
+
+  setProjectColor(projectId: string, color: string | null, at: string): void {
+    if (color === null) {
+      this.db.query("DELETE FROM project_colors WHERE project_id = ?").run(projectId);
+      return;
+    }
+    this.db
+      .query(
+        "INSERT INTO project_colors (project_id, color, updated_at) VALUES (?, ?, ?) ON CONFLICT(project_id) DO UPDATE SET color = excluded.color, updated_at = excluded.updated_at",
+      )
+      .run(projectId, color, at);
+  }
+
   /** The folder the project was linked to when it was discovered from a Claude chat; null for projects added by hand. */
   discoveredProjectPath(projectId: string): string | null {
     const row = this.db.query<Row, [string]>("SELECT path FROM discovered_projects WHERE project_id = ?").get(projectId);
@@ -937,6 +959,15 @@ export class Repositories {
     this.db.query("DELETE FROM discovered_projects WHERE project_id = ?").run(projectId);
   }
 
+  /** Push tokens registered with a device token that is not in `live` (revoked, or of another account). */
+  orphanedPushTokens(table: "push_devices" | "live_activity_tokens", live: ReadonlySet<string>): string[] {
+    return this.db
+      .query<{ token: string; auth_device_id: string }, []>(`SELECT token, auth_device_id FROM ${table} WHERE auth_device_id IS NOT NULL`)
+      .all()
+      .filter((row) => !live.has(row.auth_device_id))
+      .map((row) => row.token);
+  }
+
   pushDevices(): PushDevice[] {
     return this.db.query<Row, []>("SELECT * FROM push_devices ORDER BY updated_at DESC, rowid DESC").all().map(pushDeviceFromRow);
   }
@@ -949,14 +980,14 @@ export class Repositories {
       .map(pushDeviceFromRow);
   }
 
-  saveLiveActivityToken(record: LiveActivityToken): LiveActivityToken {
+  saveLiveActivityToken(record: LiveActivityToken, authDeviceId: string | null = null): LiveActivityToken {
     const row = this.db
       .query<Row, Binding[]>(
-        `INSERT INTO live_activity_tokens (token, kind, activity_id, pinned, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?)
-          ON CONFLICT(token) DO UPDATE SET kind = excluded.kind, activity_id = excluded.activity_id, pinned = excluded.pinned, updated_at = excluded.updated_at
+        `INSERT INTO live_activity_tokens (token, kind, activity_id, pinned, auth_device_id, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?)
+          ON CONFLICT(token) DO UPDATE SET kind = excluded.kind, activity_id = excluded.activity_id, pinned = excluded.pinned, auth_device_id = excluded.auth_device_id, updated_at = excluded.updated_at
           RETURNING *`,
       )
-      .get(record.token, record.kind, record.activityId, record.pinned ? 1 : 0, record.createdAt, record.updatedAt);
+      .get(record.token, record.kind, record.activityId, record.pinned ? 1 : 0, authDeviceId, record.createdAt, record.updatedAt);
     return row ? liveActivityTokenFromRow(row) : record;
   }
 
@@ -1050,10 +1081,25 @@ export class Repositories {
     return row ? this.agentRuns.get(row.id) : null;
   }
 
-  /** Tokens all runs of a session's chat used so far; null when none reported any. */
-  chatUsage(sessionId: string): AgentRunUsage | null {
+  /** The session a chat's first run was forked from; null for a chat copied from another provider, which starts a session of its own. */
+  private forkedSession({ forkedFromSessionId, forkedFromRunId, providerId, agent }: AgentRun): string | null {
+    const source = forkedFromRunId ? this.agentRuns.get(forkedFromRunId) : null;
+    const handedOver = source && (source.providerId ?? source.agent) !== (providerId ?? agent);
+    return handedOver ? null : (forkedFromSessionId ?? null);
+  }
+
+  private chatUsages(sessionId: string, until?: string): AgentRunUsage[] {
     const last = this.chatRun(sessionId);
-    const usages = last ? this.chatRunIds(last.id).flatMap((id) => this.agentRuns.get(id)?.usage ?? []) : [];
+    const runs = last ? this.chatRunIds(last.id).flatMap((id) => this.agentRuns.get(id) ?? []) : [];
+    const [first] = runs;
+    const source = first ? this.forkedSession(first) : null;
+    const copied = first && source ? this.chatUsages(source, first.startedAt) : [];
+    return [...copied, ...runs.filter(({ startedAt }) => until === undefined || startedAt < until).flatMap(({ usage }) => usage ?? [])];
+  }
+
+  /** Tokens all runs of a session's chat used so far, with the turns it was forked from; null when none reported any. */
+  chatUsage(sessionId: string): AgentRunUsage | null {
+    const usages = this.chatUsages(sessionId);
     if (usages.length === 0) return null;
     return usages.reduce((sum, usage) => ({
       inputTokens: sum.inputTokens + usage.inputTokens,

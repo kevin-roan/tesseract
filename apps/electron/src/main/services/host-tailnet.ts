@@ -13,6 +13,7 @@ import {
   loadAvatar,
   nodeLogin,
   tailnetBinaryPath,
+  tailnetRoute,
   whoisSocketPath,
   type SupervisorState,
 } from "../../core/host-tailnet";
@@ -27,6 +28,7 @@ import { broadcast } from "../ipc/_framework/events";
 import { accountService } from "./account";
 import { repoRoot } from "./resources";
 import { currentSettings, updateSettings } from "./settings";
+import { applyTailnetRoute } from "./tailnet-route";
 
 const log = createLogger("host-tailnet");
 
@@ -37,6 +39,7 @@ let signInRequested = false;
 let lastUrls: string | null = null;
 let syncing: Promise<HostTailnetState> | null = null;
 const urlListeners = new Set<() => void>();
+const routeListeners = new Set<() => void>();
 const stateListeners = new Set<(state: HostTailnetState) => void>();
 
 function binary(): string | null {
@@ -110,6 +113,9 @@ function publish(state: SupervisorState): void {
   const next = hostTailnetState();
   broadcast("tailnet", "state", next);
   for (const listener of stateListeners) listener(next);
+  void applyTailnetRoute(state.node?.state === "running" ? tailnetRoute(state.node.magicDnsSuffix, state.proxy) : null).then((changed) => {
+    if (changed) for (const listener of routeListeners) listener();
+  });
   const urls = state.urls ? `${state.urls.shell} ${state.urls.workspace}` : null;
   if (urls === lastUrls) return;
   lastUrls = urls;
@@ -130,6 +136,14 @@ export function onHostTailnetState(listener: (state: HostTailnetState) => void):
   stateListeners.add(listener);
   return () => {
     stateListeners.delete(listener);
+  };
+}
+
+/** Fires when machines on the node's tailnet became reachable from this app, or stopped being so. */
+export function onTailnetRouteChanged(listener: () => void): () => void {
+  routeListeners.add(listener);
+  return () => {
+    routeListeners.delete(listener);
   };
 }
 

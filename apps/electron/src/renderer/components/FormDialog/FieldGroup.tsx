@@ -7,16 +7,25 @@ import styles from "./FormDialog.module.css";
 
 export interface FieldGroupProps {
   title?: string;
+  /** Shown at the end of the title line. */
+  trailing?: ReactNode;
   description?: string | null;
   errors?: readonly (string | null | undefined)[];
   children?: ReactNode;
 }
 
-export function FieldGroup({ title, description, errors = [], children }: FieldGroupProps) {
+export function FieldGroup({ title, trailing, description, errors = [], children }: FieldGroupProps) {
   const message = errors.filter(Boolean).join(ERROR_SEPARATOR);
   return (
     <div className={styles.group}>
-      {title ? <Text variant="label">{title}</Text> : null}
+      {trailing ? (
+        <div className={styles.groupHeader}>
+          <Text variant="label">{title}</Text>
+          {trailing}
+        </div>
+      ) : title ? (
+        <Text variant="label">{title}</Text>
+      ) : null}
       <div className={styles.fields}>{children}</div>
       {description ? (
         <Text variant="caption" color="text-secondary" wrap lines={null}>

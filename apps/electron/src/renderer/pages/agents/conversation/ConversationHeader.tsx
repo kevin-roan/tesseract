@@ -3,7 +3,7 @@ import { useRef, type ReactNode } from "react";
 import { useShortcutKeys } from "../../../app/shortcuts";
 import { ActionButton } from "../../../components/ActionButton";
 import { ActionMenu, useActionMenu, type MenuSections } from "../../../components/ActionMenu";
-import { AgentLogo } from "../../../components/AgentLogo";
+import { ClaudeImage } from "../../../components/AgentLogo";
 import type { ForkOrigin } from "../../../components/ForkedFrom";
 import { IconButton } from "../../../components/IconButton";
 import { DIFF_LABELS } from "../../../features/diff/labels";
@@ -28,8 +28,10 @@ export interface ConversationHeaderProps {
   /** The chat this one was forked from; `open` is null when it is not in the list. */
   origin?: { fork: ForkOrigin; open: (() => void) | null } | null;
   stopping: boolean;
+  retrying?: boolean;
   sync?: ReactNode;
   onStop(): void;
+  onRetry?(): void;
   onOpenTerminal(terminalId: string): void;
   cli?: HeaderLaunch | null;
   shell?: HeaderLaunch | null;
@@ -47,8 +49,10 @@ export function ConversationHeader({
   sections,
   origin,
   stopping,
+  retrying = false,
   sync,
   onStop,
+  onRetry,
   onOpenTerminal,
   cli,
   shell,
@@ -71,8 +75,8 @@ export function ConversationHeader({
         {actions.stop ? (
           <ActionButton
             label={CONVERSATION_LABELS.cancel}
-            icon="stop-run"
-            tone="danger"
+            icon="stop"
+            variant="solid"
             tooltip={CONVERSATION_LABELS.cancelTooltip}
             shortcut={shortcut("chatStop")}
             disabled={stopping}
@@ -84,12 +88,13 @@ export function ConversationHeader({
         ) : null}
         {diff ? <IconButton icon="diff" label={DIFF_LABELS.toggle} shortcut={shortcut("chatDiff")} checked={diff.open} onClick={() => diff.setOpen(!diff.open)} /> : null}
         {shell ? (
-          <ActionButton label={CONVERSATION_LABELS.openShell} icon="shell" tone="success" tooltip={shell.tooltip} shortcut={shortcut("shellOpen")} disabled={shell.busy} onClick={shell.open} />
+          <ActionButton label={CONVERSATION_LABELS.openShell} icon="shell" variant="solid" tooltip={shell.tooltip} shortcut={shortcut("shellOpen")} disabled={shell.busy} onClick={shell.open} />
         ) : null}
         {cli && !terminalId ? (
-          <ActionButton label={CONVERSATION_LABELS.switchToCli} mark={<AgentLogo agent="claude" />} tone="claude" tooltip={cli.tooltip} disabled={cli.busy} onClick={cli.open} />
+          <ActionButton label={CONVERSATION_LABELS.switchToCli} mark={<ClaudeImage />} variant="solid" tooltip={cli.tooltip} disabled={cli.busy} onClick={cli.open} />
         ) : null}
         {actions.sync && sync ? <div className={styles.sync}>{sync}</div> : null}
+        {actions.retry && onRetry ? <IconButton icon="refresh" label={CONVERSATION_LABELS.retryRun} disabled={retrying} onClick={onRetry} /> : null}
         {actions.archive ? <IconButton icon="archive" label={MANAGE_LABELS.archive} shortcut={shortcut("chatArchive")} onClick={() => onManage("archive")} /> : null}
         {actions.unarchive ? <IconButton icon="unarchive" label={MANAGE_LABELS.unarchive} shortcut={shortcut("chatArchive")} onClick={() => onManage("unarchive")} /> : null}
         <span ref={moreRef} className={styles.more}>

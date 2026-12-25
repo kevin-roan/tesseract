@@ -10,7 +10,7 @@ import styles from "./Chats.module.css";
 export interface ChatListProps {
   groups: readonly ChatGroup[];
   showProject: boolean;
-  model: Pick<OverviewChatsModel, "openChat" | "archive" | "unarchive">;
+  model: Pick<OverviewChatsModel, "openChat" | "retry" | "archive" | "unarchive">;
 }
 
 const keyOf = (item: ChatRowItem) => item.id;
@@ -29,7 +29,7 @@ export function ChatList({ groups, showProject, model }: ChatListProps) {
             label={group.label}
             className={styles.rows}
             renderItem={(item) => (
-              <ChatRow item={item} showProject={showProject} onOpen={model.openChat} archive={model.archive} unarchive={model.unarchive} />
+              <ChatRow item={item} showProject={showProject} onOpen={model.openChat} retry={model.retry} archive={model.archive} unarchive={model.unarchive} />
             )}
           />
         </section>

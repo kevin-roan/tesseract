@@ -42,3 +42,5 @@ export const StopSignalSchema = z.enum(STOP_SIGNALS);
 /** Query of stop routes (`DELETE …?signal=SIGKILL`); a missing `signal` means `SIGTERM`. */
 export const StopSignalQuerySchema = z.object({ signal: StopSignalSchema.optional() });
 export type StopSignalQuery = z.infer<typeof StopSignalQuerySchema>;
+
+export const AccentColorSchema = z.string().trim().toLowerCase().regex(/^#[0-9a-f]{6}$/, "Must be a color such as #7c5cff");

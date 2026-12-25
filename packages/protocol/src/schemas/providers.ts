@@ -1,7 +1,9 @@
 import { z } from "zod";
 import { LIMITS, ENV_NAME_PATTERN, PROVIDER_AUTH_STATES, PROVIDER_STATES } from "../constants";
 import { AgentEffortSchema, AgentKindSchema, AgentModelSchema } from "./agent";
-import { NameSchema, ProviderIdSchema, TimestampSchema } from "./primitives";
+import { AccentColorSchema, NameSchema, ProviderIdSchema, TimestampSchema } from "./primitives";
+
+export { AccentColorSchema };
 
 export const ProviderStateSchema = z.enum(PROVIDER_STATES);
 export type ProviderState = z.infer<typeof ProviderStateSchema>;
@@ -12,8 +14,6 @@ export const ProviderAuthSchema = z.object({
   label: z.string().nullable(),
 });
 export type ProviderAuth = z.infer<typeof ProviderAuthSchema>;
-
-export const AccentColorSchema = z.string().trim().toLowerCase().regex(/^#[0-9a-f]{6}$/, "Must be a color such as #7c5cff");
 
 const PathSettingSchema = z.string().trim().min(1).max(LIMITS.maxProviderPathLength);
 const LaunchArgsSchema = z.array(z.string().min(1).max(LIMITS.maxProviderArgLength)).max(LIMITS.maxProviderArgs);
@@ -80,7 +80,12 @@ export const ProviderSelectionSchema = z.object({
 export type ProviderSelection = z.infer<typeof ProviderSelectionSchema>;
 
 /** `providers` lists the built-in ones first, in `AGENT_KINDS` order. */
-export const ProviderSettingsSchema = z.object({ providers: z.array(ProviderSchema), defaultSelection: ProviderSelectionSchema });
+export const ProviderSettingsSchema = z.object({
+  providers: z.array(ProviderSchema),
+  defaultSelection: ProviderSelectionSchema,
+  /** The controller can copy a chat to another provider (`StartAgentRun.handoff`). Older ones leave the field out and would ignore the request's. */
+  handoff: z.boolean().optional(),
+});
 export type ProviderSettings = z.infer<typeof ProviderSettingsSchema>;
 
 /** A secret without a `value` keeps its saved one. */

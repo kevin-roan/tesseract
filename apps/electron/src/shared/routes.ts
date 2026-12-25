@@ -7,7 +7,7 @@ export const DEFAULT_PAGE: PageId = "overview";
 export const PAGE_SECTIONS = ["sandbox", "host", "app"] as const;
 export type PageSection = (typeof PAGE_SECTIONS)[number];
 
-export const PREFERENCES_SECTION_IDS = ["appearance", "keybindings", "providers", "claude", "stt", "read-aloud", "about", "connection", "account", "host-shell", "remote-desktop", "android", "dynamic-island", "containers", "sandbox"] as const;
+export const PREFERENCES_SECTION_IDS = ["appearance", "keybindings", "providers", "claude", "stt", "read-aloud", "connection", "account", "host-shell", "remote-desktop", "android", "containers", "sandbox", "about"] as const;
 export type PreferencesSectionId = (typeof PREFERENCES_SECTION_IDS)[number];
 
 export const ONBOARDING_STEP_IDS = ["welcome", "account", "docker", "claude", "sandbox", "build", "android", "pair", "finish"] as const;

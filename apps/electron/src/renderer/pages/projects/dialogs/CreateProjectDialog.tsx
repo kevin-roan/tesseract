@@ -47,13 +47,13 @@ export function CreateProjectDialog({ open, onClose, onCreated }: CreateProjectD
           <CloneProgress job={form.clone} outcome={form.outcome} onExit={form.cloneExited} />
         ) : openingFolder ? (
           <div className={styles.progress}>
-            <SegmentedControl tone="dialog" options={PROJECT_SOURCES} value={form.source} onChange={form.setSource} ariaLabel={CREATE_SOURCE_LABELS.label} />
+            <SegmentedControl tone="dialog" options={PROJECT_SOURCES} value={form.source} onChange={form.setSource} ariaLabel={CREATE_SOURCE_LABELS.label} className={styles.hug} />
             <FolderField field={form.fields.field("path")} errors={form.fields.errorsFor("path")} onPick={form.pickFolder} onSelect={form.setFolder} />
           </div>
         ) : (
           <div className={styles.progress}>
             {form.hostRuntime ? (
-              <SegmentedControl tone="dialog" options={PROJECT_SOURCES} value={form.source} onChange={form.setSource} ariaLabel={CREATE_SOURCE_LABELS.label} />
+              <SegmentedControl tone="dialog" options={PROJECT_SOURCES} value={form.source} onChange={form.setSource} ariaLabel={CREATE_SOURCE_LABELS.label} className={styles.hug} />
             ) : null}
             <FieldGroup description={form.hint} errors={form.fields.errorsFor("name")}>
               <div className={styles.titleRow}>

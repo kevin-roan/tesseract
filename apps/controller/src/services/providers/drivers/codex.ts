@@ -15,8 +15,8 @@ const SANDBOX_ARGS: Record<AgentRunMode, readonly string[]> = {
   bypassPermissions: ["--dangerously-bypass-approvals-and-sandbox"],
 };
 
-/** The sandbox options go before `resume`, which does not take them itself but keeps the ones of `exec`. */
-function command({ prompt, mode, model, effort, resumeSessionId, attachments, launchArgs }: DriverRun) {
+/** The sandbox options go before `resume` and `fork`, which do not take them all themselves but keep the ones of `exec`. */
+function command({ prompt, mode, model, effort, resumeSessionId, forkSession, attachments, launchArgs }: DriverRun) {
   const readable = readableAttachments(attachments);
   const images = readable.filter((upload) => upload.kind === "image");
   const others = readable.filter((upload) => upload.kind !== "image");
@@ -29,7 +29,7 @@ function command({ prompt, mode, model, effort, resumeSessionId, attachments, la
     ...SANDBOX_ARGS[mode],
     ...(model ? ["-m", model] : []),
     ...(effort ? ["--effort", effort] : []),
-    ...(resumeSessionId ? ["resume", resumeSessionId] : []),
+    ...(resumeSessionId ? [forkSession ? "fork" : "resume", resumeSessionId] : []),
     "-",
   ];
   return { argv, stdin: `${prompt}${attachmentBlock(others)}` };
@@ -140,7 +140,7 @@ export class CodexStreamParser implements StreamParser {
     return [{ kind: "text", text }];
   }
 
-  /** Codex counts cached tokens as input, and a resumed thread's tokens from its start. */
+  /** Codex counts cached tokens as input, and a resumed or forked thread's tokens from its start. */
   private ownUsage(usage: Json): AgentRunUsage {
     const cacheRead = tokenCount(usage.cached_input_tokens);
     const cacheWrite = tokenCount(usage.cache_write_input_tokens);

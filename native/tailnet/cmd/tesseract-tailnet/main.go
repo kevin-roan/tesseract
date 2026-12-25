@@ -3,13 +3,15 @@
 // docs/adr/0014-embedded-tailnet-and-tesseract-accounts.md.
 //
 //	tesseract-tailnet up --state-dir D [--login-server URL] [--auth-key K] [--hostname H]
-//	    [--serve 7701=127.0.0.1:7701 ...] [--whois-socket PATH] [--taildrop-dir DIR]
+//	    [--serve 7701=127.0.0.1:7701 ...] [--whois-socket PATH] [--taildrop-dir DIR] [--proxy]
 //	tesseract-tailnet version
 //
 // Without --login-server the node uses Tailscale's hosted control plane;
 // without --auth-key (and no saved node) it logs in interactively and the
 // status carries authUrl. `up` prints one TailnetStatus JSON object per line
-// on stdout whenever the status changes. Logs go to stderr. Lines on stdin
+// on stdout whenever the status changes. --proxy starts an HTTP proxy to the
+// tailnet's MagicDNS names on loopback and prints "proxy: 127.0.0.1:PORT" on
+// stdout; TESSERACT_TAILNET_PROXY_SECRET is the secret claims need. Logs go to stderr. Lines on stdin
 // are commands: "login" restarts the interactive login, "logout" logs out,
 // wipes the state and exits. SIGTERM or SIGINT stops the node.
 package main
@@ -59,7 +61,7 @@ func main() {
 func usage() {
 	fmt.Fprint(os.Stderr, `usage:
   tesseract-tailnet up --state-dir DIR [--login-server URL] [--auth-key KEY] [--hostname NAME]
-      [--serve PORT=ADDR ...] [--whois-socket PATH] [--taildrop-dir DIR] [--verbose]
+      [--serve PORT=ADDR ...] [--whois-socket PATH] [--taildrop-dir DIR] [--proxy] [--verbose]
   tesseract-tailnet version
 
 stdin commands for up: "login" (new login URL), "logout" (log out, wipe state, exit)
@@ -116,6 +118,7 @@ func up(args []string) int {
 	authKey := fs.String("auth-key", "", "pre-auth key; omit to reuse the saved node or log in interactively")
 	whoisSocket := fs.String("whois-socket", "", "serve LocalAPI status and whois on this unix socket (mode 0600)")
 	taildropDir := fs.String("taildrop-dir", "", "move received Taildrop files into this directory")
+	httpProxy := fs.Bool("proxy", false, "serve an HTTP proxy to the tailnet's names on a random loopback port")
 	hostname := fs.String("hostname", "", "node hostname")
 	verbose := fs.Bool("verbose", false, "print backend logs to stderr")
 	var serves serveFlags
@@ -180,6 +183,19 @@ func up(args []string) int {
 			code = 1
 		} else {
 			defer closer.Close()
+		}
+	}
+	if code == 0 && *httpProxy {
+		port, closer, err := n.ServeHTTPProxy(os.Getenv("TESSERACT_TAILNET_PROXY_SECRET"))
+		if err != nil {
+			logger.Print(err)
+			code = 1
+		} else {
+			defer closer.Close()
+			outMu.Lock()
+			fmt.Fprintf(out, "proxy: 127.0.0.1:%d\n", port)
+			out.Flush()
+			outMu.Unlock()
 		}
 	}
 	if code == 0 && *taildropDir != "" {

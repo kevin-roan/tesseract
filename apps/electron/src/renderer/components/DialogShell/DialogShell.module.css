@@ -97,6 +97,12 @@
   padding: 8px 16px 16px 16px;
 }
 
+.flush {
+  gap: 0;
+  overflow: hidden;
+  padding: 0;
+}
+
 .footer {
   display: flex;
   align-items: center;
@@ -121,6 +127,16 @@
 .footerEnd {
   flex: none;
   justify-content: flex-end;
+}
+
+.flushHeader {
+  padding: 12px 12px 12px 20px;
+  border-bottom: 1px solid var(--to-border);
+}
+
+.flushFooter {
+  padding: 12px 16px 12px 20px;
+  border-top: 1px solid var(--to-border);
 }
 
 .footer button {

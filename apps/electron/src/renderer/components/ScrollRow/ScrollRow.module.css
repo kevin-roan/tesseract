@@ -1,0 +1,36 @@
+.track {
+  --fade-start: 0px;
+  --fade-end: 0px;
+  min-width: 0;
+  overflow-x: auto;
+  overflow-y: hidden;
+  scrollbar-width: none;
+  mask-image: linear-gradient(to right, transparent, #000 var(--fade-start), #000 calc(100% - var(--fade-end)), transparent);
+}
+
+.track::-webkit-scrollbar {
+  display: none;
+}
+
+.track[data-fade-start] {
+  --fade-start: 24px;
+}
+
+.track[data-fade-end] {
+  --fade-end: 24px;
+}
+
+.row {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  width: max-content;
+}
+
+.row > * {
+  flex: none;
+}
+
+.row button {
+  outline-offset: -2px;
+}

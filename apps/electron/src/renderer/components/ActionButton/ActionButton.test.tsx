@@ -11,11 +11,11 @@ describe("ActionButton", () => {
     expect(button.getAttribute("type")).toBe("button");
   });
 
-  it("adds the tone and shows a mark until busy", () => {
-    const { container, rerender } = render(<ActionButton label="Claude CLI" tone="claude" mark={<svg data-mark />} />);
-    expect(screen.getByRole("button").className).toContain("tone-claude");
+  it("uses the solid variant and shows a mark until busy", () => {
+    const { container, rerender } = render(<ActionButton label="Claude CLI" variant="solid" mark={<svg data-mark />} />);
+    expect(screen.getByRole("button").className).toContain("solid");
     expect(container.querySelector("[data-mark]")).not.toBeNull();
-    rerender(<ActionButton label="Claude CLI" tone="claude" mark={<svg data-mark />} busy />);
+    rerender(<ActionButton label="Claude CLI" variant="solid" mark={<svg data-mark />} busy />);
     expect(container.querySelector("[data-mark]")).toBeNull();
   });
 

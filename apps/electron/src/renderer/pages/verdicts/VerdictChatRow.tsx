@@ -31,7 +31,7 @@ export function VerdictChatRow({ chat, fork, time, onOpen }: VerdictChatRowProps
         </Text>
         <ForkedFrom fork={fork} />
         {chat.detail ? (
-          <Text variant="caption" color={chat.status === "attention" ? "warning" : "text-tertiary"} lines={2} wrap>
+          <Text variant="caption" color={chat.status === "attention" ? "warning" : "text-tertiary"} lines={chat.status === "failed" ? 12 : 2} wrap>
             {chat.detail}
           </Text>
         ) : null}

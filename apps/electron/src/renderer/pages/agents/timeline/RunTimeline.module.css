@@ -15,6 +15,12 @@
   gap: 16px;
 }
 
+.providerSwitch {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
 .grow {
   flex: 1;
   min-width: 0;

@@ -73,14 +73,19 @@ export function forgetPushRegistrations(): void {
   registered.clear();
 }
 
-export function unregisterPushToken(sandboxId: string): void {
+/** Call once the sandbox is no longer saved: until then a store change would register the phone with it again. */
+export function forgetPushRegistration(sandboxId: string): void {
   registered.delete(sandboxId);
   remoteIds.delete(sandboxId);
+}
+
+/** Settles once the computer answered or could not be reached; it never rejects. */
+export async function unregisterPushToken(sandboxId: string): Promise<void> {
   const { sandboxes, tokens } = useSandboxStore.getState();
   const sandbox = sandboxes.find((entry) => entry.id === sandboxId);
   const auth = tokens[sandboxId];
   if (!currentToken || !sandbox || !auth) return;
-  getSandboxClient(sandbox, auth).unregisterPushDevice(currentToken).catch(reportPushError);
+  await getSandboxClient(sandbox, auth).unregisterPushDevice(currentToken).catch(reportPushError);
 }
 
 export async function findPushSandbox(sandboxId: string): Promise<string | null> {

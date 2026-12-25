@@ -1,1 +1,1 @@
-export { ActionButton, type ActionButtonProps, type ActionButtonVariant, type ActionButtonTone, type ActionButtonSize } from "./ActionButton";
+export { ActionButton, type ActionButtonProps, type ActionButtonVariant, type ActionButtonSize } from "./ActionButton";

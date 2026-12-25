@@ -37,8 +37,8 @@
   padding: 4px 2px;
 }
 
-.compact .properties {
-  gap: 4px;
+.scrollProperties {
+  flex: none;
   padding: 2px 0;
 }
 

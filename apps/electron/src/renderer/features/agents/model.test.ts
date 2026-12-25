@@ -240,6 +240,17 @@ describe("project tints", () => {
   it("exposes a tint as a css variable", () => {
     expect(tintStyle(null)).toBeUndefined();
     expect(tintStyle(3)).toEqual({ "--project-tint": "var(--to-tint-3)" });
+    expect(tintStyle(3, "#3b82f6")).toEqual({ "--project-tint": "59, 130, 246" });
+    expect(tintStyle(null, "#7c5cff")).toEqual({ "--project-tint": "124, 92, 255" });
+  });
+
+  it("carries user-chosen colors through projectBadges", () => {
+    const badges = projectBadges([
+      { id: "a", framework: "node", color: "#3b82f6" },
+      { id: "b", framework: "unknown", color: null },
+    ]);
+    expect(badges.a?.color).toBe("#3b82f6");
+    expect(badges.b?.color).toBeUndefined();
   });
 });
 

@@ -23,12 +23,12 @@ export function FolderField({ field, errors, onPick, onSelect }: FolderFieldProp
   return (
     <>
       <FieldGroup description={FOLDER_LABELS.hint} errors={[...errors]}>
-        <div className={styles.titleRow}>
-          <FormField label={FOLDER_LABELS.path}>
+        <FormField label={FOLDER_LABELS.path}>
+          <div className={styles.folderRow}>
             <FormEntry monospace spellCheck={false} {...field} />
-          </FormField>
-          <ActionButton size="sm" variant="secondary" icon="folder" label={FOLDER_LABELS.browse} onClick={onPick ?? (() => setBrowsing(!browsing))} />
-        </div>
+            <ActionButton variant="secondary" icon="folder" label={FOLDER_LABELS.browse} onClick={onPick ?? (() => setBrowsing(!browsing))} />
+          </div>
+        </FormField>
       </FieldGroup>
       {browsing ? <FolderBrowser onSelect={select} /> : null}
     </>

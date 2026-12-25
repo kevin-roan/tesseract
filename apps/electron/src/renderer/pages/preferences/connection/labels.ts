@@ -2,8 +2,10 @@ export const SECTION_LABELS = {
   title: "Connection",
   machinesGroup: "Tesseracts",
   machinesDescription:
-    "Every Tesseract this app knows: this computer and any other machine you added. One is active at a time.",
+    "Every Tesseract this app knows: this computer, the machines you added and the ones on your Tailscale network. One is active at a time.",
   machinesEmpty: "No Tesseract saved yet",
+  machineConnect: "Connect",
+  machineInNetwork: "In your network",
   machineAdd: "Add Tesseract…",
   machineActive: "Active",
   machineSwitch: "Switch",

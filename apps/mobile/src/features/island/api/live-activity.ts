@@ -36,15 +36,18 @@ export async function withdrawActivityToken(token: string): Promise<void> {
   );
 }
 
-export function unregisterActivityTokens(sandboxId: string): void {
+/** Settles once the computer answered or could not be reached; it never rejects. */
+export async function unregisterActivityTokens(sandboxId: string): Promise<void> {
   const { sandboxes, tokens } = useSandboxStore.getState();
   const sandbox = sandboxes.find((entry) => entry.id === sandboxId);
   const auth = tokens[sandboxId];
   if (!sandbox || !auth) return;
   const client = getSandboxClient(sandbox, auth);
-  for (const token of issued) {
-    client.unregisterLiveActivity(token).catch((error) => {
-      if (!(error instanceof ApiError && error.status === 404)) reportIslandError(error);
-    });
-  }
+  await Promise.all(
+    [...issued].map((token) =>
+      client.unregisterLiveActivity(token).catch((error) => {
+        if (!(error instanceof ApiError && error.status === 404)) reportIslandError(error);
+      }),
+    ),
+  );
 }

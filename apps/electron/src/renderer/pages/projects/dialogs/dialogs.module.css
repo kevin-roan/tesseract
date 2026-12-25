@@ -9,6 +9,21 @@
   min-width: 0;
 }
 
+.folderRow {
+  display: flex;
+  align-items: stretch;
+  gap: 8px;
+}
+
+.folderRow > :first-child {
+  flex: 1;
+  min-width: 0;
+}
+
+.hug {
+  align-self: flex-start;
+}
+
 .chip {
   display: inline-flex;
   align-items: center;

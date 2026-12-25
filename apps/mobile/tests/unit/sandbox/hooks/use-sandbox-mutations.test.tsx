@@ -6,9 +6,11 @@ import { sampleBuild, sampleProcess } from "@tesseract/protocol/fixtures";
 import { useHostStore } from "@/features/host-shell/store/host-store";
 import { sandboxKeys } from "@/features/sandbox/api/query-keys";
 import { registerPushToken } from "@/features/inbox/api/push";
+import { removeSignedOutSandboxes } from "@/features/sandbox/api/removal";
 import { useRemoveSandbox, useStartBuild, useStopProcess } from "@/features/sandbox/hooks/use-sandbox-mutations";
 import { useConnectionStore } from "@/features/sandbox/store/connection-store";
 import { useSandboxStore } from "@/features/sandbox/store/sandbox-store";
+import { PUSH_WITHDRAW_TIMEOUT_MS } from "@/features/sandbox/utils/constants";
 
 import { TEST_SANDBOX, createTestQueryClient, createWrapper, resetSandboxState, seedActiveSandbox } from "../helpers";
 
@@ -144,5 +146,36 @@ describe("useRemoveSandbox", () => {
       await result.current.mutateAsync(SID);
     });
     expect(fake.unregisterPushDevice).toHaveBeenCalledWith(push);
+  });
+});
+
+describe("removeSignedOutSandboxes", () => {
+  const push = "ExponentPushToken[abc]";
+  const register = () => registerPushToken(push, useSandboxStore.getState().sandboxes, useSandboxStore.getState().tokens);
+
+  it("waits for the computer to drop the push token before forgetting it", async () => {
+    await register();
+    let answer: () => void = () => undefined;
+    fake.unregisterPushDevice.mockImplementationOnce(() => new Promise((resolve) => (answer = () => resolve({}))));
+    const removal = removeSignedOutSandboxes([SID]);
+    await new Promise((resolve) => setTimeout(resolve, 5));
+    expect(useSandboxStore.getState().sandboxes).toHaveLength(1);
+    answer();
+    await removal;
+    expect(useSandboxStore.getState().sandboxes).toEqual([]);
+  });
+
+  it("gives up on a computer that does not answer", async () => {
+    await register();
+    fake.unregisterPushDevice.mockImplementationOnce(() => new Promise(() => undefined));
+    jest.useFakeTimers();
+    try {
+      const removal = removeSignedOutSandboxes([SID]);
+      await jest.advanceTimersByTimeAsync(PUSH_WITHDRAW_TIMEOUT_MS);
+      await removal;
+    } finally {
+      jest.useRealTimers();
+    }
+    expect(useSandboxStore.getState().sandboxes).toEqual([]);
   });
 });

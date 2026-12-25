@@ -1,3 +1,5 @@
+import { DEFAULT_THEME } from "@tesseract/protocol/themes";
+
 import { useSettingsStore } from "@/features/settings/store/settings-store";
 import { DEFAULT_STT_PROVIDER, SETTINGS_STORE_NAME } from "@/features/settings/utils/constants";
 
@@ -20,7 +22,7 @@ describe("useSettingsStore", () => {
     useSettingsStore.getState().setSttProvider("native");
     expect(useSettingsStore.getState().sttProvider).toBe("native");
     await Promise.resolve();
-    expect(JSON.parse(dumpKvStore()[SETTINGS_STORE_NAME]).state).toEqual({ sttProvider: "native", islandPlacement: "bottomRight", islandDock: { edge: "right", offset: 1 }, liveActivity: true, shakeToChat: true, floatOverApps: false, floatingFrame: null, incognito: false, terminalView: "custom", appearance: "dark", darkTheme: "graphite", lightTheme: "graphite-light" });
+    expect(JSON.parse(dumpKvStore()[SETTINGS_STORE_NAME]).state).toEqual({ sttProvider: "native", islandPlacement: "bottomRight", islandDock: { edge: "right", offset: 1 }, liveActivity: true, shakeToChat: true, floatOverApps: false, floatingFrame: null, incognito: false, terminalView: "custom", appearance: "dark", darkTheme: DEFAULT_THEME.dark, lightTheme: DEFAULT_THEME.light });
   });
 
   it("restores a saved provider and ignores an unknown one", async () => {

@@ -1,7 +1,7 @@
 import type { Hono } from "hono";
 import { realpath, stat } from "node:fs/promises";
 import { isAbsolute } from "node:path";
-import { AgentRunQuerySchema, AgentRunSearchQuerySchema, AnswerAgentQuestionSchema, ArchiveAgentRunsSchema, DeleteAgentRunsSchema, MarkAgentRunSchema, ProjectFileQuerySchema, routePatterns, StartAgentRunSchema } from "@tesseract/protocol";
+import { AgentRunQuerySchema, AgentRunSearchQuerySchema, AnswerAgentQuestionSchema, ArchiveAgentRunsSchema, AutoResumeAgentRunSchema, DeleteAgentRunsSchema, MarkAgentRunSchema, ProjectFileQuerySchema, routePatterns, StartAgentRunSchema } from "@tesseract/protocol";
 import type { Services } from "../../services";
 import { badRequest } from "../../core/errors";
 import { fileResponse } from "../file-response";
@@ -59,6 +59,8 @@ export function registerAgentRoutes(app: Hono, services: Services): void {
   app.post(rest.agentRunAnswer, async (c) => c.json(agentRuns.answer(idParam(c, "agentRun"), await jsonBody(c, AnswerAgentQuestionSchema))));
 
   app.post(rest.agentRunNeedsMe, async (c) => c.json(agentRuns.mark(idParam(c, "agentRun"), await jsonBody(c, MarkAgentRunSchema))));
+
+  app.post(rest.agentRunAutoResume, async (c) => c.json(agentRuns.autoResume(idParam(c, "agentRun"), await jsonBody(c, AutoResumeAgentRunSchema))));
 
   app.get(rest.agentRunShells, (c) => c.json(agentRuns.shells(idParam(c, "agentRun"))));
 

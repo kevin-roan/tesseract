@@ -67,6 +67,8 @@ export function SidebarProjects({
                   <SidebarProjectRow
                     name={item.name}
                     logo={item.logo}
+                    tint={item.tint}
+                    color={item.color}
                     unassigned={id === null}
                     confidential={item.confidential}
                     running={item.running}

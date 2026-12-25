@@ -1,6 +1,7 @@
 import type { AgentRun, BuildJob, ProcessInfo, Project } from "@tesseract/protocol";
 import type { ConnectionStatus } from "../../app/connection";
 import type { IconName } from "../../theme/icons";
+import { projectBadge, projectBadges } from "../agents/tints";
 import { LIST_TABS, PROJECTS_ICONS } from "./constants";
 import { CONNECTION_ACTION_LABELS, CONNECTION_STATE_LABELS, ERROR_PLACEHOLDER, GROUP_LABELS, LIST_TAB_LABELS, PROJECTS_LABELS } from "./labels";
 import { cardModel, groupByActivity, inTab, matches, sortProjects } from "./model";
@@ -102,8 +103,9 @@ export function listView(input: ListInput): ListView {
   const { projects, processes, builds, runs, query, tab, grouped, now } = input;
   if (projects === null) return { state: connectionState(input.status, input.errorMessage), counts: ZERO_COUNTS, groups: [], grouped, noMatch: null };
   if (projects.length === 0) return { state: EMPTY_LIST_STATE, counts: ZERO_COUNTS, groups: [], grouped, noMatch: null };
+  const badges = projectBadges(projects);
   const filtered = sortProjects(projects.filter((project) => matches(project, query)), processes, builds, runs);
-  const cards = filtered.map((project) => cardModel(project, processes, builds, runs, now));
+  const cards = filtered.map((project) => cardModel(project, processes, builds, runs, now, projectBadge(project.id, badges)));
   const counts = Object.fromEntries(LIST_TABS.map((id) => [id, cards.filter((card) => inTab(card, id)).length])) as Record<ListTab, number>;
   const visible = cards.filter((card) => inTab(card, tab));
   const groups: CardGroup[] = grouped ? groupByActivity(visible) : visible.length ? [{ id: "all", title: GROUP_LABELS.all, cards: visible }] : [];

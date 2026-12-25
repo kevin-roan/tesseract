@@ -818,6 +818,18 @@ describe("useAgentRunScreen", () => {
     );
   });
 
+  it("holds queued messages while a chat waits for a usage limit to reset", async () => {
+    const at = new Date(Date.now() + 3_600_000).toISOString();
+    const waiting = { ...sampleAgentRun, state: "failed" as const, error: "limit", limitResetsAt: at, autoResumeAt: at };
+    useQueueStore.getState().enqueue(waiting.id, { prompt: "then deploy", attachmentIds: [], attachments: [], brainContexts: [] });
+    mockStream = { ...mockStream, run: waiting };
+    const { result } = await render();
+    expect(result.current.queued.messages).toHaveLength(1);
+    expect(result.current.composer.text).toBe("");
+    expect(fake.startAgentRun).not.toHaveBeenCalled();
+    await act(async () => useQueueStore.getState().take(waiting.id));
+  });
+
   it("retries a failed run with the same prompt, attachments and session", async () => {
     mockStream = { ...mockStream, run: { ...sampleAgentRun, state: "failed", error: "API Error: 529 Overloaded" } };
     const { result } = await render();

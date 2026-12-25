@@ -15,6 +15,8 @@ export type RunChoicePickerProps = {
   disabled?: boolean;
   /** Offers the Providers settings. Turn off inside a sheet, which would stay on top of them. */
   manageable?: boolean;
+  /** Off where the provider is picked elsewhere. */
+  showAgent?: boolean;
   testID: string;
 };
 
@@ -25,7 +27,7 @@ const createStyles = ({ spacing }: Theme) =>
   });
 
 /** Chips for the provider, model and effort something runs with, and their sheets. */
-const RunChoicePicker = ({ choice, disabled = false, manageable = true, testID }: RunChoicePickerProps) => {
+const RunChoicePicker = ({ choice, disabled = false, manageable = true, showAgent = true, testID }: RunChoicePickerProps) => {
   const { styles } = useThemeStyles(createStyles);
   const { agent, model, effort, problem, sheet, openSheet, closeSheet } = choice;
   const manage = manageable ? choice.manage : null;
@@ -42,14 +44,16 @@ const RunChoicePicker = ({ choice, disabled = false, manageable = true, testID }
         />
       ) : null}
       <View style={styles.chips}>
-        <Chip
-          label={agent.label}
-          icon={agent.icon}
-          disabled={disabled}
-          accessibilityHint={agent.sheet.title}
-          onPress={() => openSheet("agent")}
-          testID={`${testID}-agent-chip`}
-        />
+        {showAgent ? (
+          <Chip
+            label={agent.label}
+            icon={agent.icon}
+            disabled={disabled}
+            accessibilityHint={agent.sheet.title}
+            onPress={() => openSheet("agent")}
+            testID={`${testID}-agent-chip`}
+          />
+        ) : null}
         <Chip
           label={model.label}
           icon={CaretDownIcon}

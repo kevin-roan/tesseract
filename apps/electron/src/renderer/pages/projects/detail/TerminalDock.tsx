@@ -69,25 +69,33 @@ function TerminalPanel({ panel }: { panel: ProjectTerminalPanel }) {
           onPrimary={() => panel.launch(PLACEHOLDER.primaryKind)}
           onSecondary={() => PLACEHOLDER.secondaryKind && panel.launch(PLACEHOLDER.secondaryKind)}
         />
-        <div className={styles.side}>
-          <div className={styles.tools}>
-            <IconButton icon="splitRight" label={PANEL_LABELS.splitRight} shortcut={shortcut("splitRight")} size={24} disabled={!panel.canSplit} onClick={() => panel.split("row")} />
-            <IconButton icon="splitDown" label={PANEL_LABELS.splitDown} shortcut={shortcut("splitDown")} size={24} disabled={!panel.canSplit} onClick={() => panel.split("column")} />
-            <IconButton icon="add" label={PANEL_LABELS.newShell} shortcut={shortcut("shellNew")} size={24} disabled={panel.creating} onClick={() => panel.launch("shell")} />
-            <IconButton icon="delete" label={PANEL_LABELS.kill} shortcut={shortcut("paneClose")} size={24} disabled={!panel.activeId} onClick={panel.kill} />
-            {PANEL_PLACEMENTS.filter((next) => next !== placement).map((next) => (
-              <IconButton key={next} icon={PLACEMENT_ICONS[next]} label={PANEL_LABELS.dock[next]} size={24} onClick={() => panel.setPlacement(next)} />
-            ))}
+        {panel.listHidden ? (
+          <div className={styles.floatingTools}>
+            <IconButton icon="chevron-left" label={PANEL_LABELS.showList} size={24} onClick={panel.toggleList} />
             <IconButton icon="close" label={PANEL_LABELS.hide} shortcut={shortcut("terminalToggle")} size={24} onClick={panel.hide} />
           </div>
-          <TerminalList
-            groups={panel.groups}
-            activeId={panel.activeId}
-            activeGroupId={activeGroup?.id ?? null}
-            onSelect={actions.select}
-            onClose={actions.requestClose}
-          />
-        </div>
+        ) : (
+          <div className={styles.side}>
+            <div className={styles.tools}>
+              <IconButton icon="splitRight" label={PANEL_LABELS.splitRight} shortcut={shortcut("splitRight")} size={24} disabled={!panel.canSplit} onClick={() => panel.split("row")} />
+              <IconButton icon="splitDown" label={PANEL_LABELS.splitDown} shortcut={shortcut("splitDown")} size={24} disabled={!panel.canSplit} onClick={() => panel.split("column")} />
+              <IconButton icon="add" label={PANEL_LABELS.newShell} shortcut={shortcut("shellNew")} size={24} disabled={panel.creating} onClick={() => panel.launch("shell")} />
+              <IconButton icon="delete" label={PANEL_LABELS.kill} shortcut={shortcut("paneClose")} size={24} disabled={!panel.activeId} onClick={panel.kill} />
+              {PANEL_PLACEMENTS.filter((next) => next !== placement).map((next) => (
+                <IconButton key={next} icon={PLACEMENT_ICONS[next]} label={PANEL_LABELS.dock[next]} size={24} onClick={() => panel.setPlacement(next)} />
+              ))}
+              <IconButton icon="collapse" label={PANEL_LABELS.hideList} size={24} onClick={panel.toggleList} />
+              <IconButton icon="close" label={PANEL_LABELS.hide} shortcut={shortcut("terminalToggle")} size={24} onClick={panel.hide} />
+            </div>
+            <TerminalList
+              groups={panel.groups}
+              activeId={panel.activeId}
+              activeGroupId={activeGroup?.id ?? null}
+              onSelect={actions.select}
+              onClose={actions.requestClose}
+            />
+          </div>
+        )}
       </div>
       <DeleteSessionDialog target={panel.confirm} onConfirm={panel.confirmClose} onClose={panel.cancelConfirm} />
     </aside>

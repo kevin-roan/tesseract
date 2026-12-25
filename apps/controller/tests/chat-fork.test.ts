@@ -1,5 +1,7 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
-import { mkdirSync, writeFileSync } from "node:fs";
+import { Database } from "bun:sqlite";
+import { createHash } from "node:crypto";
+import { existsSync, mkdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { AgentRunDetailSchema, AgentRunSchema, ClaudeSessionListSchema, UsageReportSchema, type AgentRun, type AgentRunDetail } from "@tesseract/protocol";
 import { claudeProjectDirName } from "../src/services/claude-sessions";
@@ -7,6 +9,9 @@ import { installFakeClaude, installFixture, makeTempDir, removeTempDirs, startTe
 
 let t: TestController;
 let workspace: string;
+let bin: string;
+let cursorHome: string;
+const ownCursorHome = process.env.CURSOR_CONFIG_DIR;
 
 const uuid = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
 const post = (body: Record<string, unknown>) => t.json("POST", "/v1/agent/runs", body);
@@ -56,7 +61,9 @@ const minute = (n: number) => `${today}T00:0${n}:00.000Z`;
 beforeAll(async () => {
   workspace = makeTempDir("fork");
   writeFiles(workspace, { "projects/app/.keep": "" });
-  const bin = makeTempDir("bin");
+  bin = makeTempDir("bin");
+  cursorHome = makeTempDir("cursor");
+  process.env.CURSOR_CONFIG_DIR = cursorHome;
   t = await startTestController({
     workspace,
     env: {
@@ -65,10 +72,16 @@ beforeAll(async () => {
       TESSERACT_CODEX_BIN: installFixture(bin, "fake-codex.sh", "fake-codex"),
     },
   });
+  const { providers } = t.controller.services;
+  providers.update("codex", { enabled: true });
+  providers.update("antigravity", { enabled: true, config: { binaryPath: installFixture(bin, "fake-handoff-agent.sh", "agy") } });
+  providers.update("cursor", { enabled: true, config: { binaryPath: installFixture(bin, "fake-cursor.sh", "cursor-agent") } });
 });
 
 afterAll(async () => {
   await t.stop();
+  if (ownCursorHome === undefined) delete process.env.CURSOR_CONFIG_DIR;
+  else process.env.CURSOR_CONFIG_DIR = ownCursorHome;
   removeTempDirs();
 });
 
@@ -165,12 +178,75 @@ describe("forking other agents' chats", () => {
     expect((await post({ prompt: "x", fork: { runId: first.id } })).status).toBe(409);
   });
 
-  test("agents without forks are refused", async () => {
-    const codex = { ...(await turn("codex-src", minute(1))), agent: "codex" as const, providerId: "codex" };
-    t.controller.services.repos.agentRuns.save(codex);
-    t.controller.services.providers.update("codex", { enabled: true });
-    const refused = await post({ prompt: "x", fork: { runId: codex.id } });
-    expect(refused).toMatchObject({ status: 400 });
-    expect(JSON.stringify(refused.body)).toContain("cannot be forked");
+  test("Codex forks into a thread of its own and counts only the fork's tokens", async () => {
+    const source = await run({ agent: "codex", prompt: "one" });
+    expect(source).toMatchObject({ sessionId: "thread-1", usage: { totalTokens: 110 } });
+    const fork = await run({ prompt: "two", fork: { runId: source.id } });
+    expect(argsOf(fork)).toEndWith(" fork thread-1 -");
+    expect(fork).toMatchObject({ agent: "codex", sessionId: "thread-fork", resumedSessionId: null, forkedFromSessionId: "thread-1", usage: { inputTokens: 300 } });
+    const later = await run({ prompt: "three", resumeSessionId: fork.sessionId! });
+    expect(argsOf(later)).toEndWith(" resume thread-fork -");
+    expect(later.usage?.inputTokens).toBe(200);
+  });
+
+  test("Antigravity goes on in a copy its server made, with nothing else in the arguments changed", async () => {
+    const source = await run({ agent: "antigravity", prompt: "one" });
+    const started = await startRun({ prompt: "two", fork: { runId: source.id } });
+    expect(started).toMatchObject({ sessionId: null, forkedFromSessionId: source.sessionId });
+    const fork = await finished(started.id);
+    expect(fork).toMatchObject({ state: "succeeded", agent: "antigravity", sessionId: `${source.sessionId}-copy`, forkedFromRunId: source.id });
+    const args = (id: string) => readFileSync(join(bin, `${id}.args`), "utf8").trim().split("\n");
+    expect(args(fork.id)).toEqual([...args(source.id), "--conversation", `${source.sessionId}-copy`]);
+    expect(JSON.parse(readFileSync(join(bin, `${fork.id}.input`), "utf8"))).toMatchObject({ message: { content: "two" } });
+    expect(t.controller.services.repos.agentRuns.get(source.id)?.sessionId).toBe(source.sessionId);
+  });
+
+  test("a chat that cannot be copied fails the fork and never continues the source", async () => {
+    const source = await run({ agent: "antigravity", prompt: "one" });
+    writeFileSync(join(bin, "agy.unforkable"), "");
+    const fork = await run({ prompt: "two", fork: { runId: source.id } });
+    rmSync(join(bin, "agy.unforkable"));
+    expect(fork).toMatchObject({ state: "failed", sessionId: null });
+    expect(fork.error).toContain("Could not copy the chat: this version of Antigravity cannot fork chats");
+    expect(existsSync(join(bin, `${fork.id}.args`))).toBe(false);
+  });
+
+  test("a fork cancelled while its chat is copied stops the copying", async () => {
+    const source = await run({ agent: "antigravity", prompt: "one" });
+    writeFileSync(join(bin, "agy.stuck"), "");
+    const started = await startRun({ prompt: "two", fork: { runId: source.id } });
+    const cancelled = AgentRunSchema.parse((await t.json("DELETE", `/v1/agent/runs/${started.id}`)).body);
+    rmSync(join(bin, "agy.stuck"));
+    expect(cancelled).toMatchObject({ state: "cancelled", sessionId: null });
+    expect(existsSync(join(bin, `${started.id}.args`))).toBe(false);
+  });
+
+  test("Cursor goes on in a copy of the chat's store under a new id", async () => {
+    const meta = { agentId: "cursor-src", latestRootBlobId: "ab", name: "My chat", mode: "default" };
+    const chats = join(cursorHome, "chats", createHash("md5").update(realpathSync(workspace)).digest("hex"));
+    const stored = (id: string) => {
+      const db = new Database(join(chats, id, "store.db"), { readwrite: true });
+      const { value } = db.query<{ value: string }, []>("SELECT value FROM meta WHERE key = '0'").get()!;
+      const blobs = db.query("SELECT id, data FROM blobs").all();
+      db.close();
+      return { meta: JSON.parse(Buffer.from(value, "hex").toString()), blobs };
+    };
+    mkdirSync(join(chats, "cursor-src"), { recursive: true });
+    const live = new Database(join(chats, "cursor-src", "store.db"));
+    live.exec("PRAGMA journal_mode = WAL; CREATE TABLE blobs (id TEXT PRIMARY KEY, data BLOB); CREATE TABLE meta (key TEXT PRIMARY KEY, value TEXT)");
+    live.query("INSERT INTO meta VALUES ('0', ?)").run(Buffer.from(JSON.stringify(meta)).toString("hex"));
+    live.exec("INSERT INTO blobs VALUES ('ab', x'0102')");
+
+    const source = await run({ agent: "cursor", prompt: "one", resumeSessionId: "cursor-src" });
+    const fork = await run({ prompt: "two", fork: { runId: source.id } });
+    live.close();
+    expect(fork).toMatchObject({ state: "succeeded", agent: "cursor", forkedFromSessionId: "cursor-src" });
+    expect(fork.sessionId).not.toBe("cursor-src");
+    expect(argsOf(fork)).toEndWith(`--resume=${fork.sessionId}`);
+    expect(stored(fork.sessionId!)).toEqual({ ...stored("cursor-src"), meta: { ...meta, agentId: fork.sessionId! } });
+    expect(stored("cursor-src").meta).toEqual(meta);
+
+    const gone = await run({ prompt: "two", fork: { sessionId: "cursor-gone" }, agent: "cursor" });
+    expect(gone).toMatchObject({ state: "failed", error: "Could not copy the chat: Cursor no longer has it" });
   });
 });

@@ -1,7 +1,7 @@
 import { join } from "node:path";
 import { TailnetStatusSchema, type AccountKeys, type TailnetStatus, type TailnetUser } from "@tesseract/protocol";
 import type { HostTailnetMode } from "../../shared/contracts/tailnet";
-import { BUILDER_OS, HOST_TAILNET, HOST_TAILNET_ENV, TAILDROP_RECEIVED } from "./constants";
+import { BUILDER_OS, HOST_TAILNET, HOST_TAILNET_ENV, PROXY_LISTENING, TAILDROP_RECEIVED } from "./constants";
 
 export interface TailnetBinaryOptions {
   packaged: boolean;
@@ -44,6 +44,7 @@ export interface TailnetUpOptions {
   hostname: string;
   whoisSocket?: string | null;
   taildropDir?: string | null;
+  proxy?: boolean;
 }
 
 /** `tesseract-tailnet up …` serving the host shell (7701) and host workspace (7702) from loopback (ADR 0014 §3). */
@@ -63,6 +64,7 @@ export function tailnetUpArgs(options: TailnetUpOptions): string[] {
     `${workspace}=${HOST_TAILNET.loopback}:${workspace}`,
     ...(options.whoisSocket ? ["--whois-socket", options.whoisSocket] : []),
     ...(options.taildropDir ? ["--taildrop-dir", options.taildropDir] : []),
+    ...(options.proxy ? ["--proxy"] : []),
   ];
 }
 
@@ -74,6 +76,11 @@ export function whoisSocketPath(userData: string, platform: NodeJS.Platform): st
 /** The file a `taildrop: received <path>` stderr line names, else null. */
 export function parseReceivedLine(line: string): string | null {
   return TAILDROP_RECEIVED.exec(line.trim())?.groups?.path ?? null;
+}
+
+export function parseProxyLine(line: string): number | null {
+  const port = PROXY_LISTENING.exec(line.trim())?.groups?.port;
+  return port ? Number(port) : null;
 }
 
 /** One stdout line of the CLI: a `TailnetStatus` JSON object, else null (log noise). */

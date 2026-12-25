@@ -103,9 +103,3 @@
 .labeledAction[data-active] {
   background: var(--to-background-selected);
 }
-
-.needsMe,
-.needsMe:hover {
-  background: var(--to-success-muted);
-  box-shadow: inset 2px 0 0 var(--to-success);
-}

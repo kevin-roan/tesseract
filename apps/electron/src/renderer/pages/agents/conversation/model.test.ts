@@ -60,8 +60,10 @@ describe("follow-up state", () => {
 
 describe("header actions", () => {
   it("follows the run state", () => {
-    expect(headerActions(run({ state: "running" }), [])).toEqual({ stop: true, terminalId: null, sync: true, archive: false, unarchive: false });
-    expect(headerActions(run({ archivedAt: TS, projectId: null }), [])).toMatchObject({ stop: false, sync: false, archive: false, unarchive: true });
+    expect(headerActions(run({ state: "running" }), [])).toEqual({ stop: true, retry: false, terminalId: null, sync: true, archive: false, unarchive: false });
+    expect(headerActions(run({ state: "failed" }), [])).toMatchObject({ stop: false, retry: true, archive: true, unarchive: false });
+    expect(headerActions(run({ state: "failed", archivedAt: TS }), [])).toMatchObject({ stop: false, retry: false, archive: false, unarchive: true });
+    expect(headerActions(run({ archivedAt: TS, projectId: null }), [])).toMatchObject({ stop: false, retry: false, sync: false, archive: false, unarchive: true });
     expect(terminalForRun(run(), [session({ terminalId: "trm_1" })])).toBe("trm_1");
     expect(terminalForRun(run({ sessionId: null }), [session({ terminalId: "trm_1" })])).toBeNull();
   });

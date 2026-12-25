@@ -31,6 +31,7 @@ export function useProjectMenu({ projects, online, onOpen, onNewConversation, on
   const { pathname } = useLocation();
   const [targetId, setTargetId] = useState<string | null>(null);
   const [renameOpen, setRenameOpen] = useState(false);
+  const [colorOpen, setColorOpen] = useState(false);
   /** Kept after the project leaves the list so closing dialogs can animate out. */
   const [held, setHeld] = useState<Project | null>(null);
   const target = projects.find((project) => project.id === targetId) ?? (held?.id === targetId ? held : null);
@@ -69,6 +70,7 @@ export function useProjectMenu({ projects, online, onOpen, onNewConversation, on
       ],
       [
         { id: "rename", label: LABELS.rename, icon: PROJECTS_ICONS.rename, disabled: !online, onSelect: () => setRenameOpen(true) },
+        { id: "color", label: LABELS.color, icon: PROJECTS_ICONS.color, disabled: !online, onSelect: () => setColorOpen(true) },
         { id: "hide", label: HIDE_LABELS.hide, icon: PROJECTS_ICONS.hide, disabled: !online, onSelect: () => void hideProject(target, true) },
       ],
       [
@@ -93,6 +95,8 @@ export function useProjectMenu({ projects, online, onOpen, onNewConversation, on
     target,
     renameOpen,
     closeRename: useCallback(() => setRenameOpen(false), []),
+    colorOpen,
+    closeColor: useCallback(() => setColorOpen(false), []),
     removal,
   };
 }

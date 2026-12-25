@@ -2,7 +2,7 @@ import { PROVIDER_DRIVERS, providerIdFromName, type CreateProvider, type Provide
 import { sampleProviderSettings } from "@tesseract/protocol/fixtures";
 import { applyProviderUpdate } from "../../features/providers/apply-update";
 
-const sample = (): ProviderSettings => structuredClone(sampleProviderSettings);
+const sample = (): ProviderSettings => ({ ...structuredClone(sampleProviderSettings), handoff: true });
 
 let settings = sample();
 

@@ -2,6 +2,7 @@ import { readdir, stat } from "node:fs/promises";
 import { join } from "node:path";
 import type { AgentRun, AgentRunEvent } from "@tesseract/protocol";
 import type { Repositories } from "../db/repositories";
+import type { ClaudeAccountResolver } from "./claude-accounts";
 import { messageOf, readLines } from "./transcripts";
 
 const MESSAGE_CHARS = 6_000;
@@ -68,11 +69,26 @@ async function eachLine(path: string, onLine: (line: string) => void): Promise<v
   await readLines(path, 0, (await stat(path)).size, onLine);
 }
 
-/** A Claude chat from its transcript, which also has the turns it was forked from and the ones typed in a terminal. */
-export async function historyFromTranscript(path: string): Promise<ChatHistory> {
+function writtenAfter(line: string, until: number): boolean {
+  try {
+    const at = (JSON.parse(line) as { timestamp?: unknown } | null)?.timestamp;
+    return typeof at === "string" && Date.parse(at) > until;
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * A Claude chat from its transcript, which also has the turns it was forked from and the ones typed in a terminal.
+ * With `until` (ISO time), only what was written up to then.
+ */
+export async function historyFromTranscript(path: string, until?: string): Promise<ChatHistory> {
   const entries: HistoryEntry[] = [];
   const files = new Set<string>();
+  const end = until === undefined ? null : Date.parse(until);
+  const isLater = (line: string) => end !== null && writtenAfter(line, end);
   await eachLine(path, (line) => {
+    if (isLater(line)) return;
     for (const file of editedFilesOf(line)) files.add(file);
     const message = messageOf(line, "");
     if (!message) return;
@@ -83,6 +99,7 @@ export async function historyFromTranscript(path: string): Promise<ChatHistory> 
   const transcripts = (await readdir(subagents).catch(() => [])).filter((name) => name.endsWith(".jsonl"));
   for (const name of transcripts) {
     await eachLine(join(subagents, name), (line) => {
+      if (isLater(line)) return;
       for (const file of editedFilesOf(line)) files.add(file);
     });
   }
@@ -118,4 +135,38 @@ export function historyFromRuns(repos: Repositories, runs: readonly AgentRun[]):
     .flat()
     .flatMap((event) => (event.kind === "tool_use" && EDIT_TOOL.test(event.tool) && event.summary ? [event.summary] : []));
   return { entries, editedFiles: [...new Set(files)].slice(-MAX_FILES) };
+}
+
+const providerOf = ({ providerId, agent }: AgentRun): string => providerId ?? agent;
+
+/** The run whose chat `run` started from as a copy for another provider; null for any other run. */
+export function handoffSource(repos: Repositories, run: AgentRun): AgentRun | null {
+  const source = run.forkedFromRunId ? repos.agentRuns.get(run.forkedFromRunId) : null;
+  return source && providerOf(source) !== providerOf(run) ? source : null;
+}
+
+/**
+ * The chat of `runs` (see `chatRuns`), whose newest is `run`, up to `until`. A Claude session comes from its
+ * transcript; one that was handed over from another provider only has its own turns there, so the turns before
+ * the handoff are read from the chat they were copied from.
+ */
+export async function chatHistory(
+  repos: Repositories,
+  accounts: Pick<ClaudeAccountResolver, "transcriptPath">,
+  runs: readonly AgentRun[],
+  run: Pick<AgentRun, "agent" | "sessionId">,
+  until?: string,
+): Promise<ChatHistory> {
+  const handoff = runs.findLastIndex((turn) => handoffSource(repos, turn) !== null);
+  const handedOver = runs[handoff];
+  const source = handedOver ? handoffSource(repos, handedOver) : null;
+  const earlier = source ? await chatHistory(repos, accounts, runs.slice(0, handoff), source, source.endedAt ?? undefined) : null;
+  const transcript = run.agent === "claude" && run.sessionId ? accounts.transcriptPath(run.sessionId) : null;
+  const fromTranscript = transcript ? await historyFromTranscript(transcript, until) : null;
+  const own = fromTranscript?.entries.length ? fromTranscript : historyFromRuns(repos, source ? runs.slice(handoff) : runs);
+  if (!earlier) return own;
+  return {
+    entries: [...earlier.entries, ...own.entries],
+    editedFiles: [...new Set([...earlier.editedFiles, ...own.editedFiles])].slice(-MAX_FILES),
+  };
 }

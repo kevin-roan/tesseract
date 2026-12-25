@@ -23,7 +23,7 @@ const VerdictChatRow = ({ chat, project, fork, onOpen }: VerdictChatRowProps) =>
     <Row
       title={chat.title}
       subtitle={subtitle}
-      subtitleLines={chat.status === "attention" ? 3 : 2}
+      subtitleLines={chat.status === "failed" ? 8 : chat.status === "attention" ? 3 : 2}
       note={<ForkedFrom origin={fork} />}
       icon={status.icon}
       iconColor={ToneColors[status.tone].foreground}

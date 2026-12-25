@@ -32,7 +32,10 @@ export interface AppSettings {
   claudeChatTitles: boolean;
   /** What a paired phone may do with this computer's screens without asking each time (docs/architecture/remote-desktop.md). */
   remoteDesktopPolicy: DesktopPolicy;
-  /** Path of the APNs key (`AuthKey_<Key ID>.p8`) that updates the iPhone's Dynamic Island; empty turns the pushes off. */
+  /**
+   * Path of the APNs key (`AuthKey_<Key ID>.p8`) that updates the iPhone's Dynamic Island; empty turns the pushes off.
+   * Only for the app's publisher, so it has no settings UI: `tesseract config set apnsKeyFile`.
+   */
   apnsKeyFile: string;
   apnsTeamId: string;
   /** Vim keys in every text field. */

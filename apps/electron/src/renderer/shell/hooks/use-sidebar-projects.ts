@@ -34,8 +34,8 @@ export function useSidebarProjects() {
     [projects, listed, sessions, claudeChatTitles, since, seenIds, forkOf],
   );
   const recent = useMemo(
-    () => sidebarRecentChats(listed, nowSeconds(), claudeChatTitles, { since, ids: seenIds }, undefined, forkOf),
-    [listed, claudeChatTitles, since, seenIds, forkOf],
+    () => sidebarRecentChats(listed, nowSeconds(), claudeChatTitles, { since, ids: seenIds }, undefined, forkOf, projects ?? []),
+    [listed, claudeChatTitles, since, seenIds, forkOf, projects],
   );
   return {
     online,

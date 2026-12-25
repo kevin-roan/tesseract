@@ -3,7 +3,13 @@ import type { AgentKind, AgentRun } from "./schemas/agent";
 /** `turn`: from any reply of the chat. `chat`: only the whole chat, i.e. from its newest reply. */
 export type ForkSupport = "turn" | "chat";
 
-const FORK_SUPPORT: Partial<Record<AgentKind, ForkSupport>> = { claude: "turn", opencode: "chat" };
+const FORK_SUPPORT: Partial<Record<AgentKind, ForkSupport>> = {
+  claude: "turn",
+  opencode: "chat",
+  codex: "chat",
+  antigravity: "chat",
+  cursor: "chat",
+};
 
 export const forkSupport = (agent: AgentKind): ForkSupport | null => FORK_SUPPORT[agent] ?? null;
 

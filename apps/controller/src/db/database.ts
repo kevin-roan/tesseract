@@ -407,6 +407,21 @@ const MIGRATIONS: readonly string[] = [
   `
   ALTER TABLE agent_runs ADD COLUMN needs_me INTEGER NOT NULL DEFAULT 0;
   `,
+  `
+  ALTER TABLE agent_runs ADD COLUMN limit_resets_at TEXT;
+  ALTER TABLE agent_runs ADD COLUMN auto_resume_at TEXT;
+  `,
+  `
+  CREATE TABLE IF NOT EXISTS project_colors (
+    project_id TEXT PRIMARY KEY,
+    color TEXT NOT NULL,
+    updated_at TEXT NOT NULL
+  );
+  `,
+  `
+  ALTER TABLE push_devices ADD COLUMN auth_device_id TEXT;
+  ALTER TABLE live_activity_tokens ADD COLUMN auth_device_id TEXT;
+  `,
 ];
 
 export const SCHEMA_VERSION = MIGRATIONS.length;

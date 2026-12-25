@@ -166,6 +166,10 @@ export const AgentRunSchema = z.object({
   pendingQuestion: AgentQuestionSchema.nullable().optional(),
   /** The user wants to check this chat; only its newest run has it. Controllers that cannot mark chats leave the field out. */
   needsMe: z.boolean().optional(),
+  /** When the provider's usage limit that ended this run resets; null when it did not say. Older controllers leave the field out. */
+  limitResetsAt: TimestampSchema.nullable().optional(),
+  /** Set while the controller waits for that limit: when it continues the chat by itself, as the next turn. */
+  autoResumeAt: TimestampSchema.nullable().optional(),
   /** Set while the run is archived; running runs are never archived. */
   archivedAt: TimestampSchema.nullable(),
 });
@@ -230,6 +234,14 @@ export const AgentRunForkSchema = z.union([
 ]);
 export type AgentRunFork = z.infer<typeof AgentRunForkSchema>;
 
+/**
+ * Starts a new chat with another provider from a copy of the chat up to and including `runId`'s turn. No CLI can load
+ * another one's session, so the new agent gets the chat as text ahead of the prompt. The original stays as it is.
+ */
+export const AgentRunHandoffSchema = z.strictObject({ runId: AgentRunIdSchema });
+export type AgentRunHandoff = z.infer<typeof AgentRunHandoffSchema>;
+
+const HANDOFF_ISSUE = { message: "A handoff starts a new chat with the named providerId; it takes no resumeSessionId or fork", path: ["handoff"] };
 const FORK_ISSUE = { message: "A run either continues a chat (resumeSessionId) or forks one (fork)", path: ["fork"] };
 
 export const StartAgentRunSchema = z.object({
@@ -260,14 +272,21 @@ export const StartAgentRunSchema = z.object({
   needsMe: z.boolean().optional(),
   /** Mutually exclusive with `resumeSessionId`. */
   fork: AgentRunForkSchema.optional(),
+  /** Needs `providerId`; mutually exclusive with `resumeSessionId` and `fork`. Only for controllers with `ProviderSettings.handoff`. */
+  handoff: AgentRunHandoffSchema.optional(),
 })
   .refine(modelFitsAgent, MODEL_ISSUE)
   .refine(effortFitsAgent, EFFORT_ISSUE)
-  .refine((body) => !body.fork || body.resumeSessionId === undefined, FORK_ISSUE);
+  .refine((body) => !body.fork || body.resumeSessionId === undefined, FORK_ISSUE)
+  .refine((body) => !body.handoff || (body.providerId !== undefined && body.resumeSessionId === undefined && body.fork === undefined), HANDOFF_ISSUE);
 export type StartAgentRun = z.infer<typeof StartAgentRunSchema>;
 
 export const MarkAgentRunSchema = z.object({ needsMe: z.boolean() });
 export type MarkAgentRun = z.infer<typeof MarkAgentRunSchema>;
+
+/** Whether the chat continues by itself once the usage limit that ended the run (`limitResetsAt`) resets. */
+export const AutoResumeAgentRunSchema = z.object({ enabled: z.boolean() });
+export type AutoResumeAgentRun = z.infer<typeof AutoResumeAgentRunSchema>;
 
 export const AgentRunQuerySchema = z.object({
   projectId: ProjectIdSchema.optional(),

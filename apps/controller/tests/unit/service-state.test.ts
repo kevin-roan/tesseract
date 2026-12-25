@@ -183,10 +183,14 @@ describe("database and repositories", () => {
     legacy.run("ALTER TABLE agent_runs DROP COLUMN forked_from_run_id");
     legacy.run("ALTER TABLE agent_runs DROP COLUMN brain_contexts");
     legacy.run("ALTER TABLE agent_runs DROP COLUMN needs_me");
+    legacy.run("ALTER TABLE agent_runs DROP COLUMN limit_resets_at");
+    legacy.run("ALTER TABLE agent_runs DROP COLUMN auto_resume_at");
     legacy.run("DROP INDEX inbox_by_verdict");
     legacy.run("ALTER TABLE inbox DROP COLUMN verdict_id");
     legacy.run("DROP TABLE verdicts");
     legacy.run("ALTER TABLE live_activity_tokens DROP COLUMN pinned");
+    legacy.run("ALTER TABLE live_activity_tokens DROP COLUMN auth_device_id");
+    legacy.run("ALTER TABLE push_devices DROP COLUMN auth_device_id");
     legacy.run("DROP TABLE deploys");
     legacy.run("PRAGMA user_version = 15");
     legacy.close();

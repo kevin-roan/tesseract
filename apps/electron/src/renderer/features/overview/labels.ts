@@ -185,6 +185,8 @@ export const CHATS_LABELS = {
   followUp: "follow-up",
   needsYou: "Needs you",
   unseen: "New result",
+  retry: "Retry",
+  retrying: "Retrying chat",
   archive: "Archive",
   unarchive: "Restore",
   open: "Open",

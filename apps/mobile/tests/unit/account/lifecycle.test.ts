@@ -95,6 +95,19 @@ describe("signOut", () => {
     expect(secure.__dump()[SESSION_STORAGE_KEY]).toBeUndefined();
     expect(forgetClaimedMachines).toHaveBeenCalledWith(undefined, undefined);
   });
+
+  it("forgets the computers before the network goes down, so they can still be told to stop pushing", async () => {
+    await useAccountStore.getState().setSession(sampleSession);
+    let forgotten = false;
+    (forgetClaimedMachines as jest.Mock).mockImplementationOnce(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 5));
+      forgotten = true;
+    });
+    disconnect.mockImplementationOnce(async () => expect(forgotten).toBe(true));
+    await signOut(fakeApi());
+    expect(disconnect).toHaveBeenCalledTimes(1);
+    expect(forgotten).toBe(true);
+  });
 });
 
 describe("deleteAccount", () => {
