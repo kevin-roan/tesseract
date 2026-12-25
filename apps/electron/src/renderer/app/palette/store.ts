@@ -8,10 +8,13 @@ interface PaletteState {
   mode: PaletteMode;
   query: string;
   recent: string[];
+  /** The conversation search also looks through the messages; off each time it opens. */
+  inMessages: boolean;
   openPalette(query?: string, mode?: PaletteMode): void;
   close(): void;
   toggle(): void;
   setQuery(query: string): void;
+  toggleMessages(): void;
   remember(id: string, limit: number): void;
 }
 
@@ -20,10 +23,12 @@ export const usePaletteStore = create<PaletteState>((set) => ({
   mode: "commands",
   query: "",
   recent: [],
-  openPalette: (query = "", mode = "commands") => set({ open: true, query, mode }),
+  inMessages: false,
+  openPalette: (query = "", mode = "commands") => set({ open: true, query, mode, inMessages: false }),
   close: () => set({ open: false }),
   toggle: () => set((state) => (state.open ? { open: false } : { open: true, query: "", mode: "commands" })),
   setQuery: (query) => set({ query }),
+  toggleMessages: () => set((state) => ({ inMessages: !state.inMessages })),
   remember: (id, limit) => set((state) => ({ recent: [id, ...state.recent.filter((item) => item !== id)].slice(0, limit) })),
 }));
 

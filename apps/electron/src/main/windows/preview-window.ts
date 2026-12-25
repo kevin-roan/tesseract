@@ -4,7 +4,6 @@ import { eventChannel } from "../../shared/ipc";
 import { ROUTE } from "../../shared/routes";
 import { WINDOW_LABELS } from "../labels";
 import { deliverWhenReady, trackRendererLoad } from "../services/idle";
-import { currentSettings } from "../services/settings";
 import { sameRect } from "./capsule-placement";
 import { keepBorderless } from "./compositor-border";
 import { openInCompositor, placeInCompositor, windowPlacement } from "./compositor-placement";
@@ -12,6 +11,7 @@ import { PREVIEW_GAP, PREVIEW_WINDOW } from "./config";
 import { baseWindowOptions, loadRoute } from "./manager";
 import { previewRect } from "./preview-placement";
 import type { Rect } from "./window-state";
+import { applyWindowZoom, initWindowZoom } from "./zoom";
 
 const log = createLogger("preview-window");
 const COMPOSITOR_RULE = "tesseract-chat-preview";
@@ -52,7 +52,7 @@ function createPreview(): Preview {
     preview = null;
     revision += 1;
   });
-  window.webContents.setZoomFactor(currentSettings().zoom);
+  initWindowZoom(window, "preview");
   return { window, loaded: loadRoute(window, ROUTE.preview()), rect: null, runId: null };
 }
 
@@ -88,7 +88,7 @@ async function showChatPreview(anchor: BrowserWindow, runId: string): Promise<vo
     if (!visible) await openInCompositor(window, COMPOSITOR_RULE, rect, area);
     if (!current()) return;
     window.setBounds(rect);
-    window.webContents.setZoomFactor(currentSettings().zoom);
+    applyWindowZoom(window);
     if (!visible) window.showInactive();
     target.rect = rect;
     await placeInCompositor(window, rect, null, current);

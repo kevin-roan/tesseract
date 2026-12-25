@@ -347,7 +347,7 @@ describe("live activity pushes", () => {
     await service.stop();
   });
 
-  test("a pinned activity is updated instead of ended until it is unpinned", async () => {
+  test("an activity an older app pinned ends as well when nothing runs", async () => {
     const apns = fakeApns();
     const { service, repos, fakes } = makeService({ transport: apns.transport });
     repos.saveLiveActivityToken({ ...token("activity", ACTIVITY), pinned: true });
@@ -355,11 +355,8 @@ describe("live activity pushes", () => {
     await service.refresh();
     fakes.runs = [];
     await service.refresh();
-    expect(apns.sent.map((request) => request.json.aps.event)).toEqual(["update", "update"]);
-    expect(service.list()).toMatchObject([{ token: ACTIVITY, pinned: true }]);
-    service.register({ kind: "activity", token: ACTIVITY, activityId: "act-1" });
-    await waitFor(() => service.list().length === 0);
-    expect(apns.sent[2]?.json.aps.event).toBe("end");
+    expect(apns.sent.map((request) => request.json.aps.event)).toEqual(["update", "end"]);
+    expect(service.list()).toEqual([]);
   });
 
   test("a transport error leaves the tokens in place", async () => {

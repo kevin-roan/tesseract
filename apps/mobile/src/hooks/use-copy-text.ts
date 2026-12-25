@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 
-import { COPY_FEEDBACK_MS, Clipboard } from "@/lib/clipboard";
+import { COPY_FEEDBACK_MS, Clipboard, copyToClipboard } from "@/lib/clipboard";
 import { playHaptic } from "@/lib/haptics";
 
 export function useCopyText(text: string) {
@@ -17,13 +17,8 @@ export function useCopyText(text: string) {
   }, []);
 
   const copy = useCallback(async () => {
-    if (!Clipboard) return;
-    try {
-      await Clipboard.setStringAsync(text);
-    } catch {
-      return;
-    }
-    if (!mounted.current) return;
+    const ok = await copyToClipboard(text);
+    if (!ok || !mounted.current) return;
     playHaptic("selection");
     setCopied(true);
     if (timer.current) clearTimeout(timer.current);

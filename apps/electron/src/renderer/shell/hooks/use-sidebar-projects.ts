@@ -6,6 +6,7 @@ import { useSettings } from "../../app/settings";
 import { AGENTS_QUERY_KEYS, DETAILS_INTERVAL_MS, SESSIONS_LIMIT } from "../../features/agents/constants";
 import { useWorkspaceProjects, useWorkspaceRuns } from "../../features/projects/hooks/use-workspace";
 import { useRangedRuns } from "../../features/agents/hooks/use-chat-range";
+import { useForkLookup } from "../../features/agents/hooks/use-fork-lookup";
 import { useSeenRuns, useSeenRunsSync } from "../../features/agents/seen-store";
 import { nowSeconds } from "../../features/agents/format";
 import { SHELL_LABELS } from "../labels";
@@ -27,13 +28,14 @@ export function useSidebarProjects() {
   useSeenRunsSync();
   const since = useSeenRuns((state) => state.since);
   const seenIds = useSeenRuns((state) => state.ids);
+  const forkOf = useForkLookup();
   const items = useMemo(
-    () => sidebarProjectItems(projects ?? [], listed, nowSeconds(), SHELL_LABELS.noProject, sessions, claudeChatTitles, { since, ids: seenIds }),
-    [projects, listed, sessions, claudeChatTitles, since, seenIds],
+    () => sidebarProjectItems(projects ?? [], listed, nowSeconds(), SHELL_LABELS.noProject, sessions, claudeChatTitles, { since, ids: seenIds }, forkOf),
+    [projects, listed, sessions, claudeChatTitles, since, seenIds, forkOf],
   );
   const recent = useMemo(
-    () => sidebarRecentChats(listed, nowSeconds(), claudeChatTitles, { since, ids: seenIds }),
-    [listed, claudeChatTitles, since, seenIds],
+    () => sidebarRecentChats(listed, nowSeconds(), claudeChatTitles, { since, ids: seenIds }, undefined, forkOf),
+    [listed, claudeChatTitles, since, seenIds, forkOf],
   );
   return {
     online,

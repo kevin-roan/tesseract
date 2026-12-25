@@ -1,5 +1,6 @@
-import { AGENT_RUN_MODELS, AGENT_RUN_MODES, effortFitsAgent, LIMITS, modelFitsAgent, providerEfforts, type AgentKind, type AgentModel, type AgentRun, type AgentRunMode, type AgentRunModel, type ClaudeAccountList, type ClaudeSession, type DeleteAgentRuns, type InboxItem, type Project, type Provider } from "@tesseract/protocol";
+import { AGENT_RUN_MODELS, AGENT_RUN_MODES, chatForks, effortFitsAgent, LIMITS, modelFitsAgent, providerEfforts, type AgentKind, type AgentModel, type AgentRun, type AgentRunMode, type AgentRunModel, type ClaudeAccountList, type ClaudeSession, type DeleteAgentRuns, type InboxItem, type Project, type Provider } from "@tesseract/protocol";
 import type { ChoiceOption } from "../../components/ChoiceDropdown/model";
+import type { ForkOrigin } from "../../components/ForkedFrom";
 import type { SemanticColor, Tone } from "../../theme/colors";
 import type { IconName } from "../../theme/icons";
 import {
@@ -50,6 +51,27 @@ export function runTitle(prompt: string | null | undefined, limit: number = TITL
 /** Claude's title for the chat when there is one and `claudeTitles` is on, else the first line of the prompt. */
 export function chatTitle(run: Pick<AgentRun, "prompt" | "title">, claudeTitles: boolean): string {
   return claudeTitles && run.title ? run.title : runTitle(run.prompt);
+}
+
+export type ForkRef = Pick<AgentRun, "id" | "sessionId">;
+/** The chat a fork was copied from, null for a chat that is not one. */
+export type ForkLookup = (chat: ForkRef) => ForkOrigin | null;
+
+export function forkLookup(runs: readonly AgentRun[], claudeTitles: boolean): ForkLookup {
+  const { byRun, bySession } = chatForks(runs);
+  const sources = new Set(byRun.values());
+  const chats = new Map<string, Pick<AgentRun, "prompt" | "title">>();
+  for (const run of [...runs].sort((a, b) => a.startedAt.localeCompare(b.startedAt))) {
+    if (!run.sessionId || !sources.has(run.sessionId)) continue;
+    const known = chats.get(run.sessionId);
+    chats.set(run.sessionId, { prompt: known?.prompt ?? run.prompt, title: run.title || known?.title || null });
+  }
+  return ({ id, sessionId }) => {
+    const source = byRun.get(id) ?? (sessionId ? bySession.get(sessionId) : undefined);
+    if (!source) return null;
+    const chat = chats.get(source);
+    return { title: chat ? chatTitle(chat, claudeTitles) : null };
+  };
 }
 
 export function isFinal(run: Pick<AgentRun, "state"> | null | undefined): boolean {
@@ -212,20 +234,23 @@ export function sortRecent<T extends Pick<AgentRun, "startedAt">>(runs: readonly
   return [...runs].sort((a, b) => (a.startedAt < b.startedAt ? 1 : a.startedAt > b.startedAt ? -1 : 0));
 }
 
-/** The turn shown above `run`: the one it followed up on or, for a fork's first turn, the one it was forked from. */
-export function previousRun(run: AgentRun, runs: readonly AgentRun[]): AgentRun | null {
-  if (run.forkedFromRunId) return runs.find((other) => other.id === run.forkedFromRunId) ?? null;
-  return previousTurn(run, runs);
-}
-
-function previousTurn(run: AgentRun, runs: readonly AgentRun[]): AgentRun | null {
-  if (!run.sessionId) return null;
+function newestBefore(run: AgentRun, runs: readonly AgentRun[], session: string | null): AgentRun | null {
+  if (!session) return null;
   let best: AgentRun | null = null;
   for (const other of runs) {
-    if (other.id === run.id || other.sessionId !== run.sessionId || !(other.startedAt < run.startedAt)) continue;
+    if (other.id === run.id || other.sessionId !== session || !(other.startedAt < run.startedAt)) continue;
     if (!best || other.startedAt > best.startedAt) best = other;
   }
   return best;
+}
+
+export function previousRun(run: AgentRun, runs: readonly AgentRun[]): AgentRun | null {
+  if (run.forkedFromRunId) return runs.find((other) => other.id === run.forkedFromRunId) ?? null;
+  return run.forkedFromSessionId ? newestBefore(run, runs, run.forkedFromSessionId) : previousTurn(run, runs);
+}
+
+function previousTurn(run: AgentRun, runs: readonly AgentRun[]): AgentRun | null {
+  return newestBefore(run, runs, run.resumedSessionId ?? run.sessionId);
 }
 
 export function isFollowUp(run: AgentRun, runs: readonly AgentRun[]): boolean {
@@ -239,7 +264,15 @@ export function followUpIds(runs: readonly AgentRun[]): Set<string> {
     const current = earliest.get(run.sessionId);
     if (current === undefined || run.startedAt < current) earliest.set(run.sessionId, run.startedAt);
   }
-  return new Set(runs.filter((run) => run.sessionId && run.startedAt > earliest.get(run.sessionId)!).map((run) => run.id));
+  return new Set(
+    runs
+      .filter((run) => {
+        const session = run.resumedSessionId ?? run.sessionId;
+        const first = session ? earliest.get(session) : undefined;
+        return first !== undefined && run.startedAt > first;
+      })
+      .map((run) => run.id),
+  );
 }
 
 export function runDuration(run: Pick<AgentRun, "startedAt" | "endedAt">, now: number = nowSeconds()): string | null {

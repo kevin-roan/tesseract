@@ -148,6 +148,15 @@ export type WidgetPalette = {
   warning: string;
   danger: string;
   info: string;
+  /** Vivid theme hues for icons, bars and washes; `onVivid` reads on all of them. */
+  red: string;
+  orange: string;
+  yellow: string;
+  green: string;
+  cyan: string;
+  blue: string;
+  purple: string;
+  onVivid: string;
 };
 
 export type WidgetTask = {

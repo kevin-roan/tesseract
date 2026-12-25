@@ -1,22 +1,16 @@
-import type { AgentRun, ClaudeSession, Inbox, InboxCounts, InboxItem, MarkInboxRead } from "@tesseract/protocol";
+import type { AgentRun, ClaudeSession, Inbox, InboxItem, MarkInboxRead } from "@tesseract/protocol";
 import type { ChoiceOption } from "../../components/ChoiceDropdown/model";
-import type { Tone } from "../../theme/colors";
 import { formatRelativeTime } from "../agents/format";
-import { attentionOpenTarget, chatTitle, isAttentionItem, type ProjectNames } from "../agents/model";
+import { attentionOpenTarget, chatTitle, isAttentionItem, type ForkLookup, type ProjectNames } from "../agents/model";
 import { notificationText } from "../agents/notify";
 import { projectBadge, type ProjectBadge } from "../agents/tints";
-import { ALL_INBOX_PROJECTS, INBOX_DOT_TONES, INBOX_KIND_META, INBOX_SECTIONS } from "./constants";
+import { ALL_INBOX_PROJECTS, INBOX_KIND_META, INBOX_SECTIONS } from "./constants";
 import { INBOX_KIND_LABELS, INBOX_LABELS, INBOX_SECTION_LABELS } from "./labels";
 import type { InboxRowModel, InboxRowSection, InboxSection, InboxSectionId, InboxTarget } from "./types";
 
 export const isUnread = (item: Pick<InboxItem, "readAt">): boolean => item.readAt === null;
 
 export const needsAttention = (item: InboxItem): boolean => isUnread(item) && isAttentionItem(item);
-
-export function inboxDotTone({ attentionCount, unreadCount }: InboxCounts): Tone | null {
-  if (attentionCount > 0) return INBOX_DOT_TONES.attention;
-  return unreadCount > 0 ? INBOX_DOT_TONES.unread : null;
-}
 
 function sortInbox(items: readonly InboxItem[]): InboxItem[] {
   return [...items].sort((a, b) => Date.parse(b.updatedAt) - Date.parse(a.updatedAt));
@@ -57,16 +51,17 @@ export function filterInbox(items: readonly InboxItem[], projectId: string): rea
 
 type ChatRef = Pick<InboxItem, "agentRunId" | "sessionId">;
 
-/** Finds the title the sidebar shows for a chat: the one of its first run, else the Claude Code session's. */
+/** Finds the title the sidebar shows for a chat: the newest one written for it, else the Claude Code session's. */
 export function chatTitleLookup(runs: readonly AgentRun[], sessions: readonly ClaudeSession[], claudeTitles: boolean): (ref: ChatRef) => string | null {
   const byRun = new Map<string, string>();
   const bySession = new Map<string, string>();
   for (const session of sessions) if (session.title?.trim()) bySession.set(session.sessionId, session.title.trim());
-  const firstOf = new Map<string, AgentRun>();
+  const chats = new Map<string, Pick<AgentRun, "prompt" | "title">>();
   for (const run of [...runs].sort((a, b) => a.startedAt.localeCompare(b.startedAt))) {
-    const first = (run.sessionId && firstOf.get(run.sessionId)) || run;
-    if (run.sessionId) firstOf.set(run.sessionId, first);
-    const title = chatTitle({ prompt: first.prompt, title: first.title || run.title }, claudeTitles);
+    const known = run.sessionId ? chats.get(run.sessionId) : undefined;
+    const chat = { prompt: known?.prompt ?? run.prompt, title: run.title || known?.title || null };
+    if (run.sessionId) chats.set(run.sessionId, chat);
+    const title = chatTitle(chat, claudeTitles);
     byRun.set(run.id, title);
     if (run.sessionId) bySession.set(run.sessionId, title);
   }
@@ -75,32 +70,34 @@ export function chatTitleLookup(runs: readonly AgentRun[], sessions: readonly Cl
 
 /** What opening an item shows: the verdict, file, run, terminal, chat or project it is about. */
 export function inboxTarget(item: InboxItem, runs: readonly AgentRun[], sessions: readonly ClaudeSession[]): InboxTarget | null {
-  if (item.verdictId) return { kind: "page", page: "verdicts", params: { verdictId: item.verdictId } };
+  if (item.verdictId) return { page: "verdicts", params: { verdictId: item.verdictId } };
   const target = attentionOpenTarget(item);
-  if (target?.kind === "file") return { kind: "page", page: "files", params: { artifactId: target.artifactId, projectId: target.projectId } };
-  if (target?.kind === "run") return { kind: "page", page: "agents", params: { runId: target.runId } };
-  if (target?.kind === "terminal") return { kind: "page", page: "terminals", params: { terminalId: target.terminalId } };
+  if (target?.kind === "file") return { page: "files", params: { artifactId: target.artifactId, projectId: target.projectId } };
+  if (target?.kind === "run") return { page: "agents", params: { runId: target.runId } };
+  if (target?.kind === "terminal") return { page: "terminals", params: { terminalId: target.terminalId } };
   if (item.sessionId) {
     const latest = runs.filter((run) => run.sessionId === item.sessionId).sort((a, b) => b.startedAt.localeCompare(a.startedAt))[0];
-    if (latest) return { kind: "page", page: "agents", params: { runId: latest.id } };
+    if (latest) return { page: "agents", params: { runId: latest.id } };
     const session = sessions.find((candidate) => candidate.sessionId === item.sessionId);
-    if (session) return { kind: "transcript", session };
+    if (session) return { page: "agents", params: { session } };
   }
-  return item.projectId ? { kind: "page", page: "projects", params: { projectId: item.projectId } } : null;
+  return item.projectId ? { page: "projects", params: { projectId: item.projectId } } : null;
 }
 
 export interface InboxRowContext {
   names: ProjectNames;
   badges: Readonly<Record<string, ProjectBadge>>;
   titleOf(ref: ChatRef): string | null;
+  forkOf: ForkLookup;
   now: number;
 }
 
-export function inboxRow(item: InboxItem, { names, badges, titleOf, now }: InboxRowContext): InboxRowModel {
+export function inboxRow(item: InboxItem, { names, badges, titleOf, forkOf, now }: InboxRowContext): InboxRowModel {
   const meta = INBOX_KIND_META[item.kind];
   return {
     item,
     title: (meta.chat ? titleOf(item) : null) ?? item.title,
+    fork: meta.chat ? forkOf({ id: item.agentRunId ?? "", sessionId: item.sessionId }) : null,
     project: item.projectId ? (names[item.projectId] ?? item.projectId) : null,
     kindLabel: INBOX_KIND_LABELS[item.kind],
     preview: notificationText(item.body).replace(/\s+/g, " "),

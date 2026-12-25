@@ -11,10 +11,12 @@ export function useChoiceDropdown<T extends string>(
 ) {
   const triggerRef = useRef<HTMLButtonElement>(null);
   const [anchor, setAnchor] = useState<AnchorRect | null>(null);
+  const [expanded, setExpanded] = useState<T | null>(null);
   const selected = useMemo(() => resolveChoice(options, value), [options, value]);
 
   const open = useCallback(() => {
     const trigger = triggerRef.current;
+    setExpanded(null);
     if (trigger) setAnchor(rectAnchor(trigger.getBoundingClientRect()));
   }, []);
   const close = useCallback(() => setAnchor(null), []);
@@ -27,6 +29,8 @@ export function useChoiceDropdown<T extends string>(
     },
     [close, onChange, selected],
   );
+
+  const toggleDetails = useCallback((id: T) => setExpanded((current) => (current === id ? null : id)), []);
 
   const onTriggerKeyDown = useCallback(
     (event: KeyboardEvent<HTMLButtonElement>) => {
@@ -42,6 +46,8 @@ export function useChoiceDropdown<T extends string>(
     anchor,
     isOpen: anchor !== null,
     selected,
+    expanded,
+    toggleDetails,
     toggle,
     close,
     pick,

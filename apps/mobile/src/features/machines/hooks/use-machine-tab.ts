@@ -1,6 +1,7 @@
 import { useMemo } from "react";
 import { router, type Href } from "expo-router";
 import {
+  BrainIcon,
   ChartBarIcon,
   ClockCounterClockwiseIcon,
   DeviceMobileIcon,
@@ -17,6 +18,8 @@ import {
 
 import type { HeaderAction } from "@/components/ui/header";
 import { usePlanLimits } from "@/features/analytics/hooks/use-plan-limits";
+import { BRAIN_COPY } from "@/features/brain/utils/content";
+import { brainRoute } from "@/features/brain/utils/routes";
 import { useHostNavigation } from "@/features/host-shell/hooks/use-host-navigation";
 import { useDesktopEntry } from "@/features/remote-desktop/hooks/use-desktop-entry";
 import { useProjectLabel } from "@/features/sandbox/hooks/use-project-names";
@@ -72,6 +75,7 @@ export function useMachineTab() {
       { id: "files", title: MACHINE_TAB_COPY.files, icon: FilesIcon, onPress: () => nav.files() },
       { id: "terminals", title: MACHINE_TAB_COPY.terminals, icon: TerminalIcon, onPress: nav.terminals },
       { id: "verdicts", title: VERDICT_COPY.entry, subtitle: VERDICT_COPY.entryDetail(activeVerdicts), icon: GavelIcon, onPress: () => router.push(VERDICTS_ROUTE) },
+      { id: "brain", title: BRAIN_COPY.title, subtitle: BRAIN_COPY.subtitle, icon: BrainIcon, onPress: () => router.push(brainRoute()) },
       { id: "analytics", title: MACHINE_TAB_COPY.analytics, icon: ChartBarIcon, onPress: () => router.push("/analytics" as Href) },
       { id: "activity", title: MACHINE_TAB_COPY.activity, subtitle: latest ? activityTitle(latest) : undefined, icon: ClockCounterClockwiseIcon, onPress: nav.activity },
       { id: "claude", title: MACHINE_TAB_COPY.claudeAccounts, icon: SparkleIcon, onPress: nav.claudeAccount },

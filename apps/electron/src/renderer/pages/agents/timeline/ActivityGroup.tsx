@@ -24,13 +24,14 @@ function Step({ step, live }: { step: TimelineItem; live: boolean }) {
   );
 }
 
-/** Claude's tool calls between two replies: "Working 00:04" while live, "Worked for 6m" once done; click to unfold. */
 function ActivityGroupView({ activity, now }: ActivityGroupProps) {
   const [toggled, setToggled] = useState<boolean | null>(null);
   const summary = activitySummary(activity, now);
-  // A live activity lists what Claude is doing right now; a finished one folds away until opened.
-  const expanded = toggled ?? summary.active;
+  const expanded = toggled ?? false;
   const foldable = activity.steps.length > 0;
+  const latest = activity.steps.at(-1);
+  const hiddenCount = summary.active && !expanded ? Math.max(0, activity.steps.length - 1) : 0;
+  const showStepCount = Boolean(summary.value) && (summary.active ? activity.steps.length > 1 : activity.steps.length > 0);
   return (
     <div className={styles.activity} data-active={summary.active || undefined}>
       <button
@@ -49,6 +50,11 @@ function ActivityGroupView({ activity, now }: ActivityGroupProps) {
             {summary.value}
           </Text>
         ) : null}
+        {showStepCount ? (
+          <Text variant="bodySmall" color="text-tertiary" tabular>
+            · {ACTIVITY_LABELS.steps(activity.steps.length)}
+          </Text>
+        ) : null}
         {foldable ? (
           <span className={styles.activityCaret} data-open={expanded || undefined}>
             <Icon name="caret-right" size={STEP_GLYPH_SIZE} color="text-tertiary" />
@@ -63,10 +69,21 @@ function ActivityGroupView({ activity, now }: ActivityGroupProps) {
         </div>
       ) : null}
       {expanded ? (
-        <div className={styles.rail}>
+        <div className={styles.rail} data-expanded>
           {activity.steps.map((step, index) => (
             <Step key={step.key} step={step} live={summary.active && index === activity.steps.length - 1} />
           ))}
+        </div>
+      ) : summary.active && latest ? (
+        <div className={styles.rail}>
+          {hiddenCount > 0 ? (
+            <button type="button" className={styles.earlierSteps} onClick={() => setToggled(true)}>
+              <Text variant="caption" color="text-tertiary" tabular>
+                {ACTIVITY_LABELS.earlier(hiddenCount)}
+              </Text>
+            </button>
+          ) : null}
+          <Step key={latest.key} step={latest} live />
         </div>
       ) : null}
     </div>

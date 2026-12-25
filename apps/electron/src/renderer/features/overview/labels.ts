@@ -45,6 +45,8 @@ export const SECTION_LABELS = {
 export const PLAN_LIMIT_LABELS = {
   title: "Claude plan usage",
   windows: { session: "5-hour session", weekly: "Weekly", weeklyOpus: "Weekly Opus", weeklySonnet: "Weekly Sonnet" } satisfies Record<LimitKey, string>,
+  loading: "Loading usage…",
+  none: "No usage reported for this account",
   notStarted: "Starts with your next message",
   resetsNow: "Resets now",
   resetsIn: (duration: string) => `Resets in ${duration}`,

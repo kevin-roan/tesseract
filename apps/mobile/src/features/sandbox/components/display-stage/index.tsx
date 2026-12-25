@@ -15,24 +15,26 @@ export type DisplayStageProps = {
   children: ReactNode;
   toolbar: StageBarProps & { onLayout: (event: LayoutChangeEvent) => void };
   fullscreen: boolean;
-  exitFullscreen: HeaderAction;
+  /** Buttons left over the surface in full screen, the exit one last. */
+  fullscreenActions: readonly HeaderAction[];
   safeArea: EdgeInsets;
 };
 
-/** Full-bleed stage under a flat bar; in full screen the surface fits the safe area with only a small exit button. */
-const DisplayStage = ({ children, toolbar, fullscreen, exitFullscreen, safeArea }: DisplayStageProps) => {
+/** Full-bleed stage under a flat bar; in full screen the surface fits the safe area with only a few small buttons. */
+const DisplayStage = ({ children, toolbar, fullscreen, fullscreenActions, safeArea }: DisplayStageProps) => {
   const theme = useAppTheme();
   const styles = useMemo(() => createStyles(theme, safeArea), [theme, safeArea]);
   const { onLayout, ...bar } = toolbar;
-  const { icon, label, onPress } = exitFullscreen;
 
   return (
     <View style={styles.root}>
       <StatusBar hidden={fullscreen} style={statusBarStyleFor(theme.mode)} animated />
       <View style={[styles.surface, fullscreen && styles.immersive]}>{children}</View>
       {fullscreen ? (
-        <View style={styles.exit}>
-          <IconButton icon={icon} label={label} variant="filled" color="text" onPress={onPress} />
+        <View style={styles.floating}>
+          {fullscreenActions.map(({ id, ...action }) => (
+            <IconButton key={id} {...action} variant="filled" color="text" testID={`stage-${id}`} />
+          ))}
         </View>
       ) : (
         <View style={styles.bar} onLayout={onLayout}>

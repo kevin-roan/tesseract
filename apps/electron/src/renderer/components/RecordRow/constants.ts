@@ -9,4 +9,6 @@ export const STATUS_GLYPHS: Record<Tone, { icon: IconName; color: SemanticColor 
   danger: { icon: "status-canceled", color: "danger" },
 };
 
+export const LIVE_SPINNER_SIZE = 14;
+
 export const DEFAULT_ICON_COLOR: SemanticColor = "text-secondary";

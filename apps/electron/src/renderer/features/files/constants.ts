@@ -13,6 +13,7 @@ export const RECEIVED_SOURCE = "received";
 export const RECEIVED_GROUP_KEY = "received-files";
 export const ROW_STAGGER_LIMIT = 20;
 export const BAND_ICON: IconName = "project";
+export const RECEIVED_ICON: IconName = "inbox";
 export const SHARED_EMPTY_ICON: IconName = "files";
 export const BUILDS_EMPTY_ICON: IconName = "builds";
 export const ERROR_ICON: IconName = "warning";
@@ -59,5 +60,46 @@ export const FILE_ICONS: Readonly<Record<string, IconName>> = {
 };
 
 export const DEFAULT_FILE_ICON: IconName = "file";
+
+/** Logo slugs from `theme/logos`. */
+export const FILE_LOGOS: Readonly<Record<string, string>> = {
+  apk: "android",
+  aab: "android",
+  ipa: "apple",
+  dmg: "apple",
+  appimage: "linux",
+  deb: "linux",
+  rpm: "linux",
+  exe: "windows",
+  msi: "windows",
+  js: "javascript",
+  py: "python",
+};
+
+/** Indexes into the theme's `--to-tint-*` hues. */
+export const TINTS = { blue: 0, green: 1, purple: 2, orange: 3, red: 4, cyan: 5, yellow: 6 } as const;
+
+export const LOGO_TINTS: Readonly<Record<string, number>> = {
+  android: TINTS.green,
+  linux: TINTS.yellow,
+  windows: TINTS.blue,
+  javascript: TINTS.yellow,
+  python: TINTS.blue,
+};
+
+export const EXTENSION_TINTS: Readonly<Record<string, number>> = {
+  pdf: TINTS.red,
+  html: TINTS.orange,
+  css: TINTS.purple,
+  json: TINTS.yellow,
+};
+
+export const ICON_TINTS: Partial<Record<IconName, number>> = {
+  "file-archive": TINTS.orange,
+  "file-pdf": TINTS.blue,
+  "file-code": TINTS.blue,
+  image: TINTS.purple,
+  audio: TINTS.cyan,
+};
 
 export const SHA256_HEADER = "x-content-sha256";

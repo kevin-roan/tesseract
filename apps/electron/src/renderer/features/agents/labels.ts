@@ -110,6 +110,7 @@ export const ACCOUNT_PICKER_LABELS = {
   defaultTooltip: "Default Claude account (chats without a project)",
   defaultBadge: "default",
   notSignedIn: "not signed in",
+  usage: (account: string) => `View usage of ${account}`,
   projectChanged: (project: string, account: string) => `${project} now uses the ${account} Claude account`,
   defaultChanged: (account: string) => `Chats without a project now use the ${account} Claude account`,
   failed: (error: string) => `Couldn't switch the Claude account: ${error}`,
@@ -252,6 +253,16 @@ export const CONVERSATION_LABELS = {
   copyCode: "Copy",
   codeCopied: "Copied to clipboard",
   copyReply: "Copy reply",
+  openTurn: "Open turn",
+  previousChat: "Previous chat",
+  openPreviousChat: "Open previous chat",
+  previousChatLoading: "Loading previous chat…",
+  previousChatLoadFailed: "Couldn't load the previous chat.",
+} as const;
+
+export const SESSION_LABELS = {
+  empty: "Nothing was said in this chat yet.",
+  truncated: "Older messages are not shown.",
 } as const;
 
 export const TIME_LABELS = {
@@ -308,7 +319,6 @@ export const FORK_LABELS = {
   menu: "Fork chat",
   notice: "New chat forked from here. The original stays unchanged; your next message starts the fork.",
   cancel: "Cancel",
-  origin: (title: string) => `Forked from “${title}”`,
 } as const;
 
 export const CLEAR_LABELS = {

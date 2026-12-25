@@ -42,6 +42,12 @@ const (
 	// loginRetryWait spaces automatic interactive logins while the node needs
 	// a login URL and has none (after a key expiry, say).
 	loginRetryWait = 30 * time.Second
+	// loginSettleWait is how long a finished login may take to reach running.
+	// The backend drops the login URL before the first netmap arrives, so the
+	// node briefly looks like it needs a login. Starting one then replaces the
+	// node key mid-login, and the backend never saves the profile: Taildrop
+	// stays off and the login is lost on restart.
+	loginSettleWait = 30 * time.Second
 )
 
 // Config describes a node.
@@ -82,6 +88,11 @@ type Node struct {
 	// tailnet address of the peer it proxies, for WhoIs.
 	peerAddrs map[string]string
 	lastLogin time.Time
+	// loginFinished is when the backend last reported a completed login.
+	loginFinished time.Time
+	// noURLSince is when the node was first seen needing a login without a
+	// URL; zero while it has a URL or needs no login.
+	noURLSince time.Time
 
 	emitMu   sync.Mutex // serializes refresh + OnChange
 	lastJSON string
@@ -219,6 +230,11 @@ func (n *Node) watch() {
 				}
 				relevant = true
 			}
+			if msg.LoginFinished != nil {
+				n.mu.Lock()
+				n.loginFinished = time.Now()
+				n.mu.Unlock()
+			}
 			if msg.LoginFinished != nil || msg.BrowseToURL != nil || msg.SelfChange != nil ||
 				len(msg.PeersChanged) > 0 || len(msg.PeersRemoved) > 0 || len(msg.PeerChangedPatch) > 0 {
 				relevant = true
@@ -284,16 +300,37 @@ func (n *Node) refresh() {
 	usingAuthKey := n.cfg.AuthKey != "" && st.AuthURL == ""
 	n.status = buildStatus(st, n.cfg, usingAuthKey, n.errMsg)
 	out := n.status
-	relogin := st.BackendState == ipn.NeedsLogin.String() && st.AuthURL == "" && n.cfg.AuthKey == "" &&
-		time.Since(n.lastLogin) >= loginRetryWait
-	if relogin {
-		n.lastLogin = time.Now()
-	}
+	needsURL := st.BackendState == ipn.NeedsLogin.String() && st.AuthURL == "" && n.cfg.AuthKey == ""
+	relogin := n.shouldReloginLocked(needsURL, time.Now())
 	n.mu.Unlock()
 	n.emitLocked(out)
 	if relogin {
 		go n.startLogin()
 	}
+}
+
+// shouldReloginLocked reports whether to start an automatic login, and records
+// it. needsURL is whether the node needs a login and has no URL for it; that
+// must last, since it is also true for a moment after a login completes.
+func (n *Node) shouldReloginLocked(needsURL bool, now time.Time) bool {
+	if !needsURL {
+		n.noURLSince = time.Time{}
+		return false
+	}
+	if n.noURLSince.IsZero() {
+		n.noURLSince = now
+	}
+	if now.Sub(n.noURLSince) < loginSettleWait || n.loginSettlingLocked(now) || now.Sub(n.lastLogin) < loginRetryWait {
+		return false
+	}
+	n.lastLogin = now
+	return true
+}
+
+// loginSettlingLocked reports whether a login just finished and the node may
+// still be waiting for its first netmap.
+func (n *Node) loginSettlingLocked(now time.Time) bool {
+	return !n.loginFinished.IsZero() && now.Sub(n.loginFinished) < loginSettleWait
 }
 
 // startLogin asks the backend for a fresh interactive login URL.
@@ -308,18 +345,20 @@ func (n *Node) startLogin() error {
 }
 
 // Login starts (or restarts) an interactive login; Status.AuthURL carries the
-// URL to open once the control server answers. It is a no-op while running.
+// URL to open once the control server answers. It is a no-op while running and
+// while a login that just finished is still settling.
 func (n *Node) Login() error {
 	n.mu.Lock()
-	closed, running := n.closed, n.status.State == StateRunning
-	if !closed && !running {
+	closed := n.closed
+	done := n.status.State == StateRunning || n.loginSettlingLocked(time.Now())
+	if !closed && !done {
 		n.lastLogin = time.Now()
 	}
 	n.mu.Unlock()
 	if closed {
 		return ErrNotStarted
 	}
-	if running {
+	if done {
 		return nil
 	}
 	return n.startLogin()

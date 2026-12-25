@@ -16,17 +16,19 @@ import { PROJECT_TERMINALS } from "../../../features/terminals/project-scope";
 import { useProjectTerminalPanel } from "../../../features/terminals/hooks/use-project-terminal-panel";
 import { TerminalDock } from "../../projects/detail/TerminalDock";
 import { RunTimeline } from "../timeline";
+import { PreviousChat } from "../timeline/PreviousChat";
+import { SessionHistory } from "../timeline/SessionHistory";
 import { AccountCarryDialog } from "./AccountCarryDialog";
 import { AgentShells } from "./AgentShells";
 import { ConversationHeader } from "./ConversationHeader";
-import { ConversationNotices } from "./ConversationNotices";
 import { FollowUpComposer } from "./FollowUpComposer";
 import { QuestionCard } from "./QuestionCard";
 import { RunningWork } from "./RunningWork";
 import type { ConversationViewProps } from "./types";
 import { useConversation } from "./use-conversation";
 import { useConversationCommands } from "./use-conversation-commands";
-import { useReplyIds } from "./use-reply-ids";
+import { useOutsideHistory } from "./use-outside-history";
+import { useReplyIds, useSpokenIds } from "./use-reply-ids";
 import styles from "./Conversation.module.css";
 
 export function ConversationView(props: ConversationViewProps) {
@@ -38,7 +40,7 @@ export function ConversationView(props: ConversationViewProps) {
 }
 
 function ConversationViewInner(props: ConversationViewProps) {
-  const { runs, compact = false, active = true, autoFocus, renderSync, className } = props;
+  const { compact = false, active = true, autoFocus, renderSync, className } = props;
   const onScreen = useIsPresent() && active;
   const model = useConversation(props);
   const scoped = useScopedClient() !== null;
@@ -46,7 +48,24 @@ function ConversationViewInner(props: ConversationViewProps) {
   const fileMentions = useFileMentions(run?.projectId);
   const claudeCommands = useSlashCommands(run?.projectId, run?.agent ?? null);
   const slashCommands = useMemo(() => withAppCommands(claudeCommands, true), [claudeCommands]);
-  const spokenIds = useReplyIds(onScreen && !model.blank ? run : null, model.cleared ? undefined : runs);
+  const visibleRuns = model.cleared ? undefined : model.runs;
+  const replyIds = useReplyIds(onScreen && !model.blank ? run : null, visibleRuns);
+  const outside = useOutsideHistory(run, visibleRuns);
+  const spokenIds = useSpokenIds(replyIds, outside?.messages);
+  const before =
+    model.previousChatId || outside ? (
+      <>
+        {model.previousChatId ? (
+          <PreviousChat
+            runId={model.previousChatId}
+            runs={model.runs}
+            claudeTitles={model.claudeChatTitles}
+            onOpen={props.onSelectRun}
+          />
+        ) : null}
+        {outside ? <SessionHistory {...outside} /> : null}
+      </>
+    ) : null;
   const [diffOpen, setDiffOpen] = useState(false);
   const diffProject = run?.projectId ?? null;
   const terminalPanel = useProjectTerminalPanel(diffProject ?? "", onScreen && !scoped);
@@ -80,10 +99,9 @@ function ConversationViewInner(props: ConversationViewProps) {
       <TerminalDock panel={terminalPanel}>
       <div className={styles.content}>
       {diffProject && diffOpen ? <DiffPanel key={`${diffProject}:${run?.id}`} projectId={diffProject} runId={run?.id} onClose={() => setDiffOpen(false)} /> : null}
-      <ConversationNotices notices={model.notices} />
       <Crossfade id={model.body} className={styles.body} layerClassName={styles.bodyLayer}>
         {model.blank ? null : model.body === "timeline" && run ? (
-          <RunTimeline run={run} events={model.events} runs={model.cleared ? undefined : runs} now={model.now} onFork={model.openFork} />
+          <RunTimeline run={run} events={model.events} runs={visibleRuns} now={model.now} onFork={model.openFork} onOpenRun={props.onSelectRun} before={before} />
         ) : model.body === "error" ? (
           <EmptyState
             title={CONVERSATION_LABELS.loadFailedTitle}
@@ -100,6 +118,7 @@ function ConversationViewInner(props: ConversationViewProps) {
       {scoped ? null : <RunningWork projectId={run?.projectId} />}
       {question.pending ? <QuestionCard key={question.pending.id} question={question.pending} agentName={composer.provider.name} busy={question.busy} onAnswer={question.answer} /> : null}
       <FollowUpComposer
+        notices={model.notices}
         autoFocus={autoFocus}
         focusKey={composer.focusKey}
         value={composer.value}
@@ -111,6 +130,9 @@ function ConversationViewInner(props: ConversationViewProps) {
         queued={composer.queued}
         onRemoveQueued={composer.onRemoveQueued}
         attachments={composer.attachments}
+        brain={composer.brain}
+        needsMe={composer.needsMe}
+        brainChat={composer.brainChat}
         provider={composer.provider}
         manageProviders={composer.manageProviders}
         model={composer.model}

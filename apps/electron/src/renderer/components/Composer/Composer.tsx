@@ -3,6 +3,7 @@ import type { ComposerVoice } from "../../features/voice";
 import { VimBadge } from "../../features/vim/VimBadge";
 import { cx } from "../../lib/cx";
 import { IconButton } from "../IconButton";
+import { NeedsMeChip, type NeedsMeToggle } from "../NeedsMe";
 import { RecordingBar } from "../Voice";
 import { AttachButton } from "./AttachButton";
 import { ATTACH_BUTTON_SIZE, COMPOSER_SIZE } from "./constants";
@@ -27,16 +28,22 @@ export interface ComposerSendTo {
   onSend(text: string): void;
 }
 
+export type ComposerPropertiesLayout = "inline" | "stacked";
+
 export interface ComposerProps {
   value: string;
   onChange(value: string): void;
   onSubmit(text: string): void;
   placeholder: string;
   sendLabel: string;
+  sendTooltip?: string;
+  sendDisabled?: boolean;
   hint?: string;
   minHeight?: number;
   maxHeight?: number;
   large?: boolean;
+  compact?: boolean;
+  propertiesLayout?: ComposerPropertiesLayout;
   busy?: boolean;
   onStop?: () => void;
   stopLabel?: string;
@@ -57,6 +64,8 @@ export interface ComposerProps {
   voice?: ComposerVoice;
   /** Clear button before the attach button. */
   clear?: ComposerClear;
+  /** "Needs me" chip above the input, for a chat the user wants to check later. */
+  needsMe?: NeedsMeToggle | null;
   /** Second send action before the send button. */
   sendTo?: ComposerSendTo;
   className?: string;
@@ -68,10 +77,14 @@ export function Composer({
   onSubmit,
   placeholder,
   sendLabel,
+  sendTooltip,
+  sendDisabled = false,
   hint = "",
   large = false,
-  minHeight = large ? COMPOSER_SIZE.largeMinHeight : COMPOSER_SIZE.minHeight,
-  maxHeight = large ? COMPOSER_SIZE.largeMaxHeight : COMPOSER_SIZE.maxHeight,
+  compact = false,
+  propertiesLayout = large ? "stacked" : "inline",
+  minHeight = large ? COMPOSER_SIZE.largeMinHeight : compact ? COMPOSER_SIZE.compactMinHeight : COMPOSER_SIZE.minHeight,
+  maxHeight = large ? COMPOSER_SIZE.largeMaxHeight : compact ? COMPOSER_SIZE.compactMaxHeight : COMPOSER_SIZE.maxHeight,
   busy = false,
   onStop,
   stopLabel,
@@ -90,11 +103,12 @@ export function Composer({
   autoFocus,
   voice,
   clear,
+  needsMe,
   sendTo,
   className,
 }: ComposerProps) {
   const isLocked = locked !== null && locked !== "";
-  const canSubmit = canSubmitComposer({ text: value, hasAttachments, busy, locked: isLocked, attachmentsBlocked });
+  const canSubmit = !sendDisabled && canSubmitComposer({ text: value, hasAttachments, busy, locked: isLocked, attachmentsBlocked });
   const submitWith = (send: (text: string) => void) => {
     if (!canSubmit) return;
     input.textareaRef.current?.focus();
@@ -106,11 +120,13 @@ export function Composer({
   const hintsId = useId();
   const stoppable = onStop !== undefined && (busy || (value.trim() === "" && !hasAttachments));
   const recording = voice?.bar ?? null;
+  const stackedProperties = propertiesLayout === "stacked";
+  const actionSize = large ? ATTACH_BUTTON_SIZE.large : compact ? ATTACH_BUTTON_SIZE.compact : ATTACH_BUTTON_SIZE.standard;
   useRefocusAfter(recording !== null, input.textareaRef);
 
   return (
     <div
-      className={cx(styles.composer, large && styles.large, isLocked && styles.locked, drop.dragging && styles.dropTarget, className)}
+      className={cx(styles.composer, large && styles.large, compact && styles.compact, isLocked && styles.locked, drop.dragging && styles.dropTarget, className)}
       data-composer=""
       data-drop-target={drop.dragging || undefined}
       {...(drop.handlers ? { onDragEnter: drop.handlers.onDragEnter, onDragOver: drop.handlers.onDragOver, onDragLeave: drop.handlers.onDragLeave, onDrop: drop.handlers.onDrop } : {})}
@@ -126,6 +142,7 @@ export function Composer({
         onPick={input.acceptHint}
       />
       {tray}
+      <NeedsMeChip toggle={needsMe} typing={value.trim() !== ""} />
       {recording ? <RecordingBar {...recording} /> : null}
       <div className={styles.inputArea} hidden={recording !== null} onMouseDown={input.onAreaMouseDown}>
         <div className={styles.field}>
@@ -159,12 +176,16 @@ export function Composer({
         </div>
         <VimBadge fieldRef={input.textareaRef} className={styles.mode} />
       </div>
-      {properties && large ? <div className={styles.properties}>{properties}</div> : null}
+      {properties && stackedProperties ? (
+        <div className={styles.properties} hidden={recording !== null}>
+          {properties}
+        </div>
+      ) : null}
       <div className={styles.bar} hidden={recording !== null}>
         <div className={styles.accessories}>
           {accessories}
         </div>
-        {properties && !large ? <div className={styles.tools}>{properties}</div> : null}
+        {properties && !stackedProperties ? <div className={styles.tools}>{properties}</div> : null}
         <span className={cx(styles.hint, isLocked && styles.hintLocked)} aria-live="polite">
           {isLocked ? locked : hint}
         </span>
@@ -173,21 +194,21 @@ export function Composer({
             icon="clear"
             label={clear.label}
             shortcut={clear.shortcut}
-            size={large ? 32 : 28}
+            size={actionSize}
             disabled={clear.disabled}
             onClick={clear.onClear}
             className={styles.action}
           />
         ) : null}
         {onAttach ? (
-          <AttachButton onAttach={onAttach} size={large ? ATTACH_BUTTON_SIZE.large : ATTACH_BUTTON_SIZE.standard} disabled={isLocked} />
+          <AttachButton onAttach={onAttach} size={actionSize} disabled={isLocked} />
         ) : null}
         {voice ? (
           <IconButton
             icon="microphone"
             label={voice.micLabel}
             shortcut={voice.micShortcut}
-            size={large ? 32 : 28}
+            size={actionSize}
             disabled={isLocked || voice.micDisabled}
             onClick={voice.onMic}
             className={styles.action}
@@ -197,7 +218,7 @@ export function Composer({
           <IconButton
             icon="external"
             label={sendTo.label}
-            size={large ? 32 : 28}
+            size={actionSize}
             disabled={!canSubmit}
             onClick={() => submitWith(sendTo.onSend)}
             className={styles.action}
@@ -205,7 +226,8 @@ export function Composer({
         ) : null}
         <SendButton
           label={sendLabel}
-          shape={large ? "pill" : "round"}
+          tooltip={sendTooltip}
+          shape={large ? "pill" : compact ? "compact" : "round"}
           busy={busy}
           stopping={stoppable}
           stopLabel={stopLabel ?? sendLabel}

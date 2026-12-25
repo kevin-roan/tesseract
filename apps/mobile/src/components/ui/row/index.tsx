@@ -3,6 +3,7 @@ import { View } from "react-native";
 import { CaretRightIcon, CheckIcon, type Icon } from "phosphor-react-native";
 
 import { useThemeStyles } from "@/hooks/use-theme-styles";
+import { ToneColors, type Tone } from "@/lib/tone";
 import { IconSize, type ThemeColor } from "@/theme";
 
 import Pressable from "../pressable";
@@ -15,6 +16,8 @@ export { default as SwitchRow, type SwitchRowProps } from "./switch-row";
 export type RowProps = {
   title: string;
   subtitle?: string;
+  /** A line below the subtitle, e.g. where a chat was forked from. */
+  note?: ReactNode;
   /** Right of the title, e.g. a relative time. */
   meta?: string;
   icon?: Icon;
@@ -31,6 +34,8 @@ export type RowProps = {
   disabled?: boolean;
   loading?: boolean;
   wash?: string;
+  /** Wash and leading edge that make the row stand out. */
+  highlight?: Tone;
   /** Rendered behind the content, e.g. a gradient. */
   background?: ReactNode;
   titleLines?: number;
@@ -46,6 +51,7 @@ export type RowProps = {
 const Row = ({
   title,
   subtitle,
+  note,
   meta,
   icon: IconComponent,
   iconColor = "textSecondary",
@@ -59,6 +65,7 @@ const Row = ({
   disabled = false,
   loading = false,
   wash,
+  highlight,
   background,
   titleLines = 1,
   subtitleLines = 1,
@@ -71,11 +78,12 @@ const Row = ({
 }: RowProps) => {
   const { theme, styles } = useThemeStyles(createStyles);
   const { colors } = theme;
-  const style = [styles.row, wash ? { backgroundColor: wash } : null, selected && styles.selected, disabled && styles.disabled];
+  const style = [styles.row, wash ? { backgroundColor: wash } : null, highlight ? { backgroundColor: colors[ToneColors[highlight].background] } : null, selected && styles.selected, disabled && styles.disabled];
 
   const content = (
     <>
       {background}
+      {highlight ? <View style={[styles.edge, { backgroundColor: colors[ToneColors[highlight].foreground] }]} /> : null}
       {leading ?? (IconComponent ? (
         <View style={styles.leading}>
           <IconComponent size={IconSize.md} color={colors[destructive ? "danger" : iconColor]} />
@@ -97,6 +105,7 @@ const Row = ({
             {subtitle}
           </Text>
         ) : null}
+        {note}
       </View>
       {value || trailing || chevron || checked || loading ? (
         <View style={styles.trailing}>

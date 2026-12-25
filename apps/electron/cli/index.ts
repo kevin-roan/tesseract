@@ -47,19 +47,25 @@ function allowedFlags(command: CliCommand): Set<string> {
 
 export async function main(argv: string[], options: MainOptions = {}): Promise<number> {
   const io = options.io ?? processIo;
-  const json = argv.includes("--json");
+  const separator = argv.indexOf("--");
+  const headArgv = separator === -1 ? argv : argv.slice(0, separator);
+  const json = headArgv.includes("--json");
   const env = options.env ?? process.env;
   const runtime = options.runtime ?? createRuntime(currentRuntimeInput());
   const features = await cliFeatures(env, runtime.configFile);
-  const subcommand = firstSubcommand(argv, FLAG_COMMAND_VALUES);
+  const activeFlag = flagCommand(headArgv);
+  const subcommand = firstSubcommand(headArgv, FLAG_COMMAND_VALUES);
   if (subcommand === "help") {
-    const target = argv.filter((arg) => !arg.startsWith("-"))[1];
+    const restAfterHelp = headArgv.slice(headArgv.indexOf("help") + 1);
+    const target = restAfterHelp.find((arg) => arg === "--cli") ?? restAfterHelp.find((arg) => !arg.startsWith("-"));
     const command = target ? findCommand(target) : null;
     if (target && !command) return usageFailure(io, json, CLI_LABELS.unknown(target));
     return print(io, command ? commandHelp(command, features) : generalHelp(COMMANDS, features));
   }
-  const command = subcommand ? findCommand(subcommand) : flagCommand(argv);
-  if (!command || (subcommand && "flag" in command.trigger)) {
+  const knownSubcommand = subcommand ? findCommand(subcommand) : null;
+  const hasCliFlag = activeFlag?.name === "--cli" && !knownSubcommand;
+  const command = hasCliFlag ? activeFlag : subcommand ? knownSubcommand : activeFlag;
+  if (!command || (!hasCliFlag && subcommand && "flag" in command.trigger)) {
     if (!subcommand && argv.every((arg) => GLOBAL_FLAGS.includes(arg.replace(/^--/, "") as (typeof GLOBAL_FLAGS)[number]))) {
       return print(io, generalHelp(COMMANDS, features));
     }
@@ -73,7 +79,7 @@ export async function main(argv: string[], options: MainOptions = {}): Promise<n
   if (unknown) return usageFailure(io, json, CLI_LABELS.unknown(`--${unknown}`));
   const context: CliContext = {
     argv,
-    args: subcommand ? positional.slice(1) : positional,
+    args: !hasCliFlag && subcommand ? positional.slice(1) : positional,
     flags,
     values,
     json,
@@ -99,10 +105,12 @@ function migrated(runtime: CliRuntime, io: CliIo): CliRuntime {
 
 function interruptSignal(): AbortSignal {
   const controller = new AbortController();
-  process.on("SIGINT", () => {
+  const onSignal = () => {
     if (controller.signal.aborted) process.exit(EXIT.interrupted);
     controller.abort();
-  });
+  };
+  process.on("SIGINT", onSignal);
+  process.on("SIGTERM", onSignal);
   return controller.signal;
 }
 

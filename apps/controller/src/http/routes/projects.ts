@@ -1,5 +1,5 @@
 import type { Hono } from "hono";
-import { CreateProjectSchema, HostFoldersQuerySchema, RenameProjectSchema, routePatterns, RunProjectGitSchema, SetProjectClaudeAccountSchema } from "@tesseract/protocol";
+import { CreateProjectSchema, HostFoldersQuerySchema, RenameProjectSchema, routePatterns, RunProjectGitSchema, SetProjectClaudeAccountSchema, SetProjectHiddenSchema } from "@tesseract/protocol";
 import type { Services } from "../../services";
 import { badRequest } from "../../core/errors";
 import { isSyncFormat } from "../../services/projects";
@@ -46,6 +46,11 @@ export function registerProjectRoutes(app: Hono, services: Services): void {
   app.put(rest.projectName, async (c) => {
     const { name } = await jsonBody(c, RenameProjectSchema);
     return c.json(await services.projects.rename(c.req.param("id") ?? "", name));
+  });
+
+  app.put(rest.projectHidden, async (c) => {
+    const { hidden } = await jsonBody(c, SetProjectHiddenSchema);
+    return c.json(await services.projects.setHidden(c.req.param("id") ?? "", hidden));
   });
 
   app.get(rest.projectGit, async (c) => c.json(await services.projects.gitDetails(c.req.param("id") ?? "")));

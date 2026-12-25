@@ -63,6 +63,7 @@ export function useShortcutActions(): ShortcutActions {
       goOverview: () => navigateTo("overview"),
       goInbox: () => navigateTo("inbox"),
       goChats: () => navigateTo("chats"),
+      goBrain: () => navigateTo("brain"),
       goProjects: () => navigateTo("projects"),
       goIssues: () => navigateTo("issues"),
       goShell: () => navigateTo("shell"),

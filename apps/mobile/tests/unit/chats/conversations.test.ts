@@ -8,9 +8,10 @@ import {
   filterConversations,
   folderName,
   groupConversations,
+  inChatRange,
   promptTitle,
 } from "@/features/chats/utils/conversations";
-import { conversationDetail } from "@/features/chats/utils/describe";
+import { conversationOrigin } from "@/features/chats/utils/describe";
 
 const run = (patch: Partial<AgentRun>): AgentRun => ({ ...sampleAgentRun, sessionId: null, resumedSessionId: null, ...patch });
 const session = (patch: Partial<ClaudeSession>): ClaudeSession => ({ ...sampleClaudeSession, agentRunId: null, terminalId: null, active: false, ...patch });
@@ -30,6 +31,12 @@ describe("buildConversations", () => {
       { id: "s1", state: "failed", title: sampleClaudeSession.title },
     ]);
     expect(items[1]!.target).toEqual({ kind: "agentRun", id: "run_a" });
+  });
+
+  it("keeps an old chat listed while the user marked it", () => {
+    const old = { startedAt: "2020-01-01T00:00:00.000Z", endedAt: "2020-01-01T00:01:00.000Z", state: "succeeded" as const };
+    const items = buildConversations({ runs: [run({ id: "run_a", needsMe: true, ...old }), run({ id: "run_b", ...old })] });
+    expect(inChatRange(items, "recent", Date.parse("2026-11-25T10:00:00.000Z")).map(({ id, needsMe }) => ({ id, needsMe }))).toEqual([{ id: "run_a", needsMe: true }]);
   });
 
   it("shows a follow-up that got a new session id once", () => {
@@ -52,11 +59,11 @@ describe("buildConversations", () => {
         run({ id: "run_g", sessionId: "f1", resumedSessionId: "f1", startedAt: "2026-11-25T11:00:00.000Z" }),
       ],
     });
-    expect(items.map(({ id, forked, removal }) => ({ id, forked, removal }))).toEqual([
-      { id: "f1", forked: true, removal: { sessionIds: ["f1"], runIds: ["run_g"] } },
-      { id: "s1", forked: false, removal: { sessionIds: ["s1"], runIds: ["run_a"] } },
+    expect(items.map(({ id, fork, removal }) => ({ id, fork, removal }))).toEqual([
+      { id: "f1", fork: { title: expect.any(String), runId: "run_a" }, removal: { sessionIds: ["f1"], runIds: ["run_g"] } },
+      { id: "s1", fork: null, removal: { sessionIds: ["s1"], runIds: ["run_a"] } },
     ]);
-    expect(items.map((item) => conversationDetail(item, name))).toEqual([expect.stringMatching(/^Fork · /), expect.not.stringMatching(/^Fork/)]);
+    expect(items.map((item) => conversationOrigin(item, name))).toEqual([expect.stringMatching(/^Fork · /), expect.not.stringMatching(/^Fork/)]);
   });
 
   it("keeps terminal and plain sessions openable", () => {
@@ -93,6 +100,19 @@ describe("chatTitleLookup", () => {
     expect(titleOf({ sessionId: "new", agentRunId: "run_2" })).toBe("Fix login");
     expect(titleOf({ sessionId: null, agentRunId: "run_4" })).toBe("Ship the build");
     expect(titleOf({ sessionId: "gone", agentRunId: null })).toBeNull();
+  });
+});
+
+describe("chat titles", () => {
+  it("shows the newest run's title over the session's older one", () => {
+    const sessions = [session({ sessionId: "s1", title: "Fix login" })];
+    const runs = [
+      run({ id: "run_1", sessionId: "s1", title: "Fix login", startedAt: "2026-11-25T09:00:00.000Z" }),
+      run({ id: "run_2", sessionId: "s1", resumedSessionId: "s1", title: "Deploy the relay", prompt: "do this", startedAt: "2026-11-25T10:00:00.000Z" }),
+    ];
+    expect(buildConversations({ sessions, runs }).map((item) => item.title)).toEqual(["Deploy the relay"]);
+    expect(buildConversations({ runs }).map((item) => item.title)).toEqual(["Deploy the relay"]);
+    expect(chatTitleLookup(sessions, runs)({ sessionId: "s1", agentRunId: null })).toBe("Deploy the relay");
   });
 });
 

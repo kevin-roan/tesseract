@@ -6,9 +6,9 @@ describe("follow-up queue", () => {
 
   it("keeps messages per run in order and empties a run on take", () => {
     const { enqueue, take } = useQueueStore.getState();
-    enqueue("run_a", { prompt: "first", attachmentIds: [], attachments: [] });
-    enqueue("run_a", { prompt: "second", attachmentIds: ["upl_1"], attachments: [] });
-    enqueue("run_b", { prompt: "other", attachmentIds: [], attachments: [] });
+    enqueue("run_a", { prompt: "first", attachmentIds: [], attachments: [], brainContexts: [] });
+    enqueue("run_a", { prompt: "second", attachmentIds: ["upl_1"], attachments: [], brainContexts: [] });
+    enqueue("run_b", { prompt: "other", attachmentIds: [], attachments: [], brainContexts: [] });
     const taken = take("run_a");
     expect(taken.map((message) => message.prompt)).toEqual(["first", "second"]);
     expect(useQueueStore.getState().queues.run_a).toBeUndefined();
@@ -18,8 +18,8 @@ describe("follow-up queue", () => {
 
   it("removes a single queued message", () => {
     const { enqueue, remove } = useQueueStore.getState();
-    enqueue("run_a", { prompt: "keep", attachmentIds: [], attachments: [] });
-    enqueue("run_a", { prompt: "drop", attachmentIds: [], attachments: [] });
+    enqueue("run_a", { prompt: "keep", attachmentIds: [], attachments: [], brainContexts: [] });
+    enqueue("run_a", { prompt: "drop", attachmentIds: [], attachments: [], brainContexts: [] });
     const drop = useQueueStore.getState().queues.run_a![1]!;
     remove("run_a", drop.id);
     expect(useQueueStore.getState().queues.run_a!.map((message) => message.prompt)).toEqual(["keep"]);
@@ -27,9 +27,9 @@ describe("follow-up queue", () => {
 
   it("hands out the oldest message and moves the rest to the run it started", () => {
     const { enqueue, shift, move } = useQueueStore.getState();
-    enqueue("run_a", { prompt: "first", attachmentIds: ["upl_1"], attachments: [] });
-    enqueue("run_a", { prompt: "second", attachmentIds: [], attachments: [] });
-    enqueue("run_a", { prompt: "third", attachmentIds: [], attachments: [] });
+    enqueue("run_a", { prompt: "first", attachmentIds: ["upl_1"], attachments: [], brainContexts: [] });
+    enqueue("run_a", { prompt: "second", attachmentIds: [], attachments: [], brainContexts: [] });
+    enqueue("run_a", { prompt: "third", attachmentIds: [], attachments: [], brainContexts: [] });
     expect(shift("run_a")?.prompt).toBe("first");
     move("run_a", "run_b");
     expect(useQueueStore.getState().queues.run_a).toBeUndefined();
@@ -47,10 +47,10 @@ describe("follow-up queue", () => {
   it("combines queued messages into one follow-up", () => {
     expect(
       combineQueued([
-        { id: "1", prompt: "a", attachmentIds: ["x"], attachments: [] },
-        { id: "2", prompt: "b", attachmentIds: ["y"], attachments: [] },
+        { id: "1", prompt: "a", attachmentIds: ["x"], attachments: [], brainContexts: [] },
+        { id: "2", prompt: "b", attachmentIds: ["y"], attachments: [], brainContexts: [] },
       ]),
-    ).toEqual({ prompt: "a\n\nb", attachmentIds: ["x", "y"] });
+    ).toEqual({ prompt: "a\n\nb", attachmentIds: ["x", "y"], brainContexts: [] });
   });
 
   it("restores queued text ahead of the current draft", () => {

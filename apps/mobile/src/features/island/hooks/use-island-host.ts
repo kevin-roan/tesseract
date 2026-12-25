@@ -38,6 +38,7 @@ export function useIslandHost() {
 
   const sharedCount = useIslandStore((store) => store.sharedItems.length);
   const hasDraft = useIslandStore((store) => store.pendingDraft !== null);
+  const immersive = useIslandStore((store) => store.immersive);
   const concealed = useIslandStore((store) => store.captureOpen || store.attachOpen);
 
   const expand = useCallback(
@@ -59,7 +60,7 @@ export function useIslandHost() {
     sharedCount,
     hasDraft,
     concealed,
-    button: { visible: (placement !== "hidden" || sharedCount > 0 || hasDraft) && !concealed, dock, moveTo: setDock, open: show },
+    button: { visible: (placement !== "hidden" || sharedCount > 0 || hasDraft) && !concealed && !immersive, dock, moveTo: setDock, open: show },
     window: { open, mounted, minimize, expand, close },
   };
 }

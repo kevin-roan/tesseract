@@ -8,7 +8,7 @@ export const VERDICTS_QUERY_KEYS = { list: ["verdicts"] as const };
 export const VERDICT_ICON: IconName = "status-done-all";
 export const VERDICT_DIALOG_WIDTH = 600;
 export const CHAT_PICKER_WIDTH = 640;
-export const CHAT_PICKER_STATUSES: readonly ChatPickerStatus[] = ["all", "running", "completed"];
+export const CHAT_PICKER_STATUSES: readonly ChatPickerStatus[] = ["all", "running", "completed", "errored"];
 export const VERDICTS_MAX_WIDTH = 860;
 export const VERDICT_FOCUS_CLEAR_MS = 2_400;
 

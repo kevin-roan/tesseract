@@ -4,6 +4,10 @@
   gap: 2px;
 }
 
+.fork {
+  max-width: 45%;
+}
+
 .chat {
   display: flex;
   align-items: center;

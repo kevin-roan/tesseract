@@ -1,4 +1,5 @@
 import { ACCOUNT_PICKER_LABELS } from "../../../features/agents/labels";
+import { ACCOUNT_USAGE_DETAILS } from "./account-usage-details";
 import { PickerPill } from "./PickerPill";
 import { useAccountPicker } from "./use-account-picker";
 
@@ -19,6 +20,7 @@ export function AccountPicker({ projectId, disabled }: AccountPickerProps) {
       tooltip={projectId ? ACCOUNT_PICKER_LABELS.projectTooltip : ACCOUNT_PICKER_LABELS.defaultTooltip}
       disabled={disabled || picker.busy}
       redact
+      details={ACCOUNT_USAGE_DETAILS}
     />
   );
 }

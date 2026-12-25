@@ -181,6 +181,8 @@ describe("database and repositories", () => {
     legacy.run("ALTER TABLE agent_runs DROP COLUMN provider_id");
     legacy.run("ALTER TABLE agent_runs DROP COLUMN forked_from_session_id");
     legacy.run("ALTER TABLE agent_runs DROP COLUMN forked_from_run_id");
+    legacy.run("ALTER TABLE agent_runs DROP COLUMN brain_contexts");
+    legacy.run("ALTER TABLE agent_runs DROP COLUMN needs_me");
     legacy.run("DROP INDEX inbox_by_verdict");
     legacy.run("ALTER TABLE inbox DROP COLUMN verdict_id");
     legacy.run("DROP TABLE verdicts");

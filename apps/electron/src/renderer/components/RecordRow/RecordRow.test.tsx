@@ -26,6 +26,11 @@ describe("RecordRow", () => {
     expect(screen.getByLabelText("Failed")).toBeTruthy();
   });
 
+  it("spins in place of the glyph while the status is live", () => {
+    render(<RecordRow title="chat" status={{ label: "Working", tone: "info", glyph: true, live: true }} />);
+    expect(screen.getByRole("status", { name: "Working" })).toBeTruthy();
+  });
+
   it("hides the progress bar unless progress is set and supports indeterminate", () => {
     const { rerender, container } = render(<RecordRow title="build" />);
     expect(container.querySelector("[role=progressbar]")).toBeNull();

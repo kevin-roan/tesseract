@@ -68,6 +68,12 @@ export const MACHINE_LABELS = {
     confirm: "Remove",
     cancel: "Cancel",
   },
+  network: {
+    title: "In your network",
+    connect: "Connect",
+    connecting: (name: string) => `Connecting to ${name}…`,
+    kinds: { sandbox: "Sandbox", computer: "Computer" },
+  },
   switched: (name: string) => `Switched to ${name}`,
   removed: (name: string) => `Removed ${name}`,
   unlinked: (name: string) => `Unlinked the host of ${name}`,

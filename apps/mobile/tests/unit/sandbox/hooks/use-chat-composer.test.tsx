@@ -51,6 +51,7 @@ const fake = {
   startAgentRun: jest.fn(),
   createProject: jest.fn(),
   cancelAgentRun: jest.fn(),
+  markAgentRun: jest.fn(),
   listProjects: jest.fn(),
   createUpload: jest.fn(),
   transcribe: jest.fn(),
@@ -135,9 +136,34 @@ describe("useChatComposer", () => {
 
     await waitFor(() => expect(onStarted).toHaveBeenCalledWith(started));
     expect(fake.createProject).toHaveBeenCalledWith({ name: "fix-the-build" });
-    expect(fake.startAgentRun).toHaveBeenCalledWith({ prompt: "fix the build", agent: "claude", mode: "bypassPermissions", projectId: "fix-the-build" });
+    expect(fake.startAgentRun).toHaveBeenCalledWith({ autoTitle: true, prompt: "fix the build", agent: "claude", mode: "bypassPermissions", projectId: "fix-the-build" });
     await waitFor(() => expect(result.current.text).toBe(""));
     expect(result.current.error).toBeNull();
+  });
+
+  it("offers the needs-me chip while typing and sends the mark with a new chat's first message", async () => {
+    const { result } = await render({ defaultProjectId: "electron-hello" });
+    expect(result.current.needsMe).toBeNull();
+    await act(async () => result.current.setText("fix the build"));
+    expect(result.current.needsMe).toMatchObject({ active: false });
+    await act(async () => result.current.needsMe!.toggle());
+    expect(result.current.needsMe).toMatchObject({ active: true });
+    await act(async () => result.current.send());
+    await waitFor(() => expect(fake.startAgentRun).toHaveBeenCalledWith(expect.objectContaining({ prompt: "fix the build", needsMe: true })));
+    await waitFor(() => expect(result.current.needsMe).toBeNull());
+  });
+
+  it("saves the mark of an open chat at once, and hides it when the computer has none", async () => {
+    fake.markAgentRun.mockReset().mockResolvedValue({ ...sampleAgentRun, needsMe: false });
+    const open = await render({ chatRun: { id: "run_1", needsMe: true } });
+    expect(open.result.current.needsMe).toMatchObject({ active: true });
+    await act(async () => open.result.current.needsMe!.toggle());
+    await waitFor(() => expect(fake.markAgentRun).toHaveBeenCalledWith("run_1", { needsMe: false }));
+    expect(fake.startAgentRun).not.toHaveBeenCalled();
+
+    const old = await render({ chatRun: { id: "run_1" } });
+    await act(async () => old.result.current.setText("hi"));
+    expect(old.result.current.needsMe).toBeNull();
   });
 
   it("sends the chosen mode, the project and the session it resumes", async () => {
@@ -155,7 +181,7 @@ describe("useChatComposer", () => {
     await act(async () => result.current.send());
     await waitFor(() => expect(onStarted).toHaveBeenCalled());
     expect(fake.startAgentRun).toHaveBeenCalledWith(
-      { prompt: "continue", agent: "claude", mode: "plan", projectId: "electron-hello", resumeSessionId: "sess-1" }
+      { autoTitle: true, prompt: "continue", agent: "claude", mode: "plan", projectId: "electron-hello", resumeSessionId: "sess-1" }
     );
   });
 
@@ -264,7 +290,7 @@ describe("useChatComposer", () => {
 
     await waitFor(() => expect(onStarted).toHaveBeenCalled());
     expect(fake.createProject).toHaveBeenCalledWith({ name: "My Site" });
-    expect(fake.startAgentRun).toHaveBeenCalledWith({ prompt: "Where is it running?", agent: "claude", mode: "bypassPermissions", projectId: "My Site" });
+    expect(fake.startAgentRun).toHaveBeenCalledWith({ autoTitle: true, prompt: "Where is it running?", agent: "claude", mode: "bypassPermissions", projectId: "My Site" });
     expect(result.current.newProject.visible).toBe(false);
   });
 
@@ -278,7 +304,7 @@ describe("useChatComposer", () => {
 
     await waitFor(() => expect(onStarted).toHaveBeenCalled());
     expect(fake.createProject).not.toHaveBeenCalled();
-    expect(fake.startAgentRun).toHaveBeenCalledWith({ prompt: "hello", agent: "claude", mode: "bypassPermissions" });
+    expect(fake.startAgentRun).toHaveBeenCalledWith({ autoTitle: true, prompt: "hello", agent: "claude", mode: "bypassPermissions" });
   });
 
   it("switches a new chat to opencode with its own models, dropping the Claude model and account", async () => {
@@ -307,7 +333,7 @@ describe("useChatComposer", () => {
     await act(async () => result.current.setText("hello"));
     await act(async () => result.current.send());
     await waitFor(() => expect(onStarted).toHaveBeenCalled());
-    expect(fake.startAgentRun).toHaveBeenCalledWith({ prompt: "hello", agent: "opencode", mode: "bypassPermissions", model: "opencode/big-pickle", projectId: "electron-hello" });
+    expect(fake.startAgentRun).toHaveBeenCalledWith({ autoTitle: true, prompt: "hello", agent: "opencode", mode: "bypassPermissions", model: "opencode/big-pickle", projectId: "electron-hello" });
   });
 
   it("offers the effort levels of the picked opencode model and drops the level with the model", async () => {
@@ -358,7 +384,7 @@ describe("useChatComposer", () => {
     await act(async () => result.current.setText("more"));
     await act(async () => result.current.send());
     await waitFor(() => expect(onStarted).toHaveBeenCalled());
-    expect(fake.startAgentRun).toHaveBeenCalledWith({ prompt: "more", agent: "opencode", mode: "bypassPermissions", model: "opencode/big-pickle", resumeSessionId: "ses_abc" });
+    expect(fake.startAgentRun).toHaveBeenCalledWith({ autoTitle: true, prompt: "more", agent: "opencode", mode: "bypassPermissions", model: "opencode/big-pickle", resumeSessionId: "ses_abc" });
   });
 
   it("keeps the draft when the project question is dismissed", async () => {
@@ -399,7 +425,7 @@ describe("useChatComposer", () => {
 
     await waitFor(() => expect(fake.startAgentRun).toHaveBeenCalled());
     expect(fake.createProject).not.toHaveBeenCalled();
-    expect(fake.startAgentRun).toHaveBeenCalledWith({ prompt: "continue", agent: "claude", mode: "bypassPermissions", resumeSessionId: "sess-1" });
+    expect(fake.startAgentRun).toHaveBeenCalledWith({ autoTitle: true, prompt: "continue", agent: "claude", mode: "bypassPermissions", resumeSessionId: "sess-1" });
   });
 
   it("uploads picked photos after the attach sheet closes and sends them with a default prompt", async () => {
@@ -428,7 +454,7 @@ describe("useChatComposer", () => {
     await act(async () => result.current.newProject.create());
     await waitFor(() => expect(onStarted).toHaveBeenCalled());
     expect(fake.startAgentRun).toHaveBeenCalledWith(
-      { prompt: "Take a look at this image.", agent: "claude", mode: "bypassPermissions", attachmentIds: [sampleUpload.id], projectId: "take-a-look-at-this-image" }
+      { autoTitle: true, prompt: "Take a look at this image.", agent: "claude", mode: "bypassPermissions", attachmentIds: [sampleUpload.id], projectId: "take-a-look-at-this-image" }
     );
     await waitFor(() => expect(result.current.attachments.items).toEqual([]));
   });
@@ -489,7 +515,7 @@ describe("useChatComposer", () => {
     await act(async () => result.current.send());
     await waitFor(() => expect(onStarted).toHaveBeenCalledWith(started));
     expect(fake.startAgentRun).toHaveBeenCalledWith(
-      { prompt: "Edited transcript", agent: "claude", mode: "bypassPermissions", attachmentIds: [sampleUpload.id], projectId: "electron-hello" },
+      { autoTitle: true, prompt: "Edited transcript", agent: "claude", mode: "bypassPermissions", attachmentIds: [sampleUpload.id], projectId: "electron-hello" },
     );
   });
 
@@ -777,6 +803,7 @@ describe("useAgentRunScreen", () => {
     await waitFor(() => expect(fake.startAgentRun).toHaveBeenCalled());
     expect(fake.startAgentRun).toHaveBeenCalledWith(
       {
+        autoTitle: true,
         prompt: "and now the mac build",
         agent: "claude",
         mode: sampleAgentRun.mode,
@@ -799,6 +826,7 @@ describe("useAgentRunScreen", () => {
     await act(async () => result.current.retryRun());
     await waitFor(() =>
       expect(fake.startAgentRun).toHaveBeenCalledWith({
+        autoTitle: true,
         prompt: sampleAgentRun.prompt,
         agent: "claude",
         mode: sampleAgentRun.mode,
@@ -836,6 +864,7 @@ describe("useAgentRunScreen", () => {
     await rerender({});
     await waitFor(() =>
       expect(fake.startAgentRun).toHaveBeenCalledWith({
+        autoTitle: true,
         prompt: "also fix the header",
         agent: "claude",
         mode: sampleAgentRun.mode,

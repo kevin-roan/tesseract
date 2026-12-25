@@ -1,9 +1,9 @@
+import { BrainContextIdSchema } from "@tesseract/protocol";
 import { app, BrowserWindow, nativeTheme } from "electron";
-import { stepZoom } from "../../core/config";
 import { isDeviceWindowKind } from "../../shared/device-window";
 import { IpcError } from "../../shared/ipc-types";
 import { defineService, type HandlerContext } from "./_framework/define";
-import { updateSettings } from "../services/settings";
+import { zoomWindow } from "../app/zoom";
 import { IPC_LABELS } from "../labels";
 import { createChatWindow, isRunId } from "../windows/chat-window";
 import { closeChatPreview } from "../windows/preview-window";
@@ -37,14 +37,7 @@ export default defineService(
       window.setFullScreen(on);
       return windowState(window);
     },
-    zoom: async (context, direction) => {
-      const window = windowOf(context);
-      const zoom = stepZoom(window.webContents.getZoomFactor(), direction);
-      window.webContents.setZoomFactor(zoom);
-      await updateSettings({ zoom });
-      emitWindowState(window);
-      return zoom;
-    },
+    zoom: (context, direction) => zoomWindow(windowOf(context), direction),
     openOnboarding: async (_context, step) => {
       await createOnboardingWindow(step);
     },
@@ -69,6 +62,11 @@ export default defineService(
       if (!isRunId(runId)) throw new IpcError("invalid_argument", IPC_LABELS.invalidRunId);
       closeChatPreview();
       await dispatchCommand({ type: "navigate", page: "agents", params: { runId } });
+    },
+    openBrain: async (_context, contextId) => {
+      if (contextId !== undefined && !BrainContextIdSchema.safeParse(contextId).success) throw new IpcError("invalid_argument", IPC_LABELS.invalidBrainContextId);
+      closeChatPreview();
+      await dispatchCommand({ type: "navigate", page: "brain", params: contextId ? { contextId } : {} });
     },
     fitDevice: (context, size) => fitDevice(windowOf(context), size),
     saveDeviceScreenshot: (_context, png) => saveDeviceScreenshot(png),

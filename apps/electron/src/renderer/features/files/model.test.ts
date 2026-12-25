@@ -10,10 +10,12 @@ import {
   buildsEmptyCopy,
   byProject,
   fileIcon,
+  fileMark,
   filterArtifacts,
   filterOutputs,
   filterReceived,
   findArtifact,
+  groupMark,
   isFileView,
   isMissing,
   onlineTargets,
@@ -171,6 +173,19 @@ describe("files model", () => {
       ["app", "app", ["b"]],
       ["", FILES_LABELS.noProject, ["d"]],
     ]);
+  });
+
+  it("marks files and groups with logos and theme tints", () => {
+    expect(fileMark("Setup.AppImage")).toEqual({ logo: "linux", icon: "app-window", tint: 6 });
+    expect(fileMark("Setup.exe")).toEqual({ logo: "windows", icon: "app-window", tint: 0 });
+    expect(fileMark("app.dmg")).toEqual({ logo: "apple", icon: "app-window", tint: null });
+    expect(fileMark("app.apk")).toEqual({ logo: "android", icon: "smartphone", tint: 1 });
+    expect(fileMark("bundle.zip")).toEqual({ logo: null, icon: "file-archive", tint: 3 });
+    expect(fileMark("report.pdf").tint).toBe(4);
+    expect(fileMark("README")).toEqual({ logo: null, icon: "file", tint: null });
+    expect(groupMark("app", { app: { logo: "react", tint: 2 } })).toEqual({ logo: "react", icon: "project", tint: 2 });
+    expect(groupMark("", {})).toEqual({ logo: null, icon: "project", tint: null });
+    expect(groupMark("received-files", {}).icon).toBe("inbox");
   });
 
   it("describes views, tabs and empty states", () => {

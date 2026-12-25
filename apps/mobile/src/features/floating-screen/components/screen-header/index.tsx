@@ -14,8 +14,9 @@ import createStyles from "./styles";
 export type ScreenHeaderProps = {
   name: string;
   badge: DesktopBadge;
-  control: ControlToggle;
-  onToggleAccess: () => void;
+  /** `null` for a device, which is always controlled. */
+  control: ControlToggle | null;
+  onToggleAccess?: () => void;
   onExpand: () => void;
   onMinimize: () => void;
   onClose: () => void;
@@ -38,7 +39,7 @@ const ScreenHeader = ({ name, badge, control, onToggleAccess, onExpand, onMinimi
           {name}
         </Text>
       </View>
-      <IconButton compact {...accessButton(control)} onPress={onToggleAccess} testID="floating-screen-access" />
+      {control ? <IconButton compact {...accessButton(control)} onPress={onToggleAccess} testID="floating-screen-access" /> : null}
       <IconButton compact icon={FLOATING_SCREEN_ICONS.expand} label={FLOATING_SCREEN_COPY.expand} onPress={onExpand} />
       <IconButton compact icon={FLOATING_SCREEN_ICONS.minimize} label={FLOATING_SCREEN_COPY.minimize} onPress={onMinimize} />
       <IconButton compact icon={FLOATING_SCREEN_ICONS.close} label={FLOATING_SCREEN_COPY.close} onPress={onClose} />

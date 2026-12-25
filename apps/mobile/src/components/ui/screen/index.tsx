@@ -18,6 +18,8 @@ export type ScreenProps = {
   padded?: boolean;
   /** Tighter gaps, for a screen that opens with tabs right under its header. */
   dense?: boolean;
+  /** For a route presented as a modal. */
+  modal?: boolean;
   refreshing?: boolean;
   onRefresh?: () => void;
   avoidKeyboard?: boolean;
@@ -57,17 +59,18 @@ const Screen = ({
   scroll = true,
   padded = scroll,
   dense = false,
+  modal = false,
   refreshing = false,
   onRefresh,
   avoidKeyboard = footer !== undefined,
   testID,
 }: ScreenProps) => {
   const { theme, styles } = useThemeStyles(createStyles);
-  const insets = useScreenInsets(avoidKeyboard);
+  const insets = useScreenInsets(avoidKeyboard, modal);
 
   return (
     <Animated.View
-      style={[styles.root, { paddingTop: insets.top, paddingLeft: insets.left, paddingRight: insets.right }, insets.bottomStyle]}
+      style={[styles.root, { paddingTop: insets.top + (modal ? theme.spacing.sm : 0), paddingLeft: insets.left, paddingRight: insets.right }, insets.bottomStyle]}
       testID={testID}
     >
       {header ? (

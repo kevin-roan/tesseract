@@ -4,6 +4,8 @@ import type { AttachKind } from "./model";
 export const COMPOSER_SIZE = {
   minHeight: 24,
   maxHeight: 240,
+  compactMinHeight: 20,
+  compactMaxHeight: 168,
   largeMinHeight: 72,
   largeMaxHeight: 320,
   followUpMaxHeight: 200,
@@ -11,7 +13,7 @@ export const COMPOSER_SIZE = {
 
 export const SEND_ICON_SIZE = 16;
 export const SEND_SPINNER_SIZE = 14;
-export const ATTACH_BUTTON_SIZE = { standard: 28, large: 32 } as const;
+export const ATTACH_BUTTON_SIZE = { compact: 24, standard: 28, large: 32 } as const;
 export const SLASH_HINT_LIMIT = 8;
 /** Pastes beyond either limit show as a token instead of the text. */
 export const PASTE_COLLAPSE = { maxLines: 10, maxChars: 1000 } as const;

@@ -22,9 +22,11 @@ case "${1:-} ${2:-}" in
 esac
 
 prompt="$(cat)"
+prompt="${prompt//$'\n'/ }"
+args="${*//\"/}"
 echo '{"type":"thread.started","thread_id":"thread-1"}'
 echo '{"type":"turn.started"}'
-printf '{"type":"item.completed","item":{"id":"a","type":"agent_message","text":"args: %s"}}\n' "$*"
+printf '{"type":"item.completed","item":{"id":"a","type":"agent_message","text":"args: %s"}}\n' "$args"
 printf '{"type":"item.completed","item":{"id":"b","type":"agent_message","text":"home=%s key=%s run=%s prompt=%s"}}\n' "${CODEX_HOME:-}" "${CODEX_API_KEY:+set}" "${TESSERACT_AGENT_RUN_ID:+set}" "${prompt}"
 if [[ "$prompt" == crash* ]]; then
   echo "crashed with ${CODEX_API_KEY:-}" >&2

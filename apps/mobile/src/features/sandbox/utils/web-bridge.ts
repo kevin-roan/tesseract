@@ -1,4 +1,4 @@
-import { PAGE_MESSAGES, VNC_ACTIONS, type DesktopPageCommand, type InputMode, type VncAction } from "@tesseract/protocol";
+import { PAGE_MESSAGES, VNC_ACTIONS, type DesktopPageCommand, type DevicePageCommand, type InputMode, type VncAction } from "@tesseract/protocol";
 
 import type { PageConnection, PageInsets, PageKind, PageMessage } from "../types";
 
@@ -107,4 +107,12 @@ export function desktopCommandScript(command: DesktopPageCommand): string {
 
 export function desktopCommandMessage(command: DesktopPageCommand): { type: string; command: DesktopPageCommand } {
   return { type: PAGE_MESSAGES.desktopCommand, command };
+}
+
+export function deviceCommandScript(command: DevicePageCommand): string {
+  return pageCallScript("device", command);
+}
+
+export function deviceCommandMessage(command: DevicePageCommand): { type: string; command: DevicePageCommand } {
+  return { type: PAGE_MESSAGES.deviceCommand, command };
 }

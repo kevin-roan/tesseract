@@ -18,6 +18,22 @@ struct WidgetSnapshot: Decodable {
     let progress: Double?
     let link: String
 
+    enum Kind { case agent, build, command }
+
+    var kind: Kind {
+      if link.contains("/builds/") { return .build }
+      return link.contains("/run/") ? .agent : .command
+    }
+
+    var symbol: String {
+      if waiting { return "questionmark" }
+      switch kind {
+      case .agent: return "sparkles"
+      case .build: return "hammer.fill"
+      case .command: return "terminal.fill"
+      }
+    }
+
     var startDate: Date? { startedAt.map(IslandFormat.date) }
     var caption: String { [project, detail].compactMap { $0 }.joined(separator: " · ") }
   }
@@ -37,6 +53,16 @@ struct WidgetSnapshot: Decodable {
       case "succeeded": return "Done"
       case "failed": return "Failed"
       default: return nil
+      }
+    }
+
+    var symbol: String {
+      switch state {
+      case "running": return "sparkles"
+      case "attention": return "questionmark"
+      case "succeeded": return "checkmark"
+      case "failed": return "xmark"
+      default: return "bubble.left.fill"
       }
     }
 
@@ -74,6 +100,14 @@ struct WidgetSnapshot: Decodable {
     let label: String
     let ratio: Double
     let detail: String
+
+    var symbol: String {
+      switch id {
+      case "cpu": return "cpu"
+      case "memory": return "memorychip"
+      default: return "internaldrive"
+      }
+    }
   }
 
   struct Day: Decodable {
@@ -130,9 +164,18 @@ struct WidgetPalette: Decodable {
   let warning: Color
   let danger: Color
   let info: Color
+  let red: Color
+  let orange: Color
+  let yellow: Color
+  let green: Color
+  let cyan: Color
+  let blue: Color
+  let purple: Color
+  let onVivid: Color
 
   private enum Key: String, CodingKey {
     case background, surface, border, track, text, secondary, tertiary, accent, onAccent, success, warning, danger, info
+    case red, orange, yellow, green, cyan, blue, purple, onVivid
   }
 
   init(from decoder: Decoder) throws {
@@ -161,23 +204,68 @@ struct WidgetPalette: Decodable {
     warning = try color(.warning)
     danger = try color(.danger)
     info = try color(.info)
+    // A snapshot from before the update has no hues; it stays up until the app writes the next one.
+    red = (try? color(.red)) ?? danger
+    orange = (try? color(.orange)) ?? warning
+    yellow = (try? color(.yellow)) ?? warning
+    green = (try? color(.green)) ?? success
+    cyan = (try? color(.cyan)) ?? info
+    blue = (try? color(.blue)) ?? info
+    purple = (try? color(.purple)) ?? accent
+    onVivid = (try? color(.onVivid)) ?? onAccent
   }
+}
 
-  func tone(_ tone: String) -> Color {
+/// Two neighboring hues. Each kind of thing keeps its own pair in every widget.
+struct WidgetTint {
+  let from: Color
+  let to: Color
+
+  var gradient: LinearGradient { LinearGradient(colors: [from, to], startPoint: .topLeading, endPoint: .bottomTrailing) }
+  var bar: LinearGradient { LinearGradient(colors: [from, to], startPoint: .leading, endPoint: .trailing) }
+}
+
+extension WidgetPalette {
+  var brand: WidgetTint { WidgetTint(from: blue, to: purple) }
+  var working: WidgetTint { WidgetTint(from: blue, to: cyan) }
+  var waiting: WidgetTint { WidgetTint(from: yellow, to: orange) }
+  var done: WidgetTint { WidgetTint(from: green, to: cyan) }
+  var failed: WidgetTint { WidgetTint(from: red, to: orange) }
+  var tokens: WidgetTint { WidgetTint(from: orange, to: yellow) }
+
+  /// The window's own hue until it runs low.
+  func limit(_ id: String, tone: String) -> WidgetTint {
     switch tone {
-    case "danger": return danger
-    case "warning": return warning
-    default: return success
+    case "danger": return failed
+    case "warning": return waiting
+    default: return id == "session" ? WidgetTint(from: purple, to: blue) : WidgetTint(from: blue, to: cyan)
     }
   }
 
-  func chat(_ state: String) -> Color {
+  func gauge(_ id: String) -> WidgetTint {
+    switch id {
+    case "cpu": return WidgetTint(from: green, to: cyan)
+    case "memory": return WidgetTint(from: purple, to: red)
+    default: return WidgetTint(from: cyan, to: blue)
+    }
+  }
+
+  func task(_ task: WidgetSnapshot.TaskItem) -> WidgetTint {
+    if task.waiting { return waiting }
+    switch task.kind {
+    case .agent: return working
+    case .build: return WidgetTint(from: purple, to: red)
+    case .command: return done
+    }
+  }
+
+  func chat(_ state: String) -> WidgetTint {
     switch state {
-    case "running": return info
-    case "attention": return warning
-    case "succeeded": return success
-    case "failed": return danger
-    default: return track
+    case "running": return working
+    case "attention": return waiting
+    case "succeeded": return done
+    case "failed": return failed
+    default: return brand
     }
   }
 }

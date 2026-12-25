@@ -24,8 +24,8 @@
 }
 
 .default {
-  padding: 0 8px;
-  border-radius: var(--to-radius-sm);
+  padding: 0 10px 0 12px;
+  border-radius: var(--to-radius-pill);
   background: var(--to-surface-elevated);
   color: var(--to-text);
 }
@@ -67,4 +67,21 @@
 
 .trigger[data-open] .arrow {
   transform: rotate(180deg);
+}
+
+.optionRow {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.optionItem {
+  flex: 1;
+  min-width: 0;
+}
+
+.details {
+  min-width: 260px;
+  padding: 4px 8px 10px;
+  contain: inline-size;
 }

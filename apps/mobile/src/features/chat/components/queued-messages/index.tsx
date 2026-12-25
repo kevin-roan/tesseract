@@ -2,6 +2,7 @@ import { View } from "react-native";
 import { ClockIcon, XIcon } from "phosphor-react-native";
 
 import IconButton from "@/components/ui/icon-button";
+import BrainChips from "@/features/brain/components/brain-chips";
 import AttachmentTray from "@/features/attachments/components/attachment-tray";
 import Text from "@/components/ui/text";
 import { useThemeStyles } from "@/hooks/use-theme-styles";
@@ -32,6 +33,7 @@ const QueuedMessages = ({ messages, onRemove }: QueuedMessagesProps) => {
       {messages.map((message) => (
         <View key={message.id} style={styles.row}>
           <View style={styles.body}>
+            {message.brainContexts ? <BrainChips contexts={message.brainContexts} /> : null}
             <AttachmentTray items={message.attachments} />
             <Text variant="bodySmall" numberOfLines={2}>
               {message.prompt}

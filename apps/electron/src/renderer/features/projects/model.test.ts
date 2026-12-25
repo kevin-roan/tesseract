@@ -300,8 +300,8 @@ describe("activity, sorting, filtering, cards", () => {
     const procs = [process("p1", "run")];
     const runs = [run("r1", "ai")];
     const cards = ["idle", "run", "ai", "idle2"].map((id) => cardModel(project(id), procs, [], runs, NOW));
-    expect(cards.filter((c) => inTab(c.activity, "active")).map((c) => c.id)).toEqual(["run", "ai"]);
-    expect(cards.filter((c) => inTab(c.activity, "idle")).map((c) => c.id)).toEqual(["idle", "idle2"]);
+    expect(cards.filter((c) => inTab(c, "active")).map((c) => c.id)).toEqual(["run", "ai"]);
+    expect(cards.filter((c) => inTab(c, "idle")).map((c) => c.id)).toEqual(["idle", "idle2"]);
     expect(groupByActivity(cards).map((g) => [g.id, g.cards.map((c) => c.id)])).toEqual([
       ["agent", ["ai"]],
       ["running", ["run"]],

@@ -11,6 +11,7 @@ import type { Theme } from "@/theme";
 
 import { CHATS_SCREEN_COPY } from "../../utils/content";
 import { conversationPlace } from "../../utils/conversations";
+import type { ForkOrigin } from "../../utils/forks";
 import SessionRow from "../session-row";
 
 export type ChatListProps = {
@@ -20,6 +21,9 @@ export type ChatListProps = {
   onRetry: () => void;
   onOpen: (session: ClaudeSession) => void;
   projectName: (projectId: string | null) => string | null;
+  forkOf: (session: ClaudeSession) => ForkOrigin | null;
+  /** Whether the user marked the chat to check later. */
+  needsMe: (session: ClaudeSession) => boolean;
   refreshing: boolean;
   onRefresh: () => void;
   /** Switches between recent chats and all of them. */
@@ -43,12 +47,12 @@ const createStyles = ({ colors, spacing, gutter, maxContentWidth }: Theme) =>
 
 const keyOf = (session: ClaudeSession) => session.sessionId;
 
-const ChatList = ({ items, loading, error, onRetry, onOpen, projectName, refreshing, onRefresh, rangeLabel, onToggleRange }: ChatListProps) => {
+const ChatList = ({ items, loading, error, onRetry, onOpen, projectName, forkOf, needsMe, refreshing, onRefresh, rangeLabel, onToggleRange }: ChatListProps) => {
   const { theme, styles } = useThemeStyles(createStyles);
 
   const renderItem: ListRenderItem<ClaudeSession> = useCallback(
-    ({ item }) => <SessionRow session={item} project={conversationPlace(item, projectName)} onOpen={onOpen} />,
-    [projectName, onOpen],
+    ({ item }) => <SessionRow session={item} project={conversationPlace(item, projectName)} fork={forkOf(item)} needsMe={needsMe(item)} onOpen={onOpen} />,
+    [projectName, forkOf, needsMe, onOpen],
   );
   const renderSeparator = useCallback(() => <View style={styles.divider} />, [styles]);
 

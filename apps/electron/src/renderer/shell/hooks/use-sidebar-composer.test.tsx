@@ -49,10 +49,22 @@ describe("useSidebarComposer", () => {
     expect(starts[0]).toMatchObject({ prompt: "Fix it", agent: "codex", providerId: "codex-work", effort: "low" });
   });
 
-  it("hands a plain prompt to the Agents page", async () => {
+  it("hands a plain prompt with the chosen provider to the Agents page", async () => {
     renderRoutes([{ path: "*", element: <Probe /> }], "/overview");
+    await screen.findByText(/^codex/);
     act(() => composer.send({ prompt: "Fix it", projectId: null }));
-    expect(await screen.findByText(/"send":true/)).toBeTruthy();
+    const shown = await screen.findByText(/"send":true/);
+    expect(shown.textContent).toContain('"agent":"codex"');
+    expect(shown.textContent).toContain('"providerId":"codex-work"');
+    expect(shown.textContent).toContain('"effort":"low"');
     expect(starts).toHaveLength(0);
+  });
+
+  it("starts a chat in a new window with the chosen provider", async () => {
+    renderRoutes([{ path: "*", element: <Probe /> }], "/overview");
+    await screen.findByText(/^codex/);
+    act(() => composer.sendToWindow({ prompt: "Fix it", projectId: "tesseract" }));
+    await waitFor(() => expect(starts).toHaveLength(1));
+    expect(starts[0]).toMatchObject({ prompt: "Fix it", projectId: "tesseract", agent: "codex", providerId: "codex-work", effort: "low" });
   });
 });

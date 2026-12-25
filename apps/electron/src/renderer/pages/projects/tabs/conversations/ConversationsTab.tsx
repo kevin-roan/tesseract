@@ -5,10 +5,11 @@ import { KeyedList } from "../../../../components/KeyedList";
 import { RecordRow } from "../../../../components/RecordRow";
 import { useChatRange } from "../../../../features/agents/chat-range";
 import { useSetChatRange } from "../../../../features/agents/hooks/use-chat-range";
+import { useForkLookup } from "../../../../features/agents/hooks/use-fork-lookup";
 import { useConversationsTab } from "./hooks/use-conversations-tab";
 import { CONVERSATIONS_LABELS as L } from "./labels";
+import { sessionNeedsMe } from "./model";
 import { sessionRow } from "./rows";
-import { SessionTranscriptDialog } from "./SessionTranscriptDialog";
 
 export interface ConversationsTabProps {
   projectId: string;
@@ -18,10 +19,11 @@ export interface ConversationsTabProps {
 
 export function ConversationsTab({ projectId, sessions, runs }: ConversationsTabProps) {
   const tab = useConversationsTab(projectId);
+  const forkOf = useForkLookup();
   const range = useChatRange((state) => state.range);
   const setRange = useSetChatRange();
   const listed =
-    range === "all" ? sessions : (sessions?.filter((session) => session.active || isRecentChat(session.startedAt, Date.now())) ?? null);
+    range === "all" ? sessions : (sessions?.filter((session) => session.active || sessionNeedsMe(session, runs) || isRecentChat(session.startedAt, Date.now())) ?? null);
   return (
     <ListGroup
       icon="agents"
@@ -39,12 +41,11 @@ export function ConversationsTab({ projectId, sessions, runs }: ConversationsTab
         label={L.list}
         items={listed ?? []}
         getKey={(session) => session.sessionId}
-        renderItem={(session) => <RecordRow {...sessionRow(session, runs, tab.openSession)} />}
+        renderItem={(session) => <RecordRow {...sessionRow(session, runs, forkOf, tab.openSession)} />}
       />
       {sessions?.length ? (
         <ActionButton size="sm" variant="flat" label={range === "all" ? L.showRecent : L.showAll} onClick={() => setRange(range === "all" ? "recent" : "all")} />
       ) : null}
-      {tab.transcript ? <SessionTranscriptDialog session={tab.transcript} onClose={tab.closeTranscript} /> : null}
     </ListGroup>
   );
 }

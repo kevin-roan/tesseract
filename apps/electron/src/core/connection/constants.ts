@@ -41,3 +41,10 @@ export const MACHINE_STATUS = {
 } as const;
 export const SANDBOX_STACK_KEY = "sandboxStack";
 export const PROJECT_NAME_PATTERN = /^[a-z0-9][a-z0-9_-]*$/;
+
+export const NETWORK = {
+  services: ["sandbox", "host-workspace"],
+  statusTimeoutMs: 5_000,
+  probeTimeoutMs: 3_000,
+  claimTimeoutMs: 10_000,
+} as const;

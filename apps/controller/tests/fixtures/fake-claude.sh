@@ -17,6 +17,7 @@ fi
 if [[ " $* " == *" --input-format stream-json "* ]]; then
   IFS= read -r line
   prompt="${line#*\"content\":\"}"
+  [[ "$line" == *'"content":['* ]] && prompt="brain ${line#*\"text\":\"}"
   prompt="${prompt%\"\}\}}"
   prompt="${prompt//\\n/$'\n'}"
 else
@@ -24,8 +25,14 @@ else
 fi
 
 if [[ " $* " == *" --no-session-persistence "* ]]; then
-  # Run title call: "untitled…" prompts get no title.
+  # Run title call: "untitled…" prompts get no title. Speech scripts get markdown to clean, and none for a "mute" reply.
+  # Brain summaries fail for a chat that says "forgetful".
   case "$prompt" in
+    *"<chat>"*forgetful*) printf '%s\n' '{"type":"result","is_error":true,"result":"no"}' ;;
+    *"<current_context>"*) printf '%s\n' '{"type":"result","is_error":false,"result":"Title: Other name\nSummary: Updated notes.\n\n## Working on\nThe login flow, second version."}' ;;
+    *"<chat>"*) printf '%s\n' '{"type":"result","is_error":false,"result":"Title: Login flow\nSummary: The login flow of the mobile app.\n\n## Working on\nThe login flow."}' ;;
+    *"<reply>"*mute*) printf '%s\n' '{"type":"result","is_error":true,"result":"no"}' ;;
+    *"<reply>"*) printf '%s\n' '{"type":"result","is_error":false,"result":"The **build**\n\npasses `now`."}' ;;
     untitled*) printf '%s\n' '{"type":"result","is_error":false,"result":""}' ;;
     *) printf '%s\n' '{"type":"result","is_error":false,"result":"\"Fake title for '"${#prompt}"' chars.\""}' ;;
   esac

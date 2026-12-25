@@ -44,6 +44,8 @@ export default function ChatsScreen() {
           onRetry={chats.retry}
           onOpen={chats.open}
           projectName={chats.projectName}
+          forkOf={chats.forkOf}
+          needsMe={chats.needsMe}
           refreshing={chats.refreshing}
           onRefresh={chats.refresh}
           rangeLabel={chats.range === "all" ? CHATS_TAB_COPY.showRecent : CHATS_TAB_COPY.showAll}

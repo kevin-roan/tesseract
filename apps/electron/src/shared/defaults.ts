@@ -20,6 +20,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
   interfaceFont: DEFAULT_INTERFACE_FONT,
   codeFont: DEFAULT_CODE_FONT,
   zoom: 1,
+  windowZoom: {},
   sidebarWidth: SIDEBAR_WIDTH_DEFAULT,
   sidebarHidden: false,
   hostShellAutostart: false,

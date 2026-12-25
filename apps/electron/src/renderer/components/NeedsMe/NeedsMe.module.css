@@ -1,0 +1,51 @@
+.line {
+  display: flex;
+}
+
+.chip,
+.badge {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  border-radius: var(--to-radius-pill);
+  color: var(--to-success);
+  white-space: nowrap;
+}
+
+.chip {
+  gap: 6px;
+  min-height: 26px;
+  padding: 0 10px 0 8px;
+  border: 1px solid var(--to-success);
+  background: var(--to-success-muted);
+  font: 500 12px/18px var(--to-font-sans);
+  cursor: pointer;
+  transition: var(--to-state-transition);
+}
+
+.chip:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--to-success) 24%, transparent);
+}
+
+.chip[aria-pressed="true"],
+.chip[aria-pressed="true"]:hover {
+  background: var(--to-success);
+  color: var(--to-background);
+}
+
+.chip:focus-visible {
+  outline: 2px solid var(--to-focus-ring);
+  outline-offset: 1px;
+}
+
+.chip:disabled {
+  opacity: 0.6;
+}
+
+.badge {
+  gap: 4px;
+  min-height: 20px;
+  padding: 0 8px 0 6px;
+  background: var(--to-success-muted);
+  font: 500 12px/16px var(--to-font-sans);
+}

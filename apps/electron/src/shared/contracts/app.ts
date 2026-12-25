@@ -3,7 +3,7 @@ import type { DefineContract } from "../ipc-types";
 import type { HostTailnetMode } from "./tailnet";
 import type { KeybindingOverrides } from "../keybindings";
 import type { PageId, PreferencesSectionId } from "../routes";
-import type { Appearance, RuntimeInfo } from "../runtime";
+import type { Appearance, RuntimeInfo, WindowZoom } from "../runtime";
 import type { CodeFontId, InterfaceFontId } from "../fonts";
 import type { ThemeId } from "../themes";
 
@@ -13,7 +13,10 @@ export interface AppSettings {
   lightTheme: ThemeId;
   interfaceFont: InterfaceFontId;
   codeFont: CodeFontId;
+  /** The main window's zoom. */
   zoom: number;
+  /** The zoom of the other windows, by kind. */
+  windowZoom: WindowZoom;
   sidebarWidth: number;
   sidebarHidden: boolean;
   hostShellAutostart: boolean;

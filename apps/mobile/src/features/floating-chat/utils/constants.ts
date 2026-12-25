@@ -9,6 +9,8 @@ export const WINDOW_RESIZE_HANDLE = 28;
 export const WINDOW_DRAG_SLOP = 6;
 /** Size of the window as it leaves the chat button. */
 export const WINDOW_ENTER_SCALE = 0.2;
+/** Share of the way out of the bubble by which the window is solid. */
+export const WINDOW_FADE_SPAN = 0.3;
 
 /** Progress by which the window's contents are gone on the way to the chat button. */
 export const WINDOW_CONTENT_FADE_END = 0.6;

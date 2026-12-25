@@ -4,6 +4,8 @@ import type { ShortcutId } from "../shortcuts/constants";
 export const PALETTE_WIDTH_PX = 640;
 export const PALETTE_RECENT_LIMIT = 5;
 export const PALETTE_RESULT_LIMIT = 50;
+export const MESSAGE_SEARCH = { debounceMs: 200, staleMs: 10_000, limit: 30 } as const;
+export const MESSAGE_SEARCH_KEY = (query: string) => ["agents", "message-search", query] as const;
 export const PALETTE_SOURCE_BUILTIN = "builtin";
 export const PALETTE_SOURCE_PROJECTS = "projects";
 export const PALETTE_HIGHLIGHT_LAYOUT_ID = "command-palette-highlight";

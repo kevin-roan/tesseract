@@ -143,6 +143,7 @@ export function useComposerAgent({
     /** What a run is started with. */
     request,
     problem,
+    provider,
     /** A new chat's default is not known yet. */
     waiting: loading && !fixed,
     manage,

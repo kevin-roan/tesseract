@@ -3,9 +3,9 @@ import { BrowserWindow } from "electron";
 import { ROUTE } from "../../shared/routes";
 import { WINDOW_LABELS } from "../labels";
 import { trackRendererLoad } from "../services/idle";
-import { currentSettings } from "../services/settings";
 import { CHAT_WINDOW, CHAT_WINDOW_OFFSET } from "./config";
 import { baseWindowOptions, focusWindow, getWindow, loadRoute } from "./manager";
+import { initWindowZoom } from "./zoom";
 
 const windows = new Map<string, BrowserWindow>();
 
@@ -36,7 +36,7 @@ export async function createChatWindow(runId: string): Promise<BrowserWindow> {
   window.on("closed", () => {
     if (windows.get(runId) === window) windows.delete(runId);
   });
-  window.webContents.setZoomFactor(currentSettings().zoom);
+  initWindowZoom(window, "chat");
   window.once("ready-to-show", () => window.show());
   await loadRoute(window, ROUTE.chat(runId));
   return window;

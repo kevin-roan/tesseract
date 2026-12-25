@@ -60,7 +60,7 @@ const SpeechSheet = ({ visible, onClose }: SpeechSheetProps) => {
       testID="speech-sheet"
     >
       {picking ? (
-        <VoiceList voices={speech.voices} selectedId={speech.voiceId} onSelect={speech.selectVoice} />
+        <VoiceList voices={speech.voices} piper={speech.piper} selectedId={speech.voiceId} onSelect={speech.selectVoice} />
       ) : (
         <>
           <View style={styles.levels}>

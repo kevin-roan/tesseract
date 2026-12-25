@@ -272,7 +272,7 @@ The root is a crossfade stack with two children: `state` (EmptyState) and `conte
 `content` is a vertical box:
 
 1. **List toolbar** `.to-list-toolbar`: padding `8px 12px 8px 12px`, horizontal, gap 8.
-   - Start (hexpand, gap 8, vertically centered) holds the **PillTabs** with the options `all: "All projects"`, `active: "Active"`, `idle: "Idle"`. The aria-label is `Project filter`.
+   - Start (hexpand, gap 8, vertically centered) holds the **PillTabs** with the options `all: "All projects"`, `active: "Active"`, `idle: "Idle"`, `hidden: "Hidden"` (hidden projects count and show only there). The aria-label is `Project filter`.
    - End (gap 2) holds two **toolbar toggles**, in this order:
      1. `list-filter` (tooltip and aria `Search projects`, initially off).
      2. `sliders-horizontal` (tooltip `Group by status`, initially off).

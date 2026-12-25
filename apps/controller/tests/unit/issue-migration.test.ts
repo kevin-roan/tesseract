@@ -25,6 +25,8 @@ describe("issues migration", () => {
     old.run("ALTER TABLE agent_runs DROP COLUMN provider_id");
     old.run("ALTER TABLE agent_runs DROP COLUMN forked_from_session_id");
     old.run("ALTER TABLE agent_runs DROP COLUMN forked_from_run_id");
+    old.run("ALTER TABLE agent_runs DROP COLUMN brain_contexts");
+    old.run("ALTER TABLE agent_runs DROP COLUMN needs_me");
     old.run("DROP INDEX inbox_by_verdict");
     old.run("ALTER TABLE inbox DROP COLUMN verdict_id");
     old.run("DROP TABLE verdicts");

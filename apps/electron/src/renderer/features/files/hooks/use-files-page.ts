@@ -5,6 +5,7 @@ import { useShallow } from "zustand/react/shallow";
 import { usePageParams } from "../../../app/navigation";
 import type { ChoiceOption } from "../../../components/ChoiceDropdown";
 import type { PillTab } from "../../../components/PillTabs";
+import { projectBadges, type ProjectBadge } from "../../agents/tints";
 import { useWorkspaceProjects } from "../../projects/hooks/use-workspace";
 import type { FileView } from "../constants";
 import {
@@ -54,6 +55,7 @@ export interface FilesPageModel {
   outputFilter: FilterState;
   shared: { groups: FileGroup<SharedItem>[]; empty: EmptyCopy };
   builds: { status: "loading" | "error" | "content"; error: string | null; groups: FileGroup<BuildOutput>[]; empty: EmptyCopy };
+  badges: Record<string, ProjectBadge>;
   notice: FilesNotice;
   actions: FileActions;
   received: ReceivedFiles;
@@ -79,6 +81,7 @@ export function useFilesPage(): FilesPageModel {
   const setOutputProject = useCallback((value: string) => filesStore.setFilters({ outputProject: value }), []);
 
   const names = useMemo(() => projectNames(projects), [projects]);
+  const badges = useMemo(() => projectBadges(projects), [projects]);
   const sharedOptions = useMemo(() => projectOptions(data.artifacts, names), [data.artifacts, names]);
   const outputOptions = useMemo(() => projectOptions(data.outputs, names), [data.outputs, names]);
   const sources = useMemo(() => sourceOptions(), []);
@@ -139,6 +142,7 @@ export function useFilesPage(): FilesPageModel {
     outputFilter: { options: outputOptions, value: outputValue, onChange: setOutputProject },
     shared: { groups, empty: sharedEmptyCopy(sharedTotal) },
     builds: { status: buildsStatus, error: data.outputsError, groups: outputGroups, empty: buildsEmptyCopy(data.outputs?.length ?? 0) },
+    badges,
     notice,
     actions,
     received,

@@ -32,7 +32,8 @@ indicators; no staggered entrances on lists; instant under reduced motion. Hapti
 
 ## Launch
 
-No splash overlay, intro or wordmark. Native splash hides with a ≤150 ms fade on the first frame after the paired machines
+On a cold start the launch intro (`src/features/launch-intro`) covers the app for about 1.8 s: embers gather into the
+wordmark, then it fades out. The app loads underneath, a tap skips it, and reduced motion and web never show it. Native splash hides with a ≤150 ms fade on the first frame after the paired machines
 are hydrated. At most 6 font faces; a missing font never blocks the first frame. Island, notifier and update prompt
 mount after first interaction-idle.
 

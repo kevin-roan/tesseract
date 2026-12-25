@@ -1,6 +1,6 @@
 import { ProjectGrid } from "../../../components/ProjectCard";
 import { Text } from "../../../components/Text";
-import type { CardGroup } from "../../../features/projects/types";
+import type { CardGroup, CardModel } from "../../../features/projects/types";
 import styles from "./ProjectsList.module.css";
 
 export interface ProjectSectionsProps {
@@ -8,9 +8,10 @@ export interface ProjectSectionsProps {
   showHeadings: boolean;
   onOpen(id: string): void;
   onAsk(id: string): void;
+  onToggleHidden(card: CardModel): void;
 }
 
-export function ProjectSections({ groups, showHeadings, onOpen, onAsk }: ProjectSectionsProps) {
+export function ProjectSections({ groups, showHeadings, onOpen, onAsk, onToggleHidden }: ProjectSectionsProps) {
   return (
     <>
       {groups.map((group) => (
@@ -23,7 +24,7 @@ export function ProjectSections({ groups, showHeadings, onOpen, onAsk }: Project
               </Text>
             </div>
           ) : null}
-          <ProjectGrid items={group.cards} onOpen={onOpen} onAsk={onAsk} />
+          <ProjectGrid items={group.cards} onOpen={onOpen} onAsk={onAsk} onToggleHidden={onToggleHidden} />
         </section>
       ))}
     </>

@@ -1,4 +1,5 @@
 import { MOUSE_BUTTONS } from "./config";
+import { blockNativeTouch } from "./dom";
 import {
   movePointer,
   pointerDelta,
@@ -44,6 +45,7 @@ export class Trackpad {
     this.gestures = new TrackpadGestures(options, (action) => this.perform(action));
     this.resize.observe(stage);
 
+    blockNativeTouch(this.layer);
     this.layer.addEventListener("pointerdown", (event) => this.onPointer(event));
     this.layer.addEventListener("pointermove", (event) => this.onPointer(event));
     this.layer.addEventListener("pointerup", (event) => this.onPointer(event));

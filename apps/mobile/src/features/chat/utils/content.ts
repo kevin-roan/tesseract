@@ -15,6 +15,12 @@ export const COMPOSER_COPY = {
   removeQueued: "Remove queued message",
 } as const;
 
+export const NEEDS_ME_COPY = {
+  label: "Needs me",
+  mark: "Highlights this chat so you check it later",
+  clear: "Removes the highlight once you checked it",
+} as const;
+
 export const COMPOSER_PROVIDER_COPY = {
   manage: "Manage providers",
   search: "Search models",

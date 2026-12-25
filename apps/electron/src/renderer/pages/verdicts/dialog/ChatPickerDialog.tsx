@@ -1,3 +1,4 @@
+import { ForkedFrom } from "../../../components/ForkedFrom";
 import { useRef } from "react";
 import { ActionButton } from "../../../components/ActionButton";
 import { Checkbox } from "../../../components/Checkbox";
@@ -71,6 +72,7 @@ function ChatPicker({ choices, selected, names, initialProject, onToggle }: Chat
               onChange={() => onToggle(chat.id)}
               trailing={
                 <span className={styles.meta}>
+                  <ForkedFrom fork={chat.fork} className={styles.fork} />
                   {showProject ? (
                     <Text variant="caption" color="text-tertiary" redact className={styles.project}>
                       {projectName(chat.projectId, names)}
@@ -78,8 +80,8 @@ function ChatPicker({ choices, selected, names, initialProject, onToggle }: Chat
                   ) : null}
                   <span className={styles.time}>
                     {chat.running ? <Spinner size={12} label={L.running} /> : null}
-                    <Text variant="caption" color={chat.running ? "text-secondary" : "text-tertiary"} tabular>
-                      {chat.running ? L.running : formatRelativeTime(chat.activeAt)}
+                    <Text variant="caption" color={chat.errored ? "danger" : chat.running ? "text-secondary" : "text-tertiary"} tabular>
+                      {chat.running ? L.running : chat.errored ? L.errored : formatRelativeTime(chat.activeAt)}
                     </Text>
                   </span>
                 </span>

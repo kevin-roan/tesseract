@@ -1,4 +1,5 @@
 import type { AndroidKey, DeviceScreenClientMessage, DeviceScreenServerMessage } from "@tesseract/protocol";
+import type { DevicePageCommand, DevicePageState } from "@tesseract/protocol/bridge";
 import { KeyBar, Overlay, StatusBadge, type ConnectionState } from "./lib/components";
 import {
   ANDROID_HARDWARE_KEYS,
@@ -13,7 +14,7 @@ import {
   type DeviceBarKeyId,
   type DeviceKind,
 } from "./lib/config";
-import { applyImmersive, applyInsets, requireElement } from "./lib/dom";
+import { applyImmersive, applyInsets, blockNativeTouch, requireElement, trackVisualViewport } from "./lib/dom";
 import { takeFragment } from "./lib/fragment";
 import { FrameCanvas } from "./lib/frame-canvas";
 import { canDecodeH264, H264Decoder } from "./lib/h264-decoder";
@@ -35,6 +36,8 @@ const canvas = requireElement<HTMLCanvasElement>("[data-screen]");
 const status = new StatusBadge(requireElement("[data-status]"));
 const title = requireElement("[data-title]");
 const overlay = new Overlay(requireElement("[data-overlay]"));
+const notice = requireElement("[data-notice]");
+const keyBar = requireElement("[data-keys]");
 const textInput = requireElement<HTMLTextAreaElement>("[data-text-input]");
 const screen = new FrameCanvas(stage, canvas);
 const pointers = new PointerSlots(ANDROID_INPUT.maxPointers);
@@ -43,6 +46,7 @@ let socket: WebSocket | null = null;
 let previousText = TEXT_INPUT_SENTINEL;
 let decoder: H264Decoder | null = null;
 let decoderFailed = false;
+let reported: DevicePageState = { state: "connecting", commands: true, reason: null, deviceName: null, width: null, height: null };
 
 function closeDecoder(): void {
   decoder?.close();
@@ -59,9 +63,16 @@ function onDecoderError(): void {
   showServerError(MESSAGES.decoderFailed);
 }
 
-function setState(state: ConnectionState, text: string, extra: Record<string, unknown> = {}): void {
+function report(patch: Partial<DevicePageState>): void {
+  reported = { ...reported, ...patch };
+  postToHost({ type: profile.stateMessage, ...reported });
+}
+
+function setState(state: ConnectionState, text: string, reason: string | null = null): void {
   status.set(state, text);
-  postToHost({ type: profile.stateMessage, state, ...extra });
+  notice.textContent = text;
+  notice.hidden = state !== "connecting";
+  report({ state, reason });
 }
 
 function requestReconnect(): void {
@@ -75,13 +86,13 @@ function requestReconnect(): void {
 }
 
 function showDisconnected(reason: string | null): void {
-  setState("disconnected", MESSAGES.disconnected, reason ? { reason } : {});
+  setState("disconnected", MESSAGES.disconnected, reason);
   overlay.show(reason ? `${MESSAGES.disconnected}: ${reason}` : MESSAGES.disconnected, { label: MESSAGES.reconnect, run: requestReconnect });
 }
 
 /** The daemon refused or ended the stream on purpose: no automatic retry, only the button. */
 function showServerError(message: string): void {
-  setState("error", message, { reason: message });
+  setState("error", message, message);
   overlay.show(message, { label: MESSAGES.reconnect, run: requestReconnect });
 }
 
@@ -93,9 +104,12 @@ function receive(message: DeviceScreenServerMessage): string | null {
   if (message.type === "error") return message.message;
   if (message.type === "meta") {
     title.textContent = message.deviceName || profile.title;
+    reported = { ...reported, deviceName: message.deviceName || null, width: message.width, height: message.height };
     setState("connected", MESSAGES.connected);
     closeDecoder();
     if (message.codec === "h264") decoder = new H264Decoder((frame) => screen.drawFrame(frame), onDecoderError);
+  } else if (message.width !== reported.width || message.height !== reported.height) {
+    report({ width: message.width, height: message.height });
   }
   screen.setScreenSize({ width: message.width, height: message.height });
   return null;
@@ -155,6 +169,7 @@ function touch(action: "down" | "move" | "up" | "cancel", pointerId: number, eve
   if (position) send({ type: "touch", action, pointerId, ...position, pressure: action === "up" ? 0 : 1 });
 }
 
+blockNativeTouch(canvas);
 canvas.addEventListener("pointerdown", (event) => {
   event.preventDefault();
   if (event.pointerType === "mouse" && event.button !== 0) return;
@@ -227,21 +242,29 @@ function resetTextInput(): void {
   previousText = TEXT_INPUT_SENTINEL;
 }
 
-function toggleKeyboard(): void {
-  if (document.activeElement === textInput) textInput.blur();
-  else {
-    resetTextInput();
-    textInput.focus();
+function setKeyboard(open: boolean): void {
+  if (!open) {
+    textInput.blur();
+    return;
   }
+  resetTextInput();
+  textInput.focus();
+}
+
+function run(command: DevicePageCommand): void {
+  if (command.kind === "key-bar") keyBar.hidden = !command.visible;
+  else if (command.kind === "keyboard") setKeyboard(command.open);
+  else if (command.kind === "rotate") send({ type: "rotate" });
+  else sendKey(command.key);
 }
 
 function pressBarKey(key: DeviceBarKeyId): void {
-  if (key === "keyboard") toggleKeyboard();
-  else if (key === "rotate") send({ type: "rotate" });
-  else sendKey(key);
+  if (key === "keyboard") setKeyboard(document.activeElement !== textInput);
+  else if (key === "rotate") run({ kind: "rotate" });
+  else run({ kind: "key", key });
 }
 
-const bar = new KeyBar<DeviceBarKeyId>(requireElement("[data-keys]"), profile.bar, pressBarKey);
+const bar = new KeyBar<DeviceBarKeyId>(keyBar, profile.bar, pressBarKey);
 
 textInput.addEventListener("input", () => {
   const current = textInput.value;
@@ -270,7 +293,8 @@ textInput.addEventListener("blur", () => bar.setActive("keyboard", false));
 
 title.textContent = profile.title;
 requireElement("[data-bar]").hidden = embedded;
-exposeHostApi({ reconnect: (ticket: string) => void connect(ticket), setInsets: applyInsets, setImmersive: applyImmersive });
+trackVisualViewport(() => screen.layout());
+exposeHostApi({ reconnect: (ticket: string) => void connect(ticket), setInsets: applyInsets, setImmersive: applyImmersive, device: run });
 resetTextInput();
 
 if (!firstTicket) {

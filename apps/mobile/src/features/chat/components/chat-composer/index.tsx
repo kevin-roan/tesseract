@@ -1,12 +1,18 @@
 import type { ReactNode } from "react";
+import { View } from "react-native";
 import { CaretDownIcon, FolderSimpleIcon, PlugsConnectedIcon } from "phosphor-react-native";
 import { LIMITS } from "@tesseract/protocol";
 
 import Chip from "@/components/ui/chip";
 import Composer from "@/components/ui/composer";
 import Notice from "@/components/ui/notice";
+import Text from "@/components/ui/text";
 import DropZone from "@/features/attachments/components/drop-zone";
 import AttachmentTray from "@/features/attachments/components/attachment-tray";
+import BrainButton from "@/features/brain/components/brain-button";
+import BrainChips from "@/features/brain/components/brain-chips";
+import BrainPicker from "@/features/brain/components/brain-picker";
+import { BRAIN_PICKER_COPY } from "@/features/brain/utils/content";
 import { useFloatingHost } from "@/features/floating-chat/hooks/use-floating-host";
 import RecordingBar from "@/features/voice/components/recording-bar";
 import { DICTATION_COPY } from "@/features/voice/utils/constants";
@@ -16,6 +22,7 @@ import type { ChatComposerState } from "../../hooks/use-chat-composer";
 import type { QueuedMessage } from "../../store/queue-store";
 import { COMPOSER_COPY, COMPOSER_PROVIDER_COPY } from "../../utils/content";
 import ChoiceSheet from "../choice-sheet";
+import NeedsMeChip from "../needs-me-chip";
 import NewProjectSheet from "../new-project-sheet";
 import QueuedMessages from "../queued-messages";
 import SlashCommandHints from "../slash-command-hints";
@@ -36,7 +43,7 @@ export type ChatComposerProps = {
 const ChatComposer = ({ composer, placeholder, banner, queued, onStop, autoFocus, testID }: ChatComposerProps) => {
   const { styles } = useThemeStyles(createStyles);
   const droppable = useFloatingHost() === null;
-  const { voice, attachments, agent, mode, model, effort, account, project, clipboard } = composer;
+  const { voice, attachments, agent, mode, model, effort, account, project, clipboard, brain, needsMe } = composer;
   const recording = voice.phase === "recording";
   const idle = voice.phase === "idle";
 
@@ -53,6 +60,8 @@ const ChatComposer = ({ composer, placeholder, banner, queued, onStop, autoFocus
           message={composer.problem.message}
           actionLabel={COMPOSER_PROVIDER_COPY.manage}
           onAction={composer.manageProviders ?? undefined}
+          dismissLabel={COMPOSER_COPY.dismiss}
+          onDismiss={composer.dismissProblem ?? undefined}
           testID="composer-provider-problem"
         />
       ) : null}
@@ -76,6 +85,7 @@ const ChatComposer = ({ composer, placeholder, banner, queued, onStop, autoFocus
         attachDisabled={!composer.attach.enabled || composer.sending}
         onPaste={clipboard.canPaste ? clipboard.paste : undefined}
         onPasteImages={attachments.canAttach && !composer.sending ? clipboard.pasteImages : undefined}
+        actions={<BrainButton brain={brain} disabled={composer.sending} onPress={() => composer.openSheet("brain")} />}
         tools={
           idle ? (
             <>
@@ -121,11 +131,24 @@ const ChatComposer = ({ composer, placeholder, banner, queued, onStop, autoFocus
         }
         accessory={
           idle ? (
-            <AttachmentTray
-              items={attachments.items}
-              onRemove={attachments.remove}
-              onRetry={attachments.retry}
-            />
+            <>
+              <AttachmentTray
+                items={attachments.items}
+                onRemove={attachments.remove}
+                onRetry={attachments.retry}
+              />
+              {brain.picked.length > 0 ? (
+                <View style={styles.brain}>
+                  <BrainChips contexts={brain.picked} onRemove={composer.sending ? undefined : brain.remove} testID="composer-brain-chips" />
+                  {brain.tooMany ? (
+                    <Text variant="caption" color="warning" accessibilityLiveRegion="polite">
+                      {BRAIN_PICKER_COPY.tooMany}
+                    </Text>
+                  ) : null}
+                </View>
+              ) : null}
+              {needsMe ? <NeedsMeChip active={needsMe.active} disabled={needsMe.saving} onToggle={needsMe.toggle} /> : null}
+            </>
           ) : null
         }
         replacement={
@@ -209,6 +232,7 @@ const ChatComposer = ({ composer, placeholder, banner, queued, onStop, autoFocus
         onClose={composer.closeSheet}
         onDismissed={composer.onSheetDismissed}
       />
+      <BrainPicker brain={brain} projectId={composer.projectId} visible={composer.sheet === "brain"} onClose={composer.closeSheet} />
       {project ? (
         <ChoiceSheet
           visible={composer.sheet === "project"}

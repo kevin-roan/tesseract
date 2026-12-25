@@ -17,6 +17,7 @@ import type {
   RunProjectGit,
   SendArtifact,
   SendProjectFile,
+  MarkAgentRun,
   StartAgentRun,
   StartBuild,
   StartProcess,
@@ -192,6 +193,12 @@ export const useDeleteSessions = () =>
 export const useCancelAgentRun = () =>
   useSandboxMutation(
     (client, runId: string) => client.cancelAgentRun(runId),
+    (queryClient, sandboxId, run) => storeAgentRun(queryClient, sandboxId, run),
+  );
+
+export const useMarkAgentRun = () =>
+  useSandboxMutation(
+    (client, { runId, ...body }: MarkAgentRun & { runId: string }) => client.markAgentRun(runId, body),
     (queryClient, sandboxId, run) => storeAgentRun(queryClient, sandboxId, run),
   );
 

@@ -15,10 +15,15 @@ export type SandboxQueryOptions = {
 export function useSandboxQuery<T>(
   key: (sandboxId: string) => QueryKey,
   fetcher: (client: TesseractClient, signal: AbortSignal) => Promise<T>,
-  options: SandboxQueryOptions & { initialData?: (sandboxId: string) => T | undefined } = {},
+  options: SandboxQueryOptions & {
+    initialData?: (sandboxId: string) => T | undefined;
+    /** Like `refetchInterval`, for as long as what was read last asks for it. */
+    pollWhile?: { intervalMs: number; when: (data: T) => boolean };
+  } = {},
 ): UseQueryResult<T, Error> {
   const { sandbox, client } = useSandboxClient();
   const focused = useScreenFocused();
+  const { pollWhile } = options;
   const enabled = client !== null && (options.enabled ?? true);
 
   return useQuery({
@@ -30,7 +35,11 @@ export function useSandboxQuery<T>(
     enabled,
     initialData: sandbox && options.initialData ? () => options.initialData?.(sandbox.id) : undefined,
     subscribed: focused,
-    refetchInterval: focused && options.refetchInterval ? options.refetchInterval : false,
+    refetchInterval: pollWhile
+      ? ({ state }) => (focused && state.data !== undefined && pollWhile.when(state.data) ? pollWhile.intervalMs : false)
+      : focused && options.refetchInterval
+        ? options.refetchInterval
+        : false,
     ...(options.staleTime === undefined ? {} : { staleTime: options.staleTime }),
   });
 }

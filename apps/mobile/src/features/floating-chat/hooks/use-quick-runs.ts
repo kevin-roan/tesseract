@@ -2,6 +2,7 @@ import { useCallback, useMemo } from "react";
 import type { AgentRun } from "@tesseract/protocol";
 
 import { AGENT_DETAILS } from "@/features/chat/utils/agents";
+import { useForkOrigin } from "@/features/chats/hooks/use-fork-origin";
 import { promptTitle } from "@/features/chats/utils/conversations";
 import { useInbox } from "@/features/inbox/hooks/use-inbox";
 import { needsAttention } from "@/features/inbox/utils/group";
@@ -37,21 +38,24 @@ export function useQuickRuns() {
     () => new Set((inbox.data?.items ?? []).filter(needsAttention).map((item) => item.agentRunId)),
     [inbox.data],
   );
+  const forkOf = useForkOrigin();
   const describe = useCallback(
     (key: string, run: AgentRun) => ({
       key,
       runId: run.id,
       title: chatTitle(run),
+      fork: forkOf({ agentRunId: run.id, sessionId: run.sessionId }),
       project: projectName(run.projectId) ?? FLOATING_CHAT_COPY.noProject,
       projectIcon: frameworkIcon(run.projectId ? frameworks.get(run.projectId) : undefined),
       attention: Boolean(run.pendingQuestion) || waiting.has(run.id),
+      needsMe: run.needsMe ?? false,
       running: run.state === "running",
       state: stateLabel(run.state),
       tone: agentRunTone(run.state),
       time: formatRelativeTime(run.endedAt ?? run.startedAt, now),
       agent: AGENT_DETAILS[run.agent],
     }),
-    [projectName, frameworks, waiting, now],
+    [projectName, frameworks, waiting, forkOf, now],
   );
   const items = useMemo(() => quickRuns(ids, runs.data ?? []).map(({ id, latest }) => describe(id, latest)), [ids, runs.data, describe]);
 

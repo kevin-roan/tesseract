@@ -8,7 +8,9 @@ import { ResizeHandle } from "../components/ResizeHandle";
 import { SplitView } from "../components/SplitView";
 import { ToastHost } from "../components/Toast";
 import { useInboxDesktopNotifications } from "../features/agents/hooks/use-inbox-desktop-notifications";
+import { useBrainEvents } from "../features/brain/hooks/use-brain-events";
 import { useInboxEvents } from "../features/inbox/hooks/use-inbox-events";
+import { BackgroundSpeech, useSpeechHost } from "../features/speech";
 import { useVerdictEvents } from "../features/verdicts/hooks/use-verdict-events";
 import { useVoiceHost } from "../features/voice";
 import { PreferencesDialog } from "../pages/preferences/PreferencesDialog";
@@ -17,6 +19,7 @@ import { useBackdrop } from "./hooks/use-backdrop";
 import { useChatSwitching } from "./hooks/use-chat-switching";
 import { useCollapsed, useForcedPane } from "./hooks/use-collapsed";
 import { useMachineSwitch } from "./hooks/use-machine-switch";
+import { useOpenSpokenChat } from "./hooks/use-open-spoken-chat";
 import { useShellCommands } from "./hooks/use-shell-commands";
 import { useSidebarVisibility } from "./hooks/use-sidebar-visibility";
 import { useSidebarWidth } from "./hooks/use-sidebar-width";
@@ -36,7 +39,10 @@ export function Shell() {
   useInboxDesktopNotifications();
   useInboxEvents();
   useVerdictEvents();
+  useBrainEvents();
   useVoiceHost();
+  useSpeechHost();
+  const openSpokenChat = useOpenSpokenChat();
   const navigateTo = useNavigateTo();
   useChatSwitching((runId) => navigateTo("agents", { runId }));
   const backdrop = useBackdrop();
@@ -78,6 +84,7 @@ export function Shell() {
           </div>
           <DeviceDock />
         </div>
+        {sidebarHidden || (collapsed && showContent) ? <BackgroundSpeech opener={openSpokenChat} /> : null}
       </SplitView>
       <PreferencesDialog />
       <ShellDialogs />

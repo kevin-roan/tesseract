@@ -7,7 +7,7 @@ import {
   type VerdictAction,
   type VerdictNotify,
 } from "@tesseract/protocol";
-import type { Icon } from "phosphor-react-native";
+import { ChatCircleDotsIcon, CheckCircleIcon, ChecksIcon, XCircleIcon, type Icon } from "phosphor-react-native";
 
 import { buildTargetLabel } from "@/features/sandbox/utils/labels";
 
@@ -38,11 +38,11 @@ export type NotifyKey = keyof VerdictNotify;
 
 export const DEFAULT_NOTIFY: VerdictNotify = { attention: true, failure: true, eachFinished: false, allFinished: true };
 
-export const NOTIFY_OPTIONS: readonly { key: NotifyKey; label: string }[] = [
-  { key: "attention", label: VERDICT_FORM_COPY.notifyAttention },
-  { key: "failure", label: VERDICT_FORM_COPY.notifyFailure },
-  { key: "eachFinished", label: VERDICT_FORM_COPY.notifyEach },
-  { key: "allFinished", label: VERDICT_FORM_COPY.notifyAll },
+export const NOTIFY_OPTIONS: readonly { key: NotifyKey; label: string; icon: Icon }[] = [
+  { key: "attention", label: VERDICT_FORM_COPY.notifyAttention, icon: ChatCircleDotsIcon },
+  { key: "failure", label: VERDICT_FORM_COPY.notifyFailure, icon: XCircleIcon },
+  { key: "eachFinished", label: VERDICT_FORM_COPY.notifyEach, icon: CheckCircleIcon },
+  { key: "allFinished", label: VERDICT_FORM_COPY.notifyAll, icon: ChecksIcon },
 ];
 
 export type PresetOption = { preset: ActionPreset; label: string; icon: Icon };

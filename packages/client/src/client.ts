@@ -66,6 +66,7 @@ import {
   AgentRunBatchResultSchema,
   AgentRunDetailSchema,
   AgentRunListSchema,
+  AgentRunSearchSchema,
   AgentRunSchema,
   AgentStreamMessageSchema,
   appendQuery,
@@ -98,6 +99,9 @@ import {
   IssueCommentSchema,
   IssueDetailSchema,
   IssueListSchema,
+  BrainContextDetailSchema,
+  BrainContextListSchema,
+  BrainContextSchema,
   VerdictListSchema,
   VerdictSchema,
   IssueSchema,
@@ -138,6 +142,8 @@ import {
   SandboxStatusSchema,
   ServerEventSchema,
   SttStatusSchema,
+  SpeechScriptSchema,
+  TtsStatusSchema,
   AgentShellListSchema,
   AgentShellLogSchema,
   TerminalInfoSchema,
@@ -153,10 +159,14 @@ import {
   uiPaths,
   wsPaths,
   type AgentContext,
+  type CreateSpeechScript,
   type CreateTranscription,
   type CreateUpload,
   type Transcription,
   type SttStatus,
+  type SpeechScript,
+  type SynthesizeSpeech,
+  type TtsStatus,
   type UpdateStt,
   type Upload,
   type AgentRun,
@@ -166,8 +176,11 @@ import {
   type AgentRunDetail,
   type AgentRunEvent,
   type AgentRunFilter,
+  type AgentRunSearch,
+  type AgentRunSearchParams,
   type AnswerAgentQuestion,
   type ArchiveAgentRuns,
+  type MarkAgentRun,
   type AgentStreamMessage,
   type Artifact,
   type ClearProjectStorage,
@@ -208,6 +221,11 @@ import {
   type IssueComment,
   type IssueDetail,
   type IssueFilter,
+  type BrainContext,
+  type BrainContextDetail,
+  type CreateBrainContext,
+  type RefreshBrainContext,
+  type UpdateBrainContext,
   type CreateVerdict,
   type UpdateVerdict,
   type Verdict,
@@ -235,6 +253,7 @@ import {
   type SetDefaultClaudeAccount,
   type SetProjectClaudeAccount,
   type RenameProject,
+  type SetProjectHidden,
   type ClaudeImport,
   type ClaudeImportResult,
   type Identity,
@@ -519,6 +538,10 @@ export class TesseractClient {
     return this.request("PUT", restPaths.projectName(id), { read: json(ProjectSchema), body, options });
   }
 
+  setProjectHidden(id: string, body: SetProjectHidden, options?: RequestOptions): Promise<Project> {
+    return this.request("PUT", restPaths.projectHidden(id), { read: json(ProjectSchema), body, options });
+  }
+
   importClaude(body: ClaudeImport, options?: RequestOptions): Promise<ClaudeImportResult> {
     return this.request("POST", restPaths.claudeImport(), { read: json(ClaudeImportResultSchema), body, options });
   }
@@ -770,6 +793,34 @@ export class TesseractClient {
     return this.request("DELETE", restPaths.verdict(id), { read: json(VerdictSchema), options });
   }
 
+  /** Newest first, without their text. */
+  listBrainContexts(filter?: ProjectFilter, options?: RequestOptions): Promise<BrainContext[]> {
+    return this.request("GET", restPaths.brainContexts(filter), { read: json(BrainContextListSchema), options });
+  }
+
+  /** With `from`, answers at once with a `writing` context; `brain.updated` follows when the summary is there. */
+  createBrainContext(body: CreateBrainContext, options?: RequestOptions): Promise<BrainContext> {
+    return this.request("POST", restPaths.brainContexts(), { read: json(BrainContextSchema), body, options });
+  }
+
+  getBrainContext(id: string, options?: RequestOptions): Promise<BrainContextDetail> {
+    return this.request("GET", restPaths.brainContext(id), { read: json(BrainContextDetailSchema), options });
+  }
+
+  /** 409 while a summary is written. */
+  updateBrainContext(id: string, body: UpdateBrainContext, options?: RequestOptions): Promise<BrainContextDetail> {
+    return this.request("PATCH", restPaths.brainContext(id), { read: json(BrainContextDetailSchema), body, options });
+  }
+
+  /** Rewrites the context with what a chat did, in the background like `createBrainContext`. */
+  refreshBrainContext(id: string, body: RefreshBrainContext = {}, options?: RequestOptions): Promise<BrainContext> {
+    return this.request("POST", restPaths.brainContextRefresh(id), { read: json(BrainContextSchema), body, options });
+  }
+
+  deleteBrainContext(id: string, options?: RequestOptions): Promise<BrainContext> {
+    return this.request("DELETE", restPaths.brainContext(id), { read: json(BrainContextSchema), options });
+  }
+
   listProcesses(filter?: ProjectFilter, options?: RequestOptions): Promise<ProcessInfo[]> {
     return this.request("GET", restPaths.processes(filter), { read: json(ProcessListSchema), options });
   }
@@ -887,6 +938,11 @@ export class TesseractClient {
     return this.request("GET", restPaths.agentRuns(filter), { read: json(AgentRunListSchema), options });
   }
 
+  /** Chats whose messages contain every word of `q`. */
+  searchAgentRuns(query: AgentRunSearchParams, options?: RequestOptions): Promise<AgentRunSearch> {
+    return this.request("GET", restPaths.agentRunSearch(query), { read: json(AgentRunSearchSchema), options });
+  }
+
   archiveAgentRuns(body: ArchiveAgentRuns, options?: RequestOptions): Promise<AgentRunBatchResult> {
     return this.request("POST", restPaths.agentRunsArchive(), { read: json(AgentRunBatchResultSchema), body, options });
   }
@@ -944,6 +1000,31 @@ export class TesseractClient {
     return this.request("PUT", restPaths.providersDefault(), { read: json(ProviderSettingsSchema), body, options });
   }
 
+  /** Piper voices the computer can read replies with. */
+  tts(options?: RequestOptions): Promise<TtsStatus> {
+    return this.request("GET", restPaths.tts(), { read: json(TtsStatusSchema), options });
+  }
+
+  /** Starts the download in the background; poll `tts()` for its progress. */
+  installTtsVoice(id: string, options?: RequestOptions): Promise<TtsStatus> {
+    return this.request("POST", restPaths.ttsVoiceInstall(id), { read: json(TtsStatusSchema), options });
+  }
+
+  /** Deletes a downloaded voice; with the last one the engine goes too. */
+  deleteTtsVoice(id: string, options?: RequestOptions): Promise<TtsStatus> {
+    return this.request("DELETE", restPaths.ttsVoice(id), { read: json(TtsStatusSchema), options });
+  }
+
+  /** The reply as its provider's small model would say it out loud, without markdown. */
+  speechScript(body: CreateSpeechScript, options?: RequestOptions): Promise<SpeechScript> {
+    return this.request("POST", restPaths.ttsScript(), { read: json(SpeechScriptSchema), body, options });
+  }
+
+  /** A WAV file. */
+  synthesizeSpeech(body: SynthesizeSpeech, options?: RequestOptions): Promise<ArrayBuffer> {
+    return this.request("POST", restPaths.ttsSpeech(), { read: binary, body, options });
+  }
+
   stt(options?: RequestOptions): Promise<SttStatus> {
     return this.request("GET", restPaths.stt(), { read: json(SttStatusSchema), options });
   }
@@ -963,6 +1044,11 @@ export class TesseractClient {
   /** Answers (or skips, with `answers: null`) the run's `pendingQuestion`; 409 when it was already answered. */
   answerAgentQuestion(id: string, body: AnswerAgentQuestion, options?: RequestOptions): Promise<AgentRun> {
     return this.request("POST", restPaths.agentRunAnswer(id), { read: json(AgentRunSchema), body, options });
+  }
+
+  /** Marks the run's chat for the user to check, or clears the mark; returns the chat's newest run, which carries it. */
+  markAgentRun(id: string, body: MarkAgentRun, options?: RequestOptions): Promise<AgentRun> {
+    return this.request("POST", restPaths.agentRunNeedsMe(id), { read: json(AgentRunSchema), body, options });
   }
 
   listAgentShells(id: string, options?: RequestOptions): Promise<AgentShell[]> {

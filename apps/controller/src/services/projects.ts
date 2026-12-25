@@ -140,6 +140,15 @@ export class ProjectService {
     return project;
   }
 
+  /** Only the apps' lists change: the project keeps running and stays reachable by id. */
+  async setHidden(id: string, hidden: boolean): Promise<Project> {
+    const location = this.require(id);
+    this.repos.setProjectHidden(location.id, hidden, nowIso());
+    const project = await this.describe(location);
+    this.hub.publish({ type: "project.updated", project });
+    return project;
+  }
+
   async gitDetails(id: string): Promise<GitDetails> {
     const location = this.require(id);
     const details = await this.git.details(location.path);
@@ -405,6 +414,7 @@ export class ProjectService {
     }
     const trashPath = await this.takeOut(location);
     this.repos.setProjectName(location.id, null, nowIso());
+    this.repos.setProjectHidden(location.id, false, nowIso());
     this.repos.forgetDiscovered(location.id);
     try {
       await this.syncBack.forget(location.id);
@@ -474,6 +484,7 @@ export class ProjectService {
       claudeAccountId: this.claudeAccountOf(location.id),
       runtime: this.config.runtime,
       source: this.repos.discoveredProjectPath(location.id) === location.path ? "claude" : "user",
+      hidden: this.repos.isProjectHidden(location.id),
     };
   }
 }

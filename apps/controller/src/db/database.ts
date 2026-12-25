@@ -380,6 +380,33 @@ const MIGRATIONS: readonly string[] = [
   ALTER TABLE agent_runs ADD COLUMN forked_from_session_id TEXT;
   ALTER TABLE agent_runs ADD COLUMN forked_from_run_id TEXT;
   `,
+  `
+  CREATE TABLE IF NOT EXISTS hidden_projects (
+    project_id TEXT PRIMARY KEY,
+    hidden_at TEXT NOT NULL
+  );
+  `,
+  `
+  CREATE TABLE IF NOT EXISTS brain_contexts (
+    id TEXT PRIMARY KEY,
+    project_id TEXT,
+    title TEXT NOT NULL,
+    summary TEXT NOT NULL,
+    state TEXT NOT NULL,
+    error TEXT,
+    characters INTEGER NOT NULL,
+    source_session_id TEXT,
+    source_run_id TEXT,
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL
+  );
+  CREATE INDEX IF NOT EXISTS brain_contexts_by_project ON brain_contexts (project_id, updated_at);
+
+  ALTER TABLE agent_runs ADD COLUMN brain_contexts TEXT;
+  `,
+  `
+  ALTER TABLE agent_runs ADD COLUMN needs_me INTEGER NOT NULL DEFAULT 0;
+  `,
 ];
 
 export const SCHEMA_VERSION = MIGRATIONS.length;

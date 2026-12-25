@@ -1,10 +1,7 @@
 import { AnimatePresence, motion } from "motion/react";
-import { ChoiceDropdown } from "../../../components/ChoiceDropdown";
-import { IconButton } from "../../../components/IconButton";
-import { Text } from "../../../components/Text";
 import { reveal } from "../../../theme/motion";
 import { useSpeechBar } from "../hooks/use-speech-bar";
-import { SPEECH_LABELS as L } from "../labels";
+import { SpeechPlayer } from "./SpeechPlayer";
 import styles from "./SpeechBar.module.css";
 
 export interface SpeechBarProps {
@@ -13,24 +10,12 @@ export interface SpeechBarProps {
 }
 
 export function SpeechBar({ ids }: SpeechBarProps) {
-  const bar = useSpeechBar(ids);
+  const { open, player } = useSpeechBar(ids);
   return (
     <AnimatePresence initial={false}>
-      {bar.open ? (
+      {open ? (
         <motion.div key="speech" className={styles.dock} variants={reveal} initial="initial" animate="animate" exit="exit">
-          <section className={styles.bar} aria-label={L.bar}>
-            <IconButton icon="skip-back" label={L.back} size={24} onClick={bar.back} />
-            <IconButton icon={bar.face.icon} label={bar.face.label} size={24} disabled={bar.recording} onClick={bar.toggle} />
-            <IconButton icon="skip-forward" label={L.forward} size={24} onClick={bar.forward} />
-            <Text variant="caption" color="text-secondary" className={styles.sentence}>
-              {bar.sentence}
-            </Text>
-            <Text variant="caption" color="text-tertiary" tabular className={styles.position}>
-              {bar.position}
-            </Text>
-            <ChoiceDropdown variant="toolbar" tooltip={L.speed} options={bar.rates} value={bar.rate} onChange={bar.setRate} />
-            <IconButton icon="close" label={L.stop} size={24} onClick={bar.stop} />
-          </section>
+          <SpeechPlayer player={player} />
         </motion.div>
       ) : null}
     </AnimatePresence>

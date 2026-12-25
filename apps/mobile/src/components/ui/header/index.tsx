@@ -17,6 +17,8 @@ export type { HeaderAction };
 export type HeaderProps = {
   title?: string;
   subtitle?: string;
+  /** A line below the subtitle. */
+  note?: ReactNode;
   /** Dot before the subtitle. */
   tone?: Tone;
   live?: boolean;
@@ -32,7 +34,7 @@ export type HeaderProps = {
   testID?: string;
 };
 
-const Header = ({ title, subtitle, tone, live, onBack, compact = false, backLabel = "Back", actions = [], accessory, children, testID }: HeaderProps) => {
+const Header = ({ title, subtitle, note, tone, live, onBack, compact = false, backLabel = "Back", actions = [], accessory, children, testID }: HeaderProps) => {
   const { styles } = useThemeStyles(createStyles);
   return (
     <View style={[styles.header, compact && styles.compact, !onBack && styles.rooted]} testID={testID}>
@@ -57,6 +59,7 @@ const Header = ({ title, subtitle, tone, live, onBack, compact = false, backLabe
                 </Text>
               </View>
             ) : null}
+            {note}
           </>
         )}
       </View>

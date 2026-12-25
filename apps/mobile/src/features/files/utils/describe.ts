@@ -55,3 +55,6 @@ export function downloadLabel(status: LocalFileStatus): string {
   if (status.progress !== undefined) return status.progress === null ? "Downloading…" : `${Math.round(status.progress * 100)}%`;
   return status.downloaded ? "Saved" : "Download";
 }
+
+export const downloadAccessibilityLabel = (fileName: string, status: LocalFileStatus): string =>
+  status.downloaded ? `${fileName} is saved in the app. Open save options` : `Download ${fileName}`;

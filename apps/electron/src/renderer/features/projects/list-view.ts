@@ -6,7 +6,7 @@ import { CONNECTION_ACTION_LABELS, CONNECTION_STATE_LABELS, ERROR_PLACEHOLDER, G
 import { cardModel, groupByActivity, inTab, matches, sortProjects } from "./model";
 import type { CardGroup, ListTab } from "./types";
 
-export type ListStateAction = "preferences" | "retry" | "create" | "ask" | "clearSearch";
+export type ListStateAction = "preferences" | "retry" | "create" | "ask" | "clearSearch" | "showHidden";
 
 export interface ListStateView {
   title: string;
@@ -76,6 +76,16 @@ export function noMatchState(query: string, tab: ListTab): ListStateView {
       secondary: null,
     };
   }
+  if (tab === "all") {
+    return {
+      title: PROJECTS_LABELS.allHidden,
+      message: null,
+      icon: PROJECTS_ICONS.hide,
+      loading: false,
+      action: { id: "showHidden", label: PROJECTS_LABELS.showHidden },
+      secondary: null,
+    };
+  }
   return {
     title: PROJECTS_LABELS.noTabProjects(LIST_TAB_LABELS[tab].toLowerCase()),
     message: null,
@@ -86,7 +96,7 @@ export function noMatchState(query: string, tab: ListTab): ListStateView {
   };
 }
 
-const ZERO_COUNTS: Record<ListTab, number> = { all: 0, active: 0, idle: 0 };
+const ZERO_COUNTS: Record<ListTab, number> = { all: 0, active: 0, idle: 0, hidden: 0 };
 
 export function listView(input: ListInput): ListView {
   const { projects, processes, builds, runs, query, tab, grouped, now } = input;
@@ -94,8 +104,8 @@ export function listView(input: ListInput): ListView {
   if (projects.length === 0) return { state: EMPTY_LIST_STATE, counts: ZERO_COUNTS, groups: [], grouped, noMatch: null };
   const filtered = sortProjects(projects.filter((project) => matches(project, query)), processes, builds, runs);
   const cards = filtered.map((project) => cardModel(project, processes, builds, runs, now));
-  const counts = Object.fromEntries(LIST_TABS.map((id) => [id, cards.filter((card) => inTab(card.activity, id)).length])) as Record<ListTab, number>;
-  const visible = cards.filter((card) => inTab(card.activity, tab));
+  const counts = Object.fromEntries(LIST_TABS.map((id) => [id, cards.filter((card) => inTab(card, id)).length])) as Record<ListTab, number>;
+  const visible = cards.filter((card) => inTab(card, tab));
   const groups: CardGroup[] = grouped ? groupByActivity(visible) : visible.length ? [{ id: "all", title: GROUP_LABELS.all, cards: visible }] : [];
   return { state: null, counts, groups, grouped, noMatch: visible.length === 0 ? noMatchState(query, tab) : null };
 }

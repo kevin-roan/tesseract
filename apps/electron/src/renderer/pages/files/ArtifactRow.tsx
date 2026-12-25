@@ -1,6 +1,7 @@
 import type { Artifact } from "@tesseract/protocol";
 import { RecordRow } from "../../components/RecordRow";
-import { artifactMeta, artifactNote, fileIcon, sourceBadge } from "../../features/files/model";
+import { TintMark } from "../../components/TintMark";
+import { artifactMeta, artifactNote, fileMark, sourceBadge } from "../../features/files/model";
 import { useArtifactRowActions } from "../../features/files/hooks/use-row-actions";
 import type { FileActions } from "../../features/files/hooks/use-file-actions";
 import { ARTIFACT_LABELS } from "../../features/files/labels";
@@ -18,7 +19,7 @@ export function ArtifactRow({ artifact, actions }: ArtifactRowProps) {
     <RecordRow
       title={artifact.fileName}
       subtitle={artifactNote(artifact)}
-      icon={fileIcon(artifact.fileName)}
+      leading={<TintMark {...fileMark(artifact.fileName)} />}
       progress={downloading ? (actions.downloads[artifact.id] ?? null) : undefined}
       progressLabel={ARTIFACT_LABELS.progress}
       className={styles.fileRow}

@@ -1,6 +1,7 @@
 import { create } from "zustand";
 import { createJSONStorage, persist } from "zustand/middleware";
 
+import type { HostDeviceKind } from "@/features/host-shell/types";
 import type { OrbDock } from "@/features/island/types";
 import { isOrbDock } from "@/features/island/utils/placement";
 import { listStorage } from "@/features/sandbox/store/list-storage";
@@ -59,6 +60,6 @@ export const useFloatingScreenStore = create<FloatingScreenStore>()(
 );
 
 export const selectFloats =
-  (sandboxId: string | null, source: string) =>
+  (sandboxId: string | null, source: string, device?: HostDeviceKind) =>
   ({ target }: FloatingScreenStore): boolean =>
-    target !== null && target.sandboxId === sandboxId && target.source === source;
+    target !== null && target.sandboxId === sandboxId && target.source === source && target.device === device;

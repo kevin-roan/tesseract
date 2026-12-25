@@ -1,8 +1,12 @@
 import { FlatList, StyleSheet, View, type ListRenderItem } from "react-native";
-import { ChatsCircleIcon } from "phosphor-react-native";
+import { CaretDownIcon, ChatsCircleIcon } from "phosphor-react-native";
 
 import Button from "@/components/ui/button";
+import Chip from "@/components/ui/chip";
+import ForkedFrom from "@/features/chats/components/forked-from";
 import EmptyState from "@/components/ui/empty-state";
+import Menu from "@/components/ui/menu";
+import PillTabs from "@/components/ui/pill-tabs";
 import Row from "@/components/ui/row";
 import SearchField from "@/components/ui/search-field";
 import SelectionMark from "@/components/ui/selection-mark";
@@ -19,7 +23,10 @@ export type VerdictChatPickerProps = { picker: VerdictChatPickerState };
 
 const createStyles = ({ spacing, gutter }: Theme) =>
   StyleSheet.create({
-    search: { paddingHorizontal: gutter, paddingBottom: spacing.sm },
+    filters: { paddingHorizontal: gutter, paddingBottom: spacing.sm, gap: spacing.sm },
+    searchLine: { flexDirection: "row", alignItems: "center", gap: spacing.sm },
+    search: { flex: 1 },
+    project: { flexShrink: 1, maxWidth: "45%" },
     list: { flexGrow: 0, flexShrink: 1 },
   });
 
@@ -27,11 +34,13 @@ const keyOf = (chat: PickableChat) => chat.runId;
 
 const VerdictChatPicker = ({ picker }: VerdictChatPickerProps) => {
   const { styles } = useThemeStyles(createStyles);
+  const { project } = picker;
   const renderItem: ListRenderItem<PickableChat> = ({ item }) => (
     <Row
       title={item.title}
-      subtitle={item.place}
-      meta={item.age}
+      subtitle={item.place ?? undefined}
+      note={<ForkedFrom origin={item.fork} />}
+      meta={item.meta}
       leading={<SelectionMark selected={item.selected} />}
       selected={item.selected}
       disabled={item.disabled}
@@ -51,8 +60,25 @@ const VerdictChatPicker = ({ picker }: VerdictChatPickerProps) => {
       footer={<Button label={VERDICT_PICKER_COPY.done(picker.count)} stretch onPress={picker.close} testID="verdict-picker-done" />}
       testID="verdict-picker"
     >
-      <View style={styles.search}>
-        <SearchField value={picker.query} onChangeText={picker.setQuery} placeholder={VERDICT_PICKER_COPY.search} testID="verdict-picker-search" />
+      <View style={styles.filters}>
+        <View style={styles.searchLine}>
+          <View style={styles.search}>
+            <SearchField value={picker.query} onChangeText={picker.setQuery} placeholder={VERDICT_PICKER_COPY.search} testID="verdict-picker-search" />
+          </View>
+          {project.available ? (
+            <View style={styles.project}>
+              <Chip
+                label={project.label}
+                icon={CaretDownIcon}
+                selected={project.active}
+                accessibilityHint={VERDICT_PICKER_COPY.project}
+                onPress={project.open}
+                testID="verdict-picker-project"
+              />
+            </View>
+          ) : null}
+        </View>
+        <PillTabs options={picker.statuses} value={picker.status} onChange={picker.setStatus} compact testID="verdict-picker-status" />
       </View>
       <FlatList
         style={styles.list}
@@ -75,9 +101,17 @@ const VerdictChatPicker = ({ picker }: VerdictChatPickerProps) => {
           ) : picker.failed ? (
             <EmptyState compact icon={ChatsCircleIcon} title={VERDICT_PICKER_COPY.failed} actionLabel={VERDICT_PICKER_COPY.retry} onAction={picker.retry} />
           ) : (
-            <EmptyState compact icon={ChatsCircleIcon} title={picker.emptyTitle} message={VERDICT_PICKER_COPY.emptyMessage} />
+            <EmptyState compact icon={ChatsCircleIcon} title={picker.emptyTitle} message={picker.emptyMessage} />
           )
         }
+      />
+      <Menu
+        visible={project.visible}
+        title={VERDICT_PICKER_COPY.project}
+        items={project.items}
+        onSelect={project.select}
+        onClose={project.close}
+        testID="verdict-picker-projects"
       />
     </Sheet>
   );

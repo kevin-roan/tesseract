@@ -66,3 +66,5 @@ export function __reset(): void {
   requestRecordingPermissionsAsync.mockClear();
   setAudioModeAsync.mockClear();
 }
+
+export const createAudioPlayer = jest.fn();

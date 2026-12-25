@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import { View } from "react-native";
 
 import DropZone from "@/features/attachments/components/drop-zone";
+import ForkedFrom from "@/features/chats/components/forked-from";
 import RunFeed from "@/features/sandbox/components/run-feed";
 import RunFooter from "@/features/sandbox/components/run-footer";
 import { useAgentRunScreen } from "@/features/sandbox/hooks/use-agent-run-screen";
@@ -34,6 +35,7 @@ const Conversation = ({ runId, redacted, controls, onBack, onSwitch }: Conversat
       <FloatingHeader
         title={run ? chatTitle(run) : FLOATING_CHAT_COPY.brand}
         subtitle={badge?.label}
+        note={<ForkedFrom origin={screen.forkedFrom} onOpen={onSwitch} redacted={redacted} />}
         tone={badge?.tone}
         live={screen.running}
         redacted={redacted && run !== undefined}

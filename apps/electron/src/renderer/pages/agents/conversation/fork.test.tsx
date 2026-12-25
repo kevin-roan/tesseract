@@ -131,4 +131,11 @@ describe("forking a chat", () => {
     fireEvent.click(await screen.findByRole("button", { name: /^Forked from/ }));
     expect(onSelectRun).toHaveBeenCalledWith(conversationDoneRun.id);
   });
+
+  it("still marks a fork whose original is not in the list", async () => {
+    const fork: AgentRun = { ...conversationCancelledRun, forkedFromRunId: null, forkedFromSessionId: "gone" };
+    show(fork, [fork]);
+    expect(await screen.findByText("another chat")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: /^Forked from/ })).toBeNull();
+  });
 });

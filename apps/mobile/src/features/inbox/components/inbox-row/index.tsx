@@ -6,6 +6,8 @@ import IconTile from "@/components/ui/icon-tile";
 import Pressable from "@/components/ui/pressable";
 import Text from "@/components/ui/text";
 import { useThemeStyles } from "@/hooks/use-theme-styles";
+import ForkedFrom from "@/features/chats/components/forked-from";
+import { forkText, type ForkOrigin } from "@/features/chats/utils/forks";
 import { formatRelativeTime } from "@/features/sandbox/utils/format";
 import { frameworkIcon } from "@/features/sandbox/utils/icons";
 import { ToneColors } from "@/lib/tone";
@@ -19,6 +21,8 @@ import { plainPreview } from "../../utils/preview";
 export type InboxRowProps = {
   item: InboxItem;
   title: string;
+  /** The chat the item's chat was forked from. */
+  fork?: ForkOrigin | null;
   project: string | null;
   /** The project's framework, whose logo the card shows. */
   framework?: string;
@@ -45,7 +49,7 @@ const createStyles = ({ colors, spacing, radius }: Theme) =>
     dot: { width: 8, height: 8, borderRadius: 4, backgroundColor: colors.accentStrong },
   });
 
-const InboxRow = ({ item, title, project, framework, onPress, onLongPress }: InboxRowProps) => {
+const InboxRow = ({ item, title, fork, project, framework, onPress, onLongPress }: InboxRowProps) => {
   const { theme, styles } = useThemeStyles(createStyles);
   const { colors } = theme;
   const meta = inboxKindMeta(item.kind);
@@ -60,7 +64,7 @@ const InboxRow = ({ item, title, project, framework, onPress, onLongPress }: Inb
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={[unread ? INBOX_COPY.unread : null, project, meta.label, title, item.body, time].filter(Boolean).join(", ")}
+      accessibilityLabel={[unread ? INBOX_COPY.unread : null, project, meta.label, title, fork ? forkText(fork) : null, item.body, time].filter(Boolean).join(", ")}
       accessibilityHint={onLongPress && unread ? INBOX_COPY.markHint : undefined}
       feedback="card"
       haptic="tap"
@@ -88,6 +92,7 @@ const InboxRow = ({ item, title, project, framework, onPress, onLongPress }: Inb
         <Text variant="caption" color={unread && Badge ? tone.foreground : "textTertiary"} numberOfLines={1}>
           {heading}
         </Text>
+        <ForkedFrom origin={fork} />
         {preview ? (
           <Text variant="bodySmall" color="textSecondary" numberOfLines={2}>
             {preview}

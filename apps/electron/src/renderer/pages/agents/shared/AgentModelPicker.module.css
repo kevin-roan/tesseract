@@ -67,7 +67,7 @@
   width: 28px;
   height: 28px;
   border: none;
-  border-radius: var(--to-radius-sm);
+  border-radius: var(--to-radius-pill);
   background: transparent;
   color: var(--to-text-secondary);
   transition: var(--to-state-transition);

@@ -5,7 +5,7 @@ import JobProgress from "@/features/sandbox/components/job-progress";
 
 import type { LocalFileStatus } from "../../hooks/use-local-downloads";
 import { FILES_COPY } from "../../utils/content";
-import { downloadLabel } from "../../utils/describe";
+import { downloadAccessibilityLabel, downloadLabel } from "../../utils/describe";
 
 export type LocalFileActionsProps = {
   fileName: string;
@@ -24,9 +24,9 @@ const LocalFileActions = ({ fileName, status, onDownload, onShare, onTaildrop }:
         icon={status.downloaded ? CheckCircleIcon : DownloadSimpleIcon}
         variant="secondary"
         size="sm"
-        disabled={status.downloaded || downloading}
+        disabled={downloading || status.sharing}
         onPress={onDownload}
-        accessibilityLabel={status.downloaded ? `${fileName} is saved on this device` : `Download ${fileName}`}
+        accessibilityLabel={downloadAccessibilityLabel(fileName, status)}
       />
       <Button
         label={FILES_COPY.share}

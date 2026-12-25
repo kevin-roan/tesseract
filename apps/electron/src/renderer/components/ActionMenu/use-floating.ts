@@ -7,17 +7,23 @@ export function useFloatingPosition(anchor: AnchorRect, offset: number, ref: Ref
   useLayoutEffect(() => {
     const element = ref.current;
     if (!element) return;
-    setPosition(
-      computeFloatingPosition({
-        anchor,
-        width: element.offsetWidth,
-        height: element.offsetHeight,
-        viewportWidth: window.innerWidth,
-        viewportHeight: window.innerHeight,
-        offset,
-        margin: VIEWPORT_MARGIN_PX,
-      }),
-    );
+    const place = () =>
+      setPosition(
+        computeFloatingPosition({
+          anchor,
+          width: element.offsetWidth,
+          height: element.offsetHeight,
+          viewportWidth: window.innerWidth,
+          viewportHeight: window.innerHeight,
+          offset,
+          margin: VIEWPORT_MARGIN_PX,
+        }),
+      );
+    place();
+    if (typeof ResizeObserver === "undefined") return;
+    const observer = new ResizeObserver(place);
+    observer.observe(element);
+    return () => observer.disconnect();
   }, [anchor, offset, ref]);
   return position;
 }

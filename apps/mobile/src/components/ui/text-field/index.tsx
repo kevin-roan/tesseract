@@ -18,6 +18,8 @@ export type TextFieldProps = Omit<TextInputProps, "style"> & {
   mono?: boolean;
   leading?: ReactNode;
   trailing?: ReactNode;
+  /** Takes the height its parent leaves, for a text that fills the screen and scrolls inside. */
+  fill?: boolean;
   ref?: Ref<TextInput>;
 };
 
@@ -42,9 +44,12 @@ const createStyles = ({ colors, spacing, radius, text }: Theme) =>
     mono: { fontFamily: text.code.fontFamily },
     // Capped so long text scrolls inside the field and the caret stays above the keyboard.
     multiline: { minHeight: MinTouchTarget * 2, maxHeight: MinTouchTarget * 4, textAlignVertical: "top" },
+    fill: { flex: 1 },
+    fillBox: { flex: 1, alignItems: "stretch" },
+    fillInput: { textAlignVertical: "top" },
   });
 
-const TextField = ({ label, hint, error, secret = false, mono = false, leading, trailing, multiline, editable = true, onFocus, onBlur, ref, ...input }: TextFieldProps) => {
+const TextField = ({ label, hint, error, secret = false, mono = false, leading, trailing, fill = false, multiline, editable = true, onFocus, onBlur, ref, ...input }: TextFieldProps) => {
   const { theme, styles } = useThemeStyles(createStyles);
   const [focused, setFocused] = useState(false);
   const [revealed, setRevealed] = useState(false);
@@ -53,13 +58,13 @@ const TextField = ({ label, hint, error, secret = false, mono = false, leading, 
   const reveal = useContext(SheetRevealContext);
 
   return (
-    <View style={styles.root}>
+    <View style={[styles.root, fill && styles.fill]}>
       {label ? (
         <Text variant="label" color="textSecondary">
           {label}
         </Text>
       ) : null}
-      <View ref={boxRef} collapsable={false} style={[styles.box, focused && styles.focused, error ? styles.invalid : null, !editable && styles.disabled]}>
+      <View ref={boxRef} collapsable={false} style={[styles.box, fill && styles.fillBox, focused && styles.focused, error ? styles.invalid : null, !editable && styles.disabled]}>
         {leading}
         <TextInput
           ref={ref}
@@ -82,7 +87,7 @@ const TextField = ({ label, hint, error, secret = false, mono = false, leading, 
             setFocused(false);
             onBlur?.(event);
           }}
-          style={[styles.input, mono && styles.mono, multiline && styles.multiline]}
+          style={[styles.input, mono && styles.mono, multiline && (fill ? styles.fillInput : styles.multiline)]}
         />
         {secret ? (
           <IconButton

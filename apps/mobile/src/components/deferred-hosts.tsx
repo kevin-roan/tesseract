@@ -1,5 +1,6 @@
 import { lazy, Suspense } from "react";
 
+const BrainWatcher = lazy(() => import("@/features/brain/components/brain-watcher"));
 const ConnectionIsland = lazy(() => import("@/features/connection/components/connection-island"));
 const InboxNotifier = lazy(() => import("@/features/inbox/components/inbox-notifier"));
 const MachineLinker = lazy(() => import("@/features/machines/components/machine-linker"));
@@ -13,6 +14,7 @@ export default function DeferredHosts() {
   return (
     <Suspense fallback={null}>
       <InboxNotifier />
+      <BrainWatcher />
       <MachineLinker />
       <FloatingScreenHost />
       <IslandHost />

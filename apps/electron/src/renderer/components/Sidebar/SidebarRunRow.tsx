@@ -3,7 +3,9 @@ import type { MouseEvent } from "react";
 import { cx } from "../../lib/cx";
 import type { Tone } from "../../theme/colors";
 import { useContextMenu, type MenuPoint } from "../ActionMenu";
+import { ForkedFrom, forkText, type ForkOrigin } from "../ForkedFrom";
 import { Icon } from "../Icon";
+import { NEEDS_ME, NEEDS_ME_LABELS } from "../NeedsMe";
 import { Spinner } from "../Spinner";
 import { Text } from "../Text";
 import { SIDEBAR } from "./constants";
@@ -15,6 +17,10 @@ export interface SidebarRunRowProps {
   running?: boolean;
   /** Finished and not opened yet. */
   unseen?: boolean;
+  /** Marked by the user to check later. */
+  needsMe?: boolean;
+  /** Where a forked chat came from. */
+  fork?: ForkOrigin | null;
   time?: string;
   /** Part of the multi-selection (distinct from the open page). */
   checked?: boolean;
@@ -30,14 +36,14 @@ const DONE: Partial<Record<Tone, { icon: LucideIcon; className: string }>> = {
   warning: { icon: CircleAlert, className: "doneWarning" },
 };
 
-export function SidebarRunRow({ title, tone = "neutral", running = false, unseen = false, time, checked = false, onClick, onMenu, className }: SidebarRunRowProps) {
+export function SidebarRunRow({ title, tone = "neutral", running = false, unseen = false, needsMe = false, fork, time, checked = false, onClick, onMenu, className }: SidebarRunRowProps) {
   const done = running ? undefined : DONE[tone];
   const menu = useContextMenu((point) => onMenu?.(point), { disabled: !onMenu });
   return (
     <button
       type="button"
-      className={cx(styles.runRow, running && styles.running, unseen && styles.unseen, checked && styles.runChecked, className)}
-      title={title}
+      className={cx(styles.runRow, fork && styles.forkRow, running && styles.running, unseen && styles.unseen, needsMe && styles.runNeedsMe, checked && styles.runChecked, className)}
+      title={fork ? `${title}\n${forkText(fork)}` : title}
       aria-pressed={checked || undefined}
       data-checked={checked || undefined}
       onClick={onClick}
@@ -52,9 +58,13 @@ export function SidebarRunRow({ title, tone = "neutral", running = false, unseen
           <span className={styles.runRing} />
         )}
       </span>
-      <Text variant="bodySmall" color="text-secondary" className={styles.runTitle}>
-        {title}
-      </Text>
+      <span className={styles.runText}>
+        <Text variant="bodySmall" color="text-secondary" className={styles.runTitle}>
+          {title}
+        </Text>
+        <ForkedFrom fork={fork} />
+      </span>
+      {needsMe ? <Icon name="success" size={NEEDS_ME.sidebarIcon} label={NEEDS_ME_LABELS.label} className={styles.runMark} /> : null}
       {checked ? (
         <span className={styles.runCheck}>
           <Icon name="check" size={SIDEBAR.runCheckIcon} />

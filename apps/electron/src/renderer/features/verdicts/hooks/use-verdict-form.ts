@@ -1,3 +1,4 @@
+import { useForkLookup } from "../../agents/hooks/use-fork-lookup";
 import type { Project, VerdictNotify } from "@tesseract/protocol";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { describeError } from "../../../app/connection";
@@ -88,12 +89,13 @@ export function useVerdictForm(): VerdictFormModel {
   const [errors, setErrors] = useState<FormErrors>(NO_ERRORS);
 
   const names = useMemo(() => projectNames(projects), [projects]);
+  const forkOf = useForkLookup();
   const known = useMemo(() => {
     const byId = new Map<string, ChatChoice>();
     for (const choice of verdictChatChoices(editing?.chats ?? [])) byId.set(choice.id, choice);
-    for (const choice of chatChoices(runs)) byId.set(choice.id, choice);
+    for (const choice of chatChoices(runs, forkOf)) byId.set(choice.id, choice);
     return byId;
-  }, [runs, editing]);
+  }, [runs, editing, forkOf]);
 
   const { reset } = submitAction;
   useEffect(() => {
@@ -113,7 +115,7 @@ export function useVerdictForm(): VerdictFormModel {
   }, [token]);
 
   const chats = useMemo(
-    () => form.runIds.map((id) => known.get(id) ?? { id, title: VERDICT_FORM_LABELS.untitledChat, projectId: null, running: false, activeAt: null }),
+    () => form.runIds.map((id) => known.get(id) ?? { id, title: VERDICT_FORM_LABELS.untitledChat, projectId: null, running: false, errored: false, activeAt: null }),
     [form.runIds, known],
   );
   const choices = useMemo(() => [...known.values()], [known]);

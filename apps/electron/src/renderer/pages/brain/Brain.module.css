@@ -1,0 +1,52 @@
+.state {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 100%;
+}
+
+.meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--to-space-sm);
+}
+
+.editor {
+  display: flex;
+  flex-direction: column;
+  gap: var(--to-space-sm);
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  margin-inline: auto;
+  padding: 24px 32px;
+}
+
+.fields,
+.footer {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--to-space-sm);
+}
+
+.titleField {
+  flex: 1 1 240px;
+}
+
+.text,
+.preview {
+  flex: 1 1 auto;
+  min-height: 160px;
+}
+
+.preview {
+  padding: 8px 10px;
+  overflow-y: auto;
+}
+
+.counter {
+  margin-right: auto;
+}

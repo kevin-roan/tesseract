@@ -83,6 +83,13 @@ describe("previousRun", () => {
     expect(previousRun(run({ sessionId: null }), [older])).toBeNull();
     expect(earlierRuns(current, [older, newest, later, other, current]).map((turn) => turn.id)).toEqual(["run_o", "run_n"]);
   });
+
+  it("chains follow-ups across changed session ids via resumedSessionId", () => {
+    const first = run({ id: "run_1", sessionId: "s1", resumedSessionId: null, startedAt: "2026-10-07T09:00:00.000Z" });
+    const second = run({ id: "run_2", sessionId: "s2", resumedSessionId: "s1", startedAt: "2026-10-07T10:00:00.000Z" });
+    const third = run({ id: "run_3", sessionId: "s3", resumedSessionId: "s2", startedAt: "2026-10-07T11:00:00.000Z" });
+    expect(earlierRuns(third, [third, first, second]).map((turn) => turn.id)).toEqual(["run_1", "run_2"]);
+  });
 });
 
 describe("formatBytes", () => {
@@ -108,6 +115,8 @@ describe("forked chats", () => {
     expect(isFollowUp(fork, runs)).toBe(false);
     expect([...followUpIds(runs)]).toEqual(["run_2", "run_4"]);
     expect(earlierRuns(reply, [fork, reply])).toEqual([fork]);
+    const whole = later("run_5", 5, { sessionId: "whole", resumedSessionId: null, forkedFromSessionId: "original", forkedFromRunId: null });
+    expect(earlierRuns(whole, [...runs, whole]).map(({ id }) => id)).toEqual(["run_1", "run_2"]);
   });
 
   it("fork from their own newest finished turn", () => {

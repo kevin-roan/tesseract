@@ -45,8 +45,12 @@ const VerdictActionEditor = ({ action, index, count, disabled = false, onChange,
       <View style={styles.head}>
         <PresetIcon size={IconSize.md} color={colors.textSecondary} />
         <Text variant="bodyStrong" style={styles.title}>{`${index + 1}. ${preset.label}`}</Text>
-        <IconButton icon={ArrowUpIcon} label={VERDICT_FORM_COPY.moveUp} compact disabled={disabled || index === 0} onPress={() => onMove(action.key, -1)} />
-        <IconButton icon={ArrowDownIcon} label={VERDICT_FORM_COPY.moveDown} compact disabled={disabled || index === count - 1} onPress={() => onMove(action.key, 1)} />
+        {count > 1 ? (
+          <>
+            <IconButton icon={ArrowUpIcon} label={VERDICT_FORM_COPY.moveUp} compact disabled={disabled || index === 0} onPress={() => onMove(action.key, -1)} />
+            <IconButton icon={ArrowDownIcon} label={VERDICT_FORM_COPY.moveDown} compact disabled={disabled || index === count - 1} onPress={() => onMove(action.key, 1)} />
+          </>
+        ) : null}
         <IconButton icon={XIcon} label={VERDICT_FORM_COPY.remove} compact disabled={disabled} onPress={() => onRemove(action.key)} testID={`${testID}-remove`} />
       </View>
       {placeholder ? (

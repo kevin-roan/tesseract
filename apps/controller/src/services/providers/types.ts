@@ -9,7 +9,7 @@ export type StreamParser = {
 };
 
 /** What only Claude's runs have. */
-export type ClaudeRunOptions = { permissionMode: string; hookArgs: readonly string[]; confidential?: string; unattended?: boolean };
+export type ClaudeRunOptions = { context?: string; permissionMode: string; hookArgs: readonly string[]; confidential?: string; unattended?: boolean };
 
 export type DriverRun = {
   prompt: string;

@@ -63,7 +63,7 @@ describe("ReplyActions", () => {
   it("follows the reading of its own reply only", async () => {
     await show(actions);
     await fireEvent.press(screen.getByLabelText("Read aloud"));
-    expect(speechPlayer.toggle).toHaveBeenCalledWith("run_1", "Hello **there**");
+    expect(speechPlayer.toggle).toHaveBeenCalledWith("run_1", "Hello **there**", undefined);
 
     await speak({ activeId: "run_2", status: "speaking" });
     expect(screen.getByTestId("speak")).toHaveProp("accessibilityLabel", "Read aloud");
@@ -103,7 +103,7 @@ describe("ReplyActions", () => {
   it("reads an earlier turn under its run id", async () => {
     await show(<EarlierTurn run={{ ...sampleAgentRun, result: "Done." }} />);
     await fireEvent.press(screen.getByLabelText("Read aloud"));
-    expect(speechPlayer.toggle).toHaveBeenCalledWith(sampleAgentRun.id, "Done.");
+    expect(speechPlayer.toggle).toHaveBeenCalledWith(sampleAgentRun.id, "Done.", undefined);
   });
 });
 
@@ -188,7 +188,7 @@ describe("SpeechSheet", () => {
     await fireEvent.press(screen.getByTestId("speech-voice"));
     await waitFor(() => expect(screen.getByTestId("speech-voice-ava")).toBeOnTheScreen());
     expect(within(screen.getByTestId("speech-voice-ava")).getByText("Enhanced")).toBeOnTheScreen();
-    expect(screen.getByTestId("speech-voice-default")).toBeSelected();
+    expect(screen.getByTestId("speech-voice-automatic")).toBeSelected();
     expect(screen.queryByTestId("speech-voice-anna")).toBeNull();
     await fireEvent.press(screen.getByTestId("speech-voices-all"));
     await fireEvent.press(screen.getByTestId("speech-voice-anna"));

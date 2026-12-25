@@ -13,6 +13,7 @@ export default function createStyles({ colors, spacing }: Theme) {
       paddingVertical: spacing.md,
     },
     selected: { backgroundColor: colors.backgroundSelected },
+    edge: { position: "absolute", top: 0, bottom: 0, left: 0, width: spacing.xxs },
     disabled: { opacity: Opacity.disabled },
     leading: { minWidth: IconSize.md, alignItems: "center" },
     body: { flex: 1, gap: spacing.xxs },

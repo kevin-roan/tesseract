@@ -1,0 +1,31 @@
+.root {
+  display: inline-flex;
+  flex: 0 1 auto;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.icon {
+  flex: none;
+}
+
+.origin {
+  color: var(--to-text-secondary);
+}
+
+.link {
+  padding: 0;
+  border: none;
+  border-radius: var(--to-radius-xs);
+  background: none;
+  color: var(--to-accent-strong);
+  font: inherit;
+  cursor: pointer;
+}
+
+.link:hover {
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}

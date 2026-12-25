@@ -74,12 +74,12 @@ export const CREATE_LABELS = {
   assignee: "Assignee",
   labels: "Labels",
   agent: "Agent",
-  assignTo: (name: string) => `Assign to ${name}`,
+  assignAgent: "Assign to an agent",
   claudeHints: {
-    starts: (name: string) => `${name} starts working as soon as the issue is created.`,
-    waits: (name: string) => `${name} starts when the issue leaves Backlog.`,
+    starts: "The selected agent starts working as soon as the issue is created.",
+    waits: "The selected agent starts when the issue leaves Backlog.",
   },
-  claudeOff: (name: string) => `${name} starts on its own once an issue is assigned to it and is not in Backlog.`,
+  claudeOff: "An agent starts on its own once the issue is assigned to it and is not in Backlog.",
   created: (identifier: string) => `Created ${identifier}`,
 } as const;
 

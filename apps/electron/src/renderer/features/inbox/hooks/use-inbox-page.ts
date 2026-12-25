@@ -1,10 +1,11 @@
-import type { ClaudeSession, InboxItem } from "@tesseract/protocol";
+import type { InboxItem } from "@tesseract/protocol";
 import { useCallback, useMemo, useState } from "react";
 import { describeError, useConnectionState } from "../../../app/connection";
 import { useApiClient } from "../../../app/data";
 import { useNavigateTo, usePreferencesRoute } from "../../../app/navigation";
 import { useSettings } from "../../../app/settings";
 import { useAgentDetails, useInboxCache } from "../../agents/hooks/use-agent-details";
+import { useForkLookup } from "../../agents/hooks/use-fork-lookup";
 import { useNow } from "../../agents/hooks/use-now";
 import { projectNames } from "../../agents/model";
 import { projectBadges } from "../../agents/tints";
@@ -33,18 +34,18 @@ export function useInboxPage() {
   const unreadCache = useInboxCache();
   const mark = useMarkInboxRead();
   const [selectedProject, setProject] = useState<string>(ALL_INBOX_PROJECTS);
-  const [transcript, setTranscript] = useState<ClaudeSession | null>(null);
 
   const items = query.data?.items ?? NO_ITEMS;
   const names = useMemo(() => projectNames(projects), [projects]);
   const badges = useMemo(() => projectBadges(projects), [projects]);
   const titleOf = useMemo(() => chatTitleLookup(runs, sessions, claudeChatTitles), [runs, sessions, claudeChatTitles]);
+  const forkOf = useForkLookup();
   const projectOptions = useMemo(() => inboxProjectOptions(items, names), [items, names]);
   /** Back to every project once the chosen one has nothing left in the inbox. */
   const project = projectOptions.some((option) => option.id === selectedProject) ? selectedProject : ALL_INBOX_PROJECTS;
   const sections = useMemo(
-    () => inboxRowSections(filterInbox(items, project), { names, badges, titleOf, now }),
-    [items, project, names, badges, titleOf, now],
+    () => inboxRowSections(filterInbox(items, project), { names, badges, titleOf, forkOf, now }),
+    [items, project, names, badges, titleOf, forkOf, now],
   );
 
   const markRead = useCallback(
@@ -60,8 +61,7 @@ export function useInboxPage() {
     (item: InboxItem) => {
       markRead(item);
       const target = inboxTarget(item, runs, sessions);
-      if (target?.kind === "page") navigateTo(target.page, target.params);
-      else if (target) setTranscript(target.session);
+      if (target) navigateTo(target.page, target.params);
     },
     [markRead, runs, sessions, navigateTo],
   );
@@ -93,8 +93,6 @@ export function useInboxPage() {
     markAllRead: useCallback(() => void mark({ all: true }), [mark]),
     refresh: useCallback(() => void refetch(), [refetch]),
     connect: useCallback(() => openPreferences("connection"), [openPreferences]),
-    transcript,
-    closeTranscript: useCallback(() => setTranscript(null), []),
   };
 }
 

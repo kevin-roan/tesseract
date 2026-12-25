@@ -1,8 +1,9 @@
 import type { ReceivedFile } from "../../../shared/contracts/tailnet";
 import { RecordRow } from "../../components/RecordRow";
+import { TintMark } from "../../components/TintMark";
 import type { ReceivedFiles } from "../../features/files/hooks/use-received-files";
 import { useReceivedRowActions } from "../../features/files/hooks/use-row-actions";
-import { fileIcon, receivedMeta } from "../../features/files/model";
+import { fileMark, receivedMeta } from "../../features/files/model";
 import styles from "./FilesPage.module.css";
 
 export interface ReceivedRowProps {
@@ -14,7 +15,7 @@ export function ReceivedRow({ file, received }: ReceivedRowProps) {
   return (
     <RecordRow
       title={file.name}
-      icon={fileIcon(file.name)}
+      leading={<TintMark {...fileMark(file.name)} />}
       className={styles.fileRow}
       meta={receivedMeta(file)}
       actions={useReceivedRowActions(file, received)}

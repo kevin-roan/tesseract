@@ -4,9 +4,13 @@ import { View } from "react-native";
 import Card from "@/components/ui/card";
 import StatusDot from "@/components/ui/status-dot";
 import Text from "@/components/ui/text";
+import { NEEDS_ME_COPY } from "@/features/chat/utils/content";
 import { formatTokens } from "@/features/home/utils/tokens";
 import ConversationStatusIcon from "@/features/chats/components/conversation-status-icon";
+import NeedsMeBadge from "@/features/chats/components/needs-me-badge";
+import ForkedFrom from "@/features/chats/components/forked-from";
 import { CONVERSATION_TONES, type Conversation } from "@/features/chats/utils/conversations";
+import { forkText } from "@/features/chats/utils/forks";
 import { useThemeStyles } from "@/hooks/use-theme-styles";
 import { ToneColors } from "@/lib/tone";
 
@@ -32,9 +36,9 @@ const ChatCard = ({ item, now, onOpen }: ChatCardProps) => {
   return (
     <Card
       padded={false}
-      style={[styles.card, running && styles.running]}
+      style={[styles.card, running && styles.running, item.needsMe && styles.needsMe]}
       onPress={() => onOpen(item)}
-      accessibilityLabel={[item.title, state, item.attention ? PROJECT_COPY.chatAttention : null, meta].filter(Boolean).join(", ")}
+      accessibilityLabel={[item.title, state, item.needsMe ? NEEDS_ME_COPY.label : null, item.attention ? PROJECT_COPY.chatAttention : null, item.fork ? forkText(item.fork) : null, meta].filter(Boolean).join(", ")}
       testID={`project-chat-${item.id}`}
     >
       <View style={styles.head}>
@@ -53,7 +57,9 @@ const ChatCard = ({ item, now, onOpen }: ChatCardProps) => {
               {state ? `· ${meta}` : meta}
             </Text>
           </View>
+          <ForkedFrom origin={item.fork} />
         </View>
+        {item.needsMe ? <NeedsMeBadge /> : null}
         {item.attention ? <StatusDot tone="warning" label={PROJECT_COPY.chatAttention} /> : null}
       </View>
       {item.preview ? (

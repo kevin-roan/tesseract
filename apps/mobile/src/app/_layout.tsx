@@ -8,12 +8,14 @@ import { useNavigationTheme } from '@/hooks/use-navigation-theme';
 import { usePortraitLock } from '@/hooks/use-orientation-lock';
 import { useStackOptions } from '@/hooks/use-stack-options';
 import { useSandboxSwitch } from '@/hooks/use-sandbox-switch';
+import { LaunchIntro } from '@/features/launch-intro';
 import { useAppScheme } from '@/features/settings/hooks/use-app-scheme';
 import { useWidgetReset } from '@/features/widgets/hooks/use-widget-reset';
 import AppProviders from '@/providers/app-providers';
 import DeferredHosts from '@/components/deferred-hosts';
 import SchemeScope from '@/components/scheme-scope';
 import { BannerSpaceProvider, BannerSpaceView } from '@/components/ui/banner';
+import SelectTextHost from '@/components/ui/select-text-sheet';
 import ToastHost from '@/components/ui/toast';
 import { beginLaunch, endLaunch } from '@/lib/launch';
 import { captureConsole, createLogger } from '@/lib/logger';
@@ -76,6 +78,9 @@ function RootNavigator() {
               <Stack.Screen name="verdicts/index" options={{ title: 'Verdicts' }} />
               <Stack.Screen name="verdicts/[id]" options={{ title: 'Verdict' }} />
               <Stack.Screen name="verdicts/new" options={{ presentation: 'modal', title: 'New verdict' }} />
+              <Stack.Screen name="brain/index" options={{ title: 'Tesseract Brain' }} />
+              <Stack.Screen name="brain/[id]" options={{ title: 'Context' }} />
+              <Stack.Screen name="brain/new" options={{ title: 'New context' }} />
               <Stack.Screen name="analytics/index" options={{ title: 'Analytics' }} />
               <Stack.Screen name="analytics/projects/[id]" options={{ title: 'Project usage' }} />
               <Stack.Screen name="island/[action]" options={{ animation: 'none', title: 'Island' }} />
@@ -96,8 +101,10 @@ function RootNavigator() {
           </Stack>
         </BannerSpaceView>
         <ToastHost />
+        <SelectTextHost />
         {paired && afterLaunch ? <DeferredHosts /> : null}
       </BannerSpaceProvider>
+      <LaunchIntro />
     </ThemeProvider>
   );
 }

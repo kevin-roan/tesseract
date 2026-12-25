@@ -16,6 +16,8 @@ export type ClaudeArgsOptions = {
   effort?: string;
   attachments?: readonly Upload[];
   uploadsDir?: string;
+  /** Text the agent gets ahead of the prompt, as a block of its own so transcripts can tell it from what the user typed. */
+  context?: string;
   /** The pseudonym of a confidential project: adds `confidentialClaudeArgs`. */
   confidential?: string;
   /** Nobody is there to answer: Claude cannot ask questions. */
@@ -48,6 +50,8 @@ export function claudeArgs(prompt: string, permissionMode: string, options: Clau
     ...(options.resumeSessionId ? ["--resume", options.resumeSessionId] : []),
     ...(options.resumeSessionId && options.forkSession ? ["--fork-session", ...(options.forkAt ? ["--resume-session-at", options.forkAt] : [])] : []),
   ];
-  const message = { type: "user", message: { role: "user", content: `${prompt}${attachmentBlock(readable)}` } };
+  const text = `${prompt}${attachmentBlock(readable)}`;
+  const content = options.context ? [{ type: "text", text: options.context }, { type: "text", text }] : text;
+  const message = { type: "user", message: { role: "user", content } };
   return { argv, stdin: `${JSON.stringify(message)}\n` };
 }

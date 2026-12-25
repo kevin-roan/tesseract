@@ -15,6 +15,7 @@ import type {
 } from "@tesseract/protocol";
 
 import { storeAppRun } from "@/features/app-runs/api/cache";
+import { applyBrainEvent } from "@/features/brain/api/cache";
 import { storeInboxEvent } from "@/features/inbox/api/cache";
 import { applyIssueEvent } from "@/features/issues/api/cache";
 import { applyVerdictEvent } from "@/features/verdicts/api/cache";
@@ -175,6 +176,9 @@ export function applyServerEvent(queryClient: QueryClient, sandboxId: string, ev
     case "verdict.updated":
     case "verdict.deleted":
       return applyVerdictEvent(queryClient, sandboxId, event);
+    case "brain.updated":
+    case "brain.deleted":
+      return applyBrainEvent(queryClient, sandboxId, event);
     case "hello":
     case "ping":
       return;

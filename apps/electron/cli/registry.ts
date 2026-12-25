@@ -1,4 +1,5 @@
 import android from "./commands/android";
+import cli, { cliFlag } from "./commands/cli";
 import config from "./commands/config";
 import containers from "./commands/containers";
 import doctor from "./commands/doctor";
@@ -18,6 +19,7 @@ import type { CliCommand } from "./types";
 
 export const COMMANDS: readonly CliCommand[] = [
   status,
+  cli,
   open,
   add,
   doctor,
@@ -32,6 +34,7 @@ export const COMMANDS: readonly CliCommand[] = [
   config,
   version,
   ...SYNC_FLAG_COMMANDS,
+  cliFlag,
   unsafeRepo,
   geminiKeyFlag,
   geminiModelFlag,

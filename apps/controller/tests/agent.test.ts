@@ -77,7 +77,31 @@ describe("headless runs", () => {
     expect(done.projectId).toBeNull();
   });
 
-  test("autoTitle has Claude title new chats; follow-ups keep their chat's title", async () => {
+  test("a needs-me mark follows the chat and is cleared from any turn", async () => {
+    const read = async (id: string) => AgentRunSchema.parse((await t.json("GET", `/v1/agent/runs/${id}`)).body);
+    const finished = (id: string) => waitFor(async () => ((await read(id)).state === "running" ? null : read(id)), 10_000);
+    const mark = (id: string, needsMe: unknown) => t.json<AgentRun>("POST", `/v1/agent/runs/${id}/needs-me`, { needsMe });
+
+    expect((await startRun({ prompt: "plain" })).needsMe).toBe(false);
+    const first = await startRun({ prompt: "check me", needsMe: true, resumeSessionId: "sess-marked" });
+    expect(first.needsMe).toBe(true);
+    expect((await finished(first.id)).needsMe).toBe(true);
+
+    const second = await startRun({ prompt: "more", resumeSessionId: "sess-marked" });
+    expect(second.needsMe).toBe(true);
+    expect((await read(first.id)).needsMe).toBe(false);
+
+    expect((await mark(first.id, false)).body).toMatchObject({ needsMe: false });
+    expect((await read(second.id)).needsMe).toBe(false);
+    expect((await finished(second.id)).needsMe).toBe(false);
+
+    const listed = await mark(second.id, true);
+    expect(listed.body.needsMe).toBe(true);
+    expect((await mark(second.id, "yes")).status).toBe(400);
+    expect((await mark("run_0123456789ab", true)).status).toBe(404);
+  });
+
+  test("autoTitle has Claude title new chats and rename them on follow-ups", async () => {
     const plain = await startRun({ prompt: "hello there" });
     expect(plain.title).toBeNull();
 
@@ -90,6 +114,14 @@ describe("headless runs", () => {
 
     const followUp = await startRun({ prompt: "and the header", resumeSessionId: titled.sessionId!, autoTitle: true });
     expect(followUp.title).toBe("Fake title for 22 chars");
+    const renamed = await waitFor(async () => {
+      const detail = AgentRunSchema.parse((await t.json("GET", `/v1/agent/runs/${followUp.id}`)).body);
+      return detail.title !== followUp.title && detail.state !== "running" ? detail : null;
+    }, 10_000);
+    expect(renamed.title).toMatch(/^Fake title for \d+ chars$/);
+
+    const kept = await startRun({ prompt: "thanks", resumeSessionId: renamed.sessionId! });
+    expect(kept.title).toBe(renamed.title);
 
     const untitled = await startRun({ prompt: "untitled please", autoTitle: true });
     await waitFor(async () => {

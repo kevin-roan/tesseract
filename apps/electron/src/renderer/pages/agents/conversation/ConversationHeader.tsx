@@ -3,12 +3,13 @@ import { useRef, type ReactNode } from "react";
 import { useShortcutKeys } from "../../../app/shortcuts";
 import { ActionButton } from "../../../components/ActionButton";
 import { ActionMenu, useActionMenu, type MenuSections } from "../../../components/ActionMenu";
-import { Icon } from "../../../components/Icon";
+import { AgentLogo } from "../../../components/AgentLogo";
+import type { ForkOrigin } from "../../../components/ForkedFrom";
 import { IconButton } from "../../../components/IconButton";
-import { Text } from "../../../components/Text";
 import { DIFF_LABELS } from "../../../features/diff/labels";
 import { CONVERSATION_LABELS, MANAGE_LABELS } from "../../../features/agents/labels";
 import type { HeaderActions, ManageAction } from "./model";
+import { ConversationTitle } from "./ConversationTitle";
 import { RunStateGlyph } from "./RunStateGlyph";
 import styles from "./Conversation.module.css";
 
@@ -24,8 +25,8 @@ export interface ConversationHeaderProps {
   project: string;
   actions: HeaderActions;
   sections: MenuSections;
-  /** The chat this one was forked from. */
-  origin?: { label: string; open(): void } | null;
+  /** The chat this one was forked from; `open` is null when it is not in the list. */
+  origin?: { fork: ForkOrigin; open: (() => void) | null } | null;
   stopping: boolean;
   sync?: ReactNode;
   onStop(): void;
@@ -64,25 +65,17 @@ export function ConversationHeader({
       <div className={styles.headerStart}>
         {onBack ? <IconButton icon="chevron-left" label={CONVERSATION_LABELS.back} onClick={onBack} /> : null}
         {run ? <RunStateGlyph state={run.state} /> : null}
-        <Text variant="label" color="text-secondary" className={styles.headerProject} title={project} redact>
-          {project}
-        </Text>
-        {run ? <Icon name="caret-right" color="text-tertiary" className={styles.headerCaret} /> : null}
-        <Text variant="label" className={styles.headerTitle} title={title}>
-          {title}
-        </Text>
-        {origin ? <IconButton icon="fork" label={origin.label} size={24} onClick={origin.open} /> : null}
+        <ConversationTitle project={project} title={title} fork={origin?.fork} onOpenOrigin={origin?.open} />
       </div>
       <div className={styles.headerEnd}>
         {actions.stop ? (
           <ActionButton
             label={CONVERSATION_LABELS.cancel}
-            icon="stop"
-            variant="secondary"
+            icon="stop-run"
+            tone="danger"
             tooltip={CONVERSATION_LABELS.cancelTooltip}
             shortcut={shortcut("chatStop")}
             disabled={stopping}
-            className={styles.stopButton}
             onClick={onStop}
           />
         ) : null}
@@ -91,10 +84,10 @@ export function ConversationHeader({
         ) : null}
         {diff ? <IconButton icon="diff" label={DIFF_LABELS.toggle} shortcut={shortcut("chatDiff")} checked={diff.open} onClick={() => diff.setOpen(!diff.open)} /> : null}
         {shell ? (
-          <ActionButton label={CONVERSATION_LABELS.openShell} icon="terminal" variant="secondary" tooltip={shell.tooltip} shortcut={shortcut("shellOpen")} disabled={shell.busy} onClick={shell.open} />
+          <ActionButton label={CONVERSATION_LABELS.openShell} icon="shell" tone="success" tooltip={shell.tooltip} shortcut={shortcut("shellOpen")} disabled={shell.busy} onClick={shell.open} />
         ) : null}
         {cli && !terminalId ? (
-          <ActionButton label={CONVERSATION_LABELS.switchToCli} icon="terminal" variant="secondary" tooltip={cli.tooltip} disabled={cli.busy} onClick={cli.open} />
+          <ActionButton label={CONVERSATION_LABELS.switchToCli} mark={<AgentLogo agent="claude" />} tone="claude" tooltip={cli.tooltip} disabled={cli.busy} onClick={cli.open} />
         ) : null}
         {actions.sync && sync ? <div className={styles.sync}>{sync}</div> : null}
         {actions.archive ? <IconButton icon="archive" label={MANAGE_LABELS.archive} shortcut={shortcut("chatArchive")} onClick={() => onManage("archive")} /> : null}
@@ -104,7 +97,7 @@ export function ConversationHeader({
             icon="more"
             label={CONVERSATION_LABELS.more}
             checked={menu.open}
-            disabled={!run || sections.length === 0}
+            disabled={sections.length === 0}
             onClick={(event) => (menu.open ? menu.close() : menu.openBelow(event.currentTarget))}
           />
         </span>

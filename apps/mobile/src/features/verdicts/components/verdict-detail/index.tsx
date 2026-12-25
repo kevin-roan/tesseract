@@ -80,7 +80,7 @@ const VerdictDetail = ({ screen }: VerdictDetailProps) => {
       </Card>
       <ListSection title={VERDICT_COPY.chats} count={verdict.chats.length}>
         {verdict.chats.map((chat) => (
-          <VerdictChatRow key={chat.agentRunId} chat={chat} project={screen.projectName(chat.projectId)} onOpen={screen.openChat} />
+          <VerdictChatRow key={chat.agentRunId} chat={chat} project={screen.projectName(chat.projectId)} fork={screen.forkOf(chat)} onOpen={screen.openChat} />
         ))}
       </ListSection>
       <ListSection title={VERDICT_COPY.actions} empty={VERDICT_COPY.noActions}>

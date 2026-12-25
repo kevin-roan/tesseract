@@ -26,7 +26,7 @@ export const RECORD_ROW_SAMPLES: readonly RecordRowSample[] = [
     key: "build",
     title: "build web",
     subtitle: "vite build",
-    status: { label: "Building", tone: "info", glyph: true },
+    status: { label: "Building", tone: "info", glyph: true, live: true },
     progress: 0.4,
     meta: "12s",
     actions: [

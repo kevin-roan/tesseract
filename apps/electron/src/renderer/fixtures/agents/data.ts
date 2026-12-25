@@ -70,6 +70,10 @@ export const fixtureAgentRuns: AgentRun[] = [
   run({ id: "run_fx13", prompt: "Summarise the logs", projectId: null, tokens: 12_300, startedAt: minutesAgo(1600), session: SESSION.usage }),
 ];
 
+export const fixtureReplies: Record<string, string> = {
+  run_fx13: "The nightly backup failed because the certificate expired",
+};
+
 const archivedAt = (date: string) => `${date}T10:00:00.000Z`;
 
 export const fixtureArchivedRuns: AgentRun[] = [

@@ -16,11 +16,13 @@ export default function NewVerdictScreen() {
 
   return (
     <Screen
+      modal
+      dense
       testID="new-verdict-screen"
       header={
         <Header
           title={VERDICT_FORM_COPY.title}
-          subtitle={VERDICT_FORM_COPY.subtitle(form.draft.runIds.length)}
+          subtitle={form.sharedPlace ?? undefined}
           actions={[{ id: "close", icon: XIcon, label: VERDICT_FORM_COPY.close, onPress: form.close }]}
         />
       }

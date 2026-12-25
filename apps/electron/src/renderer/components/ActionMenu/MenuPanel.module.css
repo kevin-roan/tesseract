@@ -73,6 +73,15 @@
   text-overflow: ellipsis;
 }
 
+.itemMeta {
+  flex: 0 1 auto;
+  max-width: 45%;
+  overflow: hidden;
+  color: var(--to-text-tertiary);
+  font-size: 12px;
+  text-overflow: ellipsis;
+}
+
 .check {
   flex: none;
   opacity: 0;

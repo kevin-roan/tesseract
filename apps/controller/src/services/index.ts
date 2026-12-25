@@ -21,6 +21,7 @@ import { ArtifactService } from "./artifacts";
 import { AutoProjectService, type AutoProjectOptions } from "./auto-projects";
 import { BuildOutputService } from "./build-outputs";
 import { BrowserService } from "./browser";
+import { BrainService } from "./brain";
 import { BuildService } from "./builds";
 import { ClaudeAccountService } from "./claude-accounts";
 import { ClaudeLimitsService } from "./claude-limits";
@@ -39,6 +40,7 @@ import { IssueService } from "./issues";
 import { LiveActivityService, type LiveActivityOptions } from "./live-activity";
 import { PortService } from "./ports";
 import { ProcessService } from "./processes";
+import { ProjectLinkWatcher } from "./project-link-watch";
 import { ProjectService } from "./projects";
 import { ProviderService } from "./providers";
 import { PushService, type PushOptions } from "./push";
@@ -53,6 +55,8 @@ import { ProjectFileService } from "./project-files";
 import { TerminalService } from "./terminals";
 import { defaultProbes, ToolService, type ToolProbe } from "./tools";
 import { TranscriptionService, type TranscriptionOptions } from "./transcriptions";
+import { SpeechScriptService } from "./speech-scripts";
+import { TtsService, type TtsOptions } from "./tts";
 import { UploadService } from "./uploads";
 import { SessionService } from "./sessions";
 import { UsageService } from "./usage";
@@ -68,6 +72,7 @@ export type ServiceOptions = {
   identity?: IdentityOptions;
   taildrop?: TaildropOptions;
   transcription?: TranscriptionOptions;
+  tts?: TtsOptions;
   push?: PushOptions;
   liveActivity?: LiveActivityOptions;
   syncBack?: SyncBackOptions;
@@ -112,6 +117,7 @@ export type Services = {
   agentRuns: AgentRunService;
   issues: IssueService;
   verdicts: VerdictService;
+  brain: BrainService;
   status: StatusService;
   identity: IdentityService;
   taildrop: TaildropService;
@@ -133,6 +139,8 @@ export type Services = {
   sessions: SessionService;
   uploads: UploadService;
   transcriptions: TranscriptionService;
+  tts: TtsService;
+  speechScripts: SpeechScriptService;
   runtime: RuntimeMirror;
   vncSessions: VncSessionRegistry;
   sandboxRuntime: SandboxRuntimeService;
@@ -191,6 +199,8 @@ export function createServices(config: Config, options: ServiceOptions = {}): Se
   ], (id) => claudeAccounts.projectAccountId(id));
   const autoProjects = new AutoProjectService(config, projects, logger.child("auto-projects"), options.autoProjects);
   autoProjects.start();
+  const projectLinkWatch = new ProjectLinkWatcher(config, projects, logger.child("project-links"));
+  projectLinkWatch.start();
   const claudeCommands = new ClaudeCommandService(projects, claudeAccounts, options.claudeCommands);
   const providers = new ProviderService(config, repos, hub, claudeAccounts, logger.child("providers"));
   const opencodeModels = new OpencodeModelService(() => providers.opencodeExec());
@@ -211,7 +221,11 @@ export function createServices(config: Config, options: ServiceOptions = {}): Se
   const uploads = new UploadService(config, repos, logger.child("uploads"));
   uploads.prune();
   const transcriptions = new TranscriptionService(config, uploads, repos, hub, logger.child("stt"), options.transcription);
-  const agentRuns = new AgentRunService(config, repos, hub, uploads, projects, claudeAccounts, providers, logger.child("agent"), stopGraceMs, git);
+  const tts = new TtsService(config, logger.child("tts"), options.tts);
+  const speechScripts = new SpeechScriptService(config, repos, providers, claudeAccounts, projects, uploads, logger.child("tts"));
+  const brain = new BrainService(config, repos, hub, providers, claudeAccounts, projects, uploads, logger.child("brain"));
+  brain.reconcile();
+  const agentRuns = new AgentRunService(config, repos, hub, uploads, projects, claudeAccounts, providers, logger.child("agent"), stopGraceMs, git, brain);
   const issues = new IssueService(repos, hub, projects, agentRuns, logger.child("issues"));
   issues.reconcile();
   issues.follow();
@@ -274,6 +288,7 @@ export function createServices(config: Config, options: ServiceOptions = {}): Se
       syncBack.stop();
       syncWatch.stop();
       autoProjects.stop();
+      projectLinkWatch.stop();
       deploys.stop();
       providers.close();
       await appRuns.shutdown();
@@ -316,6 +331,7 @@ export function createServices(config: Config, options: ServiceOptions = {}): Se
     agentRuns,
     issues,
     verdicts,
+    brain,
     status,
     identity,
     taildrop,
@@ -337,6 +353,8 @@ export function createServices(config: Config, options: ServiceOptions = {}): Se
     sessions: new SessionService(usage, agentRuns, () => [...agentRuns.list(), ...agentRuns.list({ archived: true })]),
     uploads,
     transcriptions,
+    tts,
+    speechScripts,
     runtime,
     vncSessions,
     sandboxRuntime,

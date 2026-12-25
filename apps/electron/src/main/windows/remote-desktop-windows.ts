@@ -1,4 +1,5 @@
 import { BrowserWindow, screen, type WebContents } from "electron";
+import { zoomForWindow } from "../../core/config";
 import { eventChannel } from "../../shared/ipc";
 import type { CaptureCommand } from "../../shared/contracts/remoteDesktop";
 import { ROUTE } from "../../shared/routes";
@@ -6,6 +7,7 @@ import { WINDOW_LABELS } from "../labels";
 import { currentSettings } from "../services/settings";
 import { APPROVAL_WINDOW, CAPTURE_WINDOW } from "./config";
 import { baseWindowOptions, loadRoute } from "./manager";
+import { initWindowZoom } from "./zoom";
 
 let approval: BrowserWindow | null = null;
 
@@ -43,7 +45,7 @@ export async function openApprovalWindow(onClosed: () => void): Promise<void> {
     approval = null;
     onClosed();
   });
-  window.webContents.setZoomFactor(currentSettings().zoom);
+  initWindowZoom(window, "approval");
   await loadRoute(window, ROUTE.desktopApproval());
 }
 
@@ -55,7 +57,7 @@ export function ownsApproval(sender: WebContents): boolean {
 export function fitApprovalWindow(height: number): void {
   const window = live(approval);
   if (!window) return;
-  const zoom = currentSettings().zoom;
+  const zoom = zoomForWindow(currentSettings(), "approval");
   const { workArea } = screen.getDisplayMatching(window.getBounds());
   window.setContentSize(Math.round(APPROVAL_WINDOW.width * zoom), Math.min(Math.ceil(height * zoom), workArea.height));
   if (window.isVisible()) return;

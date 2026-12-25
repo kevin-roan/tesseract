@@ -16,10 +16,11 @@ import { TEST_SANDBOX, createTestQueryClient, createWrapper, resetSandboxState, 
 
 const mockRouter = { push: jest.fn(), replace: jest.fn(), back: jest.fn(), canGoBack: jest.fn(() => true) };
 let mockParams: Record<string, string> = {};
+let mockFocused = true;
 
 jest.mock("@tesseract/client", () => ({ ...jest.requireActual("@tesseract/client"), TesseractClient: jest.fn() }));
 jest.mock("expo-router", () => ({
-  useIsFocused: () => true,
+  useIsFocused: () => mockFocused,
   useLocalSearchParams: () => mockParams,
   get router() {
     return mockRouter;
@@ -88,6 +89,7 @@ beforeEach(() => {
   resetSandboxState();
   seedActiveSandbox();
   mockParams = {};
+  mockFocused = true;
   Object.values(mockRouter).forEach((fn) => fn.mockClear());
   mockConfirm.mockReset().mockResolvedValue(true);
   fake.listArtifacts.mockReset().mockResolvedValue([sampleArtifact, shared]);
@@ -124,6 +126,26 @@ describe("useFileDownload", () => {
     expect(fake.listArtifacts).not.toHaveBeenCalled();
     expect(openURL).not.toHaveBeenCalled();
     expect(result.current.error).toBeNull();
+  });
+
+  it("opens the share sheet after a download and again from a saved file", async () => {
+    mockFs.__setDownload(shared.sizeBytes);
+    const { result } = await renderHook(() => useFileDownload(), { wrapper: createWrapper(createTestQueryClient()) });
+    await act(async () => result.current.download(shared));
+    await waitFor(() => expect(mockSharing.shareAsync).toHaveBeenCalledWith(savedUri, { dialogTitle: "notes.apk" }));
+
+    await act(async () => result.current.download(shared));
+    await waitFor(() => expect(mockSharing.shareAsync).toHaveBeenCalledTimes(2));
+    expect(mockFs.downloads).toHaveLength(1);
+  });
+
+  it("does not open the share sheet when the screen is no longer visible", async () => {
+    mockFocused = false;
+    mockFs.__setDownload(shared.sizeBytes);
+    const { result } = await renderHook(() => useFileDownload(), { wrapper: createWrapper(createTestQueryClient()) });
+    await act(async () => result.current.download(shared));
+    await waitFor(() => expect(result.current.status(shared).downloaded).toBe(true));
+    expect(mockSharing.shareAsync).not.toHaveBeenCalled();
   });
 
   it("shares a saved file without downloading it again", async () => {

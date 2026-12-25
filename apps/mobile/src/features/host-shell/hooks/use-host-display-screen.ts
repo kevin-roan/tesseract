@@ -60,7 +60,7 @@ export function useHostDisplayScreen() {
     nav,
     page,
     barActions,
-    exitFullscreenAction: { ...DISPLAY_ACTIONS.exitFullscreen, onPress: exitFullscreen },
+    fullscreenActions: [{ ...DISPLAY_ACTIONS.exitFullscreen, onPress: exitFullscreen }],
     fullscreen,
     safeArea,
     onBarLayout,

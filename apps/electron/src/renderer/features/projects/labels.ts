@@ -11,6 +11,8 @@ export const PROJECTS_LABELS = {
   nothingMatches: (query: string) => `Nothing matches “${query}”.`,
   noTabProjects: (tab: string) => `No ${tab} projects`,
   clearSearch: "Clear search",
+  allHidden: "All projects are hidden",
+  showHidden: "Show hidden projects",
   askAbout: (name: string) => `Ask Claude about ${name}`,
   loading: "Loading projects…",
   filter: "Project filter",
@@ -24,6 +26,7 @@ export const LIST_TAB_LABELS: Record<ListTab, string> = {
   all: "All projects",
   active: "Active",
   idle: "Idle",
+  hidden: "Hidden",
 };
 
 export const GROUP_LABELS: Record<ActivityKind | "all", string> = {
@@ -113,7 +116,7 @@ export const DETAIL_LABELS = {
   sandboxGroup: "Sandbox",
   directGroup: "Direct access",
   unlink: "Remove from Tesseract",
-  askClaude: "Ask Claude",
+  askClaude: "Start vibing",
   claudeTerminal: "Claude terminal",
   shell: "Shell",
   display: "Display",
@@ -261,6 +264,16 @@ export const RENAME_LABELS = {
   cancel: "Cancel",
   renamed: (name: string) => `Renamed to ${name}`,
   reset: (id: string) => `${id} uses its detected name again`,
+} as const;
+
+export const HIDE_LABELS = {
+  hide: "Hide",
+  show: "Unhide",
+  hidden: (name: string) => `Hid ${name}`,
+  shown: (name: string) => `${name} is back in the project list`,
+  undo: "Undo",
+  hideFailed: (name: string, error: string) => `Couldn't hide ${name}: ${error}`,
+  showFailed: (name: string, error: string) => `Couldn't unhide ${name}: ${error}`,
 } as const;
 
 export const REMOVE_LABELS = {

@@ -5,6 +5,7 @@ import { PlusIcon, TrashIcon } from "phosphor-react-native";
 
 import type { HeaderAction } from "@/components/ui/header";
 import { showToast } from "@/components/ui/toast";
+import { useForkOrigin } from "@/features/chats/hooks/use-fork-origin";
 import { useProjectLabel } from "@/features/sandbox/hooks/use-project-names";
 import { useSandboxNavigation } from "@/features/sandbox/hooks/use-sandbox-navigation";
 import { useSandboxRefresh } from "@/features/sandbox/hooks/use-sandbox-refresh";
@@ -26,6 +27,7 @@ export function useVerdictScreen(verdictId: string) {
   const nav = useVerdictNavigation();
   const sandboxNav = useSandboxNavigation();
   const projectName = useProjectLabel();
+  const forkOf = useForkOrigin();
   const query = useVerdict(verdictId);
   const cancel = useCancelVerdict();
   const run = useRunVerdict();
@@ -85,6 +87,7 @@ export function useVerdictScreen(verdictId: string) {
     error: query.error ? describeError(query.error) : null,
     retry: () => void query.refetch(),
     projectName,
+    forkOf,
     openChat,
     runNow,
     running: run.isPending,

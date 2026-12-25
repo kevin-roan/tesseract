@@ -49,6 +49,13 @@ export interface AddMachineOptions {
   activate?: boolean;
 }
 
+/** A sandbox or computer on the user's tailnet that isn't saved here yet. */
+export interface NetworkMachine {
+  url: string;
+  name: string;
+  kind: "sandbox" | "computer";
+}
+
 export interface ConnectionSnapshot {
   config: ConnectionConfig | null;
   configFile: string;
@@ -77,6 +84,9 @@ export type ConnectionContract = DefineContract<{
     refreshStatus(): ConnectionSnapshot;
     dismissDirectNotice(): ConnectionSnapshot;
     directPairing(): DirectPairingInfo | null;
+    network(): NetworkMachine[];
+    /** Pairs with a machine `network()` listed; the result is saved with `add`. */
+    claimNetwork(url: string): ConnectionInput;
   };
   events: {
     changed: ConnectionSnapshot;

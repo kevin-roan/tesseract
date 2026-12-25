@@ -6,6 +6,8 @@ struct WidgetCard<Content: View>: View {
   @Environment(\.colorScheme) private var colorScheme
   let entry: WidgetEntry
   let emptyTitle: String
+  var vivid = false
+  let tint: (WidgetSnapshot, WidgetPalette) -> WidgetTint
   @ViewBuilder let content: (WidgetSnapshot, WidgetPalette) -> Content
 
   var body: some View {
@@ -13,7 +15,7 @@ struct WidgetCard<Content: View>: View {
       let palette = colorScheme == .dark ? snapshot.palettes.dark : snapshot.palettes.light
       content(snapshot, palette)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-        .containerBackground(for: .widget) { palette.background }
+        .containerBackground(for: .widget) { WidgetBackdrop(tint: tint(snapshot, palette), palette: palette, vivid: vivid) }
     } else {
       VStack(spacing: 4) {
         Text(emptyTitle)
@@ -31,6 +33,59 @@ struct WidgetCard<Content: View>: View {
   }
 }
 
+/// The theme's background with the widget's hues washed over it, or the hues themselves.
+struct WidgetBackdrop: View {
+  let tint: WidgetTint
+  let palette: WidgetPalette
+  var vivid = false
+
+  var body: some View {
+    if vivid {
+      tint.gradient
+    } else {
+      ZStack {
+        palette.background
+        LinearGradient(
+          colors: [tint.from.opacity(0.42), tint.to.opacity(0.2), tint.to.opacity(0.06)], startPoint: .topLeading, endPoint: .bottomTrailing
+        )
+      }
+    }
+  }
+}
+
+/// A gradient fill that turns translucent on tinted and clear Home Screens, where every color becomes one and would hide what is on it.
+private struct WidgetVividFill<S: InsettableShape>: ViewModifier {
+  @Environment(\.widgetRenderingMode) private var mode
+  let tint: WidgetTint
+  let shape: S
+
+  func body(content: Content) -> some View {
+    content.background(tint.gradient.opacity(mode == .fullColor ? 1 : 0.22), in: shape)
+  }
+}
+
+extension View {
+  func vividFill<S: InsettableShape>(_ tint: WidgetTint, in shape: S) -> some View {
+    modifier(WidgetVividFill(tint: tint, shape: shape))
+  }
+}
+
+struct WidgetBadge: View {
+  let symbol: String
+  let tint: WidgetTint
+  let palette: WidgetPalette
+  var size: CGFloat = 28
+
+  var body: some View {
+    Image(systemName: symbol)
+      .font(.system(size: size * 0.46, weight: .bold))
+      .foregroundStyle(palette.onVivid)
+      .frame(width: size, height: size)
+      .vividFill(tint, in: RoundedRectangle(cornerRadius: size * 0.3, style: .continuous))
+      .accessibilityHidden(true)
+  }
+}
+
 struct WidgetHeader: View {
   let snapshot: WidgetSnapshot
   let palette: WidgetPalette
@@ -38,6 +93,8 @@ struct WidgetHeader: View {
   var named = true
   /// Shows how many run even when one waits for an answer.
   var counted = false
+  /// Shown in place of the logo.
+  var task: WidgetSnapshot.TaskItem?
 
   private var stale: Bool { snapshot.isStale(now) }
   private var live: Bool { !stale && snapshot.taskCount > 0 }
@@ -50,9 +107,11 @@ struct WidgetHeader: View {
 
   var body: some View {
     HStack(spacing: 8) {
-      Image(systemName: IslandTheme.glyph)
-        .font(.system(size: 13, weight: .semibold))
-        .foregroundStyle(palette.text)
+      if let task {
+        WidgetBadge(symbol: task.symbol, tint: palette.task(task), palette: palette, size: 26)
+      } else {
+        WidgetBadge(symbol: IslandTheme.glyph, tint: palette.brand, palette: palette, size: 20)
+      }
       if named {
         Text(snapshot.machine)
           .foregroundStyle(palette.secondary)
@@ -63,13 +122,13 @@ struct WidgetHeader: View {
           WidgetDot(color: snapshot.isWaiting && !counted ? palette.warning : palette.info, size: 7)
         }
         Text(status)
-          .foregroundStyle(live ? palette.text : palette.tertiary)
+          .foregroundStyle(live ? palette.text : palette.secondary)
       }
       .layoutPriority(1)
     }
     .font(IslandFont.medium(12))
     .lineLimit(1)
-    .frame(height: 18)
+    .frame(height: 20)
   }
 }
 
@@ -98,17 +157,16 @@ struct WidgetDot: View {
 
 struct WidgetBar: View {
   let ratio: Double
-  let color: Color
-  let track: Color
+  let tint: WidgetTint
   var height: CGFloat = 6
 
   var body: some View {
     GeometryReader { area in
       ZStack(alignment: .leading) {
-        Capsule().fill(track)
+        Capsule().fill(tint.from.opacity(0.2))
         if ratio > 0 {
           Capsule()
-            .fill(color)
+            .fill(tint.bar)
             .frame(width: max(height, area.size.width * min(1, ratio)))
             .widgetAccentable()
         }
@@ -121,14 +179,15 @@ struct WidgetBar: View {
 /// One column per day; quiet days keep a stub so the week always reads as seven.
 struct WidgetColumns: View {
   let days: [WidgetSnapshot.Day]
-  let color: Color
+  let tint: WidgetTint
 
   var body: some View {
     GeometryReader { area in
       HStack(alignment: .bottom, spacing: 4) {
         ForEach(days.indices, id: \.self) { index in
           RoundedRectangle(cornerRadius: 3, style: .continuous)
-            .fill(color.opacity(index == days.count - 1 ? 1 : 0.35))
+            .fill(LinearGradient(colors: [tint.to, tint.from], startPoint: .top, endPoint: .bottom))
+            .opacity(index == days.count - 1 ? 1 : 0.45)
             .frame(height: max(3, area.size.height * min(1, days[index].ratio)))
         }
       }
@@ -162,32 +221,32 @@ struct WidgetLine: Shape {
 
 struct WidgetSparkline: View {
   let values: [Double]
-  let color: Color
+  let tint: WidgetTint
 
   var body: some View {
     ZStack {
       WidgetLine(values: values, closed: true)
-        .fill(LinearGradient(colors: [color.opacity(0.28), color.opacity(0)], startPoint: .top, endPoint: .bottom))
+        .fill(LinearGradient(colors: [tint.from.opacity(0.4), tint.to.opacity(0)], startPoint: .top, endPoint: .bottom))
       WidgetLine(values: values)
-        .stroke(color, style: StrokeStyle(lineWidth: 1.5, lineCap: .round, lineJoin: .round))
+        .stroke(tint.bar, style: StrokeStyle(lineWidth: 2, lineCap: .round, lineJoin: .round))
     }
     .widgetAccentable()
     .accessibilityHidden(true)
   }
 }
 
-/// A dot, a title with a note at its end, and one line below.
+/// A badge, a title with a note at its end, and one line below.
 struct WidgetRow<Note: View, Below: View>: View {
   let palette: WidgetPalette
-  let color: Color
+  let symbol: String
+  let tint: WidgetTint
   let title: String
   @ViewBuilder let note: Note
   @ViewBuilder let below: Below
 
   var body: some View {
-    HStack(alignment: .firstTextBaseline, spacing: 10) {
-      WidgetDot(color: color)
-        .alignmentGuide(.firstTextBaseline) { $0[.bottom] + 1 }
+    HStack(spacing: 10) {
+      WidgetBadge(symbol: symbol, tint: tint, palette: palette)
       VStack(alignment: .leading, spacing: 3) {
         HStack(alignment: .firstTextBaseline, spacing: 10) {
           Text(title)
@@ -213,10 +272,10 @@ struct WidgetChatRow: View {
 
   var body: some View {
     Link(destination: WidgetLinks.item(chat.link)) {
-      WidgetRow(palette: palette, color: palette.chat(chat.state), title: chat.title) {
+      WidgetRow(palette: palette, symbol: chat.symbol, tint: palette.chat(chat.state), title: chat.title) {
         Text(WidgetFormat.stamp(IslandFormat.date(chat.updatedAt), now))
           .font(IslandFont.regular(12))
-          .foregroundStyle(palette.tertiary)
+          .foregroundStyle(palette.secondary)
       } below: {
         Text(chat.caption)
           .font(IslandFont.regular(12))

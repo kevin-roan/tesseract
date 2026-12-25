@@ -27,7 +27,7 @@ import { DesktopGestures, type DesktopGesture } from "./lib/desktop-gestures";
 import { LatestPerFrame, StreamStats, WheelAccumulator, type DesktopCommand } from "./lib/desktop-input";
 import { keyEventInput, textFieldInput } from "./lib/desktop-keys";
 import { DesktopStage } from "./lib/desktop-stage";
-import { applyImmersive, applyInsets, keepFocus, requireElement, trackVisualViewport } from "./lib/dom";
+import { applyImmersive, applyInsets, blockNativeTouch, keepFocus, requireElement, trackVisualViewport } from "./lib/dom";
 import { takeFragment } from "./lib/fragment";
 import { FrameCanvas } from "./lib/frame-canvas";
 import { clamp, movePointer, pointerDelta, type Point } from "./lib/gestures";
@@ -521,6 +521,7 @@ function bindBar(): void {
   zoomResetButton.addEventListener("click", () => run({ kind: "zoom-reset" }));
 }
 
+blockNativeTouch(stageElement);
 for (const type of ["pointerdown", "pointermove", "pointerup", "pointercancel"] as const) stageElement.addEventListener(type, onPointer);
 stageElement.addEventListener("wheel", onWheel, { passive: false });
 for (const type of ["contextmenu", "dblclick", "gesturestart"]) document.addEventListener(type, (event) => event.preventDefault());

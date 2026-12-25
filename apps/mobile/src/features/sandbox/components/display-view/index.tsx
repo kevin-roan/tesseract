@@ -47,7 +47,7 @@ const DisplayView = () => {
   return (
     <DisplayStage
       fullscreen={screen.fullscreen}
-      exitFullscreen={screen.exitFullscreenAction}
+      fullscreenActions={screen.fullscreenActions}
       safeArea={screen.safeArea}
       toolbar={{
         title: DISPLAY_COPY.title,

@@ -7,5 +7,10 @@ export default function createStyles(theme: Theme) {
     container: {
       gap: theme.spacing.sm,
     },
+    brain: {
+      gap: theme.spacing.xs,
+      paddingHorizontal: theme.spacing.sm,
+      paddingTop: theme.spacing.sm,
+    },
   });
 }

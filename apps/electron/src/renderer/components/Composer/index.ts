@@ -1,4 +1,4 @@
-export { Composer, type ComposerClear, type ComposerProps } from "./Composer";
+export { Composer, type ComposerClear, type ComposerPropertiesLayout, type ComposerProps, type ComposerSendTo } from "./Composer";
 export { SendButton, type SendButtonProps, type SendButtonShape } from "./SendButton";
 export { AttachButton, type AttachButtonProps, type AttachButtonSize } from "./AttachButton";
 export { AttachmentChip, type AttachmentChipProps, type AttachmentKind, type AttachmentStatus } from "./AttachmentChip";

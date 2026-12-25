@@ -37,7 +37,7 @@
   align-items: center;
   gap: 2px;
   padding: 0 4px 0 8px;
-  border-radius: var(--to-radius-sm);
+  border-radius: var(--to-radius-pill);
   background: var(--to-background-element);
   opacity: 0;
   visibility: hidden;

@@ -12,6 +12,9 @@ export type IslandStore = {
   attachOpen: boolean;
   /** Draft being previewed in the attach-target sheet before a destination is picked. */
   stagedDraft: AttachDraft | null;
+  /** A remote screen fills the display, so the chat button stays out of its way. */
+  immersive: boolean;
+  setImmersive: (immersive: boolean) => void;
   openCapture: (seed?: CaptureSeed | null) => void;
   closeCapture: () => void;
   openAttach: (draft: AttachDraft) => void;
@@ -30,10 +33,12 @@ const initial = {
   captureSeed: null,
   attachOpen: false,
   stagedDraft: null,
+  immersive: false,
 };
 
 export const useIslandStore = create<IslandStore>()((set, get) => ({
   ...initial,
+  setImmersive: (immersive) => set({ immersive }),
   openCapture: (seed = null) => set({ captureOpen: true, captureSeed: seed, attachOpen: false }),
   closeCapture: () => set({ captureOpen: false, captureSeed: null }),
   openAttach: (draft) => set({ stagedDraft: draft, attachOpen: true, captureOpen: false }),

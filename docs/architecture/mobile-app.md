@@ -139,8 +139,10 @@ block it. Routes are split with `Stack.Protected`:
 
 ## Read aloud
 
-The speaker button beside Copy reads one of Claude's replies with the device's own voices (`expo-speech`); no text leaves
-the phone. A bar under the messages shows the sentence being read, with skip, pause and speed. Speed, pitch, volume and
+The speaker button beside Copy reads one of Claude's replies with a Piper voice from the computer the chat is on
+(`services/piper-speech`, clips played with `expo-audio`), or with the device's own voices (`expo-speech`) when that is
+chosen, no Piper voice is downloaded, or Piper fails. Piper voices are downloaded, picked and deleted in the voice list. What it says is written first by a small model of the
+reply's provider (`POST /v1/tts/script`), so no markdown is read out; when that fails the reply itself is read. A bar under the messages shows the sentence being read, with skip, pause and speed. Speed, pitch, volume and
 voice are saved on the device and change from the bar or from Settings.
 
 - `services/speech-player` is the only writer of `useSpeechStore`; components read it with narrow selectors, because

@@ -42,6 +42,10 @@
   gap: var(--to-space-md);
 }
 
+.fork {
+  max-width: 180px;
+}
+
 .project {
   max-width: 140px;
 }

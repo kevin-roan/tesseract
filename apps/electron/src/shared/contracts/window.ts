@@ -30,6 +30,8 @@ export type WindowContract = DefineContract<{
     openChat(runId: string): void;
     /** Shows this conversation in the main window (opened and focused when needed). */
     openInMain(runId: string): void;
+    /** Shows the Brain page in the main window, on one context when given. */
+    openBrain(contextId?: string): void;
     /** The floating quick chat: always on top, on every workspace. Focuses it when open; `runId` shows that conversation. */
     openFloating(runId?: string): void;
     /** Minimizes the calling floating chat to a capsule, or opens it back up. */

@@ -169,8 +169,16 @@ public class TesseractIslandModule: Module {
     forgetActivityToken()
   }
 
+  /// Takes over the activity of an earlier launch; one with nothing running on it is removed.
   private func attachToExistingActivity() {
-    guard let existing = Activity<IslandAttributes>.activities.first else { return }
+    let activities = Activity<IslandAttributes>.activities
+    let idle = activities.filter { $0.content.state.runs.isEmpty && $0.content.state.commands.isEmpty }
+    if !idle.isEmpty {
+      Task {
+        for activity in idle { await activity.end(nil, dismissalPolicy: .immediate) }
+      }
+    }
+    guard let existing = activities.first(where: { activity in !idle.contains { $0.id == activity.id } }) else { return }
     activity = existing
     observe(existing)
   }

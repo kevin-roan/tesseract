@@ -81,6 +81,7 @@ export const ID_PREFIXES = {
   issue: "iss_",
   issueComment: "isc_",
   verdict: "vrd_",
+  brainContext: "brn_",
 } as const;
 export type IdKind = keyof typeof ID_PREFIXES;
 
@@ -170,6 +171,7 @@ export const AGENT_RUN_EVENT_KINDS = ["text", "thinking", "tool_use", "tool_resu
 export const LOG_STREAMS = ["stdout", "stderr", "system"] as const;
 export const LOG_LEVELS = ["debug", "info", "warn", "error"] as const;
 export const INBOX_KINDS = ["needs_input", "permission", "completed", "failed", "status", "file", "verdict"] as const;
+export const BRAIN_CONTEXT_STATES = ["writing", "ready", "failed"] as const;
 /** Lifecycle of a verdict: `watching` its chats, `acting` (running its actions), then final. */
 export const VERDICT_STATES = ["watching", "acting", "done", "failed", "cancelled"] as const;
 export const FINAL_VERDICT_STATES = ["done", "failed", "cancelled"] as const;
@@ -518,6 +520,8 @@ export const SERVER_EVENT_TYPES = [
   "issue.commented",
   "verdict.updated",
   "verdict.deleted",
+  "brain.updated",
+  "brain.deleted",
 ] as const;
 
 export const LIMITS = {
@@ -587,6 +591,10 @@ export const LIMITS = {
   maxDeployList: 50,
   maxDeployTargets: 100,
   maxIssueTitleLength: 256,
+  maxBrainContexts: 500,
+  maxBrainContentLength: 60_000,
+  /** Brain contexts one prompt can carry. */
+  maxRunBrainContexts: 5,
   maxVerdictChats: 50,
   maxVerdictActions: 10,
   maxVerdictList: 100,

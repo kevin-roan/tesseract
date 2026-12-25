@@ -1,24 +1,33 @@
 import { useCallback, useEffect } from "react";
+import type { Icon } from "phosphor-react-native";
 
 import { useHostNavigation } from "@/features/host-shell/hooks/use-host-navigation";
-import { useDesktopSession } from "@/features/remote-desktop/hooks/use-desktop-session";
+import { useDesktopSession, type DesktopSession } from "@/features/remote-desktop/hooks/use-desktop-session";
 import { usePageImmersiveSync, usePageInsetsSync } from "@/features/sandbox/hooks/use-page-insets-sync";
-import { useSandboxStore } from "@/features/sandbox/store/sandbox-store";
 
-import { useFloatingScreenStore } from "../store/floating-screen-store";
-import type { FloatingScreenTarget } from "../types";
+import type { ScreenHeaderProps } from "../components/screen-header";
+import type { FloatingScreenTarget, ScreenCover } from "../types";
 import { FLOATING_PAGE, FLOATING_POINTER_MODE } from "../utils/constants";
+import { FLOATING_SCREEN_ICONS } from "../utils/content";
 import { screenCover } from "../utils/session";
+import { useFloatingControls } from "./use-floating-controls";
 import { usePictureAspect } from "./use-picture-aspect";
 
-/** The floating session: starts with the access it was floated with, and is gone once its computer is unpaired. */
-export function useFloatingScreen({ sandboxId, source, name, control: startsControlling }: FloatingScreenTarget) {
-  const nav = useHostNavigation();
-  const open = useFloatingScreenStore((state) => state.open);
-  const minimize = useFloatingScreenStore((state) => state.minimize);
-  const restore = useFloatingScreenStore((state) => state.restore);
-  const close = useFloatingScreenStore((state) => state.close);
+export type FloatingScreenState = {
+  page: Omit<DesktopSession["page"], "exitCode">;
+  aspect: number;
+  icon: Icon;
+  cover: ScreenCover | null;
+  reconnect: () => void;
+  header: ScreenHeaderProps;
+  open: boolean;
+  restore: () => void;
+  close: () => void;
+};
 
+/** The floating session: starts with the access it was floated with, and is gone once its computer is unpaired. */
+export function useFloatingScreen({ sandboxId, source, name, control: startsControlling }: FloatingScreenTarget): FloatingScreenState {
+  const nav = useHostNavigation();
   const session = useDesktopSession({ source, viewOnly: !startsControlling, sandboxId, surface: "float" });
   const { page, state, streaming, control, controlling, setAccess, badge, send } = session;
   const aspect = usePictureAspect(state);
@@ -29,21 +38,13 @@ export function useFloatingScreen({ sandboxId, source, name, control: startsCont
     if (streaming) send({ kind: "pointer-mode", mode: FLOATING_POINTER_MODE });
   }, [streaming, send]);
 
-  const unpaired = session.hydrated && session.client === null;
-  useEffect(() => {
-    if (unpaired) close();
-  }, [unpaired, close]);
-
-  const expand = useCallback(() => {
-    const { activeId, setActive } = useSandboxStore.getState();
-    close();
-    if (activeId !== sandboxId) setActive(sandboxId);
-    nav.desktopView(source, !controlling);
-  }, [close, nav, sandboxId, source, controlling]);
+  const openFull = useCallback(() => nav.desktopView(source, !controlling), [nav, source, controlling]);
+  const { open, minimize, restore, close, expand } = useFloatingControls(sandboxId, session.hydrated && session.client === null, openFull);
 
   return {
     page,
     aspect,
+    icon: FLOATING_SCREEN_ICONS.bubble,
     cover: screenCover(session),
     reconnect: session.reconnect,
     header: {

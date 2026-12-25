@@ -28,7 +28,7 @@
 .custom {
   overflow: hidden;
   margin-left: 6px;
-  border-radius: var(--to-radius-sm);
+  border-radius: var(--to-radius-pill);
   width: 26px;
   appearance: none;
 }

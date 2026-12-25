@@ -42,6 +42,7 @@ export function useQuickAsk() {
           const { projectId, ...defaults } = QUICK_ASK_DEFAULTS;
           const body: StartAgentRun = {
             ...defaults,
+            autoTitle: true,
             ...choice,
             prompt: prompt || defaultPromptFor(accepted.map(({ mimeType }) => ({ kind: uploadKindOf(mimeType) }))),
             ...(projectId ? { projectId } : {}),

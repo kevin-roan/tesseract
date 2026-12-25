@@ -9,7 +9,8 @@ import { RunOutcome } from "./RunOutcome";
 
 export interface TimelineEntryProps {
   item: TimelineItem;
-  run: AgentRun;
+  /** The run the item belongs to; a session read from its transcript has none. */
+  run?: AgentRun;
   now?: number;
   /** Forks the chat after a turn; left out where that is not possible. */
   onFork?: (run: AgentRun) => void;
@@ -18,7 +19,7 @@ export interface TimelineEntryProps {
 function TimelineEntryView({ item, run, now, onFork }: TimelineEntryProps) {
   switch (item.kind) {
     case "prompt":
-      return <PromptCard text={item.text} startedAt={item.startedAt} attachments={item.attachments} />;
+      return <PromptCard text={item.text} startedAt={item.startedAt} attachments={item.attachments} brainContexts={run?.brainContexts} />;
     case "text":
       return <MarkdownView text={item.text} copyLabel={CONVERSATION_LABELS.copyCode} copiedLabel={CONVERSATION_LABELS.codeCopied} />;
     case "activity":
@@ -27,7 +28,7 @@ function TimelineEntryView({ item, run, now, onFork }: TimelineEntryProps) {
     case "system":
       return null;
     case "outcome":
-      return <RunOutcome item={item} run={run} now={now} onFork={onFork} />;
+      return run ? <RunOutcome item={item} run={run} now={now} onFork={onFork} /> : null;
   }
 }
 

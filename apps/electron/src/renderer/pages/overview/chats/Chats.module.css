@@ -79,9 +79,9 @@
   gap: 6px;
   max-width: 220px;
   height: 28px;
-  padding: 0 6px 0 8px;
+  padding: 0 8px 0 10px;
   border: 1px solid transparent;
-  border-radius: var(--to-radius-sm);
+  border-radius: var(--to-radius-pill);
   background: transparent;
   color: var(--to-text-secondary);
   font-size: 13px;
@@ -235,6 +235,12 @@
   background: var(--to-background-element);
 }
 
+.needsMe,
+.needsMe:hover {
+  background: var(--to-success-muted);
+  box-shadow: inset 2px 0 0 var(--to-success);
+}
+
 .glyph {
   display: inline-flex;
   flex: none;
@@ -260,6 +266,11 @@
 .rowPreview {
   flex: 0 100 auto;
   min-width: 0;
+}
+
+.fork {
+  align-self: center;
+  max-width: 32ch;
 }
 
 .tag {

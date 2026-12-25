@@ -13,6 +13,7 @@ import { useStartInChatWindow } from "../../features/agents/hooks/use-chat-windo
 import { newWindowPrompt, withAppCommands } from "../../features/agents/slash-commands";
 import { projectOptions } from "../../features/agents/model";
 import { useAgentsUi } from "../../features/agents/store";
+import { useNewChatBrain } from "../../features/brain/hooks/use-brain-draft";
 import { DeleteConfirmHost } from "./DeleteConfirmHost";
 import { DetailStack } from "./detail/DetailStack";
 import { NewConversationView } from "./detail/NewConversationView";
@@ -25,10 +26,11 @@ export default function AgentsPage() {
   const model = useConversationList();
   const runner = useStartRun();
   const attachments = useAgentAttachments();
+  const brain = useNewChatBrain();
 
   useAgentEvents();
   const agentChoice = useDraftChoice();
-  useAgentsParams((input: StartRunInput) => (agentChoice.locked ? null : runner.start({ ...input, ...agentChoice.start })), runner.ready && !agentChoice.loading);
+  useAgentsParams((input: StartRunInput) => (agentChoice.locked ? null : runner.start({ ...agentChoice.start, ...input })), runner.ready && !agentChoice.loading);
   usePageHeader({ actions: useMemo(() => <HeaderActions />, []) });
 
   const fileMentions = useFileMentions(ui.draft.projectId);
@@ -43,10 +45,12 @@ export default function AgentsPage() {
         prompt: attachments.prompt(windowPrompt),
         projectId: ui.draft.projectId,
         attachmentIds: attachments.uploadIds,
+        brainContextIds: brain.ids,
+        needsMe: ui.draft.needsMe,
         ...agentChoice.start,
       });
       if (started) {
-        ui.setDraft({ prompt: "" });
+        ui.setDraft({ prompt: "", brainContexts: [], needsMe: false });
         attachments.clear();
       }
       return;
@@ -55,6 +59,8 @@ export default function AgentsPage() {
       prompt: attachments.prompt(text),
       projectId: ui.draft.projectId,
       attachmentIds: attachments.uploadIds,
+      brainContextIds: brain.ids,
+      needsMe: ui.draft.needsMe,
       ...agentChoice.start,
     });
     if (run) attachments.clear();
@@ -66,6 +72,7 @@ export default function AgentsPage() {
       agentChoice={agentChoice}
       options={projectOptions(model.projects)}
       attachments={attachments}
+      brain={brain}
       busy={runner.busy}
       error={runner.error}
       focusToken={ui.focusToken}
@@ -80,7 +87,7 @@ export default function AgentsPage() {
   return (
     <div ref={layout.ref} className={styles.page}>
       <div className={styles.detail}>
-        <DetailStack view={ui.view} runId={ui.selectedRunId} compact={layout.compact} newView={newView} onClose={ui.closeDetail} />
+        <DetailStack view={ui.view} runId={ui.selectedRunId} session={ui.selectedSession} compact={layout.compact} newView={newView} onClose={ui.closeDetail} />
       </div>
       <DeleteConfirmHost />
     </div>

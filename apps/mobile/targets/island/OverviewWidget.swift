@@ -18,7 +18,7 @@ struct OverviewWidgetView: View {
   let entry: WidgetEntry
 
   var body: some View {
-    WidgetCard(entry: entry, emptyTitle: "Usage and performance") { snapshot, palette in
+    WidgetCard(entry: entry, emptyTitle: "Usage and performance", tint: { $1.brand }) { snapshot, palette in
       switch family {
       case .accessoryCircular:
         OverviewRing(snapshot: snapshot, now: entry.date)
@@ -94,24 +94,28 @@ private struct OverviewFocus: View {
   var body: some View {
     let limit = snapshot.limits.first
     VStack(alignment: .leading, spacing: 0) {
-      WidgetHeader(snapshot: snapshot, palette: palette, now: now, named: false)
-      Spacer(minLength: 4)
-      Text(limit.map { "Claude \($0.label.lowercased())" } ?? "Tokens today")
-        .font(IslandFont.regular(12))
-        .foregroundStyle(palette.secondary)
-      Text(limit.map { WidgetFormat.percent($0.ratio(now)) } ?? snapshot.usage.tokensToday)
-        .font(IslandFont.semibold(26))
-        .monospacedDigit()
-        .foregroundStyle(palette.text)
       if let limit {
-        WidgetBar(ratio: limit.ratio(now), color: palette.tone(limit.tone(now)), track: palette.track, height: 8)
-          .padding(.vertical, 6)
+        OverviewDial(ratio: limit.ratio(now), tint: palette.limit(limit.id, tone: limit.tone(now)), palette: palette)
+          .frame(maxWidth: .infinity, maxHeight: .infinity)
+          .padding(.bottom, 8)
+        Text("Claude \(limit.label.lowercased())")
+          .font(IslandFont.semibold(13))
+          .foregroundStyle(palette.text)
         Text(limit.resetLabel(now))
           .font(IslandFont.regular(12))
-          .foregroundStyle(palette.tertiary)
+          .foregroundStyle(palette.secondary)
       } else {
-        WidgetColumns(days: snapshot.usage.days, color: palette.accent)
-          .frame(height: 28)
+        WidgetHeader(snapshot: snapshot, palette: palette, now: now, named: false)
+        Spacer(minLength: 4)
+        Text("Tokens today")
+          .font(IslandFont.regular(12))
+          .foregroundStyle(palette.secondary)
+        Text(snapshot.usage.tokensToday)
+          .font(IslandFont.semibold(26))
+          .monospacedDigit()
+          .foregroundStyle(palette.text)
+        WidgetColumns(days: snapshot.usage.days, tint: palette.tokens)
+          .frame(height: 36)
           .padding(.top, 6)
       }
     }
@@ -120,10 +124,33 @@ private struct OverviewFocus: View {
   }
 }
 
+private struct OverviewDial: View {
+  let ratio: Double
+  let tint: WidgetTint
+  let palette: WidgetPalette
+
+  var body: some View {
+    ZStack {
+      Circle().stroke(tint.from.opacity(0.2), lineWidth: 10)
+      Circle()
+        .trim(from: 0, to: min(1, ratio))
+        .stroke(tint.gradient, style: StrokeStyle(lineWidth: 10, lineCap: .round))
+        .rotationEffect(.degrees(-90))
+        .widgetAccentable()
+      Text(WidgetFormat.percent(ratio))
+        .font(IslandFont.bold(20))
+        .monospacedDigit()
+        .foregroundStyle(palette.text)
+    }
+    .padding(5)
+    .aspectRatio(1, contentMode: .fit)
+  }
+}
+
 private struct OverviewMeter: View {
   let label: String
   let ratio: Double
-  let color: Color
+  let tint: WidgetTint
   let palette: WidgetPalette
   var note: String?
 
@@ -139,11 +166,11 @@ private struct OverviewMeter: View {
           .monospacedDigit()
           .foregroundStyle(palette.text)
       }
-      WidgetBar(ratio: ratio, color: color, track: palette.track)
+      WidgetBar(ratio: ratio, tint: tint)
       if let note {
         Text(note)
           .font(IslandFont.regular(11))
-          .foregroundStyle(palette.tertiary)
+          .foregroundStyle(palette.secondary)
       }
     }
     .lineLimit(1)
@@ -170,11 +197,11 @@ private struct OverviewColumns: View {
               Text(snapshot.usage.tokensToday)
                 .font(IslandFont.semibold(22))
                 .foregroundStyle(palette.text)
-              WidgetColumns(days: snapshot.usage.days, color: palette.accent)
+              WidgetColumns(days: snapshot.usage.days, tint: palette.tokens)
             }
             ForEach(snapshot.limits.prefix(2)) { limit in
               OverviewMeter(
-                label: limit.label, ratio: limit.ratio(now), color: palette.tone(limit.tone(now)), palette: palette, note: limit.resetLabel(now)
+                label: limit.label, ratio: limit.ratio(now), tint: palette.limit(limit.id, tone: limit.tone(now)), palette: palette, note: limit.resetLabel(now)
               )
             }
           }
@@ -183,7 +210,7 @@ private struct OverviewColumns: View {
         Link(destination: WidgetLinks.machine) {
           VStack(spacing: 6) {
             ForEach(snapshot.gauges) { gauge in
-              OverviewMeter(label: gauge.label, ratio: gauge.ratio, color: palette.accent, palette: palette)
+              OverviewMeter(label: gauge.label, ratio: gauge.ratio, tint: palette.gauge(gauge.id), palette: palette)
             }
           }
           .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
@@ -197,6 +224,8 @@ private struct OverviewColumns: View {
 private struct OverviewTile<Content: View>: View {
   let label: String
   let value: String
+  let symbol: String
+  let tint: WidgetTint
   let link: URL
   let palette: WidgetPalette
   @ViewBuilder let content: Content
@@ -204,7 +233,8 @@ private struct OverviewTile<Content: View>: View {
   var body: some View {
     Link(destination: link) {
       VStack(alignment: .leading, spacing: 6) {
-        HStack(alignment: .firstTextBaseline, spacing: 6) {
+        HStack(spacing: 6) {
+          WidgetBadge(symbol: symbol, tint: tint, palette: palette, size: 20)
           Text(label)
             .font(IslandFont.medium(12))
             .foregroundStyle(palette.secondary)
@@ -222,8 +252,8 @@ private struct OverviewTile<Content: View>: View {
       .padding(.horizontal, 12)
       .padding(.vertical, 10)
       .frame(maxWidth: .infinity, maxHeight: .infinity)
-      .background(palette.surface, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
-      .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(palette.border, lineWidth: 1))
+      .background(tint.from.opacity(0.14), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+      .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(tint.from.opacity(0.22), lineWidth: 1))
       .accessibilityElement(children: .combine)
     }
   }
@@ -241,30 +271,32 @@ private struct OverviewTiles: View {
       WidgetHeader(snapshot: snapshot, palette: palette, now: now)
       HStack(spacing: 8) {
         if snapshot.limits.isEmpty {
-          OverviewTile(label: "Sessions today", value: "\(snapshot.usage.sessionsToday)", link: WidgetLinks.analytics, palette: palette) {
-            note("\(snapshot.usage.messagesToday) messages")
+          OverviewTile(label: "Sessions", value: "\(snapshot.usage.sessionsToday)", symbol: "bubble.left.fill", tint: palette.brand, link: WidgetLinks.analytics, palette: palette) {
+            note("\(snapshot.usage.messagesToday) messages today")
           }
-          OverviewTile(label: "This week", value: snapshot.usage.tokensWeek, link: WidgetLinks.analytics, palette: palette) {
+          OverviewTile(label: "Week", value: snapshot.usage.tokensWeek, symbol: "calendar", tint: palette.working, link: WidgetLinks.analytics, palette: palette) {
             note("tokens")
           }
         }
         ForEach(snapshot.limits.prefix(2)) { limit in
           OverviewTile(
-            label: "Claude \(limit.label.lowercased())", value: WidgetFormat.percent(limit.ratio(now)), link: WidgetLinks.analytics, palette: palette
+            label: limit.label, value: WidgetFormat.percent(limit.ratio(now)),
+            symbol: limit.id == "session" ? "sparkles" : "calendar", tint: palette.limit(limit.id, tone: limit.tone(now)),
+            link: WidgetLinks.analytics, palette: palette
           ) {
-            WidgetBar(ratio: limit.ratio(now), color: palette.tone(limit.tone(now)), track: palette.track, height: 8)
+            WidgetBar(ratio: limit.ratio(now), tint: palette.limit(limit.id, tone: limit.tone(now)), height: 8)
             note(limit.resetLabel(now))
           }
         }
       }
       HStack(spacing: 8) {
-        OverviewTile(label: "Tokens today", value: snapshot.usage.tokensToday, link: WidgetLinks.analytics, palette: palette) {
-          WidgetColumns(days: snapshot.usage.days, color: palette.accent)
+        OverviewTile(label: "Tokens", value: snapshot.usage.tokensToday, symbol: "bolt.fill", tint: palette.tokens, link: WidgetLinks.analytics, palette: palette) {
+          WidgetColumns(days: snapshot.usage.days, tint: palette.tokens)
         }
         if let cpu = gauge("cpu") {
-          OverviewTile(label: cpu.label, value: WidgetFormat.percent(cpu.ratio), link: WidgetLinks.machine, palette: palette) {
+          OverviewTile(label: cpu.label, value: WidgetFormat.percent(cpu.ratio), symbol: cpu.symbol, tint: palette.gauge(cpu.id), link: WidgetLinks.machine, palette: palette) {
             if snapshot.cpuHistory.count > 1 {
-              WidgetSparkline(values: snapshot.cpuHistory, color: palette.accent)
+              WidgetSparkline(values: snapshot.cpuHistory, tint: palette.gauge(cpu.id))
             } else {
               level(cpu)
             }
@@ -274,7 +306,7 @@ private struct OverviewTiles: View {
       if snapshot.gauges.contains(where: { $0.id != "cpu" }) {
         HStack(spacing: 8) {
           ForEach(snapshot.gauges.filter { $0.id != "cpu" }) { gauge in
-            OverviewTile(label: gauge.label, value: WidgetFormat.percent(gauge.ratio), link: WidgetLinks.machine, palette: palette) {
+            OverviewTile(label: gauge.label, value: WidgetFormat.percent(gauge.ratio), symbol: gauge.symbol, tint: palette.gauge(gauge.id), link: WidgetLinks.machine, palette: palette) {
               level(gauge)
             }
           }
@@ -287,12 +319,12 @@ private struct OverviewTiles: View {
   private func note(_ text: String) -> some View {
     Text(text)
       .font(IslandFont.regular(11))
-      .foregroundStyle(palette.tertiary)
+      .foregroundStyle(palette.secondary)
   }
 
   @ViewBuilder
   private func level(_ gauge: WidgetSnapshot.Gauge) -> some View {
-    WidgetBar(ratio: gauge.ratio, color: palette.accent, track: palette.track, height: 8)
+    WidgetBar(ratio: gauge.ratio, tint: palette.gauge(gauge.id), height: 8)
     note(gauge.detail)
   }
 }

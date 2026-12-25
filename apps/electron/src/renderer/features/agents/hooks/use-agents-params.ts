@@ -1,17 +1,24 @@
+import type { ClaudeSession } from "@tesseract/protocol";
 import { useEffect, useRef } from "react";
 import { useLocation, useNavigate, useParams, useSearchParams } from "react-router";
 import { usePageParams } from "../../../app/navigation";
 import { openConversationSearch } from "../../../app/palette/store";
+import type { BrainPick } from "../../brain/types";
 import { AGENT_FILTERS, NEW_SUBROUTE, SEARCH_KEYS, type AgentFilter } from "../constants";
+import type { StartChoice } from "../providers";
 import { useAgentsUi } from "../store";
 import type { StartRunInput } from "./use-start-run";
 
-export interface AgentsParams {
+export interface AgentsParams extends StartChoice {
   runId?: string;
+  /** A chat started outside Tesseract, which has no run to select. */
+  session?: ClaudeSession;
   prompt?: string;
   send?: boolean;
   projectId?: string | null;
   attachmentIds?: string[];
+  brainContexts?: readonly BrainPick[];
+  needsMe?: boolean;
   new?: boolean;
   search?: boolean;
   filter?: string;
@@ -25,15 +32,30 @@ export function applyAgentsParams(params: AgentsParams, start: (input: StartRunI
     ui.select(params.runId);
     return;
   }
+  if (params.session) {
+    ui.selectSession(params.session);
+    return;
+  }
   if (params.prompt && params.send) {
-    ui.openNew({ prompt: params.prompt, projectId: params.projectId ?? "" });
-    void start({ prompt: params.prompt, projectId: params.projectId, attachmentIds: params.attachmentIds });
+    ui.openNew({ prompt: params.prompt, projectId: params.projectId ?? "", brainContexts: params.brainContexts ?? [], needsMe: params.needsMe ?? false });
+    void start({
+      prompt: params.prompt,
+      projectId: params.projectId,
+      attachmentIds: params.attachmentIds,
+      brainContextIds: params.brainContexts?.map(({ id }) => id),
+      needsMe: params.needsMe,
+      ...(params.agent ? { agent: params.agent } : {}),
+      ...(params.providerId ? { providerId: params.providerId } : {}),
+      ...(params.model ? { model: params.model } : {}),
+      ...(params.effort ? { effort: params.effort } : {}),
+    });
     return;
   }
   if (params.new || params.prompt !== undefined || params.projectId !== undefined) {
     ui.openNew({
       ...(params.prompt !== undefined ? { prompt: params.prompt } : {}),
       ...(params.projectId !== undefined ? { projectId: params.projectId ?? "" } : {}),
+      ...(params.brainContexts ? { brainContexts: params.brainContexts } : {}),
     });
     return;
   }

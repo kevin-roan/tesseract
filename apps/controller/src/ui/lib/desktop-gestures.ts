@@ -17,6 +17,8 @@ export type DesktopGestureOptions = {
   dragDelayMs: number;
   /** Change of the two-finger distance (client px) that makes a two-finger gesture a pinch. */
   pinchSlop: number;
+  /** Travel (client px) up to which one of two fingers still counts as resting, so its jitter decides nothing. */
+  stillSlop: number;
   /** Two-finger centroid travel (client px) that makes it a scroll, when both fingers move the same way. */
   scrollSlop: number;
 };
@@ -245,10 +247,10 @@ export class DesktopGestures {
    * One moving finger is therefore a pinch only well past `pinchSlop`; before that, wait for the other one.
    */
   private decideTwo(phase: Extract<Phase, { kind: "two" }>, a: Point, b: Point): "pinch" | "scroll" | null {
-    const { pinchSlop, scrollSlop } = this.options;
+    const { pinchSlop, scrollSlop, stillSlop } = this.options;
     const [startA, startB] = phase.starts;
     const spread = Math.abs(distance(a, b) - phase.startDistance);
-    const bothMoved = distance(a, startA) > 0 && distance(b, startB) > 0;
+    const bothMoved = distance(a, startA) > stillSlop && distance(b, startB) > stillSlop;
     if (!bothMoved) return spread > pinchSlop * 3 ? "pinch" : null;
     const sameWay = (a.x - startA.x) * (b.x - startB.x) + (a.y - startA.y) * (b.y - startB.y) > 0;
     if (sameWay) return distance(midpoint(a, b), phase.startCenter) > scrollSlop ? "scroll" : null;

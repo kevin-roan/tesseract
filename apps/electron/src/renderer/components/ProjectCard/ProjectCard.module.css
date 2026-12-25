@@ -72,6 +72,10 @@
   padding-right: 40px;
 }
 
+.hideable .top {
+  padding-right: 68px;
+}
+
 .titles {
   display: flex;
   flex-direction: column;
@@ -144,14 +148,33 @@
   white-space: nowrap;
 }
 
-.card .ask {
+.card .ask,
+.card .toggle {
   position: absolute;
   top: 12px;
   right: 14px;
   color: var(--to-text-secondary);
 }
 
-.card .ask:hover:not(:disabled) {
+.card .toggle {
+  right: 44px;
+  opacity: 0;
+}
+
+.card:hover .toggle,
+.card:focus-within .toggle,
+.card .toggleShown {
+  opacity: 1;
+}
+
+@media (hover: none) {
+  .card .toggle {
+    opacity: 1;
+  }
+}
+
+.card .ask:hover:not(:disabled),
+.card .toggle:hover:not(:disabled) {
   background: var(--to-background-selected);
   color: var(--to-text);
 }

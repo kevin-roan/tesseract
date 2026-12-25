@@ -55,6 +55,7 @@ export function EmulatorButton({
         label={launcher.busy && launcher.busyLabel ? launcher.busyLabel : button.label}
         icon={button.icon}
         busy={launcher.busy}
+        size="sm"
         variant="secondary"
         tooltip={button.tooltip ?? undefined}
         disabled={button.disabled || launcher.busy}

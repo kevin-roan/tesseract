@@ -65,6 +65,7 @@ export const IPC_LABELS = {
   invalidUrl: "That link is not a valid URL",
   invalidDeviceKind: "That is not a device kind",
   invalidRunId: "That is not a conversation id",
+  invalidBrainContextId: "That is not a brain context id",
   invalidDeviceSize: "A device window needs a screen size",
   invalidScreenshot: "A screenshot must be a PNG data URL",
   notDeviceWindow: "Only a device window can do this",

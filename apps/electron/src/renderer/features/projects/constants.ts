@@ -36,7 +36,7 @@ export const PARAGRAPH = "\n\n";
 export const NOT_FOUND_STATUS = 404;
 export const CONFLICT_STATUS = 409;
 
-export const LIST_TABS: readonly ListTab[] = ["all", "active", "idle"];
+export const LIST_TABS: readonly ListTab[] = ["all", "active", "idle", "hidden"];
 export const GROUP_ORDER: readonly ActivityKind[] = ["agent", "building", "running", "idle"];
 export const PROJECT_TABS: readonly ProjectTabId[] = ["conversations", "issues", "processes", "builds", "artifacts", "files", "git", "sync"];
 export const CREATE_DIALOG_PARAM = "create";
@@ -102,6 +102,8 @@ export const PROJECTS_ICONS = {
   copy: "copy",
   rename: "rename",
   delete: "delete",
+  hide: "hide",
+  show: "show",
   terminal: "terminal",
   display: "display",
   smartphone: "smartphone",

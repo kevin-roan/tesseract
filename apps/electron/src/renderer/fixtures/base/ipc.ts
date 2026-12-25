@@ -35,6 +35,7 @@ export default defineIpcFixtures({
     openChat: () => undefined,
     openFloating: () => undefined,
     openInMain: () => undefined,
+    openBrain: () => undefined,
     setFloatingCollapsed: () => undefined,
     previewChat: () => undefined,
     fitDevice: () => undefined,
@@ -68,6 +69,7 @@ export default defineIpcFixtures({
   speech: {
     voices: () => [
       { id: "en-us", name: "English (America)", language: "en-us" },
+      { id: "en-gb", name: "English (Great Britain)", language: "en-gb" },
       { id: "de", name: "German", language: "de" },
     ],
   },

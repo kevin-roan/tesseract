@@ -1,3 +1,4 @@
+import type { ForkOrigin } from "../../components/ForkedFrom";
 import type { AgentRunMode, BuildProfile, BuildTarget, ProjectGitAction, VerdictNotify } from "@tesseract/protocol";
 import type { AgentChoice } from "../agents/providers";
 
@@ -23,12 +24,15 @@ export interface VerdictForm {
 export interface ChatChoice {
   id: string;
   title: string;
+  /** Where a forked chat came from. */
+  fork?: ForkOrigin | null;
   projectId: string | null;
   running: boolean;
+  errored: boolean;
   activeAt: string | null;
 }
 
-export type ChatPickerStatus = "all" | "running" | "completed";
+export type ChatPickerStatus = "all" | "running" | "completed" | "errored";
 
 export interface ChatPickerFilters {
   status: ChatPickerStatus;

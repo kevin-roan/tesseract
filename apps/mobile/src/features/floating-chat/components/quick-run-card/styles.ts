@@ -1,10 +1,11 @@
 import { StyleSheet } from "react-native";
 
-import type { Theme } from "@/theme";
+import { BorderWidth, type Theme } from "@/theme";
 
 export default function createStyles({ colors, radius, spacing }: Theme) {
   return StyleSheet.create({
     card: { flexDirection: "row", borderRadius: radius.lg, backgroundColor: colors.backgroundElement },
+    needsMe: { borderWidth: BorderWidth.thin, borderColor: colors.success },
     body: { flex: 1, gap: spacing.xs, paddingVertical: spacing.md, paddingLeft: spacing.md },
     line: { flexDirection: "row", alignItems: "center", gap: spacing.sm },
     shrink: { flexShrink: 1 },

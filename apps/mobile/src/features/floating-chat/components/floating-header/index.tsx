@@ -18,6 +18,8 @@ import createStyles from "./styles";
 export type FloatingHeaderProps = {
   title: string;
   subtitle?: string;
+  /** A line below the subtitle. */
+  note?: ReactNode;
   tone?: Tone;
   live?: boolean;
   redacted?: boolean;
@@ -26,7 +28,7 @@ export type FloatingHeaderProps = {
   controls: ReactNode;
 };
 
-const FloatingHeader = ({ title, subtitle, tone, live, redacted = false, onBack, controls }: FloatingHeaderProps) => {
+const FloatingHeader = ({ title, subtitle, note, tone, live, redacted = false, onBack, controls }: FloatingHeaderProps) => {
   const { theme, styles } = useThemeStyles(createStyles);
   const drag = useWindowDrag();
   const header = (
@@ -50,6 +52,7 @@ const FloatingHeader = ({ title, subtitle, tone, live, redacted = false, onBack,
             </Text>
           </View>
         ) : null}
+        {note}
       </View>
       {controls}
     </View>

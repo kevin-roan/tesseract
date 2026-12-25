@@ -270,7 +270,7 @@ The detail stack (`.to-agents-detail`, transparent) crossfades between its child
 `Placeholder` with the title **"No conversation selected"** and the `inbox` glyph (Lucide `inbox`, 48px, textTertiary, opacity 0.8). It is centered in the pane with spacing 16 between glyph and title. Showing this view deselects the list row and pauses the feed.
 
 ### 4.2 `new`: New conversation view
-The view is a scroller with no horizontal scrolling. Its column is aligned to the top, with padding `48px 24px 24px 24px` and spacing 12. **It has no max width**: the card fills the pane minus 24px on each side.
+The view is a scroller with no horizontal scrolling. Its column fills the pane's height, with padding 24px and spacing 12. From top to bottom it holds the provider hero, the error notice, the suggestions and the card, so the card sits at the bottom. The hero takes the free space (min-height 176) and centers the chosen provider's logo (40px) and name (display style); it follows the model picker. The composer's hints open upwards. **It has no max width**: the card fills the pane minus 24px on each side.
 
 1. **Card** (`.to-new-convo-card`): radius 12, hairline border, surfaceElevated.
    - **Header** (PaneBar): min-height 44, padding `0 8px 0 12px`, no bottom border.

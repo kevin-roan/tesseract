@@ -1,0 +1,22 @@
+.usage {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.limit {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.line {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+}
+
+.reset {
+  flex: 1;
+  min-width: 0;
+}

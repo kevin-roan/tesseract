@@ -1,6 +1,7 @@
 import { routePatterns, type AgentRun, type CreateUpload, type StartAgentRun } from "@tesseract/protocol";
 import { sampleTranscription, sampleUpload } from "@tesseract/protocol/fixtures";
 import { parityConversationDetail } from "../agents/gtk-parity";
+import { searchRuns } from "../agents/http";
 import { isScenario } from "../scenario";
 import { isGtkParity } from "../shell/parity";
 import { defineHttpFixtures, FixtureReply, reply } from "../types";
@@ -17,6 +18,8 @@ const notFound = () => reply(404, { error: { code: "not_found", message: "Agent 
 const unavailable = (message: string) => reply(503, { error: { code: "unavailable", message } });
 
 export default defineHttpFixtures([
+  // Before `agentRun`, whose `:id` would match it too.
+  { method: "GET", path: rest.agentRunSearch, respond: searchRuns },
   {
     method: "GET",
     path: rest.agentRun,

@@ -5,5 +5,11 @@ export const SPEECH_QUERY_KEY = ["speech", "voices"] as const;
 export const MAX_SPOKEN_LENGTH = 400;
 export const SPEECH_START_TIMEOUT_MS = 8000;
 export const VOICES_TIMEOUT_MS = 2000;
+export const PIPER_STATUS_TTL_MS = 15_000;
+export const PIPER_STATUS_TIMEOUT_MS = 3000;
+export const PIPER_SYNTHESIS_TIMEOUT_MS = 20_000;
+/** Longer than the computer gives its model, which reports the better error. */
+export const SPEECH_SCRIPT_TIMEOUT_MS = 35_000;
+export const PIPER_CACHED_CLIPS = 4;
 /** A follow-up or an expanded floating chat replaces the view, so the same chat may show again shortly. */
 export const LEAVE_GRACE_MS = 500;

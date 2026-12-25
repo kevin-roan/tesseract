@@ -179,8 +179,8 @@ describe("FilesScreen", () => {
     await rerender(<FilesScreen />);
     expect(screen.getAllByText("Saved")).toHaveLength(2);
     expect(screen.queryByLabelText(/^notes\.apk, /)).toBeNull();
-    await fireEvent.press(screen.getByLabelText("notes.apk is saved on this device"));
-    expect(saved.download).not.toHaveBeenCalled();
+    await fireEvent.press(screen.getByLabelText("notes.apk is saved in the app. Open save options"));
+    expect(saved.download).toHaveBeenCalledWith(shared);
   });
 
   it("hides Taildrop when the sandbox has no tailnet access", async () => {

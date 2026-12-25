@@ -117,7 +117,11 @@ Code: `apps/mobile/src/features/remote-desktop`; routes `host/desktop/index` and
   the network is back) is retried with backoff.
 - **Quality.** Frame rate (15 / 6 fps) and share of dropped frames (10 / 30 %), only above 200 kb/s: a still screen sends
   few frames on a good link.
-- **Keyboard.** The page raises the phone keyboard; the native bar above it adds Esc, Tab, arrows, combos and sticky
+- **Full screen.** Only the keyboard and exit buttons stay over the picture; the floating chat button hides
+  (`useFullscreen`).
+- **Touch.** The page blocks iOS text selection on the stage (`blockNativeTouch`), which would open the edit menu and cancel
+  two-finger scrolling.
+- **Keyboard.** The button sits next to full screen. The page raises the phone keyboard; the native bar above it adds Esc, Tab, arrows, combos and sticky
   Ctrl / Alt / Shift / Meta. A held modifier applies to the next key pressed **on the bar**, which shows letters and digits
   while one is held; text typed on the phone keyboard goes to the page as plain text. Ctrl+Alt+Del can't be sent.
 - **Rotation.** The viewer sets its own stack `orientation: "all"` (`useRotationToggle(true)`), so leaving it restores

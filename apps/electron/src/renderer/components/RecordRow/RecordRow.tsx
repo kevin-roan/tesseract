@@ -1,11 +1,15 @@
+import type { ReactNode } from "react";
 import { cx } from "../../lib/cx";
 import { cssVar, TONE_COLORS, type SemanticColor, type Tone } from "../../theme/colors";
 import type { IconName } from "../../theme/icons";
+import { ForkedFrom, type ForkOrigin } from "../ForkedFrom";
 import { Icon } from "../Icon";
+import { NeedsMeBadge } from "../NeedsMe";
 import { ProgressBar } from "../ProgressBar";
 import { Row } from "../Row";
+import { Spinner } from "../Spinner";
 import { StatusBadge } from "../StatusBadge";
-import { DEFAULT_ICON_COLOR, STATUS_GLYPHS } from "./constants";
+import { DEFAULT_ICON_COLOR, LIVE_SPINNER_SIZE, STATUS_GLYPHS } from "./constants";
 import { Tooltip } from "../Tooltip";
 import { OverflowText } from "./OverflowText";
 import { RowActions } from "./RowActions";
@@ -17,6 +21,10 @@ export interface RecordRowProps {
   subtitle?: string | null;
   icon?: IconName | null;
   iconColor?: SemanticColor;
+  /** Takes the place of the icon, e.g. a tinted logo. */
+  leading?: ReactNode;
+  /** Where a forked chat came from; shown after the title. */
+  fork?: ForkOrigin | null;
   code?: string | null;
   codeTone?: Tone;
   monospaceTitle?: boolean;
@@ -26,6 +34,8 @@ export interface RecordRowProps {
   progressLabel?: string;
   meta?: string | null;
   status?: RecordStatus | null;
+  /** A chat marked by the user to check later. */
+  needsMe?: boolean;
   actions?: readonly RowAction[];
   onActivate?: () => void;
   selected?: boolean;
@@ -39,6 +49,8 @@ export function RecordRow({
   subtitle,
   icon = null,
   iconColor = DEFAULT_ICON_COLOR,
+  leading,
+  fork,
   code,
   codeTone = "neutral",
   monospaceTitle = false,
@@ -48,6 +60,7 @@ export function RecordRow({
   progressLabel,
   meta,
   status,
+  needsMe = false,
   actions = [],
   onActivate,
   selected,
@@ -58,13 +71,19 @@ export function RecordRow({
   const inline = actions.some((action) => action.labeled);
   const hoverActions = !inline && actions.length > 0 ? <RowActions actions={actions} /> : undefined;
   return (
-    <Row onActivate={onActivate} hoverActions={hoverActions} selected={selected} className={cx(styles.row, className)}>
+    <Row onActivate={onActivate} hoverActions={hoverActions} selected={selected} className={cx(styles.row, needsMe && styles.needsMe, className)}>
       {glyph ? (
         <Tooltip label={status?.label}>
-          <span className={styles.leading}>
-            <Icon name={glyph.icon} color={glyph.color} label={status?.label} />
+          <span className={styles.leading} style={status?.live ? { color: cssVar(glyph.color) } : undefined}>
+            {status?.live ? (
+              <Spinner size={LIVE_SPINNER_SIZE} label={status.label} />
+            ) : (
+              <Icon name={glyph.icon} color={glyph.color} label={status?.label} />
+            )}
           </span>
         </Tooltip>
+      ) : leading ? (
+        <span className={styles.leading}>{leading}</span>
       ) : icon ? (
         <span className={styles.leading}>
           <Icon name={icon} color={iconColor} />
@@ -77,6 +96,7 @@ export function RecordRow({
       ) : null}
       <div className={cx(styles.body, subtitle ? styles.withSubtitle : undefined)} data-private={redact ? "" : undefined}>
         <OverflowText text={title} className={cx(styles.title, monospaceTitle && styles.mono)} />
+        <ForkedFrom fork={fork} className={styles.fork} />
         {subtitle ? <OverflowText text={subtitle} className={cx(styles.subtitle, monospaceSubtitle && styles.mono)} /> : null}
       </div>
       {progress !== undefined ? (
@@ -84,6 +104,7 @@ export function RecordRow({
           <ProgressBar progress={progress} tone={progressTone} label={progressLabel} />
         </div>
       ) : null}
+      {needsMe ? <NeedsMeBadge /> : null}
       {meta ? <OverflowText text={meta} className={styles.meta} /> : null}
       {status && !status.glyph ? <StatusBadge label={status.label} tone={status.tone} live={status.live} /> : null}
       <RowActions actions={inline ? actions : []} />

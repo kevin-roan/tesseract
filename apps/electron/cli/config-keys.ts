@@ -1,4 +1,5 @@
 import { isAbsolute } from "node:path";
+import { DESKTOP_POLICIES, type DesktopPolicy } from "@tesseract/protocol";
 import { ANDROID_CONFIG_KEYS, isValidAvdName, withAndroidConfig } from "../src/core/android";
 import {
   APPEARANCES,
@@ -15,17 +16,34 @@ import { inputFromPairingLink, SEALED_TOKEN_KEY, TOKEN_KEY } from "../src/core/c
 import type { PathEnvironment } from "../src/core/paths";
 import { SANDBOX_CONFIG_KEYS } from "../src/core/sandbox";
 import type { AppSettings } from "../src/shared/contracts/app";
+import { HOST_TAILNET_MODES, type HostTailnetMode } from "../src/shared/contracts/tailnet";
 import { parseFeatureList } from "../src/shared/features";
-import type { Appearance } from "../src/shared/runtime";
+import { CODE_FONT_IDS, INTERFACE_FONT_IDS, type CodeFontId, type InterfaceFontId } from "../src/shared/fonts";
+import { parseKeybindingOverrides, VIM_ESCAPE_MAX, type KeybindingOverrides } from "../src/shared/keybindings";
+import type { Appearance, WindowKind, WindowZoom } from "../src/shared/runtime";
+import { SPEECH_RATE } from "../src/shared/speech";
 import { isThemeId, themeById, themesFor, type ThemeMode } from "../src/shared/themes";
 import { REDACTED_KEYS, REDACTED_VALUE } from "./constants";
 import { CLI_LABELS } from "./labels";
+import { AGENT_MODE_CYCLE, CLI_PREF_KEYS, DIFF_LAYOUTS } from "./tui/constants";
 import { UsageError } from "./types";
 
 const EXPECTED = CLI_LABELS.config.expected;
 const TRUE_WORDS = ["true", "1", "yes", "on"];
 const FALSE_WORDS = ["false", "0", "no", "off"];
 const LINK_KEY = "link";
+const WINDOW_KINDS: readonly WindowKind[] = [
+  "main",
+  "onboarding",
+  "snapshot",
+  "device",
+  "chat",
+  "float",
+  "preview",
+  "capture",
+  "approval",
+];
+const PRINTABLE_ASCII = /^[\x21-\x7e]+$/;
 
 export interface ConfigKey {
   key: string;
@@ -56,6 +74,70 @@ function parseNumber(key: string, raw: string, expected: string): number {
 function text(key: string, raw: string): string {
   const value = raw.trim();
   if (!value) invalid(key, EXPECTED.text);
+  return value;
+}
+
+function optionalText(raw: string): string {
+  return raw.trim();
+}
+
+function parseEnum<T extends string>(key: string, raw: string, allowed: readonly T[], expected: string): T {
+  const value = raw.trim();
+  const match = allowed.find((item) => item === value || item.toLowerCase() === value.toLowerCase());
+  if (!match) invalid(key, expected);
+  return match;
+}
+
+function parseWindowZoomValue(key: string, raw: string): WindowZoom {
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(raw);
+  } catch {
+    return invalid(key, EXPECTED.windowZoom);
+  }
+  if (typeof parsed !== "object" || parsed === null || Array.isArray(parsed)) return invalid(key, EXPECTED.windowZoom);
+  const result: WindowZoom = {};
+  for (const [kind, value] of Object.entries(parsed)) {
+    if (!WINDOW_KINDS.includes(kind as WindowKind)) invalid(key, EXPECTED.windowZoom);
+    if (typeof value !== "number" || !Number.isFinite(value) || value < ZOOM_MIN || value > ZOOM_MAX) {
+      invalid(key, EXPECTED.windowZoom);
+    }
+    result[kind as WindowKind] = value;
+  }
+  return result;
+}
+
+function parseKeybindingsValue(key: string, raw: string): KeybindingOverrides {
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(raw);
+  } catch {
+    return invalid(key, EXPECTED.keybindings);
+  }
+  if (typeof parsed !== "object" || parsed === null || Array.isArray(parsed)) return invalid(key, EXPECTED.keybindings);
+  for (const [, bindings] of Object.entries(parsed)) {
+    if (!Array.isArray(bindings)) invalid(key, EXPECTED.keybindings);
+    for (const binding of bindings) {
+      if (typeof binding !== "object" || binding === null || Array.isArray(binding)) invalid(key, EXPECTED.keybindings);
+      const record = binding as Record<string, unknown>;
+      if (typeof record.keys !== "string" || !record.keys.trim()) invalid(key, EXPECTED.keybindings);
+      if (record.when !== undefined && typeof record.when !== "string") invalid(key, EXPECTED.keybindings);
+    }
+  }
+  return parseKeybindingOverrides(parsed);
+}
+
+function parseVimEscapeValue(key: string, raw: string): string {
+  const value = raw.trim();
+  if (value === "") return "";
+  if (value.length >= 2 && value.length <= VIM_ESCAPE_MAX && PRINTABLE_ASCII.test(value)) return value;
+  return invalid(key, EXPECTED.vimEscape);
+}
+
+function parseStrokeValue(key: string, raw: string, allowEmpty: boolean): string {
+  const value = raw.trim();
+  if (!allowEmpty && !value) invalid(key, EXPECTED.nonEmptyStroke);
+  if (/\s/.test(value)) invalid(key, allowEmpty ? EXPECTED.stroke : EXPECTED.nonEmptyStroke);
   return value;
 }
 
@@ -96,6 +178,22 @@ function settingKey(
   };
 }
 
+function cliKey(key: string, expected: string, parse: (raw: string) => unknown): ConfigKey {
+  return {
+    key,
+    expected,
+    set: (data, raw) => ({ ...data, [key]: parse(raw) }),
+  };
+}
+
+const INTERFACE_FONT_EXPECTED = EXPECTED.interfaceFont(INTERFACE_FONT_IDS.join(", "));
+const CODE_FONT_EXPECTED = EXPECTED.codeFont(CODE_FONT_IDS.join(", "));
+const HOST_TAILNET_EXPECTED = EXPECTED.hostTailnet(HOST_TAILNET_MODES.join(", "));
+const DESKTOP_POLICY_EXPECTED = EXPECTED.remoteDesktopPolicy(DESKTOP_POLICIES.join(", "));
+const SPEECH_RATE_EXPECTED = EXPECTED.speechRate(SPEECH_RATE.min, SPEECH_RATE.max);
+const DIFF_LAYOUT_EXPECTED = EXPECTED.diffLayout(DIFF_LAYOUTS.join(", "));
+const AGENT_MODE_EXPECTED = EXPECTED.agentMode(AGENT_MODE_CYCLE.join(", "));
+
 export const CONFIG_KEYS: readonly ConfigKey[] = [
   settingKey(SETTINGS_KEYS.appearance, EXPECTED.appearance, (raw) => {
     const value = raw.trim().toLowerCase();
@@ -104,19 +202,43 @@ export const CONFIG_KEYS: readonly ConfigKey[] = [
   }),
   themeKey(SETTINGS_KEYS.darkTheme, "dark", "darkTheme"),
   themeKey(SETTINGS_KEYS.lightTheme, "light", "lightTheme"),
+  settingKey(SETTINGS_KEYS.interfaceFont, INTERFACE_FONT_EXPECTED, (raw) => ({
+    interfaceFont: parseEnum<InterfaceFontId>(SETTINGS_KEYS.interfaceFont, raw, INTERFACE_FONT_IDS, INTERFACE_FONT_EXPECTED),
+  })),
+  settingKey(SETTINGS_KEYS.codeFont, CODE_FONT_EXPECTED, (raw) => ({
+    codeFont: parseEnum<CodeFontId>(SETTINGS_KEYS.codeFont, raw, CODE_FONT_IDS, CODE_FONT_EXPECTED),
+  })),
   settingKey(SETTINGS_KEYS.zoom, EXPECTED.zoom, (raw) => {
     const value = parseNumber(SETTINGS_KEYS.zoom, raw, EXPECTED.zoom);
     if (value < ZOOM_MIN || value > ZOOM_MAX) invalid(SETTINGS_KEYS.zoom, EXPECTED.zoom);
     return { zoom: value };
   }),
+  settingKey(SETTINGS_KEYS.windowZoom, EXPECTED.windowZoom, (raw) => ({
+    windowZoom: parseWindowZoomValue(SETTINGS_KEYS.windowZoom, raw),
+  })),
   settingKey(SETTINGS_KEYS.sidebarWidth, EXPECTED.sidebarWidth, (raw) => ({
     sidebarWidth: clampSidebarWidth(parseNumber(SETTINGS_KEYS.sidebarWidth, raw, EXPECTED.sidebarWidth)),
+  })),
+  settingKey(SETTINGS_KEYS.sidebarHidden, EXPECTED.boolean, (raw) => ({
+    sidebarHidden: parseBoolean(SETTINGS_KEYS.sidebarHidden, raw),
   })),
   settingKey(
     SETTINGS_KEYS.hostShellAutostart,
     EXPECTED.boolean,
     (raw) => ({ hostShellAutostart: parseBoolean(SETTINGS_KEYS.hostShellAutostart, raw) }),
     ["hostShellAutostart"],
+  ),
+  settingKey(
+    SETTINGS_KEYS.hostShellIos,
+    EXPECTED.boolean,
+    (raw) => ({ hostShellIos: parseBoolean(SETTINGS_KEYS.hostShellIos, raw) }),
+    ["hostShellIos"],
+  ),
+  settingKey(
+    SETTINGS_KEYS.hostTailnet,
+    HOST_TAILNET_EXPECTED,
+    (raw) => ({ hostTailnet: parseEnum<HostTailnetMode>(SETTINGS_KEYS.hostTailnet, raw, HOST_TAILNET_MODES, HOST_TAILNET_EXPECTED) }),
+    ["hostTailnet"],
   ),
   settingKey(SETTINGS_KEYS.sandboxAutostart, EXPECTED.boolean, (raw) => ({
     sandboxAutostart: parseBoolean(SETTINGS_KEYS.sandboxAutostart, raw),
@@ -126,6 +248,56 @@ export const CONFIG_KEYS: readonly ConfigKey[] = [
     if (raw.trim() && features.length === 0) invalid(SETTINGS_KEYS.features, EXPECTED.features);
     return { features: features.join(",") };
   }),
+  settingKey(SETTINGS_KEYS.incognito, EXPECTED.boolean, (raw) => ({
+    incognito: parseBoolean(SETTINGS_KEYS.incognito, raw),
+  })),
+  settingKey(SETTINGS_KEYS.claudeChatTitles, EXPECTED.boolean, (raw) => ({
+    claudeChatTitles: parseBoolean(SETTINGS_KEYS.claudeChatTitles, raw),
+  })),
+  settingKey(SETTINGS_KEYS.remoteDesktopPolicy, DESKTOP_POLICY_EXPECTED, (raw) => ({
+    remoteDesktopPolicy: parseEnum<DesktopPolicy>(SETTINGS_KEYS.remoteDesktopPolicy, raw, DESKTOP_POLICIES, DESKTOP_POLICY_EXPECTED),
+  })),
+  settingKey(SETTINGS_KEYS.apnsKeyFile, EXPECTED.optionalText, (raw) => ({
+    apnsKeyFile: optionalText(raw),
+  })),
+  settingKey(SETTINGS_KEYS.apnsTeamId, EXPECTED.optionalText, (raw) => ({
+    apnsTeamId: optionalText(raw),
+  })),
+  settingKey(SETTINGS_KEYS.vimMode, EXPECTED.boolean, (raw) => ({
+    vimMode: parseBoolean(SETTINGS_KEYS.vimMode, raw),
+  })),
+  settingKey(SETTINGS_KEYS.vimEscape, EXPECTED.vimEscape, (raw) => ({
+    vimEscape: parseVimEscapeValue(SETTINGS_KEYS.vimEscape, raw),
+  })),
+  settingKey(SETTINGS_KEYS.keyPrefix, EXPECTED.stroke, (raw) => ({
+    keyPrefix: parseStrokeValue(SETTINGS_KEYS.keyPrefix, raw, true),
+  })),
+  settingKey(SETTINGS_KEYS.keyLeader, EXPECTED.nonEmptyStroke, (raw) => ({
+    keyLeader: parseStrokeValue(SETTINGS_KEYS.keyLeader, raw, false),
+  })),
+  settingKey(SETTINGS_KEYS.keybindings, EXPECTED.keybindings, (raw) => ({
+    keybindings: parseKeybindingsValue(SETTINGS_KEYS.keybindings, raw),
+  })),
+  settingKey(SETTINGS_KEYS.readAloudRate, SPEECH_RATE_EXPECTED, (raw) => {
+    const value = parseNumber(SETTINGS_KEYS.readAloudRate, raw, SPEECH_RATE_EXPECTED);
+    if (value < SPEECH_RATE.min || value > SPEECH_RATE.max) invalid(SETTINGS_KEYS.readAloudRate, SPEECH_RATE_EXPECTED);
+    return { readAloudRate: value };
+  }),
+  settingKey(SETTINGS_KEYS.readAloudVoice, EXPECTED.optionalText, (raw) => ({
+    readAloudVoice: optionalText(raw),
+  })),
+  cliKey(CLI_PREF_KEYS.diffLayout, DIFF_LAYOUT_EXPECTED, (raw) =>
+    parseEnum(CLI_PREF_KEYS.diffLayout, raw, DIFF_LAYOUTS, DIFF_LAYOUT_EXPECTED),
+  ),
+  cliKey(CLI_PREF_KEYS.sidebarOpen, EXPECTED.boolean, (raw) => parseBoolean(CLI_PREF_KEYS.sidebarOpen, raw)),
+  cliKey(CLI_PREF_KEYS.showThinking, EXPECTED.boolean, (raw) => parseBoolean(CLI_PREF_KEYS.showThinking, raw)),
+  cliKey(CLI_PREF_KEYS.showTools, EXPECTED.boolean, (raw) => parseBoolean(CLI_PREF_KEYS.showTools, raw)),
+  cliKey(CLI_PREF_KEYS.followNvimPalette, EXPECTED.boolean, (raw) => parseBoolean(CLI_PREF_KEYS.followNvimPalette, raw)),
+  cliKey(CLI_PREF_KEYS.defaultMode, AGENT_MODE_EXPECTED, (raw) =>
+    parseEnum(CLI_PREF_KEYS.defaultMode, raw, AGENT_MODE_CYCLE, AGENT_MODE_EXPECTED),
+  ),
+  cliKey(CLI_PREF_KEYS.nvimTheme, EXPECTED.boolean, (raw) => parseBoolean(CLI_PREF_KEYS.nvimTheme, raw)),
+  cliKey(CLI_PREF_KEYS.terminalTheme, EXPECTED.boolean, (raw) => parseBoolean(CLI_PREF_KEYS.terminalTheme, raw)),
   {
     key: ANDROID_CONFIG_KEYS.sdkRoot,
     expected: EXPECTED.path,
@@ -172,6 +344,10 @@ export const CONFIG_KEYS: readonly ConfigKey[] = [
   { key: SEALED_TOKEN_KEY, expected: EXPECTED.text, readOnly: true },
 ];
 
+export function allConfigKeyEntries(): readonly ConfigKey[] {
+  return CONFIG_KEYS;
+}
+
 export function findConfigKey(name: string): ConfigKey | null {
   return CONFIG_KEYS.find((entry) => entry.key === name || entry.aliases?.includes(name)) ?? null;
 }
@@ -182,14 +358,35 @@ export function knownKeyNames(): string {
     .join(", ");
 }
 
+const NESTED_SECRET_KEYS = new Set<string>([
+  ...REDACTED_KEYS,
+  "containersTailscaleKey",
+  "containersTailscaleKeySealed",
+  "containersCloudflareToken",
+  "containersCloudflareTokenSealed",
+]);
+
+function isPlainObject(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+function redactNested(value: unknown): unknown {
+  if (Array.isArray(value)) return value.map(redactNested);
+  if (!isPlainObject(value)) return value;
+  return Object.fromEntries(
+    Object.entries(value).map(([key, entry]) => [
+      key,
+      NESTED_SECRET_KEYS.has(key) && entry !== undefined && entry !== null && entry !== "" ? REDACTED_VALUE : redactNested(entry),
+    ]),
+  );
+}
+
 export function isSecretKey(key: string): boolean {
-  return (REDACTED_KEYS as readonly string[]).includes(key);
+  return NESTED_SECRET_KEYS.has(key);
 }
 
 export function redactConfig(data: ConfigData): ConfigData {
-  const next = { ...data };
-  for (const key of REDACTED_KEYS) if (key in next) next[key] = REDACTED_VALUE;
-  return next;
+  return redactNested(data) as ConfigData;
 }
 
 export function parseRawValue(raw: string): unknown {

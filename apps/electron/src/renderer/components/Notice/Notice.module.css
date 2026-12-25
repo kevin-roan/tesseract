@@ -33,6 +33,25 @@
   margin-left: -8px;
 }
 
+.inline {
+  align-items: center;
+  gap: 10px;
+  padding: 8px 10px;
+}
+
+.inline .icon {
+  padding-top: 0;
+}
+
+.inline .action {
+  align-self: center;
+  margin: -2px 0;
+}
+
+.inline .dismiss {
+  margin: -2px -4px -2px 0;
+}
+
 .dismiss {
   flex: none;
   margin: -4px -4px -4px 0;
@@ -67,9 +86,9 @@
 .action {
   flex: none;
   min-height: 24px;
-  padding: 0 8px;
+  padding: 0 10px;
   border: none;
-  border-radius: var(--to-radius-sm);
+  border-radius: var(--to-radius-pill);
   background: transparent;
   font-size: 12px;
   font-weight: 500;

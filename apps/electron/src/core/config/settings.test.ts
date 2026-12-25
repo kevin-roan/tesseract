@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { applySettingsPatch, clampSidebarWidth, settingsFromConfig, stepZoom } from "./settings";
+import { applySettingsPatch, clampSidebarWidth, settingsFromConfig, stepZoom, zoomForWindow, zoomPatch } from "./settings";
 
 describe("settings", () => {
   it("steps zoom like the GTK app", () => {
@@ -8,6 +8,20 @@ describe("settings", () => {
     expect(stepZoom(2, 1)).toBe(2);
     expect(stepZoom(0.67, -1)).toBe(0.67);
     expect(stepZoom(1.5, 0)).toBe(1);
+  });
+
+  it("keeps a separate zoom for each kind of window", () => {
+    const main = applySettingsPatch({}, zoomPatch(settingsFromConfig({}), "main", 1.5));
+    expect(main).toEqual({ zoom: 1.5 });
+    expect(zoomForWindow(settingsFromConfig(main), "float")).toBe(1);
+    const both = applySettingsPatch(main, zoomPatch(settingsFromConfig(main), "float", 0.8));
+    const settings = settingsFromConfig(applySettingsPatch(both, zoomPatch(settingsFromConfig(both), "chat", 1.25)));
+    expect(zoomForWindow(settings, "main")).toBe(1.5);
+    expect(zoomForWindow(settings, "float")).toBe(0.8);
+    expect(zoomForWindow(settings, "preview")).toBe(0.8);
+    expect(zoomForWindow(settings, "chat")).toBe(1.25);
+    expect(settingsFromConfig({ windowZoom: { float: 9, chat: "big" } }).windowZoom).toEqual({ float: 2 });
+    expect(settingsFromConfig({ windowZoom: [1] }).windowZoom).toEqual({});
   });
 
   it("clamps the sidebar width and ignores non-numbers", () => {

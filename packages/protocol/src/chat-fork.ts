@@ -15,3 +15,24 @@ export function canForkRun(run: ForkableRun, runs: readonly ForkableRun[]): bool
   if (!support || !run.sessionId || run.state === "running" || run.forkedFromSessionId === undefined) return false;
   return support === "turn" || !runs.some((other) => other.id !== run.id && other.sessionId === run.sessionId && other.startedAt > run.startedAt);
 }
+
+type ChatTurn = Pick<AgentRun, "id" | "sessionId" | "resumedSessionId" | "startedAt" | "forkedFromSessionId">;
+
+/**
+ * The session each forked chat was copied from, by run and by session. Only a fork's first run names it, so its replies
+ * take it over, also when one moved the chat to a new session id.
+ */
+export function chatForks(runs: readonly ChatTurn[]): { byRun: Map<string, string>; bySession: Map<string, string> } {
+  const byRun = new Map<string, string>();
+  const bySession = new Map<string, string>();
+  for (const run of [...runs].sort((a, b) => a.startedAt.localeCompare(b.startedAt))) {
+    const source =
+      run.forkedFromSessionId ??
+      (run.resumedSessionId ? bySession.get(run.resumedSessionId) : undefined) ??
+      (run.sessionId ? bySession.get(run.sessionId) : undefined);
+    if (!source) continue;
+    byRun.set(run.id, source);
+    if (run.sessionId) bySession.set(run.sessionId, source);
+  }
+  return { byRun, bySession };
+}

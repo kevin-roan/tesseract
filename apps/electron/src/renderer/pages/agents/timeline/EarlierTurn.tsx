@@ -8,16 +8,21 @@ import styles from "./RunTimeline.module.css";
 
 export interface EarlierTurnProps {
   run: AgentRun;
-  /** Forks the chat after a turn; left out where that is not possible. */
   onFork?: (run: AgentRun) => void;
+  onOpen?: (run: AgentRun) => void;
 }
 
-/** An earlier message of the chat and Claude's final reply to it, above the turn being viewed. */
-function EarlierTurnView({ run, onFork }: EarlierTurnProps) {
+function EarlierTurnView({ run, onFork, onOpen }: EarlierTurnProps) {
   const reply = run.result?.trim() || run.error;
   return (
     <div className={styles.turn}>
-      <PromptCard text={run.prompt ?? ""} startedAt={run.startedAt} attachments={run.attachments ?? []} />
+      <PromptCard
+        text={run.prompt ?? ""}
+        startedAt={run.startedAt}
+        attachments={run.attachments ?? []}
+        brainContexts={run.brainContexts}
+        onOpen={onOpen ? () => onOpen(run) : undefined}
+      />
       {reply ? (
         <MarkdownView
           text={reply}

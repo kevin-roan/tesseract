@@ -9,17 +9,19 @@ import { PROJECT_CARD_LABELS } from "./labels";
 import type { ProjectCardModel } from "./model";
 import styles from "./ProjectCard.module.css";
 
-export interface ProjectCardProps {
-  model: ProjectCardModel;
+export interface ProjectCardProps<T extends ProjectCardModel = ProjectCardModel> {
+  model: T;
   onOpen(id: string): void;
   onAsk?: (id: string) => void;
+  onToggleHidden?: (model: T) => void;
   className?: string;
 }
 
-export function ProjectCard({ model, onOpen, onAsk, className }: ProjectCardProps) {
+export function ProjectCard<T extends ProjectCardModel>({ model, onOpen, onAsk, onToggleHidden, className }: ProjectCardProps<T>) {
   const askLabel = formatLabel(PROJECT_CARD_LABELS.ask, { title: model.title });
+  const hideLabel = formatLabel(model.hidden ? PROJECT_CARD_LABELS.show : PROJECT_CARD_LABELS.hide, { title: model.title });
   return (
-    <div className={cx(styles.card, className)} data-project-id={model.id}>
+    <div className={cx(styles.card, onToggleHidden && styles.hideable, className)} data-project-id={model.id}>
       <button type="button" className={styles.pressable} aria-label={model.title} onClick={() => onOpen(model.id)}>
         <div className={styles.surface}>
           <div className={styles.top}>
@@ -55,6 +57,14 @@ export function ProjectCard({ model, onOpen, onAsk, className }: ProjectCardProp
           ) : null}
         </div>
       </button>
+      {onToggleHidden ? (
+        <IconButton
+          icon={model.hidden ? PROJECT_CARD_ICONS.show : PROJECT_CARD_ICONS.hide}
+          label={hideLabel}
+          className={cx(styles.toggle, model.hidden && styles.toggleShown)}
+          onClick={() => onToggleHidden(model)}
+        />
+      ) : null}
       {onAsk ? (
         <IconButton icon={PROJECT_CARD_ICONS.ask} label={askLabel} className={styles.ask} onClick={() => onAsk(model.id)} />
       ) : null}

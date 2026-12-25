@@ -107,6 +107,7 @@ function ProjectDetailView({ projectId, initialTab, tabAt, onBack, onRemoved }: 
                   onAsk={page.actions.ask}
                   onCopyPath={page.copyPath}
                   onRename={page.openRename}
+                  onToggleHidden={page.toggleHidden}
                   onDelete={() => void page.removal.start()}
                   onError={detail.report}
                 >

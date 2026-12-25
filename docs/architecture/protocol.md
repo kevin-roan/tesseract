@@ -315,12 +315,19 @@ Rules (detection, commands, readiness, viewers, the host emulator link):
 | Method | Path | Request | Response |
 |---|---|---|---|
 | GET | `/v1/agent/runs` | `?projectId=&archived=` | `AgentRun[]`: non-archived runs, or only archived ones with `archived=1` |
-| POST | `/v1/agent/runs` | `StartAgentRun { projectId?, prompt, mode?, attachmentIds?, resumeSessionId?, fork? }` | `201 AgentRun` (with `mode` and `attachments: Upload[]`) |
+| POST | `/v1/agent/runs` | `StartAgentRun { projectId?, prompt, mode?, attachmentIds?, resumeSessionId?, fork?, needsMe? }` | `201 AgentRun` (with `mode` and `attachments: Upload[]`) |
+| GET | `/v1/agent/runs/search` | `?q=&limit=` | `{ matches: [{ run, excerpt }] }`: chats whose messages contain every word of `q` |
 | POST | `/v1/agent/runs/archive` | `{ ids, archived } \| { all: true, archived, projectId? }` | `{ count }`; running runs are skipped |
 | POST | `/v1/agent/runs/delete` | `{ ids } \| { all: true, projectId?, archived? }` | `{ count }`; deletes runs and their events; running runs are skipped |
+| POST | `/v1/agent/runs/:id/needs-me` | `{ needsMe }` | `AgentRun`: the chat's newest run, now marked (or not) for the user to check |
 | GET | `/v1/agent/runs/:id` | none | `AgentRun & { events: AgentRunEvent[] }` |
 | POST | `/v1/uploads` | `CreateUpload { name, mimeType, data /* base64 */ }` | `201 Upload` (28 MiB body, 20 MiB file) |
 | GET | `/v1/uploads/:id/content` | bearer or `?ticket=` | file stream (single `Range` supported) |
+| GET | `/v1/tts` | none | `TtsStatus { supported, voices }` (Piper voices) |
+| POST | `/v1/tts/voices/:id/install` | none | `202 TtsStatus`; downloads in the background |
+| DELETE | `/v1/tts/voices/:id` | none | `TtsStatus`; 409 while it downloads |
+| POST | `/v1/tts/script` | `CreateSpeechScript { text, runId?, sessionId? }` | `SpeechScript { text }`; the reply in spoken words, by a small model of its provider |
+| POST | `/v1/tts/speech` | `SynthesizeSpeech { voice, text, rate? }` | `audio/wav` |
 | POST | `/v1/transcriptions` | `CreateTranscription { uploadId, language? }` | `Transcription { uploadId, text, language, durationMs, engine }`; 503 when the profile is `off` or without a speech-to-text engine; one runs at a time (FIFO) |
 | GET | `/v1/stt` | none | `SttStatus { profile, profiles, engine, ready, reason, model, cpus, busy, queued, gemini { configured, model, source } }` |
 | PUT | `/v1/stt` | `UpdateStt { profile?: "off" \| "eco" \| "balanced" \| "performance", geminiApiKey?: string \| null }` | `SttStatus`; stored across restarts (`null` forgets the saved Gemini key), publishes `stt.updated` on change |

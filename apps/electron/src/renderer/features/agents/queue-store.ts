@@ -1,5 +1,7 @@
 import type { UploadKind } from "@tesseract/protocol";
 import { create } from "zustand";
+import { mergePicks } from "../brain/model";
+import type { BrainPick } from "../brain/types";
 import type { DraftAttachment } from "./attachments";
 
 /** What a queued reply shows of each file it carries. */
@@ -17,6 +19,7 @@ export interface QueuedMessage {
   prompt: string;
   attachmentIds: string[];
   attachments: QueuedAttachment[];
+  brainContexts: readonly BrainPick[];
 }
 
 interface QueueState {
@@ -74,10 +77,11 @@ export function useQueuedMessages(runId: string | null): readonly QueuedMessage[
 }
 
 /** Queued messages handed back to the composer at once, in the order they were written. */
-export function combineQueued(messages: readonly QueuedMessage[]): { prompt: string; attachmentIds: string[] } {
+export function combineQueued(messages: readonly QueuedMessage[]): Pick<QueuedMessage, "prompt" | "attachmentIds" | "brainContexts"> {
   return {
     prompt: messages.map((message) => message.prompt).join("\n\n"),
     attachmentIds: messages.flatMap((message) => message.attachmentIds),
+    brainContexts: mergePicks(...messages.map((message) => message.brainContexts)),
   };
 }
 

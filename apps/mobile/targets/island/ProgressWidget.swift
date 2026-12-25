@@ -18,7 +18,7 @@ struct ProgressWidgetView: View {
   let entry: WidgetEntry
 
   var body: some View {
-    WidgetCard(entry: entry, emptyTitle: "See what is running") { snapshot, palette in
+    WidgetCard(entry: entry, emptyTitle: "See what is running", tint: { $1.brand }) { snapshot, palette in
       switch family {
       case .accessoryRectangular:
         ProgressAccessory(snapshot: snapshot, now: entry.date)
@@ -86,7 +86,7 @@ private struct ProgressFocus: View {
   var body: some View {
     let task = snapshot.tasks.first
     VStack(alignment: .leading, spacing: 3) {
-      WidgetHeader(snapshot: snapshot, palette: palette, now: now, named: false)
+      WidgetHeader(snapshot: snapshot, palette: palette, now: now, named: false, task: task)
       Spacer(minLength: 4)
       Text(task?.title ?? "Nothing running")
         .font(IslandFont.semibold(16))
@@ -99,16 +99,16 @@ private struct ProgressFocus: View {
         .lineLimit(1)
         .privacySensitive()
       if let progress = task?.progress {
-        WidgetBar(ratio: progress, color: palette.accent, track: palette.track)
+        WidgetBar(ratio: progress, tint: task.map(palette.task) ?? palette.working)
           .padding(.top, 5)
       } else if let start = task?.startDate {
         ElapsedTime(start: start, stale: snapshot.isStale(now), now: now)
           .font(IslandFont.regular(12))
-          .foregroundStyle(palette.tertiary)
+          .foregroundStyle(palette.secondary)
       } else if let project = task?.project {
         Text(project)
           .font(IslandFont.regular(12))
-          .foregroundStyle(palette.tertiary)
+          .foregroundStyle(palette.secondary)
           .lineLimit(1)
       }
     }
@@ -152,7 +152,7 @@ private struct ProgressList: View {
         if titled {
           Text("Recent chats")
             .font(IslandFont.medium(12))
-            .foregroundStyle(palette.tertiary)
+            .foregroundStyle(palette.secondary)
             .padding(.top, 4)
         }
         ForEach(chats) { WidgetChatRow(chat: $0, palette: palette, now: now) }
@@ -171,7 +171,7 @@ private struct ProgressRow: View {
 
   var body: some View {
     Link(destination: WidgetLinks.item(task.link)) {
-      WidgetRow(palette: palette, color: task.waiting ? palette.warning : palette.info, title: task.title) {
+      WidgetRow(palette: palette, symbol: task.symbol, tint: palette.task(task), title: task.title) {
         Group {
           if task.waiting {
             Text("Your turn").foregroundStyle(palette.warning)
@@ -188,7 +188,7 @@ private struct ProgressRow: View {
         .foregroundStyle(palette.secondary)
       } below: {
         if let progress = task.progress {
-          WidgetBar(ratio: progress, color: palette.accent, track: palette.track)
+          WidgetBar(ratio: progress, tint: palette.task(task))
             .padding(.vertical, 4)
         } else {
           Text(task.caption)

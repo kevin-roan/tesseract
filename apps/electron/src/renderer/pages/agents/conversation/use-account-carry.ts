@@ -6,6 +6,8 @@ import { showToast } from "../../../components/Toast";
 import { ACCOUNT_CARRY_LABELS as L } from "../../../features/agents/labels";
 import { ACCOUNT_PICKER_KEYS } from "../shared/constants";
 
+export type CarriedChat = Pick<AgentRun, "agent" | "sessionId" | "projectId" | "claudeAccountId">;
+
 export interface AccountCarry {
   /** Set while asking: the account the chat lives on and the one new runs use. */
   dialog: { from: string; to: string } | null;
@@ -27,7 +29,7 @@ export interface AccountCarry {
  * file copy between the accounts' `.claude*` folders (`POST /v1/sessions/:id/copy`); without it the chat keeps
  * running on the account that holds it. Sending in a chat that lives elsewhere asks the same, once per chat and account.
  */
-export function useAccountCarry(run: AgentRun | null, running: boolean): AccountCarry {
+export function useAccountCarry(run: CarriedChat | null, running: boolean): AccountCarry {
   const client = useApiClient();
   const projectId = run?.projectId ?? null;
   const accounts = useApiQuery(ACCOUNT_PICKER_KEYS.accounts, (api, signal) => api.claudeAccounts({ signal }));

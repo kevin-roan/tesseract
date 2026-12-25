@@ -4,6 +4,7 @@ import { useIncognitoRoot } from "../../app/incognito";
 import { ipc } from "../../lib/ipc";
 import { useAgentEvents } from "../../features/agents/hooks/use-agent-events";
 import { useAgentsUi } from "../../features/agents/store";
+import { useBrainEvents } from "../../features/brain/hooks/use-brain-events";
 import { useVoiceHost } from "../../features/voice";
 import { useChatSwitching } from "../../shell/hooks/use-chat-switching";
 
@@ -11,6 +12,7 @@ import { useChatSwitching } from "../../shell/hooks/use-chat-switching";
 export function useChatWindow() {
   const { runId = "" } = useParams();
   useAgentEvents();
+  useBrainEvents();
   useIncognitoRoot();
   useVoiceHost();
   useChatSwitching(useAgentsUi((state) => state.select));

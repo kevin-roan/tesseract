@@ -57,6 +57,18 @@ describe("<ComposerBar />", () => {
 });
 
 describe("<ChatComposer />", () => {
+  it("lets a provider warning be dismissed, but not one that stops messages", async () => {
+    const dismissProblem = jest.fn();
+    const warning = chatComposerState({ problem: { message: "Claude: signed out.", blocks: false }, dismissProblem });
+    const { rerender } = await render(<ChatComposer composer={warning} placeholder="Message" />);
+    await fireEvent.press(screen.getByLabelText("Dismiss"));
+    expect(dismissProblem).toHaveBeenCalledTimes(1);
+
+    await rerender(<ChatComposer composer={chatComposerState({ problem: { message: "Claude is turned off.", blocks: true } })} placeholder="Message" />);
+    expect(screen.getByText("Claude is turned off.")).toBeOnTheScreen();
+    expect(screen.queryByLabelText("Dismiss")).toBeNull();
+  });
+
   it("wires the toolbar, errors and the recording bar", async () => {
     const composer = chatComposerState({ error: "Too big", voice: { phase: "failed", error: "STT is off", elapsedLabel: "0:04" } });
     await render(<ChatComposer composer={composer} placeholder="Message" />);

@@ -21,13 +21,16 @@ import {
   SidebarSelectionBar,
   WorkspaceSwitcher,
 } from "../components/Sidebar";
-import { InboxButton } from "../features/inbox/components/InboxButton";
+import { BackgroundSpeech } from "../features/speech";
 import { VERDICT_ICON } from "../features/verdicts/constants";
 import { SELECTION_LABELS } from "../features/verdicts/labels";
 import { SidebarComposer } from "../components/SidebarComposer";
 import { Titlebar } from "../components/Titlebar";
 import { pageKeyOf } from "../app/feedback";
 import { AttachmentDrafts } from "../pages/agents/shared/AttachmentDrafts";
+import { BrainButton } from "../pages/agents/shared/BrainButton";
+import { BrainDrafts } from "../pages/agents/shared/BrainChips";
+import { ChoicePickers } from "../pages/agents/shared/ChoicePickers";
 import { useComposerProject } from "./hooks/use-composer-project";
 import { useHistoryNav } from "./hooks/use-history-nav";
 import { useMainMenu } from "./hooks/use-main-menu";
@@ -35,6 +38,7 @@ import { ipc } from "../lib/ipc";
 import { useSidebarComposer } from "./hooks/use-sidebar-composer";
 import { useSidebarContainers } from "./hooks/use-sidebar-containers";
 import { useSidebarProjects } from "./hooks/use-sidebar-projects";
+import { useOpenSpokenChat } from "./hooks/use-open-spoken-chat";
 import { useProjectMenu } from "./hooks/use-project-menu";
 import { useSidebarVerdicts } from "./hooks/use-sidebar-verdicts";
 import { RenameProjectDialog } from "../pages/projects/dialogs/RenameProjectDialog";
@@ -106,7 +110,6 @@ function SidebarHeader({ collapsed }: ShellSidebarProps) {
           onClick={(event) => menu.toggle(event.currentTarget)}
         />
         <div className={styles.workspaceActions}>
-          <InboxButton />
           <IconButton icon="search" label={SHELL_LABELS.search} shortcut={shortcut("conversationSearch")} onClick={() => openConversationSearch()} />
           <IconButton icon="compose" label={SHELL_LABELS.compose} shortcut={shortcut("newConversation")} variant="filled" onClick={() => navigateTo("agents", { new: true })} />
         </div>
@@ -122,6 +125,8 @@ function SidebarHeader({ collapsed }: ShellSidebarProps) {
         anchor={menu.menu.anchor}
         machines={menu.machines}
         sections={menu.sections}
+        network={menu.network}
+        onConnect={menu.connectNetwork}
         onSwitch={menu.switchTo}
         onRemove={(id) => openMachineDialog({ kind: "remove", id })}
         onClose={menu.menu.close}
@@ -144,24 +149,37 @@ function SidebarFooter({ collapsed }: ShellSidebarProps) {
   const { projects } = useSidebarProjects();
   const { openAdd } = useMachines();
   const { openPreferences } = usePreferencesRoute();
+  const openSpokenChat = useOpenSpokenChat();
   return (
     <>
+      <BackgroundSpeech stacked always={collapsed} opener={openSpokenChat} />
       <SidebarComposer
         value={composer.value}
         onChange={composer.setValue}
         voice={voice}
         onSend={composer.send}
+        onSendToWindow={composer.sendToWindow}
         online={view.online}
+        busy={composer.busy}
+        locked={composer.agentChoice.locked}
         projects={projects}
         projectId={composer.projectId}
         onProjectChange={composer.setProjectId}
+        needsMe={composer.needsMe}
         onAttach={composer.attachments.attach}
         hasAttachments={composer.attachments.items.length > 0}
-        attachmentsBlocked={composer.attachments.blocked}
+        attachmentsBlocked={composer.attachments.blocked || composer.brain.blocked}
         slashCommands={slashCommands}
         fileMentions={fileMentions}
         onDropFiles={composer.attachments.dropFiles}
-        tray={<AttachmentDrafts attachments={composer.attachments} />}
+        properties={<ChoicePickers state={composer.agentChoice} />}
+        tray={
+          <>
+            <BrainDrafts draft={composer.brain} />
+            <AttachmentDrafts attachments={composer.attachments} />
+          </>
+        }
+        accessories={<BrainButton draft={composer.brain} projectId={composer.projectId} size={24} />}
       />
       <div className={styles.footerActions}>
         <IconButton icon="smartphone" label={SHELL_LABELS.pairPhone} onClick={() => openShellDialog("pair")} />

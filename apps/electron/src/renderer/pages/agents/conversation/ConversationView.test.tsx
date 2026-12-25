@@ -88,6 +88,35 @@ describe("ConversationView", () => {
     expect(input.readOnly).toBe(false);
   });
 
+  it("marks the open chat as soon as the needs-me chip is clicked", async () => {
+    const run: AgentRun = { ...conversationDoneRun, needsMe: false };
+    const bodies: unknown[] = [];
+    const routes = [
+      { method: "GET" as const, path: routePatterns.rest.agentRun, respond: () => ({ ...run, events: [] }) },
+      {
+        method: "POST" as const,
+        path: routePatterns.rest.agentRunNeedsMe,
+        respond: ({ body }: { body?: unknown }) => {
+          bodies.push(body);
+          return { ...run, needsMe: true };
+        },
+      },
+    ];
+    httpFixtures.unshift(...routes);
+    try {
+      renderView({ runId: run.id, run, runs: [run] });
+      await screen.findByText(/^Done in/);
+      expect(screen.queryByRole("button", { name: "Needs me" })).toBeNull();
+      const input = screen.getByRole("textbox", { name: "Ask anything. @ files, $ skills, / commands" });
+      fireEvent.change(input, { target: { value: "one more thing" } });
+      fireEvent.click(screen.getByRole("button", { name: "Needs me" }));
+      await waitFor(() => expect(screen.getByRole("button", { name: "Needs me" }).getAttribute("aria-pressed")).toBe("true"));
+      expect(bodies).toEqual([{ needsMe: true }]);
+    } finally {
+      httpFixtures.splice(0, routes.length);
+    }
+  });
+
   it("queues replies while the run works and removes one on request", async () => {
     const { onSelectRun } = renderView({ runId: conversationRunningRun.id, run: conversationRunningRun });
     await screen.findByText("Working");
@@ -138,6 +167,15 @@ describe("ConversationView", () => {
     fireEvent.click(screen.getByRole("button", { name: "Copy chat" }));
     await waitFor(() => expect(onSelectRun).toHaveBeenCalledWith(expect.stringMatching(/^run_/)));
     expect(useToastStore.getState().queue.some((toast) => toast.message.startsWith("Chat copied to "))).toBe(true);
+  });
+
+  it("shows each Claude account's usage from the account menu", async () => {
+    renderView({ runId: conversationDoneRun.id });
+    await screen.findByText(/^Done in/);
+    fireEvent.click(await screen.findByRole("button", { name: "Claude account for this project's chats" }));
+    fireEvent.click(screen.getByRole("button", { name: "View usage of claude-work" }));
+    expect(await screen.findByText("5-hour session")).toBeTruthy();
+    expect(screen.getByText("18%")).toBeTruthy();
   });
 
   it("hints the sandbox's slash commands in the follow-up composer", async () => {

@@ -47,7 +47,7 @@
   min-height: 24px;
   padding: 0 8px;
   border: none;
-  border-radius: var(--to-radius-sm);
+  border-radius: var(--to-radius-pill);
   background: transparent;
   color: var(--to-text-secondary);
   transition: var(--to-state-transition);
@@ -401,8 +401,25 @@
   color: var(--to-info);
 }
 
-.runTitle {
+.runText {
+  display: flex;
   flex: 1 1 auto;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.forkRow {
+  align-items: flex-start;
+  padding-block: 4px;
+}
+
+.forkRow .runIndicator,
+.forkRow .runTime,
+.forkRow .runCheck {
+  margin-top: 2px;
+}
+
+.runTitle {
   min-width: 0;
   transition: color var(--to-duration-fast) var(--to-ease-standard);
 }
@@ -439,10 +456,10 @@
   display: inline-flex;
   align-items: center;
   min-height: 24px;
-  margin: 0 4px;
-  padding: 0 4px;
+  margin: 0;
+  padding: 0 8px;
   border: none;
-  border-radius: var(--to-radius-sm);
+  border-radius: var(--to-radius-pill);
   background: transparent;
   color: var(--to-accent-strong);
   font: inherit;
@@ -465,9 +482,10 @@
   min-width: 0;
   min-width: 28px;
   min-height: 28px;
-  padding: 0;
+  margin-left: -4px;
+  padding: 0 8px;
   border: none;
-  border-radius: var(--to-radius-sm);
+  border-radius: var(--to-radius-pill);
   background: transparent;
   color: var(--to-text);
   transition: var(--to-state-transition);
@@ -543,6 +561,21 @@
 .statusDetail {
   flex: 0 1 auto;
   min-width: 0;
+}
+
+.runNeedsMe,
+.runNeedsMe:hover {
+  background: var(--to-success-muted);
+  box-shadow: inset 2px 0 0 var(--to-success);
+}
+
+.runNeedsMe .runTitle {
+  color: var(--to-text) !important;
+}
+
+.runMark {
+  flex: none;
+  color: var(--to-success);
 }
 
 .runChecked,

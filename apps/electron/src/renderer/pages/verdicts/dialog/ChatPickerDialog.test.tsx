@@ -5,10 +5,10 @@ import type { ChatChoice } from "../../../features/verdicts/types";
 import { ChatPickerDialog, type ChatPickerDialogProps } from "./ChatPickerDialog";
 
 const choices: ChatChoice[] = [
-  { id: "a", title: "Pull the changes", projectId: "alpha", running: true, activeAt: null },
-  { id: "b", title: "Fix the border", projectId: "alpha", running: false, activeAt: null },
-  { id: "c", title: "Update flutter", projectId: "beta", running: false, activeAt: null },
-  { id: "d", title: "Ask again", projectId: null, running: false, activeAt: null },
+  { id: "a", title: "Pull the changes", projectId: "alpha", running: true, errored: false, activeAt: null },
+  { id: "b", title: "Fix the border", projectId: "alpha", running: false, errored: false, activeAt: null },
+  { id: "c", title: "Update flutter", projectId: "beta", running: false, errored: false, activeAt: null },
+  { id: "d", title: "Ask again", projectId: null, running: false, errored: true, activeAt: null },
 ];
 
 function renderPicker(props: Partial<ChatPickerDialogProps> = {}) {
@@ -42,8 +42,10 @@ describe("ChatPickerDialog", () => {
     expect(titles()).toHaveLength(4);
     fireEvent.click(screen.getByRole("radio", { name: "Running 1" }));
     expect(titles()).toEqual(["Pull the changes"]);
-    fireEvent.click(screen.getByRole("radio", { name: "Completed 3" }));
-    expect(titles()).toEqual(["Fix the border", "Update flutter", "Ask again"]);
+    fireEvent.click(screen.getByRole("radio", { name: "Completed 2" }));
+    expect(titles()).toEqual(["Fix the border", "Update flutter"]);
+    fireEvent.click(screen.getByRole("radio", { name: "Errored 1" }));
+    expect(titles()).toEqual(["Ask again"]);
   });
 
   it("filters by project and updates the counts", () => {

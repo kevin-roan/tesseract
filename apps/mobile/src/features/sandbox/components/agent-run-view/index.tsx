@@ -6,6 +6,7 @@ import Menu from "@/components/ui/menu";
 import PillTabs from "@/components/ui/pill-tabs";
 import Screen from "@/components/ui/screen";
 import { CONVERSATION_COPY } from "@/features/chat/utils/content";
+import ForkedFrom from "@/features/chats/components/forked-from";
 import DiffView from "@/features/diff/components/diff-view";
 import { useThemeStyles } from "@/hooks/use-theme-styles";
 
@@ -39,6 +40,7 @@ const AgentRunView = ({ runId, onSwitch }: AgentRunViewProps) => {
           <Header
             title={screen.title}
             subtitle={[screen.badge?.label, screen.model].filter(Boolean).join(" · ") || undefined}
+            note={<ForkedFrom origin={screen.forkedFrom} onOpen={screen.nav.agentRun} />}
             tone={screen.badge?.tone}
             live={screen.running}
             onBack={screen.nav.back}

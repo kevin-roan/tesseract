@@ -53,6 +53,9 @@ describe("FilesPage", () => {
     expect(await screen.findByText("app-release.apk")).toBeTruthy();
     expect(screen.getByText("apps/mobile/android/app/build/outputs/apk/release")).toBeTruthy();
     expect(screen.getByText("DemoErp POS Setup 1.1.111.exe")).toBeTruthy();
+    const marked = (name: string) => screen.getByText(name).closest("[role=listitem]")?.querySelector("[data-logo]")?.getAttribute("data-logo");
+    expect(marked("app-release.apk")).toBe("android");
+    expect(marked("DemoErp POS Setup 1.1.111.exe")).toBe("windows");
     expect(screen.queryByRole("button", { name: "Filter by source" })).toBeNull();
   });
 

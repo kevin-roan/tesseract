@@ -25,7 +25,8 @@ import type {
 } from "@/modules/tesseract-island";
 
 import { limitTone } from "@/features/analytics/utils/limits";
-import { buildConversations, conversationPlace, type Conversation } from "@/features/chats/utils/conversations";
+import { buildConversations, type Conversation } from "@/features/chats/utils/conversations";
+import { conversationOrigin } from "@/features/chats/utils/describe";
 import { projectLabel, projectNames } from "@/features/chats/utils/sessions";
 import { formatTokens } from "@/features/home/utils/tokens";
 import { dailyTotals, latestDay } from "@/features/home/utils/usage";
@@ -110,7 +111,7 @@ export function widgetChats({ sessions, runs, inbox, projects }: Pick<WidgetSour
     .map((chat) => ({
       id: chat.id,
       title: oneLine(chat.title),
-      place: conversationPlace(chat, (id) => projectLabel(id, names)),
+      place: conversationOrigin(chat, (id) => projectLabel(id, names)),
       state: chatState(chat, asking),
       updatedAt: chat.updatedAt,
       link: chatLink(chat.target),

@@ -5,6 +5,7 @@ import { Text } from "../../../components/Text";
 import { formatBytes } from "../../../features/agents/format";
 import { CONVERSATION_LABELS as L } from "../../../features/agents/labels";
 import type { QueuedMessage } from "../../../features/agents/queue-store";
+import { BrainChips } from "../shared/BrainChips";
 import styles from "./Conversation.module.css";
 
 export interface QueuedMessagesProps {
@@ -33,6 +34,7 @@ export function QueuedMessages({ messages, onRemove }: QueuedMessagesProps) {
                 ))}
               </AttachmentTray>
             ) : null}
+            <BrainChips contexts={message.brainContexts} />
             <Text variant="body" wrap lines={2} className={styles.queuedText} title={message.prompt}>
               {message.prompt}
             </Text>

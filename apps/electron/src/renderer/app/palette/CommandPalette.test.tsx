@@ -6,13 +6,14 @@ import { renderRoutes } from "../../test/render";
 import { PAGES } from "../registry/pages";
 import { resetConnectionRuntime } from "../connection";
 import { CommandPalette } from "./CommandPalette";
+import "../../fixtures/registry";
 import { registerPaletteCommands } from "./registry";
 import { registerKeyCommands } from "../shortcuts/command-bus";
-import { openCommandPalette, usePaletteStore } from "./store";
+import { openCommandPalette, openConversationSearch, usePaletteStore } from "./store";
 
 function LocationProbe() {
   const location = useLocation();
-  return <span data-testid="location">{location.pathname + location.search}</span>;
+  return <span data-testid="location" data-params={JSON.stringify(location.state?.params)}>{location.pathname + location.search}</span>;
 }
 
 const routes = [
@@ -104,5 +105,23 @@ describe("CommandPalette", () => {
     fireEvent.keyDown(input(), { key: "Enter" });
     await waitFor(() => expect(focused).toEqual([draft]));
     stop();
+  });
+
+  it("searches the messages only while the toggle is on", async () => {
+    renderRoutes(routes, "/overview");
+    act(() => openConversationSearch("certificate expired"));
+    expect(await screen.findByText("No results for “certificate expired”")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Messages" }));
+    const option = await screen.findByRole("option", { name: /Summarise the logs/ });
+    expect(option.textContent).toContain("The nightly backup failed because the certificate expired");
+    expect([...option.querySelectorAll("mark")].map((mark) => mark.textContent)).toEqual(["certificate", "expired"]);
+    expect(document.activeElement).toBe(input());
+    fireEvent.click(screen.getByRole("button", { name: "Messages" }));
+    expect(screen.queryByRole("option")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Messages" }));
+    fireEvent.click(await screen.findByRole("option", { name: /Summarise the logs/ }));
+    await waitFor(() => expect(screen.getByTestId("location").dataset.params).toBe('{"runId":"run_fx13"}'));
+    act(() => openConversationSearch());
+    expect(usePaletteStore.getState().inMessages).toBe(false);
   });
 });

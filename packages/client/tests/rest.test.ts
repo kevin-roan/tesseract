@@ -20,6 +20,7 @@ import {
   sampleSyncChanges,
   sampleSyncRequest,
   sampleTerminal,
+  sampleBrainContext,
   sampleTicket,
   sampleUsageReport,
 } from "@tesseract/protocol/fixtures";
@@ -49,6 +50,7 @@ const sampleLiveActivityToken = {
 };
 const TOKEN = "secret-token";
 const sampleIssue = {
+  archivedAt: null,
   id: "iss_a1b2c3d4e5",
   projectId: "mobile",
   number: 1,
@@ -123,6 +125,18 @@ describe("REST endpoints", () => {
     body?: unknown;
   }> = [
     { name: "createTicket", call: (c) => c.createTicket(), method: "POST", path: "/v1/auth/ticket", response: sampleTicket },
+    { name: "listBrainContexts", call: (c) => c.listBrainContexts({ projectId: "mobile" }), method: "GET", path: "/v1/brain?projectId=mobile", response: [sampleBrainContext] },
+    {
+      name: "createBrainContext",
+      call: (c) => c.createBrainContext({ from: { runId: "run_2b8d4f6h0j" } }),
+      method: "POST",
+      path: "/v1/brain",
+      status: 201,
+      body: { from: { runId: "run_2b8d4f6h0j" } },
+      response: sampleBrainContext,
+    },
+    { name: "refreshBrainContext", call: (c) => c.refreshBrainContext(id), method: "POST", path: "/v1/brain/x%2Fy/refresh", status: 202, body: {}, response: sampleBrainContext },
+    { name: "deleteBrainContext", call: (c) => c.deleteBrainContext(id), method: "DELETE", path: "/v1/brain/x%2Fy", response: sampleBrainContext },
     {
       name: "createIssue in a project",
       call: (c) => c.createIssue("mobile", { title: "Fix" }),
@@ -252,6 +266,14 @@ describe("REST endpoints", () => {
       path: "/v1/agent/runs/archive",
       body: { all: true, archived: true, projectId: "app" },
       response: { count: 2 },
+    },
+    {
+      name: "markAgentRun",
+      call: (c) => c.markAgentRun("run_1", { needsMe: true }),
+      method: "POST",
+      path: "/v1/agent/runs/run_1/needs-me",
+      body: { needsMe: true },
+      response: { ...sampleAgentRun, needsMe: true },
     },
     {
       name: "deleteAgentRuns",

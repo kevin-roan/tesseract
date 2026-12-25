@@ -1,3 +1,4 @@
+import type { ForkLookup } from "../../features/agents/model";
 import type { AgentRunChoice, Verdict } from "@tesseract/protocol";
 import { useEffect, useRef } from "react";
 import { ActionMenu, useActionMenu, type MenuSections } from "../../components/ActionMenu";
@@ -19,6 +20,7 @@ export interface VerdictCardProps {
   verdict: Verdict;
   expanded: boolean;
   focused: boolean;
+  forkOf?: ForkLookup;
   onToggle(id: string): void;
   onOpenChat(runId: string): void;
   onRunNow(id: string): void;
@@ -28,7 +30,7 @@ export interface VerdictCardProps {
   onDelete(verdict: Verdict): void;
 }
 
-export function VerdictCard({ verdict, expanded, focused, onToggle, onOpenChat, onRunNow, onCancel, onChooseAgent, onEdit, onDelete }: VerdictCardProps) {
+export function VerdictCard({ verdict, expanded, focused, forkOf, onToggle, onOpenChat, onRunNow, onCancel, onChooseAgent, onEdit, onDelete }: VerdictCardProps) {
   const ref = useRef<HTMLElement>(null);
   const menu = useActionMenu();
   const progress = verdictProgress(verdict.chats);
@@ -102,7 +104,7 @@ export function VerdictCard({ verdict, expanded, focused, onToggle, onOpenChat, 
         </Text>
         <div className={styles.rows}>
           {verdict.chats.map((chat) => (
-            <VerdictChatRow key={chat.agentRunId} chat={chat} time={formatRelativeTime(chat.updatedAt)} onOpen={onOpenChat} />
+            <VerdictChatRow key={chat.agentRunId} chat={chat} fork={forkOf?.({ id: chat.agentRunId, sessionId: chat.sessionId })} time={formatRelativeTime(chat.updatedAt)} onOpen={onOpenChat} />
           ))}
         </div>
       </section>

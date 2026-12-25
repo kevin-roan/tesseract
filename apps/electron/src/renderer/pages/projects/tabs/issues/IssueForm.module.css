@@ -34,8 +34,8 @@
 }
 
 .callout[data-active] {
-  border-color: color-mix(in srgb, #d97757 55%, var(--to-border));
-  background: color-mix(in srgb, #d97757 8%, var(--to-surface));
+  border-color: color-mix(in srgb, var(--to-accent) 55%, var(--to-border));
+  background: color-mix(in srgb, var(--to-accent) 8%, var(--to-surface));
 }
 
 .calloutText {

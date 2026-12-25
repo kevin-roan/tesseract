@@ -32,6 +32,7 @@ const ID_LABELS: Record<IdKind, string> = {
   issue: "Issue",
   issueComment: "Issue comment",
   verdict: "Verdict",
+  brainContext: "Brain context",
 };
 
 export function parseWith<T>(schema: Schema<T>, data: unknown, what: string): T {

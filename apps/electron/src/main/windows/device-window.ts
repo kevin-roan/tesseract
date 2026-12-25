@@ -11,6 +11,7 @@ import { currentSettings, onSettingsChanged } from "../services/settings";
 import { DEVICE_WINDOW, TRANSPARENT_BACKGROUND } from "./config";
 import { fitDeviceWindow } from "./device-fit";
 import { baseWindowOptions, focusWindow, getWindow, loadRoute } from "./manager";
+import { initWindowZoom } from "./zoom";
 
 const PNG_DATA_URL = "data:image/png;base64,";
 
@@ -67,6 +68,7 @@ export async function createDeviceWindow(kind: DeviceWindowKind): Promise<Browse
   window.once("ready-to-show", () => {
     if (!currentSettings().incognito) window.show();
   });
+  initWindowZoom(window, "device");
   await loadRoute(window, ROUTE.device(kind));
   return window;
 }

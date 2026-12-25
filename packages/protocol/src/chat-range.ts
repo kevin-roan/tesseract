@@ -28,14 +28,14 @@ export function chatOrigins(runs: readonly ChatRun[]): { byRun: Map<string, stri
   return { byRun, bySession };
 }
 
-/** The runs of chats created recently, plus every run of an older chat that `keep` still matches. */
-export function recentChatRuns<T extends ChatRun & { state: string }>(
+/** The runs of chats created recently, plus every run of an older chat that works, needs the user, or that `keep` matches. */
+export function recentChatRuns<T extends ChatRun & { state: string; needsMe?: boolean }>(
   runs: readonly T[],
   now: number,
   keep: (run: T) => boolean = () => false,
 ): T[] {
   const { byRun } = chatOrigins(runs);
   const origin = (run: T) => byRun.get(run.id) ?? run.startedAt;
-  const kept = new Set(runs.filter((run) => run.state === "running" || keep(run)).map(origin));
+  const kept = new Set(runs.filter((run) => run.state === "running" || run.needsMe || keep(run)).map(origin));
   return runs.filter((run) => kept.has(origin(run)) || isRecentChat(origin(run), now));
 }

@@ -44,6 +44,9 @@ import type {
   TerminalState,
   Upload,
   UploadKind,
+  AgentRunBrainContext,
+  BrainContext,
+  BrainContextState,
   Verdict,
   VerdictAction,
   VerdictActionResult,
@@ -226,6 +229,7 @@ export class Repositories {
   readonly issues: Table<Issue>;
   readonly issueComments: Table<IssueComment>;
   readonly verdicts: Table<Verdict>;
+  readonly brainContexts: Table<BrainContext>;
 
   constructor(private readonly db: Database) {
     this.processes = new Table<ProcessInfo>(
@@ -374,6 +378,7 @@ export class Repositories {
         provider_id: (r) => r.providerId,
         effort: (r) => r.effort,
         attachments: (r) => (r.attachments.length > 0 ? JSON.stringify(r.attachments) : null),
+        brain_contexts: (r) => (r.brainContexts?.length ? JSON.stringify(r.brainContexts) : null),
         session_id: (r) => r.sessionId,
         resumed_session_id: (r) => r.resumedSessionId ?? null,
         forked_from_session_id: (r) => r.forkedFromSessionId ?? null,
@@ -388,6 +393,7 @@ export class Repositories {
         cache_write_tokens: (r) => r.usage?.cacheWriteTokens ?? null,
         result: (r) => r.result,
         error: (r) => r.error,
+        needs_me: (r) => (r.needsMe ? 1 : 0),
         archived_at: (r) => r.archivedAt,
       },
       (row) => ({
@@ -401,6 +407,7 @@ export class Repositories {
         providerId: textOrNull(row, "provider_id"),
         effort: textOrNull(row, "effort"),
         attachments: jsonList<Upload>(row, "attachments"),
+        brainContexts: jsonList<AgentRunBrainContext>(row, "brain_contexts"),
         sessionId: textOrNull(row, "session_id"),
         resumedSessionId: textOrNull(row, "resumed_session_id"),
         forkedFromSessionId: textOrNull(row, "forked_from_session_id"),
@@ -413,6 +420,7 @@ export class Repositories {
         result: textOrNull(row, "result"),
         error: textOrNull(row, "error"),
         pendingQuestion: null,
+        needsMe: row.needs_me === 1,
         archivedAt: textOrNull(row, "archived_at"),
       }),
       "started_at",
@@ -635,6 +643,38 @@ export class Repositories {
         completedAt: textOrNull(row, "completed_at"),
       }),
       "created_at",
+    );
+
+    this.brainContexts = new Table<BrainContext>(
+      db,
+      "brain_contexts",
+      {
+        id: (b) => b.id,
+        project_id: (b) => b.projectId,
+        title: (b) => b.title,
+        summary: (b) => b.summary,
+        state: (b) => b.state,
+        error: (b) => b.error,
+        characters: (b) => b.characters,
+        source_session_id: (b) => b.sourceSessionId,
+        source_run_id: (b) => b.sourceRunId,
+        created_at: (b) => b.createdAt,
+        updated_at: (b) => b.updatedAt,
+      },
+      (row) => ({
+        id: text(row, "id"),
+        projectId: textOrNull(row, "project_id"),
+        title: text(row, "title"),
+        summary: text(row, "summary"),
+        state: text(row, "state") as BrainContextState,
+        error: textOrNull(row, "error"),
+        characters: num(row, "characters"),
+        sourceSessionId: textOrNull(row, "source_session_id"),
+        sourceRunId: textOrNull(row, "source_run_id"),
+        createdAt: text(row, "created_at"),
+        updatedAt: text(row, "updated_at"),
+      }),
+      "updated_at",
     );
   }
 
@@ -867,6 +907,18 @@ export class Repositories {
       .run(projectId, name, at);
   }
 
+  isProjectHidden(projectId: string): boolean {
+    return this.db.query<Row, [string]>("SELECT 1 FROM hidden_projects WHERE project_id = ?").get(projectId) !== null;
+  }
+
+  setProjectHidden(projectId: string, hidden: boolean, at: string): void {
+    if (!hidden) {
+      this.db.query("DELETE FROM hidden_projects WHERE project_id = ?").run(projectId);
+      return;
+    }
+    this.db.query("INSERT INTO hidden_projects (project_id, hidden_at) VALUES (?, ?) ON CONFLICT(project_id) DO NOTHING").run(projectId, at);
+  }
+
   /** The folder the project was linked to when it was discovered from a Claude chat; null for projects added by hand. */
   discoveredProjectPath(projectId: string): string | null {
     const row = this.db.query<Row, [string]>("SELECT path FROM discovered_projects WHERE project_id = ?").get(projectId);
@@ -943,6 +995,25 @@ export class Repositories {
       .query<{ event: string }, [string]>("SELECT event FROM agent_run_events WHERE run_id = ? ORDER BY seq")
       .all(runId)
       .map((row) => JSON.parse(row.event) as AgentRunEvent);
+  }
+
+  /** Prompts and replies of non-archived runs that contain every term (ignoring ASCII case), newest first. */
+  agentMessagesWith(terms: readonly string[]): { runId: string; sessionId: string | null; text: string }[] {
+    if (terms.length === 0) return [];
+    const patterns = terms.map((term) => `%${term.replace(/[\\%_]/g, "\\$&")}%`);
+    const matches = (column: string) => terms.map(() => `${column} LIKE ? ESCAPE '\\'`).join(" AND ");
+    return this.db
+      .query<{ runId: string; sessionId: string | null; text: string }, Binding[]>(
+        `SELECT runId, sessionId, text FROM (
+           SELECT id AS runId, session_id AS sessionId, started_at AS startedAt, 0 AS seq, prompt AS text
+             FROM agent_runs WHERE archived_at IS NULL AND ${matches("prompt")}
+           UNION ALL
+           SELECT r.id, r.session_id, r.started_at, e.seq, json_extract(e.event, '$.text')
+             FROM agent_run_events e JOIN agent_runs r ON r.id = e.run_id
+             WHERE r.archived_at IS NULL AND json_extract(e.event, '$.kind') = 'text' AND ${matches("json_extract(e.event, '$.text')")}
+         ) ORDER BY startedAt DESC, seq DESC`,
+      )
+      .all(...patterns, ...patterns);
   }
 
   /** Ids of the runs of one chat (a run, its follow-ups, and what it resumed), oldest first. */

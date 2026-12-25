@@ -26,6 +26,8 @@ export type ComposerProps = {
   onPasteImages?: (uris: string[]) => void;
   /** Set while the clipboard holds an image: a button beside the paperclip attaches it. */
   onPaste?: () => void;
+  /** Buttons after the attach ones. */
+  actions?: ReactNode;
   /** Chips beside the attach button: project, mode, model. */
   tools?: ReactNode;
   /** Above the input: notices, attachments. */
@@ -55,6 +57,7 @@ const Composer = ({
   attachDisabled = false,
   onPaste,
   onPasteImages,
+  actions,
   tools,
   accessory,
   replacement,
@@ -108,6 +111,7 @@ const Composer = ({
           <View style={styles.bar}>
             {onAttach ? <IconButton icon={PaperclipIcon} label={labels.attach} disabled={attachDisabled} onPress={onAttach} /> : null}
             {onPaste ? <IconButton icon={ClipboardIcon} label={labels.paste ?? "Paste image"} color="accentStrong" onPress={onPaste} testID="composer-paste" /> : null}
+            {actions}
             <ScrollView
               horizontal
               showsHorizontalScrollIndicator={false}

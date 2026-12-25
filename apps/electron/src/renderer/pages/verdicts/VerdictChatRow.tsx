@@ -1,4 +1,5 @@
 import type { VerdictChat } from "@tesseract/protocol";
+import { ForkedFrom, type ForkOrigin } from "../../components/ForkedFrom";
 import { Text } from "../../components/Text";
 import { CHAT_STATUS_TONES } from "../../features/verdicts/constants";
 import { CHAT_STATUS_LABELS, VERDICTS_LABELS } from "../../features/verdicts/labels";
@@ -7,11 +8,13 @@ import styles from "./VerdictsPage.module.css";
 
 export interface VerdictChatRowProps {
   chat: VerdictChat;
+  /** Where a forked chat came from. */
+  fork?: ForkOrigin | null;
   time?: string;
   onOpen?: (runId: string) => void;
 }
 
-export function VerdictChatRow({ chat, time, onOpen }: VerdictChatRowProps) {
+export function VerdictChatRow({ chat, fork, time, onOpen }: VerdictChatRowProps) {
   const status = CHAT_STATUS_LABELS[chat.status];
   return (
     <button
@@ -26,6 +29,7 @@ export function VerdictChatRow({ chat, time, onOpen }: VerdictChatRowProps) {
         <Text variant="bodySmall" color="text" className={styles.rowTitle}>
           {chat.title}
         </Text>
+        <ForkedFrom fork={fork} />
         {chat.detail ? (
           <Text variant="caption" color={chat.status === "attention" ? "warning" : "text-tertiary"} lines={2} wrap>
             {chat.detail}

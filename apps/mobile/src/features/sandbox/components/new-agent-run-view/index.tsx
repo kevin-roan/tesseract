@@ -9,10 +9,12 @@ import { useNewAgentRun } from "../../hooks/use-new-agent-run";
 
 export type NewAgentRunViewProps = {
   projectId: string | null;
+  /** A brain context the chat starts from. */
+  brainContextId?: string | null;
 };
 
-const NewAgentRunView = ({ projectId }: NewAgentRunViewProps) => {
-  const { nav, composer, greeting, suggestions } = useNewAgentRun(projectId);
+const NewAgentRunView = ({ projectId, brainContextId }: NewAgentRunViewProps) => {
+  const { nav, composer, greeting, suggestions } = useNewAgentRun(projectId, brainContextId);
 
   return (
     <Screen

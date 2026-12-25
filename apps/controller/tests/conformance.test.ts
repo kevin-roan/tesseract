@@ -64,6 +64,9 @@ import {
   TicketSchema,
   UploadSchema,
   UsageReportSchema,
+  BrainContextDetailSchema,
+  BrainContextListSchema,
+  BrainContextSchema,
   VerdictListSchema,
   VerdictSchema,
   VNC_WS_SUBPROTOCOL,
@@ -554,6 +557,17 @@ describe("WebSocket frames match @tesseract/protocol", () => {
     await restError("conflict", await t.request("POST", `/v1/issues/${(await rest(IssueSchema, "POST", "/v1/projects/site/issues", { title: "Closed", status: "done" })).id}/dispatch`));
     expect((await rest(IssueSchema, "DELETE", `/v1/issues/${issue.id}`)).id).toBe(issue.id);
     await restError("not_found", await t.request("GET", `/v1/issues/${issue.id}`));
+  });
+
+  test("brain", async () => {
+    const context = await rest(BrainContextSchema, "POST", "/v1/brain", { title: "Conformance", content: "Notes", projectId: "site" });
+    expect((await rest(BrainContextListSchema, "GET", "/v1/brain?projectId=site")).map(({ id }) => id)).toContain(context.id);
+    expect((await rest(BrainContextDetailSchema, "GET", `/v1/brain/${context.id}`)).content).toBe("Notes");
+    expect((await rest(BrainContextDetailSchema, "PATCH", `/v1/brain/${context.id}`, { content: "More" })).content).toBe("More");
+    await restError("bad_request", await t.request("POST", "/v1/brain", { title: "No text" }));
+    await restError("conflict", await t.request("POST", `/v1/brain/${context.id}/refresh`, {}));
+    expect((await rest(BrainContextSchema, "DELETE", `/v1/brain/${context.id}`)).id).toBe(context.id);
+    await restError("not_found", await t.request("GET", `/v1/brain/${context.id}`));
   });
 
   test("verdicts", async () => {

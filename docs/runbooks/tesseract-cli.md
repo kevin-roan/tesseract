@@ -358,7 +358,7 @@ tesseract config set myKey '{"a":1}' --force # unknown key: value parsed as JSON
 | Key | Value |
 |---|---|
 | `appearance` | `system`, `light` or `dark` |
-| `zoom` | 0.67 to 2 |
+| `zoom` | zoom of the main window, 0.67 to 2 |
 | `sidebarWidth` | pixels, clamped to 200 to 420 |
 | `host_shell_autostart` (alias `hostShellAutostart`) | `true`/`false` (also `1/0`, `yes/no`, `on/off`) |
 | `sandboxAutostart` | `true`/`false`: when the app starts (also `--hidden`), start the stack Tesseract built if it is stopped ([onboarding.md](onboarding.md#done)) |

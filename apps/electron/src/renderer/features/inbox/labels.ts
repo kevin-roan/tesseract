@@ -41,8 +41,3 @@ export function inboxSummary({ attentionCount, unreadCount }: InboxCounts): stri
   if (attentionCount > 0) return attentionCount === 1 ? "1 item waiting on you" : `${attentionCount} items waiting on you`;
   return unreadCount > 0 ? `${unreadCount} unread` : null;
 }
-
-export function inboxButtonLabel(counts: InboxCounts): string {
-  const summary = inboxSummary(counts);
-  return summary ? `${INBOX_LABELS.title}: ${summary}` : INBOX_LABELS.title;
-}

@@ -1,4 +1,5 @@
-import { useCallback, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { useIsFocused } from "expo-router";
 
 import { resolveTailnetUrl } from "@/features/tailnet";
 
@@ -25,6 +26,15 @@ export function useLocalDownloads() {
   const [error, setError] = useState<string | null>(null);
   const active = useRef(new Map<string, Promise<void>>());
   const sharing = useRef(false);
+  const focused = useIsFocused();
+  const visible = useRef(false);
+
+  useEffect(() => {
+    visible.current = focused;
+    return () => {
+      visible.current = false;
+    };
+  }, [focused]);
 
   const fetchFile = useCallback((item: LocalDownload): Promise<void> => {
     const running = active.current.get(item.key);
@@ -51,13 +61,6 @@ export function useLocalDownloads() {
     return job;
   }, []);
 
-  const download = useCallback(
-    (item: LocalDownload) => {
-      fetchFile(item).catch((cause: unknown) => setError(describeFileError(cause)));
-    },
-    [fetchFile],
-  );
-
   const share = useCallback(
     async (item: LocalDownload) => {
       if (sharing.current) return;
@@ -77,6 +80,19 @@ export function useLocalDownloads() {
     [fetchFile],
   );
 
+  const download = useCallback(
+    async (item: LocalDownload) => {
+      try {
+        if (!isDownloaded(item.ref)) await fetchFile(item);
+      } catch (cause) {
+        setError(describeFileError(cause));
+        return;
+      }
+      if (visible.current && isDownloaded(item.ref)) await share(item);
+    },
+    [fetchFile, share],
+  );
+
   const status = (item: LocalDownload): LocalFileStatus => ({
     downloaded: !(item.key in progress) && isDownloaded(item.ref),
     progress: progress[item.key],
@@ -84,7 +100,7 @@ export function useLocalDownloads() {
   });
 
   return {
-    download,
+    download: (item: LocalDownload) => void download(item),
     share: (item: LocalDownload) => void share(item),
     status,
     error,

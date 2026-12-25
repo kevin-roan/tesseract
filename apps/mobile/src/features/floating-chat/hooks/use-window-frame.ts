@@ -1,13 +1,13 @@
 import { useCallback, useContext, useEffect, useMemo, useRef } from "react";
 import { useWindowDimensions } from "react-native";
 import { Gesture } from "react-native-gesture-handler";
-import { Extrapolation, interpolate, useAnimatedStyle, useDerivedValue, useSharedValue, withTiming, type SharedValue } from "react-native-reanimated";
+import { Extrapolation, interpolate, useAnimatedStyle, useDerivedValue, useSharedValue, withSpring, type SharedValue } from "react-native-reanimated";
 import { SafeAreaInsetsContext } from "react-native-safe-area-context";
 import { scheduleOnRN } from "react-native-worklets";
 
 import { ISLAND_CAPSULE_HEIGHT, ISLAND_CAPSULE_WIDTH, ISLAND_MERGE_SPAN } from "@/features/island/utils/constants";
 import { useSettingsStore } from "@/features/settings/store/settings-store";
-import { windowTiming } from "@/lib/motion";
+import { windowSpring } from "@/lib/motion";
 
 import type { Frame, FrameBounds, WindowExit } from "../types";
 import { WINDOW_CONTENT_FADE_END, WINDOW_DRAG_SLOP, WINDOW_MARGIN } from "../utils/constants";
@@ -100,7 +100,7 @@ export function useWindowFrame(open: boolean, origin: WindowOrigin) {
       leaving.current = done;
       const expands = kind === "expand";
       (expands ? exit : progress).set(
-        withTiming(expands ? 1 : 0, windowTiming(), () => {
+        withSpring(expands ? 1 : 0, windowSpring(kind), () => {
           scheduleOnRN(finish);
         }),
       );
@@ -121,7 +121,7 @@ export function useWindowFrame(open: boolean, origin: WindowOrigin) {
       width: interpolate(p, [0, 1], [ISLAND_CAPSULE_WIDTH, shown.width]),
       height: interpolate(p, [0, 1], [ISLAND_CAPSULE_HEIGHT, shown.height]),
       // Solid before the button starts to show through, so the pair never looks see-through.
-      opacity: Math.min(1, (2 * p) / ISLAND_MERGE_SPAN) * (1 - gone),
+      opacity: Math.max(0, Math.min(1, (2 * p) / ISLAND_MERGE_SPAN)) * (1 - gone),
       transform: [
         { translateX: interpolate(gone, [0, 1], [x, (width - shown.width) / 2]) },
         { translateY: interpolate(gone, [0, 1], [y, (height - shown.height) / 2]) },

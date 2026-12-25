@@ -54,8 +54,14 @@ export const Timings = {
   longPress: 500,
 } as const;
 
-/** A floating window opening, minimizing, expanding or closing. */
-export const WINDOW_MOTION_MS = 400;
+/** Floating window springs. `duration` is the perceived one; a `dampingRatio` under 1 bounces. */
+export const WindowSprings = {
+  open: { duration: 340, dampingRatio: 0.7 },
+  /** Minimizing or closing into the button. */
+  close: { duration: 260, dampingRatio: 0.75 },
+  /** Into the full app, where an overshoot would show past the screen's edges. */
+  expand: { duration: 240, dampingRatio: 1 },
+} as const;
 
 /** Loops, for live indicators only. */
 export const LoopMotion = {
@@ -80,6 +86,15 @@ export const ScrambleMotion = {
   frame: 45,
   /** Share of the run spent fully scrambled before the first letter settles. */
   hold: 0.25,
+} as const;
+
+/** Launch intro: embers gather into the wordmark, it holds, then the app fades in. */
+export const IntroMotion = {
+  /** Lets the native splash finish fading. */
+  delay: Durations.fast,
+  form: 1050,
+  settle: 420,
+  exit: 240,
 } as const;
 
 export const Stagger = { tight: 0, normal: 0, loose: 0 } as const;

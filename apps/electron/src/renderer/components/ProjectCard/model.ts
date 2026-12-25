@@ -17,6 +17,7 @@ export interface ProjectCardModel {
   commitWhen?: string | null;
   tags: readonly string[];
   confidential?: ToneLabel | null;
+  hidden?: boolean;
 }
 
 export function gridColumnTemplate(minWidth: number, gap: number, maxColumns: number): string {

@@ -41,9 +41,9 @@
   display: inline-flex;
   align-items: center;
   height: 28px;
-  padding: 0 8px;
+  padding: 0 10px;
   border: 0;
-  border-radius: var(--to-radius-sm);
+  border-radius: var(--to-radius-pill);
   background: transparent;
   color: var(--to-text-secondary);
   font-size: 13px;

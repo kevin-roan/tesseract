@@ -117,9 +117,9 @@ describe("IssuesTab", () => {
     const dialog = await screen.findByRole("dialog", { name: /New issue/ });
     fireEvent.change(within(dialog).getByRole("textbox", { name: "Title" }), { target: { value: "Ship the issues tab" } });
     fireEvent.change(within(dialog).getByRole("textbox", { name: "Description" }), { target: { value: "With **markdown**" } });
-    expect(within(dialog).getByText("Claude starts on its own once an issue is assigned to it and is not in Backlog.")).toBeTruthy();
-    fireEvent.click(within(dialog).getByRole("switch", { name: "Assign to Claude" }));
-    expect(within(dialog).getByText("Claude starts working as soon as the issue is created.")).toBeTruthy();
+    expect(within(dialog).getByText("An agent starts on its own once the issue is assigned to it and is not in Backlog.")).toBeTruthy();
+    fireEvent.click(within(dialog).getByRole("switch", { name: "Assign to an agent" }));
+    expect(within(dialog).getByText("The selected agent starts working as soon as the issue is created.")).toBeTruthy();
     expect(within(dialog).getByRole("button", { name: "Status" }).textContent).toContain("Todo");
     expect(within(dialog).getByRole("button", { name: "Assignee" }).textContent).toContain("Agent");
     const labels = within(dialog).getByLabelText("Add label");
@@ -138,9 +138,9 @@ describe("IssuesTab", () => {
     await renderIssues();
     fireEvent.click(within(column("Backlog")).getByRole("button", { name: "New issue in Backlog" }));
     const dialog = await screen.findByRole("dialog", { name: /New issue/ });
-    fireEvent.click(within(dialog).getByRole("switch", { name: "Assign to Claude" }));
+    fireEvent.click(within(dialog).getByRole("switch", { name: "Assign to an agent" }));
     expect(within(dialog).getByRole("button", { name: "Status" }).textContent).toContain("Backlog");
-    expect(within(dialog).getByText("Claude starts when the issue leaves Backlog.")).toBeTruthy();
+    expect(within(dialog).getByText("The selected agent starts when the issue leaves Backlog.")).toBeTruthy();
   });
 
   it("ignores c while typing", async () => {

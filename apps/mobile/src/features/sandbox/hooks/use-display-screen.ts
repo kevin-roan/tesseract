@@ -76,7 +76,7 @@ export function useDisplayScreen() {
   return {
     display,
     barActions,
-    exitFullscreenAction: { ...DISPLAY_ACTIONS.exitFullscreen, onPress: exitFullscreen },
+    fullscreenActions: [{ ...DISPLAY_ACTIONS.exitFullscreen, onPress: exitFullscreen }],
     safeArea,
     onBarLayout,
     fullscreen,

@@ -4,6 +4,7 @@ import type { InboxItem } from "@tesseract/protocol";
 
 import type { HeaderAction } from "@/components/ui/header";
 import { useChatNavigation } from "@/features/chats/hooks/use-chat-navigation";
+import { useForkOrigin } from "@/features/chats/hooks/use-fork-origin";
 import { useSessions } from "@/features/chats/hooks/use-sessions";
 import { CHAT_LIST_LIMIT } from "@/features/chats/utils/constants";
 import { chatTitleLookup } from "@/features/chats/utils/conversations";
@@ -27,6 +28,7 @@ import {
   type InboxTarget,
 } from "../utils/group";
 import { INBOX_ACTIONS } from "../utils/actions";
+import { inboxKindMeta } from "../utils/kinds";
 import { useInbox, useMarkInboxRead } from "./use-inbox";
 
 export function useInboxScreen() {
@@ -48,6 +50,7 @@ export function useInboxScreen() {
   const items = inbox.data?.items;
   const names = useMemo(() => projectNames(projects.data), [projects.data]);
   const chatTitle = useMemo(() => chatTitleLookup(sessions.data, runs.data), [sessions.data, runs.data]);
+  const forkOf = useForkOrigin(sessions.data);
   const projectOptions = useMemo(() => inboxProjectOptions(items ?? [], names), [items, names]);
   // Fall back to every project once the chosen one has nothing left in the inbox.
   const projectFilter = projectOptions.some((option) => option.value === selectedProject)
@@ -101,6 +104,7 @@ export function useInboxScreen() {
     projectName: (projectId: string | null) => projectLabel(projectId, names),
     frameworkOf: (projectId: string | null) => (projectId ? frameworks.get(projectId) : undefined),
     titleOf: (item: InboxItem) => inboxTitle(item, chatTitle(item)),
+    forkOf: (item: InboxItem) => (inboxKindMeta(item.kind).chat ? forkOf(item) : null),
     unreadCount,
     attentionCount: inbox.data?.attentionCount ?? 0,
     loading: inbox.isLoading,

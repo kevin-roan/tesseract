@@ -1,3 +1,4 @@
+import type { ForkOrigin } from "../ForkedFrom";
 import type { Tone } from "../../theme/colors";
 import { SIDEBAR } from "./constants";
 
@@ -9,6 +10,10 @@ export interface SidebarRunItem {
   tone: Tone;
   running: boolean;
   unseen?: boolean;
+  /** Marked by the user to check later. */
+  needsMe?: boolean;
+  /** Where a forked chat came from. */
+  fork?: ForkOrigin | null;
   time?: string;
 }
 

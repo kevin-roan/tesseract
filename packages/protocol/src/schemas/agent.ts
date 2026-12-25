@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { AGENT_EFFORT_PATTERN, AGENT_KINDS, AGENT_MODEL_PATTERN, AGENT_RUN_MODELS, AGENT_RUN_MODES, AGENT_RUN_STATES, AGENT_SESSION_ID_PATTERN, CLAUDE_EFFORTS, DEFAULT_AGENT_KIND, LIMITS, OPENCODE_MODEL_PATTERN } from "../constants";
-import { AgentRunIdSchema, ProjectIdSchema, ProviderIdSchema, SequenceSchema, TimestampSchema, UploadIdSchema } from "./primitives";
+import { AgentRunIdSchema, BrainContextIdSchema, ProjectIdSchema, ProviderIdSchema, SequenceSchema, TimestampSchema, UploadIdSchema } from "./primitives";
 import { UploadSchema } from "./uploads";
 
 export const AgentRunStateSchema = z.enum(AGENT_RUN_STATES);
@@ -123,11 +123,15 @@ export const AnswerAgentQuestionSchema = z.object({
 });
 export type AnswerAgentQuestion = z.infer<typeof AnswerAgentQuestionSchema>;
 
+/** A brain context as a prompt carried it; the context may have changed or be gone since. */
+export const AgentRunBrainContextSchema = z.object({ id: BrainContextIdSchema, title: z.string() });
+export type AgentRunBrainContext = z.infer<typeof AgentRunBrainContextSchema>;
+
 export const AgentRunSchema = z.object({
   id: AgentRunIdSchema,
   projectId: ProjectIdSchema.nullable(),
   prompt: z.string(),
-  /** Short title the chat's provider wrote for it (`autoTitle`), shared by its follow-ups; null until written or when not asked for. */
+  /** Short title the chat's provider wrote for it (`autoTitle`), kept by follow-ups until theirs is written; null until written or when not asked for. */
   title: z.string().nullable().default(null),
   /** Permission mode the run was started with; null means the controller default (`TESSERACT_CLAUDE_PERMISSION_MODE`). */
   mode: AgentRunModeSchema.nullable().default(null),
@@ -140,6 +144,8 @@ export const AgentRunSchema = z.object({
   /** Effort level the run was started with; null means the model's default. */
   effort: AgentEffortSchema.nullable().default(null),
   attachments: z.array(UploadSchema).default([]),
+  /** Brain contexts the prompt carried. Controllers without a brain leave the field out. */
+  brainContexts: z.array(AgentRunBrainContextSchema).optional(),
   sessionId: z.string().nullable(),
   /** Session this run resumed (`resumeSessionId`); links a follow-up to its chat even when Claude reports a new session id. */
   resumedSessionId: z.string().nullable().optional(),
@@ -158,6 +164,8 @@ export const AgentRunSchema = z.object({
   error: z.string().nullable(),
   /** Set while the run waits for the user to answer; the run stays `running`. */
   pendingQuestion: AgentQuestionSchema.nullable().optional(),
+  /** The user wants to check this chat; only its newest run has it. Controllers that cannot mark chats leave the field out. */
+  needsMe: z.boolean().optional(),
   /** Set while the run is archived; running runs are never archived. */
   archivedAt: TimestampSchema.nullable(),
 });
@@ -237,15 +245,19 @@ export const StartAgentRunSchema = z.object({
   mode: AgentRunModeSchema.optional(),
   model: AgentModelSchema.optional(),
   effort: AgentEffortSchema.optional(),
-  /** Have Claude write a short title for a new chat; follow-ups keep their chat's title. */
+  /** Have the chat's provider write a short title; a follow-up renames its chat for what it works on now. */
   autoTitle: z.boolean().optional(),
   /** Uploads (see `POST /v1/uploads`) Claude should read; their sandbox paths are appended to the prompt. */
   attachmentIds: z.array(UploadIdSchema).max(LIMITS.maxRunAttachments).optional(),
+  /** Brain contexts (see `GET /v1/brain`) whose text goes to the agent ahead of the prompt. The chat keeps them, so follow-ups need not repeat them. */
+  brainContextIds: z.array(BrainContextIdSchema).max(LIMITS.maxRunBrainContexts).optional(),
   resumeSessionId: z
     .string()
     .trim()
     .regex(AGENT_SESSION_ID_PATTERN, "Must be a session id (letters, digits, '.', '_' or '-', starting with a letter or digit)")
     .optional(),
+  /** Marks the chat for the user to check. Without it, a follow-up keeps its chat's mark and a new chat has none. */
+  needsMe: z.boolean().optional(),
   /** Mutually exclusive with `resumeSessionId`. */
   fork: AgentRunForkSchema.optional(),
 })
@@ -254,6 +266,9 @@ export const StartAgentRunSchema = z.object({
   .refine((body) => !body.fork || body.resumeSessionId === undefined, FORK_ISSUE);
 export type StartAgentRun = z.infer<typeof StartAgentRunSchema>;
 
+export const MarkAgentRunSchema = z.object({ needsMe: z.boolean() });
+export type MarkAgentRun = z.infer<typeof MarkAgentRunSchema>;
+
 export const AgentRunQuerySchema = z.object({
   projectId: ProjectIdSchema.optional(),
   archived: z.enum(["1", "0", "true", "false"]).optional(),
@@ -261,6 +276,21 @@ export const AgentRunQuerySchema = z.object({
   all: z.enum(["1", "0", "true", "false"]).optional(),
 });
 export type AgentRunQuery = z.infer<typeof AgentRunQuerySchema>;
+
+export const AGENT_RUN_SEARCH_LIMITS = { default: 30, max: 100, minQueryLength: 2, queryLength: 256 } as const;
+
+export const AgentRunSearchQuerySchema = z.object({
+  q: z.string().trim().min(AGENT_RUN_SEARCH_LIMITS.minQueryLength).max(AGENT_RUN_SEARCH_LIMITS.queryLength),
+  limit: z.coerce.number<string | number | undefined>().int().min(1).max(AGENT_RUN_SEARCH_LIMITS.max).default(AGENT_RUN_SEARCH_LIMITS.default),
+});
+
+/** `run` is the chat's newest run; `excerpt` is the text around the match in the chat's newest matching message. */
+export const AgentRunSearchMatchSchema = z.object({ run: AgentRunSchema, excerpt: z.string() });
+export type AgentRunSearchMatch = z.infer<typeof AgentRunSearchMatchSchema>;
+
+/** `GET /v1/agent/runs/search`: one match per chat, newest first. */
+export const AgentRunSearchSchema = z.object({ matches: z.array(AgentRunSearchMatchSchema) });
+export type AgentRunSearch = z.infer<typeof AgentRunSearchSchema>;
 
 const agentRunIds = z.array(AgentRunIdSchema).min(1).max(LIMITS.maxAgentRunBatch);
 

@@ -26,6 +26,26 @@
   background: none;
 }
 
+.compact {
+  gap: 4px;
+  padding: 8px 6px 6px 10px;
+  border-radius: var(--to-radius-md);
+}
+
+.compact .inputArea {
+  gap: 6px;
+  padding: 4px 2px;
+}
+
+.compact .properties {
+  gap: 4px;
+  padding: 2px 0;
+}
+
+.compact .bar {
+  gap: 4px;
+}
+
 .large.dropTarget {
   border: none;
   box-shadow: inset 0 0 0 1px var(--to-accent);
@@ -159,6 +179,7 @@
   color: var(--to-warning);
 }
 
+.properties[hidden],
 .inputArea[hidden],
 .bar[hidden] {
   display: none;

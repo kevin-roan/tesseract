@@ -5,7 +5,9 @@ import { ROUTE } from "../../../shared/routes";
 import { useNavigateTo } from "../../app/navigation";
 import { useActionMenu, type MenuPoint, type MenuSections } from "../../components/ActionMenu";
 import { PROJECTS_ICONS } from "../../features/projects/constants";
+import { useHideProject } from "../../features/projects/hooks/use-hide-project";
 import { useRemoveProject } from "../../features/projects/hooks/use-remove-project";
+import { HIDE_LABELS } from "../../features/projects/labels";
 import { VERDICT_ICON } from "../../features/verdicts/constants";
 import { RUN_MENU_LABELS } from "../../features/verdicts/labels";
 import { SHELL_LABELS } from "../labels";
@@ -22,7 +24,7 @@ interface Options {
   runningIn?: (id: string) => number;
 }
 
-/** Right-click menu on a sidebar project: open, new conversation, rename, remove. */
+/** Right-click menu on a sidebar project: open, new conversation, rename, hide, remove. */
 export function useProjectMenu({ projects, online, onOpen, onNewConversation, onVerdict, runningIn }: Options) {
   const menu = useActionMenu();
   const navigateTo = useNavigateTo();
@@ -41,6 +43,7 @@ export function useProjectMenu({ projects, online, onOpen, onNewConversation, on
     [navigateTo, pathname],
   );
   const removal = useRemoveProject(target, onRemoved);
+  const hideProject = useHideProject();
 
   const openFor = useCallback(
     (id: string, point: MenuPoint) => {
@@ -64,7 +67,10 @@ export function useProjectMenu({ projects, online, onOpen, onNewConversation, on
           ? [{ id: "verdict", label: RUN_MENU_LABELS.verdictRunning, icon: VERDICT_ICON, onSelect: () => onVerdict(id) }]
           : []),
       ],
-      [{ id: "rename", label: LABELS.rename, icon: PROJECTS_ICONS.rename, disabled: !online, onSelect: () => setRenameOpen(true) }],
+      [
+        { id: "rename", label: LABELS.rename, icon: PROJECTS_ICONS.rename, disabled: !online, onSelect: () => setRenameOpen(true) },
+        { id: "hide", label: HIDE_LABELS.hide, icon: PROJECTS_ICONS.hide, disabled: !online, onSelect: () => void hideProject(target, true) },
+      ],
       [
         {
           id: "remove",
@@ -76,7 +82,7 @@ export function useProjectMenu({ projects, online, onOpen, onNewConversation, on
         },
       ],
     ];
-  }, [target, online, onOpen, onNewConversation, onVerdict, runningIn, removal]);
+  }, [target, online, onOpen, onNewConversation, onVerdict, runningIn, removal, hideProject]);
 
   return {
     anchor: menu.anchor,

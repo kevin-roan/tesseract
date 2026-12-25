@@ -24,7 +24,9 @@ struct IslandLiveActivity: Widget {
             .padding(.top, 4)
         }
       } compactLeading: {
-        IslandGlyph(size: 22)
+        if context.state.isLive {
+          IslandGlyph(size: 22)
+        }
       } compactTrailing: {
         IslandCompactTrailing(state: context.state)
       } minimal: {
@@ -107,25 +109,22 @@ extension IslandAttributes.ContentState {
   }
 
   var headline: String {
-    focused?.title ?? "Nothing running"
+    focused?.title ?? "Done"
   }
 
   var detail: String {
-    if let item = focused {
-      if let step = item.step, !item.waiting {
-        return step
-      }
-      if let reply = item.reply, !reply.isEmpty {
-        return reply
-      }
-      return item.waiting ? "Waiting for your answer" : "Working"
+    guard let item = focused else { return "" }
+    if let step = item.step, !item.waiting {
+      return step
     }
-    return usage.runsToday == 1 ? "1 run today" : "\(usage.runsToday) runs today"
+    if let reply = item.reply, !reply.isEmpty {
+      return reply
+    }
+    return item.waiting ? "Waiting for your answer" : "Working"
   }
 
-  /// With nothing running, tapping the island opens the chat.
   var openURL: URL {
-    guard let item = focused else { return IslandLinks.chat }
+    guard let item = focused else { return IslandLinks.open }
     return runningRuns.contains(where: { $0.id == item.id }) ? IslandLinks.run(item.id) : IslandLinks.open
   }
 }
@@ -199,10 +198,12 @@ struct IslandHero: View {
           Text(state.headline)
             .font(IslandFont.semibold(15))
             .foregroundStyle(IslandTheme.text)
-          Text(state.detail)
-            .font(IslandFont.regular(12))
-            .foregroundStyle(IslandTheme.secondary)
-            .contentTransition(.interpolate)
+          if !state.detail.isEmpty {
+            Text(state.detail)
+              .font(IslandFont.regular(12))
+              .foregroundStyle(IslandTheme.secondary)
+              .contentTransition(.interpolate)
+          }
         }
         .lineLimit(1)
         .frame(maxWidth: .infinity, alignment: .leading)

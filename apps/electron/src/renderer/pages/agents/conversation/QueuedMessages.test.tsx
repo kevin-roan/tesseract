@@ -12,9 +12,10 @@ describe("QueuedMessages", () => {
             id: "q1",
             prompt: "remove this text",
             attachmentIds: ["upl_1"],
+            brainContexts: [],
             attachments: [{ key: "k1", name: "shot.png", kind: "image", size: 2048, previewUrl: "data:image/png;base64,AA==" }],
           },
-          { id: "q2", prompt: "use chips here", attachmentIds: [], attachments: [] },
+          { id: "q2", prompt: "use chips here", attachmentIds: [], brainContexts: [], attachments: [] },
         ]}
       />,
     );

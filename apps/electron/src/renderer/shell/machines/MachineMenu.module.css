@@ -95,3 +95,10 @@
   opacity: 1;
   transform: none;
 }
+
+.heading {
+  padding: 4px 8px;
+  color: var(--to-text-secondary);
+  font-size: 11px;
+  line-height: 14px;
+}

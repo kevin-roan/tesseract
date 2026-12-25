@@ -1,6 +1,7 @@
 import { AnimatePresence, motion, useIsPresent } from "motion/react";
 import { useId, useRef, type MouseEvent } from "react";
 import { createPortal } from "react-dom";
+import { Chip } from "../../components/Chip";
 import { Breadcrumb, useDialogBehavior } from "../../components/DialogShell";
 import { cx } from "../../lib/cx";
 import { fade } from "../../theme/motion";
@@ -46,7 +47,11 @@ function PaletteLayer({ palette }: PaletteLayerProps) {
   };
 
   const searching = palette.mode === "conversations";
-  const placeholder = searching ? PALETTE_LABELS.searchPlaceholder : PALETTE_LABELS.placeholder;
+  const placeholder = !searching ? PALETTE_LABELS.placeholder : palette.inMessages ? PALETTE_LABELS.messagesPlaceholder : PALETTE_LABELS.searchPlaceholder;
+  const toggleMessages = () => {
+    palette.toggleMessages();
+    inputRef.current?.focus();
+  };
   let offset = 0;
   return (
     <motion.div
@@ -89,9 +94,20 @@ function PaletteLayer({ palette }: PaletteLayerProps) {
             autoComplete="off"
             spellCheck={false}
           />
+          {searching ? (
+            <Chip
+              className={styles.messagesToggle}
+              size="filter"
+              icon="chat"
+              label={PALETTE_LABELS.searchMessages}
+              tooltip={PALETTE_LABELS.searchMessagesHint}
+              selected={palette.inMessages}
+              onClick={toggleMessages}
+            />
+          ) : null}
         </div>
         <div ref={listRef} id={listId} className={styles.list} role="listbox" aria-label={PALETTE_LABELS.results}>
-          {palette.sections.length === 0 ? <PaletteEmpty query={palette.query} conversations={searching} /> : null}
+          {palette.sections.length === 0 ? <PaletteEmpty query={palette.query} conversations={searching} status={palette.status} /> : null}
           {palette.sections.map((section) => {
             const start = offset;
             offset += section.results.length;
@@ -117,6 +133,11 @@ function PaletteLayer({ palette }: PaletteLayerProps) {
               </div>
             );
           })}
+          {palette.sections.length > 0 && palette.status ? (
+            <div className={styles.status} role="status">
+              {palette.status}
+            </div>
+          ) : null}
         </div>
         <PaletteFooter />
       </motion.div>

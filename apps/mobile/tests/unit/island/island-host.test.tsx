@@ -148,6 +148,15 @@ describe("<IslandHost />", () => {
     expect(screen.queryByTestId("island-capsule")).toBeNull();
   });
 
+  it("hides the button while a remote screen is in full screen", async () => {
+    await renderHost();
+    await screen.findByTestId("island-capsule");
+    await act(async () => useIslandStore.getState().setImmersive(true));
+    expect(screen.queryByTestId("island-capsule")).toBeNull();
+    await act(async () => useIslandStore.getState().setImmersive(false));
+    expect(screen.getByTestId("island-capsule")).toBeOnTheScreen();
+  });
+
   it("starts the live activity for running work", async () => {
     await renderHost();
     await screen.findByText("2 tasks");

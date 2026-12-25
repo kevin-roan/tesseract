@@ -1,6 +1,7 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
-import { Keyboard } from "react-native";
+import { useCallback, useMemo, useState } from "react";
 import type { DesktopModifier, DesktopPageCommand, DesktopPublisherInfo } from "@tesseract/protocol";
+
+import { usePageKeyboard } from "@/features/sandbox/hooks/use-page-keyboard";
 
 import type { DesktopShortcut } from "../types";
 import { CHARACTER_KEYS, NAMED_KEYS, comboKeys, keyCommand, modifierKeys, toggleModifier } from "../utils/keys";
@@ -11,26 +12,11 @@ export function useDesktopKeyboard(
   enabled: boolean,
   platform: DesktopPublisherInfo["platform"] | null,
 ) {
-  const [wanted, setWanted] = useState(false);
+  const show = useCallback((open: boolean) => send({ kind: "keyboard", open }), [send]);
+  const { open, toggle, close } = usePageKeyboard(show, enabled);
   const [held, setHeld] = useState<readonly DesktopModifier[]>([]);
-  const open = wanted && enabled;
 
-  if (wanted && !enabled) setWanted(false);
-
-  const close = useCallback(() => {
-    setWanted(false);
-    setHeld([]);
-  }, []);
-
-  useEffect(() => {
-    if (!open) return;
-    send({ kind: "keyboard", open: true });
-    const hidden = Keyboard.addListener("keyboardDidHide", close);
-    return () => {
-      hidden.remove();
-      send({ kind: "keyboard", open: false });
-    };
-  }, [open, send, close]);
+  if (!open && held.length > 0) setHeld([]);
 
   const press = useCallback(
     (shortcut: DesktopShortcut) => {
@@ -44,7 +30,7 @@ export function useDesktopKeyboard(
   const modifiers = useMemo(() => modifierKeys(platform).map((key) => ({ ...key, active: held.includes(key.modifier) })), [platform, held]);
   const keys = useMemo(() => [...NAMED_KEYS, ...(held.length > 0 ? CHARACTER_KEYS : comboKeys(platform))], [held.length, platform]);
 
-  return { open, toggle: () => (open ? close() : setWanted(true)), close, modifiers, keys, press, hold };
+  return { open, toggle, close, modifiers, keys, press, hold };
 }
 
 export type DesktopKeyboardState = ReturnType<typeof useDesktopKeyboard>;

@@ -36,6 +36,17 @@ describe("ProjectsPage", () => {
     expect(await screen.findByRole("button", { name: "northwind" })).toBeTruthy();
   });
 
+  it("moves a hidden project to the Hidden tab and back", async () => {
+    renderRoutes(routes, "/projects");
+    fireEvent.click(await screen.findByRole("button", { name: "Hide northwind" }));
+    await waitFor(() => expect(screen.queryByRole("button", { name: "northwind" })).toBeNull());
+    fireEvent.click(screen.getByRole("tab", { name: /Hidden/ }));
+    fireEvent.click(await screen.findByRole("button", { name: "Unhide northwind" }));
+    expect(await screen.findByText("No hidden projects")).toBeTruthy();
+    fireEvent.click(screen.getByRole("tab", { name: /All projects/ }));
+    expect(await screen.findByRole("button", { name: "northwind" })).toBeTruthy();
+  });
+
   it("closes and clears the search with one Escape", async () => {
     renderRoutes(routes, "/projects");
     await screen.findByRole("button", { name: "northwind" });
@@ -60,7 +71,7 @@ describe("ProjectsPage", () => {
     renderRoutes(routes, "/projects/tesseract");
     expect(await screen.findByRole("heading", { level: 1, name: "tesseract" })).toBeTruthy();
     expect(screen.getByText("/workspace/projects/tesseract")).toBeTruthy();
-    expect(screen.getByRole("button", { name: "Ask Claude" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Start vibing" })).toBeTruthy();
     const sections = screen.getByRole("tablist", { name: "Project sections" });
     expect(within(sections).getAllByRole("tab").map((tab) => tab.textContent?.replace(/\d+/g, ""))).toEqual([
       "Chats",
@@ -78,7 +89,7 @@ describe("ProjectsPage", () => {
   it("splits the detail actions into sandbox and host groups", async () => {
     renderRoutes(routes, "/projects/tesseract");
     const sandbox = await screen.findByRole("group", { name: "Sandbox" });
-    expect(screen.getByRole("button", { name: "Ask Claude" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Start vibing" })).toBeTruthy();
     expect(within(sandbox).getByRole("button", { name: "Claude terminal" })).toBeTruthy();
     expect(within(sandbox).getByRole("button", { name: "Shell" })).toBeTruthy();
     const host = await screen.findByRole("group", { name: "This computer" });

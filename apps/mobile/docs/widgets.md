@@ -18,6 +18,8 @@ Without a Claude subscription the limits give way to tokens and sessions. With s
 - **The widgets are only as fresh as the app.** 15 minutes after the last write the header says "As of <time>" instead of what runs.
   Limits drop to 0 % by themselves when their window resets.
 - The snapshot carries the palettes of the app's light and dark theme. They differ only while Appearance follows the system.
+- The palettes include the theme's hues. On iOS each kind of task, limit and gauge has its own pair (`WidgetTint`, `WidgetData.swift`), used for
+  badges, bars and the background wash. Tinted and clear Home Screens drop the colors, so gradient fills turn translucent there. Android ignores them.
 - Labels are formatted in JS; the native side only formats what depends on the time.
 
 ## Native side

@@ -35,7 +35,7 @@ test.describe("project issues (fixtures)", () => {
     const dialog = launched.window.getByRole("dialog", { name: /New issue/ });
     await expect(dialog).toBeVisible();
     await dialog.getByRole("textbox", { name: "Title" }).fill("Write the e2e issue");
-    await dialog.getByRole("switch", { name: "Assign to Claude" }).click();
+    await dialog.getByRole("switch", { name: "Assign to an agent" }).click();
     await dialog.getByRole("button", { name: "Create issue" }).click();
     await expect(dialog).toBeHidden();
     await expect(board().getByRole("region", { name: "Todo" }).getByRole("button", { name: /Write the e2e issue/ })).toBeVisible();

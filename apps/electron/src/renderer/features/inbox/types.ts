@@ -1,4 +1,5 @@
-import type { ClaudeSession, InboxItem } from "@tesseract/protocol";
+import type { ForkOrigin } from "../../components/ForkedFrom";
+import type { InboxItem } from "@tesseract/protocol";
 import type { PageId } from "../../../shared/routes";
 import type { Tone } from "../../theme/colors";
 import type { IconName } from "../../theme/icons";
@@ -18,11 +19,16 @@ export interface InboxKindMeta {
   chat: boolean;
 }
 
-export type InboxTarget = { kind: "page"; page: PageId; params: Record<string, unknown> } | { kind: "transcript"; session: ClaudeSession };
+export interface InboxTarget {
+  page: PageId;
+  params: Record<string, unknown>;
+}
 
 export interface InboxRowModel {
   item: InboxItem;
   title: string;
+  /** Where the item's chat was forked from. */
+  fork: ForkOrigin | null;
   project: string | null;
   kindLabel: string;
   preview: string;

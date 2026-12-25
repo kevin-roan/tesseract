@@ -155,6 +155,19 @@ describe("REST", () => {
     expect(ProjectSchema.parse(restored.body).name).toBe("plain");
   });
 
+  test("hides a project and shows it again", async () => {
+    const hidden = async () => ProjectSchema.array().parse((await t.json("GET", "/v1/projects")).body).find((project) => project.id === "plain-node")?.hidden;
+    expect(await hidden()).toBe(false);
+    const updated = await t.json("PUT", "/v1/projects/plain-node/hidden", { hidden: true });
+    expect(updated.status).toBe(200);
+    expect(ProjectSchema.parse(updated.body)).toMatchObject({ id: "plain-node", hidden: true });
+    expect(await hidden()).toBe(true);
+    expect((await t.json("PUT", "/v1/projects/plain-node/hidden", { hidden: "yes" })).status).toBe(400);
+    expect((await t.json("PUT", "/v1/projects/missing/hidden", { hidden: true })).status).toBe(404);
+    expect((await t.json("PUT", "/v1/projects/plain-node/hidden", { hidden: false })).status).toBe(200);
+    expect(await hidden()).toBe(false);
+  });
+
   test("creates an empty git project and rejects duplicates", async () => {
     const created = await t.json("POST", "/v1/projects", { name: "My New App" });
     expect(created.status).toBe(201);

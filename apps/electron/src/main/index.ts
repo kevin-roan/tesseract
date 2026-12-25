@@ -24,7 +24,8 @@ import { attachTray, detachTray, trayState } from "./services/tray";
 import { startBackgroundUpdates } from "./services/updater";
 import { captureSnapshot } from "./windows/snapshot";
 import { SNAPSHOT_IDLE_TIMEOUT_MS } from "./windows/config";
-import { applyWindowScheme, applyWindowZoom, createMainWindow, createOnboardingWindow } from "./windows/manager";
+import { applyWindowScheme, createMainWindow, createOnboardingWindow, getWindow } from "./windows/manager";
+import { applyWindowZoom } from "./windows/zoom";
 
 const log = createLogger("main");
 const args = parseLaunchArgs(process.argv);
@@ -79,7 +80,8 @@ async function openInitialWindow(launch: LaunchArgs): Promise<void> {
 function wireAppearance(): () => void {
   const stopSettings = onSettingsChanged((next, previous) => {
     if (next.appearance !== previous.appearance || next.darkTheme !== previous.darkTheme || next.lightTheme !== previous.lightTheme) applyWindowScheme();
-    if (next.zoom !== previous.zoom) applyWindowZoom(next.zoom);
+    const main = getWindow("main");
+    if (main && next.zoom !== previous.zoom) applyWindowZoom(main);
   });
   nativeTheme.on("updated", applyWindowScheme);
   return () => {

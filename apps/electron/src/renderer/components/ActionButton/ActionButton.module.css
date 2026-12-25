@@ -89,6 +89,37 @@
   background: color-mix(in srgb, currentColor 30%, transparent);
 }
 
+.tone {
+  background: color-mix(in srgb, var(--button-tone) 14%, transparent);
+  border-color: color-mix(in srgb, var(--button-tone) 36%, transparent);
+  color: color-mix(in srgb, var(--button-tone) 75%, var(--to-text));
+}
+
+.tone .lead {
+  color: var(--button-tone);
+}
+
+.tone:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--button-tone) 24%, transparent);
+  border-color: color-mix(in srgb, var(--button-tone) 60%, transparent);
+}
+
+.tone:active:not(:disabled) {
+  background: color-mix(in srgb, var(--button-tone) 34%, transparent);
+}
+
+.tone-danger {
+  --button-tone: var(--to-danger);
+}
+
+.tone-success {
+  --button-tone: var(--to-success);
+}
+
+.tone-claude {
+  --button-tone: #d97757;
+}
+
 .attention {
   background: var(--to-accent-muted);
   border-color: var(--to-accent);
@@ -114,7 +145,6 @@
   min-height: 28px;
   padding: 0 10px;
   border: none;
-  border-radius: var(--to-radius-sm);
 }
 
 .flat:hover:not(:disabled) {
@@ -128,9 +158,8 @@
 
 .link {
   min-height: 28px;
-  padding: 0 8px;
+  padding: 0 10px;
   border: none;
-  border-radius: var(--to-radius-sm);
   color: var(--to-text-secondary);
 }
 
@@ -140,8 +169,7 @@
 
 .sm {
   min-height: 26px;
-  padding: 0 8px;
-  border-radius: var(--to-radius-sm);
+  padding: 0 10px;
 }
 
 .sm.flat,

@@ -11,15 +11,19 @@ import { useAgentAttachments } from "../../../features/agents/hooks/use-attachme
 import { isClearCommand, newWindowPrompt } from "../../../features/agents/slash-commands";
 import { useStartInChatWindow } from "../../../features/agents/hooks/use-chat-window";
 import { useAgentProviders } from "../../../features/agents/hooks/use-agent-providers";
+import { useNeedsMe } from "../../../features/agents/hooks/use-needs-me";
 import { useNow } from "../../../features/agents/hooks/use-now";
-import { agentModelKey, DEFAULT_MODE } from "../../../features/agents/model";
+import { agentModelKey, DEFAULT_MODE, previousRun } from "../../../features/agents/model";
+import { usePreviousChats } from "../../../features/agents/previous-chat-store";
 import { followUpBlock, keptEffort, runProvider, startChoice } from "../../../features/agents/providers";
 import { combineQueued, mergeDraft, queuedAttachments, useQueuedMessages, useQueueStore, type QueuedMessage } from "../../../features/agents/queue-store";
-import { ATTENTION_LABELS, CONVERSATION_LABELS, FORK_LABELS, formatLabel, MANAGE_LABELS, NEW_LABELS } from "../../../features/agents/labels";
+import { ATTENTION_LABELS, CONVERSATION_LABELS, formatLabel, MANAGE_LABELS, NEW_LABELS } from "../../../features/agents/labels";
 import { useMarkSeen } from "../../../features/agents/seen-store";
+import { useBrainDraft } from "../../../features/brain/hooks/use-brain-draft";
+import { brainChatOf, toPick } from "../../../features/brain/model";
 import { useTerminalsCache } from "../../../features/terminals/hooks/use-terminals-list";
 import { estimateGrid } from "../../../features/terminals/model";
-import { chatTitle, earlierRuns, forkableTurn, forkOrigin, forkSource, runTitle, isRunning, projectName, type NameLookup } from "../timeline/run-info";
+import { chatTitle, earlierRuns, forkableTurn, forkLookup, forkOrigin, forkSource, runTitle, isRunning, projectName, type NameLookup } from "../timeline/run-info";
 import { HEADER_TICK_MS, IDLE_TICK_MS } from "./constants";
 import {
   buildNotices,
@@ -36,6 +40,7 @@ import {
 import type { ConversationViewProps } from "./types";
 import { useAccountCarry } from "./use-account-carry";
 import { useAttentionToasts } from "./use-attention-toasts";
+import { useMissingHistory } from "./use-missing-history";
 import { useRunFeed } from "./use-run-feed";
 import { useRunQuestion } from "./use-run-question";
 
@@ -72,11 +77,14 @@ export function useConversation(props: ConversationViewProps) {
   const forkRun = forkDraft?.viewId === runId ? forkDraft.run : null;
   const feed = useRunFeed(forkRun?.id ?? runId, forkRun ?? knownRun, active, onRunChanged);
   const run = feed.run;
+  const mergedRuns = useMissingHistory(run, allRuns);
+  const previousChatId = usePreviousChats((state) => (run ? (state.byRun[run.id] ?? null) : null));
+  const linkPreviousChat = usePreviousChats((state) => state.link);
   const running = isRunning(run);
   const question = useRunQuestion(run, feed.updateRun);
   const seenIds = useMemo(
-    () => (run ? [...earlierRuns(run, allRuns).map((turn) => turn.id), ...(running ? [] : [run.id])] : NO_ITEMS),
-    [run, allRuns, running],
+    () => (run ? [...earlierRuns(run, mergedRuns).map((turn) => turn.id), ...(running ? [] : [run.id])] : NO_ITEMS),
+    [run, mergedRuns, running],
   );
   useMarkSeen(seenIds, active);
   const now = useNow(running ? HEADER_TICK_MS : IDLE_TICK_MS, active);
@@ -103,6 +111,15 @@ export function useConversation(props: ConversationViewProps) {
   const cleared = run !== null && clearedChat?.runId === run.id;
   const forking = forkRun !== null && !cleared;
   const blank = cleared && !clearedChat.keepsTurn;
+  const { updateRun } = feed;
+  const onMarked = useCallback(
+    (marked: AgentRun) => {
+      if (marked.id === run?.id) updateRun(marked);
+      onRunChanged?.(marked);
+    },
+    [run?.id, updateRun, onRunChanged],
+  );
+  const { toggle: needsMe, draft: startsMarked } = useNeedsMe(run, cleared || forking, onMarked);
   const agent = run?.agent ?? DEFAULT_AGENT_KIND;
   const { settings: providerSettings, known: providersKnown, manage: manageProviders } = useAgentProviders();
   const provider = useMemo(() => runProvider(providerSettings, { agent, providerId: run?.providerId ?? null }), [providerSettings, agent, run?.providerId]);
@@ -135,6 +152,8 @@ export function useConversation(props: ConversationViewProps) {
   const shiftQueued = useQueueStore((state) => state.shift);
   const moveQueued = useQueueStore((state) => state.move);
   const { clear: clearAttachments } = attachments;
+  const brain = useBrainDraft(run?.projectId ?? null);
+  const { add: addBrain, clear: clearBrain } = brain;
 
   /** The run a queued reply just started: moving to it keeps what the user is typing. */
   const continuedRunId = useRef<string | null>(null);
@@ -153,7 +172,8 @@ export function useConversation(props: ConversationViewProps) {
     setChosenEffort(null);
     setChosenMode(null);
     clearAttachments();
-  }, [runId, clearAttachments]);
+    clearBrain();
+  }, [runId, clearAttachments, clearBrain]);
 
   const projectId = run?.projectId ?? null;
   useEffect(() => {
@@ -242,15 +262,21 @@ export function useConversation(props: ConversationViewProps) {
     },
     [runId],
   );
-  const forkable = useMemo(() => (run && !forking && !cleared ? forkableTurn(run, allRuns) : null), [run, allRuns, forking, cleared]);
+  const forkable = useMemo(() => (run && !forking && !cleared ? forkableTurn(run, mergedRuns) : null), [run, mergedRuns, forking, cleared]);
   const fork = useMemo(() => (forkable ? () => openFork(forkable) : null), [forkable, openFork]);
-  const origin = useMemo(() => (run && !forking && !cleared ? forkOrigin(run, allRuns) : null), [run, allRuns, forking, cleared]);
+  const origin = useMemo(() => {
+    const from = run && !forking && !cleared ? forkLookup([...mergedRuns, run], claudeChatTitles)(run) : null;
+    if (!run || !from) return null;
+    const source = forkOrigin(run, mergedRuns);
+    return { fork: from, open: source ? () => onSelectRun(source.id) : null };
+  }, [run, mergedRuns, forking, cleared, claudeChatTitles, onSelectRun]);
   const retryable = run !== null && !forking && (run.state === "cancelled" || run.state === "failed");
   const startRerun = useCallback(() => {
     if (!run) return;
     setRerunOfId(run.id);
     setDraft(run.prompt);
-  }, [run]);
+    addBrain(run.brainContexts ?? []);
+  }, [run, addBrain]);
   const notices = useMemo(() => {
     const base = buildNotices(
       { link: feed.link, error: errorNotice, syncReport, cleared, forking, blocked: blocked?.message },
@@ -307,7 +333,7 @@ export function useConversation(props: ConversationViewProps) {
   );
 
   const startFollowUp = useCallback(
-    (prompt: string, attachmentIds: string[], fromQueue: boolean) => {
+    (prompt: string, attachmentIds: string[], brainContextIds: string[], fromQueue: boolean) => {
       const replaces = rerunOfId !== null && rerunOfId === run?.id;
       const source = cleared || !run ? null : forking ? { runId: run.id } : replaces ? forkSource(run) : null;
       const fresh = cleared || replaces || forking;
@@ -320,19 +346,27 @@ export function useConversation(props: ConversationViewProps) {
           ...(fresh || !run.sessionId ? {} : { resumeSessionId: run.sessionId }),
           ...(source ? { fork: source } : {}),
           ...choice,
-          ...(fresh && claudeChatTitles ? { autoTitle: true } : {}),
+          ...(claudeChatTitles ? { autoTitle: true } : {}),
           mode,
+          ...(startsMarked || (replaces && run.needsMe) ? { needsMe: true } : {}),
           attachmentIds: attachmentIds.length > 0 ? attachmentIds : undefined,
+          brainContextIds: brainContextIds.length > 0 ? brainContextIds : undefined,
         })
         .then(
           (started) => {
             setSending(false);
+            if (cleared) linkPreviousChat(started.id, run.id);
+            else if (replaces) {
+              const parent = previousRun(run, mergedRuns);
+              if (parent) linkPreviousChat(started.id, parent.id);
+            }
             if (fromQueue) {
               continuedRunId.current = started.id;
               moveQueued(run.id, started.id);
             } else {
               setDraft("");
               attachments.clear();
+              clearBrain();
             }
             setErrorNotice(null);
             setForkDraft(null);
@@ -352,7 +386,7 @@ export function useConversation(props: ConversationViewProps) {
           },
         );
     },
-    [archiveReplaced, attachments, choice, claudeChatTitles, client, cleared, forking, rerunOfId, mode, moveQueued, onFollowUpStarted, onRunChanged, onSelectRun, run],
+    [archiveReplaced, attachments, clearBrain, choice, claudeChatTitles, client, cleared, forking, linkPreviousChat, mergedRuns, rerunOfId, mode, moveQueued, onFollowUpStarted, onRunChanged, onSelectRun, run, startsMarked],
   );
 
   const clearScreen = useCallback(() => {
@@ -369,26 +403,29 @@ export function useConversation(props: ConversationViewProps) {
       }
       const windowPrompt = newWindowPrompt(text);
       if (windowPrompt !== null) {
-        const input = { prompt: attachments.prompt(windowPrompt), projectId: run.projectId, attachmentIds: attachments.uploadIds, ...choice };
+        const input = { prompt: attachments.prompt(windowPrompt), projectId: run.projectId, attachmentIds: attachments.uploadIds, brainContextIds: brain.ids, ...choice };
         void startInWindow(input).then((started) => {
           if (!started) return;
           setDraft("");
           attachments.clear();
+          clearBrain();
         });
         return;
       }
       if (sending) return;
       if (queueing) {
-        enqueue(run.id, { prompt: attachments.prompt(text), attachmentIds: attachments.uploadIds, attachments: queuedAttachments(attachments.drafts) });
+        enqueue(run.id, { prompt: attachments.prompt(text), attachmentIds: attachments.uploadIds, attachments: queuedAttachments(attachments.drafts), brainContexts: brain.picks.map(toPick) });
         setDraft("");
         attachments.clear();
+        clearBrain();
         return;
       }
       if (followUpState(run) !== "ready" && !cleared && !rerunning) return;
       const prompt = attachments.prompt(text);
       const uploadIds = attachments.uploadIds;
+      const contextIds = brain.ids;
       const send = () =>
-        startFollowUp(prompt, uploadIds, false).catch((error: unknown) => {
+        startFollowUp(prompt, uploadIds, contextIds, false).catch((error: unknown) => {
           const message = formatLabel(NEW_LABELS.failed, { error: describeError(error) });
           setErrorNotice(message);
           showToast(message, { tone: "danger" });
@@ -397,7 +434,7 @@ export function useConversation(props: ConversationViewProps) {
       if (cleared || rerunning) void send();
       else guardAccount(() => void send());
     },
-    [attachments, blocked, choice, clearScreen, cleared, rerunning, enqueue, guardAccount, queueing, run, sending, startFollowUp, startInWindow],
+    [attachments, brain, clearBrain, blocked, choice, clearScreen, cleared, rerunning, enqueue, guardAccount, queueing, run, sending, startFollowUp, startInWindow],
   );
 
   /**
@@ -411,8 +448,9 @@ export function useConversation(props: ConversationViewProps) {
     if (!finalState || !queuedRunId) return;
     const restore = (messages: readonly QueuedMessage[]) => {
       if (messages.length === 0) return;
-      const { prompt } = combineQueued(messages);
+      const { prompt, brainContexts } = combineQueued(messages);
       setDraft((current) => mergeDraft(current, prompt));
+      addBrain(brainContexts);
     };
     if (finalState === "cancelled" || !resumable || blocked) {
       restore(takeQueued(queuedRunId));
@@ -422,7 +460,7 @@ export function useConversation(props: ConversationViewProps) {
     if (carryHolding) return;
     const next = shiftQueued(queuedRunId);
     if (!next) return;
-    startFollowUp(next.prompt, next.attachmentIds, true).catch((error: unknown) => {
+    startFollowUp(next.prompt, next.attachmentIds, next.brainContexts.map(({ id }) => id), true).catch((error: unknown) => {
       restore([next, ...takeQueued(queuedRunId)]);
       const message = formatLabel(CONVERSATION_LABELS.queuedFailed, { error: describeError(error) });
       setErrorNotice(message);
@@ -435,14 +473,23 @@ export function useConversation(props: ConversationViewProps) {
   const dismissCarry = useCallback(() => {
     if (carry.busy) return;
     const messages = queuedRunId && !running ? takeQueued(queuedRunId) : [];
-    if (messages.length > 0) setDraft((current) => mergeDraft(current, combineQueued(messages).prompt));
+    if (messages.length > 0) {
+      const { prompt, brainContexts } = combineQueued(messages);
+      setDraft((current) => mergeDraft(current, prompt));
+      addBrain(brainContexts);
+    }
     carry.dismiss();
-  }, [carry, queuedRunId, running, takeQueued]);
+  }, [carry, queuedRunId, running, takeQueued, addBrain]);
+
+  const brainChat = useMemo(() => (run && !cleared ? brainChatOf(run, earlierRuns(run, mergedRuns), !forking) : null), [run, mergedRuns, cleared, forking]);
 
   const body: ConversationBodyState = run ? "timeline" : feed.error ? "error" : "loading";
 
   return {
     run,
+    runs: mergedRuns,
+    previousChatId: forking || cleared ? null : previousChatId,
+    claudeChatTitles,
     events: feed.events,
     error: feed.error,
     reload: feed.reload,
@@ -456,7 +503,7 @@ export function useConversation(props: ConversationViewProps) {
       project: run ? projectName(run.projectId, names) : "",
       actions: forking ? { ...headerActions(run, sessions), terminalId: null, archive: false, unarchive: false } : headerActions(run, sessions),
       fork,
-      origin: origin ? { label: FORK_LABELS.origin(chatTitle(origin, claudeChatTitles)), open: () => onSelectRun(origin.id) } : null,
+      origin,
       sections,
       stopping,
       openTerminal,
@@ -486,6 +533,9 @@ export function useConversation(props: ConversationViewProps) {
         if (run) removeQueued(run.id, id);
       },
       attachments,
+      brain,
+      needsMe,
+      brainChat,
       provider,
       manageProviders,
       model,

@@ -64,7 +64,7 @@ describe("listView", () => {
     const other = { ...base, id: "other", name: "other" };
     const running: ProcessInfo = { id: "prc_1", projectId: "other", state: "running" } as ProcessInfo;
     const view = listView({ ...input, projects: [base, other], processes: [running] });
-    expect(view.counts).toEqual({ all: 2, active: 1, idle: 1 });
+    expect(view.counts).toEqual({ all: 2, active: 1, idle: 1, hidden: 0 });
     expect(view.groups.map((group) => group.id)).toEqual(["all"]);
     expect(view.groups[0]?.cards.map((card) => card.id)).toEqual(["other", "tesseract-mobile"]);
     const grouped = listView({ ...input, projects: [base, other], processes: [running], grouped: true });
@@ -75,6 +75,15 @@ describe("listView", () => {
     const searched = listView({ ...input, projects: [base, other], query: "zzz" });
     expect(searched.counts.all).toBe(0);
     expect(searched.noMatch).toMatchObject({ title: "No matching projects", message: "Nothing matches “zzz”." });
+  });
+
+  it("lists hidden projects only under their own tab", () => {
+    const hidden = { ...base, id: "secret", name: "secret", hidden: true };
+    const view = listView({ ...input, projects: [base, hidden] });
+    expect(view.counts).toEqual({ all: 1, active: 0, idle: 1, hidden: 1 });
+    expect(view.groups[0]?.cards.map((card) => card.id)).toEqual(["tesseract-mobile"]);
+    expect(listView({ ...input, projects: [base, hidden], tab: "hidden" }).groups[0]?.cards.map((card) => card.id)).toEqual(["secret"]);
+    expect(listView({ ...input, projects: [hidden] }).noMatch).toMatchObject({ title: "All projects are hidden", action: { id: "showHidden" } });
   });
 
   it("names empty tabs", () => {

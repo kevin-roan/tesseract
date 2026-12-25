@@ -1,6 +1,7 @@
 import type { AgentRun, ClaudeSession, Project } from "@tesseract/protocol";
 import { runTitle, runTone, workspaceState, type SidebarProjectItem, type SidebarProjectsState, type SidebarRunItem } from "../components/Sidebar";
 import { formatRelativeTime } from "../features/agents/format";
+import { forkLookup, type ForkLookup } from "../features/agents/model";
 import { isUnseenFinish, type SeenRuns } from "../features/agents/seen-runs";
 import { frameworkLogo } from "../features/agents/tints";
 import { SIDEBAR_MODEL } from "./constants";
@@ -42,52 +43,57 @@ interface Chat {
   first: AgentRun;
 }
 
-/** Replies resume the same Claude session as new runs; each session is one chat, shown by its latest run. */
-export function sidebarChats(runs: readonly AgentRun[]): Chat[] {
+function indexSidebarChats(runs: readonly AgentRun[]): { chats: Chat[]; byRun: Map<string, Chat> } {
   const bySession = new Map<string, Chat>();
+  const byRun = new Map<string, Chat>();
   const chats: Chat[] = [];
-  for (const run of runs) {
+  for (const run of [...runs].sort((a, b) => a.startedAt.localeCompare(b.startedAt))) {
     if (run.archivedAt) continue;
-    if (!run.sessionId) {
-      chats.push({ run, first: run });
-      continue;
-    }
-    const chat = bySession.get(run.sessionId);
+    const parent = run.resumedSessionId ? bySession.get(run.resumedSessionId) : undefined;
+    const chat = parent ?? (run.sessionId ? bySession.get(run.sessionId) : undefined);
     if (!chat) {
       const created = { run, first: run };
-      bySession.set(run.sessionId, created);
+      if (run.sessionId) bySession.set(run.sessionId, created);
+      byRun.set(run.id, created);
       chats.push(created);
       continue;
     }
     if (run.startedAt > chat.run.startedAt) chat.run = run;
     if (run.startedAt < chat.first.startedAt) chat.first = run;
+    if (run.sessionId) bySession.set(run.sessionId, chat);
+    byRun.set(run.id, chat);
   }
-  return chats;
+  return { chats, byRun };
 }
 
-/** The run that stands for the chat `runId` belongs to; an earlier turn maps to the newest one. */
+export function sidebarChats(runs: readonly AgentRun[]): Chat[] {
+  return indexSidebarChats(runs).chats;
+}
+
 export function chatRunId(runs: readonly AgentRun[], runId: string): string {
-  const session = runs.find((run) => run.id === runId)?.sessionId;
-  return (session && sidebarChats(runs).find(({ run }) => run.sessionId === session)?.run.id) || runId;
+  return indexSidebarChats(runs).byRun.get(runId)?.run.id ?? runId;
 }
 
-/** The latest chats across every project, running first, for the sidebar Chats section. */
+/** The latest chats across every project, running first, for the sidebar Chats section. Chats that need the user stay past the limit. */
 export function sidebarRecentChats(
   runs: readonly AgentRun[],
   nowSeconds: number,
   claudeTitles = false,
   seen: SeenRuns = NOTHING_SEEN,
   limit: number = SIDEBAR_MODEL.recentChats,
+  forkOf: ForkLookup = forkLookup(runs, claudeTitles),
 ): SidebarRunItem[] {
   return sidebarChats(runs)
     .sort((a, b) => compareRuns(a.run, b.run))
-    .slice(0, limit)
+    .filter(({ run }, index) => index < limit || run.needsMe)
     .map(({ run, first }) => ({
       id: run.id,
-      title: (claudeTitles && (first.title || run.title)) || runTitle(first.prompt, SHELL_LABELS.untitledRun),
+      title: (claudeTitles && (run.title || first.title)) || runTitle(first.prompt, SHELL_LABELS.untitledRun),
       tone: runTone(run.state),
       running: run.state === "running",
       unseen: isUnseenFinish(run, seen),
+      needsMe: run.needsMe ?? false,
+      fork: forkOf(run),
       time: formatRelativeTime(run.startedAt, nowSeconds),
     }));
 }
@@ -102,6 +108,7 @@ export function sidebarProjectItems(
   sessions: readonly SessionActivity[] = [],
   claudeTitles = false,
   seen: SeenRuns = NOTHING_SEEN,
+  forkOf: ForkLookup = forkLookup(runs, claudeTitles),
 ): SidebarProjectItem[] {
   const buckets = new Map<string | null, Bucket>();
   for (const project of projects) {
@@ -132,7 +139,9 @@ export function sidebarProjectItems(
   }
   const cutoff = nowSeconds * 1000 - SIDEBAR_MODEL.recentDays * DAY_MS;
   const recent = (bucket: Bucket, running: number) => bucket.id === null || running > 0 || bucket.claude >= cutoff;
+  const hidden = new Set(projects.filter((project) => project.hidden).map((project) => project.id));
   const ranked = [...buckets.values()]
+    .filter((bucket) => bucket.id === null || !hidden.has(bucket.id))
     .map((bucket) => ({ bucket, running: bucket.runs.filter(({ run }) => run.state === "running").length }))
     .sort(
       (a, b) =>
@@ -153,13 +162,15 @@ export function sidebarProjectItems(
     older: anyRecent && !recent(bucket, running),
     runs: [...bucket.runs]
       .sort((a, b) => compareRuns(a.run, b.run))
-      .slice(0, SIDEBAR_MODEL.runsPerProject)
+      .filter(({ run }, index) => index < SIDEBAR_MODEL.runsPerProject || run.needsMe)
       .map(({ run, first }) => ({
         id: run.id,
-        title: (claudeTitles && (first.title || run.title)) || runTitle(first.prompt, SHELL_LABELS.untitledRun),
+        title: (claudeTitles && (run.title || first.title)) || runTitle(first.prompt, SHELL_LABELS.untitledRun),
         tone: runTone(run.state),
         running: run.state === "running",
         unseen: isUnseenFinish(run, seen),
+        needsMe: run.needsMe ?? false,
+        fork: forkOf(run),
         time: formatRelativeTime(run.startedAt, nowSeconds),
       })),
   }));

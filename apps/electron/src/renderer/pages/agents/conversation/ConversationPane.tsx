@@ -7,6 +7,7 @@ import { useAgentProjects, useAgentRuns, useArchivedRuns } from "../../../featur
 import { useAttentionActions } from "../../../features/agents/hooks/use-attention-actions";
 import { useRunActions } from "../../../features/agents/hooks/use-run-actions";
 import { useRunsCache } from "../../../features/agents/hooks/use-runs-cache";
+import { usePreviousChatsSync } from "../../../features/agents/previous-chat-store";
 import { useAgentsUi } from "../../../features/agents/store";
 import type { ConversationPaneProps } from "../../../features/agents/types";
 import { ConversationDevices } from "./ConversationDevices";
@@ -15,6 +16,7 @@ import { ConversationView } from "./ConversationView";
 import type { ManageAction, SyncReport } from "./model";
 
 export function ConversationPane({ runId, compact, autoFocus = false }: ConversationPaneProps) {
+  usePreviousChatsSync();
   const { runs } = useAgentRuns();
   const archived = useArchivedRuns(false).runs;
   const { names } = useAgentProjects();

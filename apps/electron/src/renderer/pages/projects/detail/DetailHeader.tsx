@@ -7,7 +7,7 @@ import { ProjectLogo } from "../../../components/ProjectLogo";
 import { Text } from "../../../components/Text";
 import { frameworkLogo } from "../../../features/agents/tints";
 import { PROJECTS_ICONS } from "../../../features/projects/constants";
-import { DETAIL_LABELS } from "../../../features/projects/labels";
+import { DETAIL_LABELS, HIDE_LABELS } from "../../../features/projects/labels";
 import type { PropertyRowModel } from "../../../features/projects/types";
 import { PropertyChips } from "./PropertyChips";
 import { StorageChip } from "./StorageChip";
@@ -22,12 +22,13 @@ export interface DetailHeaderProps {
   onAsk(): void;
   onCopyPath(): void;
   onRename(): void;
+  onToggleHidden(): void;
   onDelete(): void;
   onError(error: unknown): void;
   children?: ReactNode;
 }
 
-export function DetailHeader({ project, title, properties, accountSlot, removing, onAsk, onCopyPath, onRename, onDelete, onError, children }: DetailHeaderProps) {
+export function DetailHeader({ project, title, properties, accountSlot, removing, onAsk, onCopyPath, onRename, onToggleHidden, onDelete, onError, children }: DetailHeaderProps) {
   const hasClaudeRow = properties.some((row) => row.id === "claude");
   return (
     <section className={styles.card} aria-label={title}>
@@ -48,6 +49,12 @@ export function DetailHeader({ project, title, properties, accountSlot, removing
         <div className={styles.toolbar}>
           <ActionButton size="sm" icon={PROJECTS_ICONS.copy} label={DETAIL_LABELS.copyPath} onClick={onCopyPath} />
           <ActionButton size="sm" icon={PROJECTS_ICONS.rename} label={DETAIL_LABELS.rename} onClick={onRename} />
+          <ActionButton
+            size="sm"
+            icon={project.hidden ? PROJECTS_ICONS.show : PROJECTS_ICONS.hide}
+            label={project.hidden ? HIDE_LABELS.show : HIDE_LABELS.hide}
+            onClick={onToggleHidden}
+          />
           <IconButton
             icon={PROJECTS_ICONS.delete}
             label={project.runtime === "host" ? DETAIL_LABELS.unlink : DETAIL_LABELS.delete}

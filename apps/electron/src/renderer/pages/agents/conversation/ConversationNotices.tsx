@@ -26,6 +26,7 @@ export function ConversationNotices({ notices }: ConversationNoticesProps) {
                     onDismiss={notice.onDismiss}
                     dismissLabel={CONVERSATION_LABELS.dismiss}
                     variant="filled"
+                    inline
                   />
                 </motion.div>
               ))}

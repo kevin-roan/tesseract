@@ -86,6 +86,27 @@ describe("creating a verdict", () => {
     await waitFor(() => expect(mockRouter.replace).toHaveBeenCalledWith("/verdicts/verdict_1"));
   });
 
+  it("filters the chats by status and project", async () => {
+    const other = { ...sampleProject, id: "prj_other", name: "Other app" };
+    const done = { ...run, id: "run_done", state: "succeeded" as const, prompt: "Fix the sidebar", projectId: other.id, startedAt: new Date().toISOString() };
+    fake.listAgentRuns.mockResolvedValue([{ ...run, projectId: sampleProject.id }, done]);
+    fake.listProjects.mockResolvedValue([sampleProject, other]);
+    await render(<NewVerdictScreen />, { wrapper: wrapper() });
+    await fireEvent.press(screen.getByTestId("verdict-form-choose-chats"));
+    await waitFor(() => expect(screen.getByTestId("verdict-picker-chat-run_done")).toBeOnTheScreen());
+
+    await fireEvent.press(screen.getByTestId("verdict-picker-status-running"));
+    expect(screen.queryByTestId("verdict-picker-chat-run_done")).toBeNull();
+    expect(screen.getByTestId("verdict-picker-chat-run_live")).toBeOnTheScreen();
+
+    await fireEvent.press(screen.getByTestId("verdict-picker-status-all"));
+    await fireEvent.press(screen.getByTestId("verdict-picker-project"));
+    await fireEvent.press(screen.getByTestId("verdict-picker-projects-prj_other"));
+    const hidden = { includeHiddenElements: true };
+    expect(screen.getByTestId("verdict-picker-chat-run_done", hidden)).toBeTruthy();
+    expect(screen.queryByTestId("verdict-picker-chat-run_live", hidden)).toBeNull();
+  });
+
   it("asks the picked agent once the chats finish", async () => {
     await render(<NewVerdictScreen />, { wrapper: wrapper() });
     await fireEvent.press(screen.getByTestId("verdict-form-choose-chats"));

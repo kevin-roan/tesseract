@@ -432,8 +432,8 @@ waits for idle, `capturePage()`s and exits. It never touches the user's config o
   `--hidden`, `--page <id>`, `--quit`, `--debug`.
 - Windows (`src/main/windows/manager.ts`): main 1240×800 (min 360×480), wizard 880×620 (min 760×560), frameless;
   macOS `hiddenInset` traffic lights (14,14), Linux/Windows draw `WindowControls`; Linux frameless windows get
-  native rounded corners (Electron ≥ 43). Zoom = `webContents.setZoomFactor` with the GTK steps, persisted as
-  `zoom`.
+  native rounded corners (Electron ≥ 43). Zoom = `webContents.setZoomFactor` with the GTK steps, separate per window
+  (`zoomMode: "isolated"`), persisted as `zoom` (main) and `windowZoom` (other kinds).
 - Electron 44 specifics: the `clipboard` module is main-only and Promise/MIME based (`ClipboardItem`) — the
   attachments unit implements `clipboardHasImage`/`pasteImage` against the 44 API; macOS notifications need a
   signed app; `net.fetch` is used for the HTTP proxy.

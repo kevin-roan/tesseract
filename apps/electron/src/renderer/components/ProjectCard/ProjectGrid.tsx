@@ -8,15 +8,16 @@ import { useHasMounted } from "./use-has-mounted";
 import { CARD_ENTER } from "./motion";
 import styles from "./ProjectCard.module.css";
 
-export interface ProjectGridProps {
-  items: readonly ProjectCardModel[];
+export interface ProjectGridProps<T extends ProjectCardModel = ProjectCardModel> {
+  items: readonly T[];
   onOpen(id: string): void;
   onAsk?: (id: string) => void;
+  onToggleHidden?: (model: T) => void;
   maxColumns?: number;
   className?: string;
 }
 
-export function ProjectGrid({ items, onOpen, onAsk, maxColumns = PROJECT_GRID.maxColumns, className }: ProjectGridProps) {
+export function ProjectGrid<T extends ProjectCardModel>({ items, onOpen, onAsk, onToggleHidden, maxColumns = PROJECT_GRID.maxColumns, className }: ProjectGridProps<T>) {
   const mounted = useHasMounted();
   if (items.length === 0) return null;
   return (
@@ -33,7 +34,7 @@ export function ProjectGrid({ items, onOpen, onAsk, maxColumns = PROJECT_GRID.ma
           animate={CARD_ENTER.animate}
           transition={transition.normal}
         >
-          <ProjectCard model={item} onOpen={onOpen} onAsk={onAsk} />
+          <ProjectCard model={item} onOpen={onOpen} onAsk={onAsk} onToggleHidden={onToggleHidden} />
         </motion.div>
       ))}
     </div>

@@ -27,6 +27,19 @@ describe("Composer", () => {
     expect((sendButton() as HTMLButtonElement).disabled).toBe(false);
   });
 
+  it("offers the needs-me chip while typing and keeps it while the chat is marked", () => {
+    const onToggle = vi.fn();
+    const chip = () => screen.queryByRole("button", { name: "Needs me" });
+    const { rerender } = render(<Harness needsMe={{ active: false, onToggle }} />);
+    expect(chip()).toBeNull();
+    fireEvent.change(textbox(), { target: { value: "hi" } });
+    fireEvent.click(chip()!);
+    expect(onToggle).toHaveBeenCalledTimes(1);
+    rerender(<Harness needsMe={{ active: true, onToggle }} />);
+    fireEvent.change(textbox(), { target: { value: "" } });
+    expect(chip()?.getAttribute("aria-pressed")).toBe("true");
+  });
+
   it("submits trimmed text on Enter and keeps the text", () => {
     const onSubmit = vi.fn();
     render(<Harness initial="  fix it  " onSubmit={onSubmit} />);

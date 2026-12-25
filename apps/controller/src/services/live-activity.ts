@@ -123,7 +123,7 @@ export class LiveActivityService {
   register(input: RegisterLiveActivity): LiveActivityToken {
     const now = new Date(this.now()).toISOString();
     const record = this.repos.saveLiveActivityToken({ kind: input.kind, token: input.token.toLowerCase(), activityId: input.activityId, ...(input.pinned ? { pinned: true } : {}), createdAt: now, updatedAt: now });
-    if (input.kind === "activity" && this.current) void this.push(this.current, [record], this.eventFor(this.current, record));
+    if (input.kind === "activity" && this.current) void this.push(this.current, [record], this.eventFor(this.current));
     return record;
   }
 
@@ -277,8 +277,9 @@ export class LiveActivityService {
     return state.runs.length > 0 || state.commands.length > 0;
   }
 
-  private eventFor(state: IslandState, record: LiveActivityToken): ActivityEvent {
-    return this.active(state) || record.pinned ? "update" : "end";
+  /** Also ends activities that older apps registered as `pinned`: an island with nothing running is never kept. */
+  private eventFor(state: IslandState): ActivityEvent {
+    return this.active(state) ? "update" : "end";
   }
 
   private async dispatch(previous: IslandState | null, next: IslandState, minor = false): Promise<void> {
@@ -289,10 +290,7 @@ export class LiveActivityService {
     const tokens = this.liveTokens();
     const activities = tokens.filter((record) => record.kind === "activity");
     if (activities.length > 0) {
-      for (const event of ["update", "end"] as const) {
-        const records = activities.filter((record) => this.eventFor(next, record) === event);
-        if (records.length > 0) await this.push(next, records, event, { minor });
-      }
+      await this.push(next, activities, this.eventFor(next), { minor });
       // Tokens of activities that ended while the phone was unreachable are only found out now.
       if (this.repos.liveActivityTokens().some((record) => record.kind === "activity")) return;
     }

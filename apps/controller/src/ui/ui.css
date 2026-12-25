@@ -39,6 +39,17 @@ body {
   overflow: hidden;
 }
 
+[data-device] {
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+
+[data-device] .text-input {
+  user-select: text;
+  -webkit-user-select: text;
+}
+
 .bar {
   display: flex;
   align-items: center;
@@ -237,6 +248,10 @@ body {
   scrollbar-width: none;
 }
 
+.keys[hidden] {
+  display: none;
+}
+
 .keys::-webkit-scrollbar {
   display: none;
 }
@@ -336,6 +351,7 @@ body {
   display: none;
 }
 
+.page:has(.keys[hidden]) .overlay,
 [data-immersive] .overlay {
   bottom: calc(12px + env(safe-area-inset-bottom) + var(--inset-bottom));
 }

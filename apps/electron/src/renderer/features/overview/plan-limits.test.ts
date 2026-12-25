@@ -1,6 +1,6 @@
 import { sampleClaudeAccountList } from "@tesseract/protocol/fixtures";
 import { describe, expect, it } from "vitest";
-import { limitTone, planLimits, resetLabel } from "./plan-limits";
+import { accountUsage, limitTone, planLimits, resetLabel } from "./plan-limits";
 
 const NOW = Date.parse("2026-12-14T12:00:00Z") / 1000;
 const EMPTY = { session: null, weekly: null, weeklyOpus: null, weeklySonnet: null, error: null };
@@ -15,6 +15,19 @@ describe("plan limits", () => {
 
   it("picks a tone", () => {
     expect([0.2, 0.7, 0.9].map(limitTone)).toEqual(["success", "warning", "danger"]);
+  });
+
+  it("gives one account's limits, or why there are none", () => {
+    const limits = {
+      fetchedAt: "2026-12-14T12:00:00Z",
+      accounts: [
+        { ...EMPTY, accountId: "claude", session: { utilization: 42, resetsAt: null } },
+        { ...EMPTY, accountId: "claude-work", error: "Sign-in expired" },
+      ],
+    };
+    expect(accountUsage(limits, "claude", NOW)).toMatchObject({ items: [{ id: "session", percent: "42%" }], message: null });
+    expect(accountUsage(limits, "claude-work", NOW)).toEqual({ items: [], message: "Sign-in expired" });
+    expect(accountUsage(limits, "gone", NOW)).toEqual({ items: [], message: "No usage reported for this account" });
   });
 
   it("names accounts, clamps over-use and leaves out accounts without limits", () => {

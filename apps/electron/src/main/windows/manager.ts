@@ -15,6 +15,7 @@ import { currentSettings } from "../services/settings";
 import { HOST_TERMINAL_WINDOW, MAIN_WINDOW, ONBOARDING_WINDOW, PRELOAD_FILE, TRAFFIC_LIGHT_POSITION } from "./config";
 import { rendererEntryFile } from "./entry";
 import { persistWindowState, restoredMainWindow } from "./window-state-store";
+import { applyWindowZoom, initWindowZoom } from "./zoom";
 
 const windows = new Map<WindowKind, BrowserWindow>();
 
@@ -67,6 +68,8 @@ export function baseWindowOptions(kind: WindowKind): BrowserWindowConstructorOpt
       contextIsolation: true,
       nodeIntegration: false,
       spellcheck: false,
+      // Every window loads the same origin, and Chromium shares one zoom per origin by default.
+      zoomMode: "isolated",
       additionalArguments: [runtimeArgument(kind)],
     },
   };
@@ -76,16 +79,10 @@ export async function loadRoute(window: BrowserWindow, route: string): Promise<v
   const devUrl = process.env[ENV.rendererUrl];
   const hash = route.startsWith("/") ? route : `/${route}`;
   // Chromium drops a zoom factor set before the first load, so apply it again once the page is up.
-  window.webContents.once("dom-ready", () => applyZoomTo(window));
+  window.webContents.once("dom-ready", () => applyWindowZoom(window));
   if (devUrl) await window.loadURL(`${devUrl}#${hash}`);
   else await window.loadFile(rendererEntryFile(), { hash });
-  applyZoomTo(window);
-}
-
-function applyZoomTo(window: BrowserWindow): void {
-  if (window.isDestroyed() || windows.get("snapshot") === window) return;
-  const zoom = currentSettings().zoom;
-  if (Math.abs(window.webContents.getZoomFactor() - zoom) > 1e-6) window.webContents.setZoomFactor(zoom);
+  applyWindowZoom(window);
 }
 
 function track(kind: WindowKind, window: BrowserWindow): BrowserWindow {
@@ -142,7 +139,7 @@ export async function createMainWindow(route: string = ROUTE.page(DEFAULT_PAGE),
   if (restored.maximized) window.maximize();
   persistWindowState(window);
   hideInsteadOfClosing(window);
-  window.webContents.setZoomFactor(currentSettings().zoom);
+  initWindowZoom(window, "main");
   if (show) window.once("ready-to-show", () => window.show());
   await loadRoute(window, route);
   return window;
@@ -166,7 +163,7 @@ export async function createOnboardingWindow(step: OnboardingStepId = "welcome")
       center: true,
     }),
   );
-  window.webContents.setZoomFactor(currentSettings().zoom);
+  initWindowZoom(window, "onboarding");
   window.once("ready-to-show", () => window.show());
   await loadRoute(window, ROUTE.onboarding(step));
   return window;
@@ -206,11 +203,4 @@ export function trackSnapshotWindow(window: BrowserWindow): BrowserWindow {
 export function applyWindowScheme(): void {
   const color = windowBackground();
   for (const window of allWindows()) window.setBackgroundColor(color);
-}
-
-export function applyWindowZoom(zoom: number): void {
-  for (const window of allWindows()) {
-    if (windows.get("snapshot") === window) continue;
-    if (Math.abs(window.webContents.getZoomFactor() - zoom) > 1e-6) window.webContents.setZoomFactor(zoom);
-  }
 }

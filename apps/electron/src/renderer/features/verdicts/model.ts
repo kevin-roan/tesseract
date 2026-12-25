@@ -12,7 +12,7 @@ import {
 } from "@tesseract/protocol";
 import { runTitle } from "../../components/Sidebar";
 import { ALL_PROJECTS_KEY } from "../agents/constants";
-import { DEFAULT_MODE, matchesProjectFilter, projectFilterOptions, projectName, type ProjectNames } from "../agents/model";
+import { DEFAULT_MODE, matchesProjectFilter, projectFilterOptions, projectName, type ForkLookup, type ProjectNames } from "../agents/model";
 import { savedChoice, startChoice } from "../agents/providers";
 import { profileLabel, targetLabel } from "../projects/model";
 import {
@@ -45,7 +45,7 @@ export function selectOnly(ids: readonly string[]): ChatSelection {
   return { ids: [...new Set(ids)], anchor: ids.at(-1) ?? null };
 }
 
-export function chatChoices(runs: readonly AgentRun[], fallbackTitle: string = VERDICT_FORM_LABELS.untitledChat): ChatChoice[] {
+export function chatChoices(runs: readonly AgentRun[], forkOf: ForkLookup, fallbackTitle: string = VERDICT_FORM_LABELS.untitledChat): ChatChoice[] {
   const activity = (run: AgentRun) => Date.parse(run.endedAt ?? run.startedAt) || 0;
   return runs
     .filter((run) => !run.archivedAt)
@@ -53,8 +53,10 @@ export function chatChoices(runs: readonly AgentRun[], fallbackTitle: string = V
     .map((run) => ({
       id: run.id,
       title: runTitle(run.title || run.prompt, fallbackTitle),
+      fork: forkOf(run),
       projectId: run.projectId,
       running: run.state === "running",
+      errored: run.state === "failed",
       activeAt: run.endedAt ?? run.startedAt,
     }));
 }
@@ -65,12 +67,16 @@ export function verdictChatChoices(chats: readonly VerdictChat[]): ChatChoice[] 
     title: chat.title,
     projectId: chat.projectId,
     running: chat.status === "running",
+    errored: chat.status === "failed",
     activeAt: chat.updatedAt,
   }));
 }
 
 function matchesPickerStatus(chat: ChatChoice, status: ChatPickerStatus): boolean {
-  return status === "all" || chat.running === (status === "running");
+  if (status === "all") return true;
+  if (status === "running") return chat.running;
+  if (status === "errored") return chat.errored;
+  return !chat.running && !chat.errored;
 }
 
 /** The chats matching the filters, and how many each status would show under the same project and search. */
@@ -86,9 +92,10 @@ export function filterChatChoices(
       (!needle || chat.title.toLowerCase().includes(needle) || projectName(chat.projectId, names).toLowerCase().includes(needle)),
   );
   const running = pool.filter((chat) => chat.running).length;
+  const errored = pool.filter((chat) => chat.errored).length;
   return {
     chats: pool.filter((chat) => matchesPickerStatus(chat, status)),
-    counts: { all: pool.length, running, completed: pool.length - running },
+    counts: { all: pool.length, running, completed: pool.length - running - errored, errored },
   };
 }
 

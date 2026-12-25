@@ -1,3 +1,4 @@
+import type { ForkOrigin } from "../../components/ForkedFrom";
 import type { ChatRange } from "@tesseract/protocol";
 import type { IconName } from "../../theme/icons";
 import type { Tone } from "../../theme/colors";
@@ -45,6 +46,8 @@ export interface ChatRowItem {
   unseen: boolean;
   /** Waiting for input or permission. */
   attention: boolean;
+  /** Marked by the user to check later. */
+  needsMe: boolean;
   /** Relative start time, e.g. "5m ago". */
   time: string;
   /** Absolute timestamp for the tooltip. */
@@ -52,6 +55,8 @@ export interface ChatRowItem {
   /** "12.4k tokens · 3m 10s" or "". */
   meta: string;
   followUp: boolean;
+  /** Where a forked chat came from, null when it is not a fork. */
+  fork: ForkOrigin | null;
   /** Last line of the result or error, may be empty. */
   preview: string;
   canArchive: boolean;

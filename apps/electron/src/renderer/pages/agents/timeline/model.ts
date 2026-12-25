@@ -28,7 +28,7 @@ export const EMPTY_EVENT_LOG: EventLog = new Map();
 const NO_ATTACHMENTS: readonly Upload[] = [];
 const NO_STEPS: readonly TimelineItem[] = [];
 
-function item(key: string, kind: TimelineItemKind, fields: Partial<Omit<TimelineItem, "key" | "kind">> = {}): TimelineItem {
+export function timelineItem(key: string, kind: TimelineItemKind, fields: Partial<Omit<TimelineItem, "key" | "kind">> = {}): TimelineItem {
   return {
     key,
     kind,
@@ -80,7 +80,7 @@ export function isRunSummary(event: AgentRunEvent): boolean {
  */
 export function buildTimeline(run: AgentRun | null, events: readonly AgentRunEvent[]): TimelineItem[] {
   const items: TimelineItem[] = [];
-  if (run) items.push(item("prompt", "prompt", { text: run.prompt ?? "", attachments: run.attachments ?? NO_ATTACHMENTS, startedAt: run.startedAt }));
+  if (run) items.push(timelineItem("prompt", "prompt", { text: run.prompt ?? "", attachments: run.attachments ?? NO_ATTACHMENTS, startedAt: run.startedAt }));
   const running = run?.state === "running";
   let since = run?.startedAt ?? null;
   let after = 0;
@@ -98,7 +98,7 @@ export function buildTimeline(run: AgentRun | null, events: readonly AgentRunEve
   };
   const open = (): TimelineItem[] => {
     if (steps) return steps;
-    items.push(item(`activity-${after}`, "activity", { startedAt: since }));
+    items.push(timelineItem(`activity-${after}`, "activity", { startedAt: since }));
     steps = [];
     return steps;
   };
@@ -111,7 +111,7 @@ export function buildTimeline(run: AgentRun | null, events: readonly AgentRunEve
       close(event.ts);
       const previous = items[items.length - 1];
       if (previous?.kind === "text") items[items.length - 1] = { ...previous, text: `${previous.text}${TEXT_JOINER}${text}` };
-      else items.push(item(`text-${event.seq}`, "text", { text }));
+      else items.push(timelineItem(`text-${event.seq}`, "text", { text }));
       since = event.ts;
       after = event.seq;
       continue;
@@ -121,21 +121,21 @@ export function buildTimeline(run: AgentRun | null, events: readonly AgentRunEve
     lastTs = event.ts;
     if (event.kind === "tool_use") {
       openTools.push(list.length);
-      list.push(item(`tool-${event.seq}`, "tool", { text: event.summary ?? "", tool: event.tool ?? "", status: "pending" }));
+      list.push(timelineItem(`tool-${event.seq}`, "tool", { text: event.summary ?? "", tool: event.tool ?? "", status: "pending" }));
     } else if (event.kind === "tool_result") {
       const status: TimelineToolStatus = event.isError ? "error" : "ok";
       const name = event.tool ?? "";
       const position = openTools.findIndex((index) => !name || list[index]?.tool === name);
       if (position === -1) {
-        list.push(item(`result-${event.seq}`, "tool", { tool: name, result: event.summary ?? "", status }));
+        list.push(timelineItem(`result-${event.seq}`, "tool", { tool: name, result: event.summary ?? "", status }));
         continue;
       }
       const [index] = openTools.splice(position, 1);
       list[index!] = { ...list[index!]!, result: event.summary ?? "", status };
     } else if (event.kind === "thinking") {
-      list.push(item(`thinking-${event.seq}`, "thinking", { text: (event.text ?? "").trim() }));
+      list.push(timelineItem(`thinking-${event.seq}`, "thinking", { text: (event.text ?? "").trim() }));
     } else if (event.kind === "system") {
-      list.push(item(`system-${event.seq}`, "system", { text: (event.text ?? "").trim() }));
+      list.push(timelineItem(`system-${event.seq}`, "system", { text: (event.text ?? "").trim() }));
     }
   }
 
@@ -148,7 +148,7 @@ export function buildTimeline(run: AgentRun | null, events: readonly AgentRunEve
     const lastText = [...items].reverse().find((entry) => entry.kind === "text")?.text ?? "";
     const result = (run.result ?? "").trim();
     const extra = result && !lastText.includes(result) && result !== (run.error ?? "").trim() ? result : "";
-    items.push(item(`outcome-${run.state}`, "outcome", { text: extra, result: result || lastText || null, state: run.state, error: run.error, startedAt: run.startedAt, endedAt: run.endedAt }));
+    items.push(timelineItem(`outcome-${run.state}`, "outcome", { text: extra, result: result || lastText || null, state: run.state, error: run.error, startedAt: run.startedAt, endedAt: run.endedAt }));
   }
   return items;
 }

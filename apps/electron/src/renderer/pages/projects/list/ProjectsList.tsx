@@ -44,7 +44,7 @@ export function ProjectsList({ onOpen, onAsk, onCreate }: ProjectsListProps) {
         />
         <div className={styles.scroller}>
           <div className={styles.groups}>
-            <ProjectSections groups={view.groups} showHeadings={view.grouped} onOpen={onOpen} onAsk={onAsk} />
+            <ProjectSections groups={view.groups} showHeadings={view.grouped} onOpen={onOpen} onAsk={onAsk} onToggleHidden={page.onToggleHidden} />
             {view.noMatch ? <ListState state={view.noMatch} onAction={page.onAction} /> : null}
           </div>
         </div>

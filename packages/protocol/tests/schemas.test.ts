@@ -29,6 +29,7 @@ import {
   SandboxStatusSchema,
   ServerEventSchema,
   SttStatusSchema,
+  TtsStatusSchema,
   UpdateSttSchema,
   StartAgentRunSchema,
   ArchiveAgentRunsSchema,
@@ -66,6 +67,7 @@ import {
   sampleStatus,
   sampleStatusEvent,
   sampleSttStatus,
+  sampleTtsStatus,
   sampleTerminal,
   sampleTicket,
 } from "../src/fixtures";
@@ -127,6 +129,7 @@ describe("response schemas round-trip", () => {
     ["CreateProjectResponse without process", CreateProjectResponseSchema, { project: sampleProject }],
     ["ErrorBody", ErrorBodySchema, { error: { code: "not_found", message: "No such project" } }],
     ["SttStatus", SttStatusSchema, sampleSttStatus],
+    ["TtsStatus", TtsStatusSchema, sampleTtsStatus],
     ["SttStatus off", SttStatusSchema, { ...sampleSttStatus, profile: "off", engine: null, ready: false, reason: "Speech-to-text is off", model: null }],
     ["stt.updated event", ServerEventSchema, { type: "stt.updated", stt: sampleSttStatus }],
   ];

@@ -9,13 +9,13 @@ import { profilePerson } from "../utils/profile";
 import { useSandboxNavigation } from "./use-sandbox-navigation";
 import { useSandboxIdentity } from "./use-sandbox-queries";
 
-export function useNewAgentRun(projectId: string | null) {
+export function useNewAgentRun(projectId: string | null, brainContextId: string | null = null) {
   const nav = useSandboxNavigation();
   const projectOptions = useProjectOptions();
   const identity = useSandboxIdentity();
   const onStarted = useCallback((run: AgentRun) => nav.replaceWithAgentRun(run.id), [nav]);
 
-  const composer = useChatComposer({ defaultProjectId: projectId, projectOptions, onStarted });
+  const composer = useChatComposer({ defaultProjectId: projectId, projectOptions, brainContextId, onStarted });
   const { setText } = composer;
 
   const greeting = greetingTitle(profilePerson(identity.data)?.displayName);

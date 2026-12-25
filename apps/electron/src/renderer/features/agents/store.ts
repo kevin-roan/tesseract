@@ -1,6 +1,7 @@
 import { create } from "zustand";
-import type { DeleteAgentRuns } from "@tesseract/protocol";
+import type { ClaudeSession, DeleteAgentRuns } from "@tesseract/protocol";
 import { ALL_PROJECTS_KEY, NO_PROJECT_KEY, type AgentFilter, type DetailView } from "./constants";
+import type { BrainPick } from "../brain/types";
 import type { AgentChoice } from "./providers";
 
 export interface NewDraft {
@@ -8,6 +9,9 @@ export interface NewDraft {
   projectId: string;
   /** What the user picked; null follows the default provider. */
   choice: AgentChoice | null;
+  brainContexts: readonly BrainPick[];
+  /** The chat starts marked for the user to check. */
+  needsMe: boolean;
 }
 
 export interface PendingDelete {
@@ -21,6 +25,8 @@ export interface AgentsUiState {
   projectFilter: string;
   view: DetailView;
   selectedRunId: string | null;
+  /** The chat shown by the `session` view: one started outside Tesseract, without a run. */
+  selectedSession: ClaudeSession | null;
   /** The run just started from a composer: its conversation opens with the caret in the reply box. */
   startedRunId: string | null;
   draft: NewDraft;
@@ -34,6 +40,7 @@ export interface AgentsUiActions {
   setProjectFilter(projectFilter: string): void;
   select(runId: string): void;
   selectStarted(runId: string): void;
+  selectSession(session: ClaudeSession): void;
   openNew(draft?: Partial<NewDraft>): void;
   closeDetail(): void;
   setDraft(patch: Partial<NewDraft>): void;
@@ -41,13 +48,14 @@ export interface AgentsUiActions {
   setPendingDelete(pending: PendingDelete | null): void;
 }
 
-export const EMPTY_DRAFT: NewDraft = { prompt: "", projectId: NO_PROJECT_KEY, choice: null };
+export const EMPTY_DRAFT: NewDraft = { prompt: "", projectId: NO_PROJECT_KEY, choice: null, brainContexts: [], needsMe: false };
 
 export const INITIAL_AGENTS_UI: AgentsUiState = {
   filter: "all",
   projectFilter: ALL_PROJECTS_KEY,
   view: "empty",
   selectedRunId: null,
+  selectedSession: null,
   startedRunId: null,
   draft: EMPTY_DRAFT,
   focusToken: 0,
@@ -61,6 +69,7 @@ export const useAgentsUi = create<AgentsUiState & AgentsUiActions>((set) => ({
   setProjectFilter: (projectFilter) => set({ projectFilter }),
   select: (runId) => set((state) => ({ selectedRunId: runId, startedRunId: null, view: "conversation", selectToken: state.selectToken + 1 })),
   selectStarted: (runId) => set((state) => ({ selectedRunId: runId, startedRunId: runId, view: "conversation", selectToken: state.selectToken + 1 })),
+  selectSession: (selectedSession) => set((state) => ({ selectedSession, selectedRunId: null, startedRunId: null, view: "session", selectToken: state.selectToken + 1 })),
   openNew: (draft) =>
     set((state) => ({
       view: "new",

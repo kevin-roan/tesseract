@@ -3,21 +3,30 @@ import type { Artifact, ArtifactSource, BuildOutput, Project, TaildropTarget, Ta
 import type { ReceivedFile } from "../../../shared/contracts/tailnet";
 import { IpcError } from "../../../shared/ipc-types";
 import type { ChoiceOption } from "../../components/ChoiceDropdown";
+import type { TintMarkProps } from "../../components/TintMark";
 import type { PillTab } from "../../components/PillTabs";
 import type { Tone } from "../../theme/colors";
 import type { IconName } from "../../theme/icons";
 import {
   ALL,
+  BAND_ICON,
   DEFAULT_FILE_ICON,
+  EXTENSION_TINTS,
   FALLBACK_FILE_NAME,
   FILE_ICONS,
+  FILE_LOGOS,
   FILE_VIEWS,
+  ICON_TINTS,
+  LOGO_TINTS,
   OUTPUT_PLATFORM_HIDDEN,
   RECEIVED_GROUP_KEY,
+  RECEIVED_ICON,
   RECEIVED_SOURCE,
   SOURCE_TONES,
+  TINTS,
   type FileView,
 } from "./constants";
+import { projectBadge, type ProjectBadge } from "../agents/tints";
 import { formatBytes, formatRelativeTime, joinMeta, parseIso } from "../overview/format";
 import { EMPTY_PLATFORM, FILES_LABELS, OUTPUT_LABELS, RECEIVED_LABELS, SOURCE_LABELS, VIEW_LABELS } from "./labels";
 
@@ -45,10 +54,26 @@ export function safeFileName(name: string, fallback: string = FALLBACK_FILE_NAME
   return cleaned || fallback;
 }
 
-export function fileIcon(name: string): IconName {
+function fileExtension(name: string): string {
   const dot = name.lastIndexOf(".");
-  const extension = dot === -1 ? "" : name.slice(dot + 1).toLowerCase();
-  return FILE_ICONS[extension] ?? DEFAULT_FILE_ICON;
+  return dot === -1 ? "" : name.slice(dot + 1).toLowerCase();
+}
+
+export function fileIcon(name: string): IconName {
+  return FILE_ICONS[fileExtension(name)] ?? DEFAULT_FILE_ICON;
+}
+
+export function fileMark(name: string): TintMarkProps {
+  const extension = fileExtension(name);
+  const icon = fileIcon(name);
+  const logo = FILE_LOGOS[extension] ?? null;
+  const tint = logo ? LOGO_TINTS[logo] : (EXTENSION_TINTS[extension] ?? ICON_TINTS[icon]);
+  return { logo, icon, tint: tint ?? null };
+}
+
+export function groupMark(key: string, badges: Readonly<Record<string, ProjectBadge>>): TintMarkProps {
+  if (key === RECEIVED_GROUP_KEY) return { logo: null, icon: RECEIVED_ICON, tint: TINTS.cyan };
+  return { ...projectBadge(key, badges), icon: BAND_ICON };
 }
 
 export function projectNames(projects: readonly Project[] | null | undefined): Record<string, string> {

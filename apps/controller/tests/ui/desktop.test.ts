@@ -170,6 +170,19 @@ describe("desktop gestures", () => {
     expect(new Set(kinds())).toEqual(new Set(["scroll"]));
   });
 
+  test("trackpad: two fingers scroll at the cursor even when the late one first jitters the other way", () => {
+    const { gestures, emitted, kinds } = recognizer("trackpad");
+    gestures.down(1, { x: 150, y: 300 }, 0);
+    gestures.down(2, { x: 170, y: 380 }, 10);
+    gestures.move(2, { x: 170, y: 381 }, 16);
+    for (const dy of [30, 60, 90]) {
+      gestures.move(1, { x: 150, y: 300 - dy }, 26);
+      gestures.move(2, { x: 170, y: 380 - dy }, 26);
+    }
+    expect(new Set(kinds())).toEqual(new Set(["scroll"]));
+    expect(emitted.every((gesture) => gesture.kind === "scroll" && gesture.point === null)).toBe(true);
+  });
+
   test("a pinch with a still thumb zooms", () => {
     const { gestures, kinds } = recognizer("touch");
     gestures.down(1, { x: 100, y: 400 }, 0);

@@ -12,12 +12,14 @@ import {
   type AgentRunDetail,
   type AgentRunEvent,
   type AgentRunFork,
+  type AgentRunSearch,
   type AgentShell,
   type AgentShellLog,
   type AnswerAgentQuestion,
   type ArchiveAgentRuns,
   type DeleteAgentRuns,
   type GitDiff,
+  type MarkAgentRun,
   type StartAgentRun,
   type StopSignal,
   type Upload,
@@ -33,9 +35,11 @@ import type { EventHub } from "../core/events";
 import type { Logger } from "../core/logger";
 import type { Repositories } from "../db/repositories";
 import type { Config } from "../config";
+import type { BrainService } from "./brain";
 import { claudeAccountEnv, type ClaudeAccountResolver } from "./claude-accounts";
 import { claudeHookArgs } from "./claude-hook-settings";
 import { resumeLocation } from "./claude-sessions";
+import { searchMessages } from "./message-search";
 import { CONFIDENTIAL_CLAUDE_ENV, redactSecrets, type ConfidentialProjects } from "./confidential";
 import { discoverShells, readShellLog } from "./agent-shells";
 import { ASK_TOOL, toEvent, type AgentEventBody, type AgentStreamResult, type ToolRequest } from "./agent-stream";
@@ -121,6 +125,7 @@ export class AgentRunService {
     private readonly logger: Logger,
     private readonly stopGraceMs: number = LIMITS.processStopGraceMs,
     private readonly git: GitService | null = null,
+    private readonly brain: Pick<BrainService, "attach"> | null = null,
   ) {}
 
   private snapshotRef(runId: string): string {
@@ -210,10 +215,12 @@ export class AgentRunService {
     const confidential = projectId !== null && this.projects.isConfidential(projectId) ? projectId : null;
     if (confidential !== null && !isClaude) throw badRequest("Confidential projects run with Claude Code only");
     const attachments = this.uploads.resolve(input.attachmentIds ?? []);
+    const brain = input.brainContextIds?.length ? this.brain?.attach(input.brainContextIds, projectId) : undefined;
     if (!binary) throw unavailable(`${runtime.name} (${runtime.command}) is not installed ${this.config.runtime === "host" ? "on this computer" : "in this sandbox"}`);
     const account = isClaude ? this.accounts.resolve(projectId, sourceSessionId) : null;
     const mode = input.mode ?? (isClaude ? null : "bypassPermissions");
 
+    const lastTurn = resumeSessionId !== undefined ? this.repos.chatRun(resumeSessionId) : null;
     const run: AgentRun = {
       id: createId("agentRun"),
       projectId,
@@ -225,6 +232,7 @@ export class AgentRunService {
       model: model ?? null,
       effort: effort ?? null,
       attachments,
+      brainContexts: brain?.contexts ?? [],
       sessionId: resumeSessionId ?? null,
       resumedSessionId: resumeSessionId ?? null,
       forkedFromSessionId: fork?.sessionId ?? null,
@@ -237,11 +245,12 @@ export class AgentRunService {
       result: null,
       error: null,
       pendingQuestion: null,
+      needsMe: input.needsMe ?? lastTurn?.needsMe ?? false,
       archivedAt: null,
     };
     const prior = resumeSessionId === undefined ? null : this.repos.chatUsage(resumeSessionId);
     const { argv, stdin } = driver.command({
-      prompt: input.prompt,
+      prompt: brain && !isClaude ? `${brain.text}\n\n${input.prompt}` : input.prompt,
       mode: mode ?? "bypassPermissions",
       model,
       effort,
@@ -255,6 +264,7 @@ export class AgentRunService {
       ...(isClaude
         ? {
             claude: {
+              context: brain?.text,
               permissionMode: input.mode ?? this.config.claudePermissionMode,
               hookArgs: claudeHookArgs(this.config, undefined, confidential),
               confidential: confidential ?? undefined,
@@ -280,8 +290,10 @@ export class AgentRunService {
       throw unavailable(`Could not start ${runtime.name}: ${errorMessage(error)}`);
     }
     this.launch(run, proc, stdin, runtime, driver.parser(prior), ready);
-    if (input.autoTitle && run.title === null) {
-      void this.writeTitle(run.id, { runtime, binary, prompt: input.prompt, model, env, uploadsDir: this.uploads.root, confidential: confidential !== null });
+    if (lastTurn) this.setNeedsMe(lastTurn.id, false);
+    if (input.autoTitle) {
+      const context = lastTurn ? { title: run.title, prompt: lastTurn.prompt, reply: lastTurn.result } : undefined;
+      void this.writeTitle(run.id, { runtime, binary, prompt: input.prompt, context, model, env, uploadsDir: this.uploads.root, confidential: confidential !== null });
     }
     return { ...run };
   }
@@ -327,7 +339,7 @@ export class AgentRunService {
     if (!title) return;
     const entry = this.live.get(id);
     const run = entry ? entry.run : this.repos.agentRuns.get(id);
-    if (!run || run.title !== null) return;
+    if (!run || run.title === title) return;
     run.title = title;
     this.commit(run);
   }
@@ -583,6 +595,13 @@ export class AgentRunService {
     });
   }
 
+  search(query: string, limit: number): AgentRunSearch {
+    return searchMessages(this.repos, query, limit, (run) => {
+      const entry = this.live.get(run.id);
+      return entry ? { ...entry.run } : run;
+    });
+  }
+
   /** Replays stored events, then (for live runs) streams new ones. Returns the unsubscribe function. */
   follow(id: string, onEvent: AgentEventListener): { run: AgentRun; unsubscribe: () => void } {
     const detail = this.get(id);
@@ -644,6 +663,23 @@ export class AgentRunService {
       await terminateGroup(entry.proc.pid, entry.proc.exited, this.stopGraceMs);
     }
     return entry.finished;
+  }
+
+  private setNeedsMe(id: string, needsMe: boolean): void {
+    const run = this.live.get(id)?.run ?? this.repos.agentRuns.get(id);
+    if (!run || Boolean(run.needsMe) === needsMe) return;
+    run.needsMe = needsMe;
+    this.commit(run);
+  }
+
+  /** The mark belongs to the chat and sits on its newest run, so `id` may be any of its turns. */
+  mark(id: string, { needsMe }: MarkAgentRun): AgentRun {
+    const ids = this.repos.chatRunIds(id);
+    const newest = ids.at(-1);
+    if (!newest) throw notFound(`Agent run ${id} not found`);
+    for (const turn of ids) this.setNeedsMe(turn, needsMe && turn === newest);
+    const { events: _events, ...run } = this.get(newest);
+    return run;
   }
 
   /** Running runs are skipped; publishes `agent.updated` for every run whose archived state changed. */

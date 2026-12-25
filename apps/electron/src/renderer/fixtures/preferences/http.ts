@@ -1,5 +1,5 @@
-import { routePatterns, type ClaudeAccountList, type SttStatus, type UpdateStt } from "@tesseract/protocol";
-import { sampleClaudeAccountList, sampleClaudeAuthStatus, sampleSttStatus } from "@tesseract/protocol/fixtures";
+import { routePatterns, type ClaudeAccountList, type CreateSpeechScript, type SttStatus, type TtsStatus, type UpdateStt } from "@tesseract/protocol";
+import { sampleClaudeAccountList, sampleClaudeAuthStatus, sampleSttStatus, sampleTtsStatus } from "@tesseract/protocol/fixtures";
 import { isScenario } from "../scenario";
 import { defineHttpFixtures, reply } from "../types";
 import { GTK_PARITY_DEFAULT_ACCOUNT, PREFERENCES_SCENARIOS } from "./data";
@@ -10,6 +10,7 @@ const rest = routePatterns.rest;
 const NOT_FOUND = { error: { code: "not_found", message: "Not found" } };
 
 let stt: SttStatus = sampleSttStatus;
+let tts: TtsStatus = sampleTtsStatus;
 let accounts: ClaudeAccountList = isScenario(PREFERENCES_SCENARIOS.gtkParity)
   ? { ...sampleClaudeAccountList, defaultAccountId: GTK_PARITY_DEFAULT_ACCOUNT }
   : sampleClaudeAccountList;
@@ -29,6 +30,24 @@ function applyStt(body: UpdateStt): SttStatus {
 }
 
 export default defineHttpFixtures([
+  { method: "GET", path: rest.tts, respond: () => (isScenario(PREFERENCES_SCENARIOS.outdated) ? reply(404, NOT_FOUND) : tts) },
+  {
+    method: "POST",
+    path: rest.ttsVoiceInstall,
+    respond: () => {
+      tts = { ...tts, voices: tts.voices.map((voice) => ({ ...voice, installed: true })) };
+      return tts;
+    },
+  },
+  {
+    method: "DELETE",
+    path: rest.ttsVoice,
+    respond: () => {
+      tts = { ...tts, voices: tts.voices.map((voice) => ({ ...voice, installed: false })) };
+      return tts;
+    },
+  },
+  { method: "POST", path: rest.ttsScript, respond: ({ body }) => ({ text: (body as CreateSpeechScript).text }) },
   {
     method: "GET",
     path: rest.stt,

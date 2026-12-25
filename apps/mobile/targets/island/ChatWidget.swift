@@ -18,7 +18,7 @@ struct ChatWidgetView: View {
   let entry: WidgetEntry
 
   var body: some View {
-    WidgetCard(entry: entry, emptyTitle: "Chat from here") { snapshot, palette in
+    WidgetCard(entry: entry, emptyTitle: "Chat from here", vivid: family == .systemSmall, tint: { $1.brand }) { snapshot, palette in
       switch family {
       case .accessoryCircular:
         ZStack {
@@ -33,7 +33,7 @@ struct ChatWidgetView: View {
         ChatStart(snapshot: snapshot, palette: palette)
       default:
         WidgetFittingList(rows: family == .systemLarge ? 6 : 2) {
-          ChatList(snapshot: snapshot, palette: palette, now: entry.date, limit: $0, spacing: family == .systemLarge ? 12 : 8)
+          ChatList(snapshot: snapshot, palette: palette, now: entry.date, limit: $0, spacing: family == .systemLarge ? 12 : 6)
         }
       }
     }
@@ -44,6 +44,15 @@ private struct ChatAction: Identifiable {
   let id: String
   let symbol: String
   let label: String
+
+  func tint(_ palette: WidgetPalette) -> WidgetTint {
+    switch id {
+    case "photos": return WidgetTint(from: palette.purple, to: palette.red)
+    case "camera": return WidgetTint(from: palette.orange, to: palette.yellow)
+    case "files": return WidgetTint(from: palette.cyan, to: palette.blue)
+    default: return WidgetTint(from: palette.green, to: palette.cyan)
+    }
+  }
 
   static let all = [
     ChatAction(id: "photos", symbol: "photo", label: "Chat about a photo"),
@@ -63,11 +72,11 @@ private struct NewChatLabel: View {
       Text("New chat")
         .font(IslandFont.medium(14))
     }
-    .foregroundStyle(palette.onAccent)
+    .foregroundStyle(palette.onVivid)
     .lineLimit(1)
     .frame(maxWidth: .infinity)
     .frame(height: 40)
-    .background(palette.accent, in: Capsule())
+    .vividFill(palette.brand, in: Capsule())
   }
 }
 
@@ -79,10 +88,9 @@ private struct ChatActionButton: View {
     Link(destination: WidgetLinks.attach(action.id)) {
       Image(systemName: action.symbol)
         .font(.system(size: 16, weight: .medium))
-        .foregroundStyle(palette.text)
+        .foregroundStyle(palette.onVivid)
         .frame(width: 40, height: 40)
-        .background(palette.surface, in: Circle())
-        .overlay(Circle().strokeBorder(palette.border, lineWidth: 1))
+        .vividFill(action.tint(palette), in: Circle())
     }
     .accessibilityLabel(action.label)
   }
@@ -96,18 +104,25 @@ private struct ChatStart: View {
   var body: some View {
     VStack(alignment: .leading, spacing: 2) {
       Image(systemName: IslandTheme.glyph)
-        .font(.system(size: 20, weight: .semibold))
-        .foregroundStyle(palette.text)
+        .font(.system(size: 24, weight: .semibold))
       Spacer(minLength: 4)
       Text("Ask anything")
-        .font(IslandFont.semibold(16))
-        .foregroundStyle(palette.text)
+        .font(IslandFont.semibold(17))
       Text(snapshot.machine)
-        .font(IslandFont.regular(12))
-        .foregroundStyle(palette.secondary)
-      NewChatLabel(palette: palette)
-        .padding(.top, 8)
+        .font(IslandFont.medium(12))
+        .opacity(0.8)
+      HStack(spacing: 6) {
+        Image(systemName: "plus")
+          .font(.system(size: 13, weight: .bold))
+        Text("New chat")
+          .font(IslandFont.semibold(14))
+      }
+      .frame(maxWidth: .infinity)
+      .frame(height: 38)
+      .background(palette.onVivid.opacity(0.16), in: Capsule())
+      .padding(.top, 8)
     }
+    .foregroundStyle(palette.onVivid)
     .lineLimit(1)
     .widgetURL(IslandLinks.chat)
   }
@@ -134,8 +149,8 @@ private struct ChatList: View {
           .foregroundStyle(palette.secondary)
       }
       ForEach(snapshot.chats.prefix(limit)) { WidgetChatRow(chat: $0, palette: palette, now: now) }
-      Spacer(minLength: 0)
     }
+    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
     .widgetURL(WidgetLinks.home)
   }
 }

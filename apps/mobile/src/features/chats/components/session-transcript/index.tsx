@@ -10,6 +10,7 @@ import IconButton from "@/components/ui/icon-button";
 import Spinner from "@/components/ui/spinner";
 import Text from "@/components/ui/text";
 import Notice from "@/components/ui/notice";
+import ReplyCopy from "@/features/chat/components/reply-copy";
 import RunMessage from "@/features/chat/components/run-message";
 import { describeError } from "@/features/sandbox/utils/errors";
 import { useStickToBottom } from "@/hooks/use-stick-to-bottom";
@@ -45,6 +46,7 @@ const renderItem: ListRenderItem<SessionMessage> = ({ item }) =>
           {tool}
         </Text>
       ))}
+      <ReplyCopy text={item.text} testID={`session-${item.id}-copy`} />
     </View>
   );
 

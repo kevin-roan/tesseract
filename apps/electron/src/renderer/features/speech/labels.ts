@@ -4,9 +4,11 @@ import type { SpeechStatus } from "./types";
 export const SPEECH_LABELS = {
   bar: "Read aloud",
   stop: "Stop reading",
+  open: "Open the chat being read",
   back: "Previous sentence",
   forward: "Next sentence",
   speed: "Reading speed",
+  preparing: "Getting the reply ready to read…",
   position: (index: number, total: number) => `${index + 1} of ${total}`,
   rate: (rate: number) => `${rate}×`,
   empty: "There is nothing to read in this reply.",
@@ -26,6 +28,7 @@ export const SPOKEN = {
 
 export const SPEAK_FACES: Readonly<Record<SpeechStatus, { icon: IconName; label: string }>> = {
   idle: { icon: "volumeUp", label: "Read aloud" },
+  preparing: { icon: "close", label: "Cancel reading" },
   loading: { icon: "pause", label: "Pause reading" },
   speaking: { icon: "pause", label: "Pause reading" },
   paused: { icon: "play", label: "Resume reading" },

@@ -32,8 +32,10 @@ export default function createStyles(theme: Theme, safeArea: EdgeInsets) {
       backgroundColor: theme.colors.background,
       zIndex: ZIndex.header,
     },
-    exit: {
+    floating: {
       position: "absolute",
+      flexDirection: "row",
+      gap: theme.spacing.xs,
       top: safeArea.top + edge,
       right: safeArea.right + edge,
       zIndex: ZIndex.header,

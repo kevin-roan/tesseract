@@ -22,6 +22,8 @@ export interface NoticeProps {
   dismissLabel?: string;
   /** `filled` washes the notice in its tone, the mobile app's look. */
   variant?: NoticeVariant;
+  /** Keeps the action of a `filled` notice beside its message, for tight places. */
+  inline?: boolean;
   floating?: boolean;
   className?: string;
 }
@@ -36,12 +38,14 @@ export function Notice({
   onDismiss,
   dismissLabel = NOTICE_LABELS.dismiss,
   variant = "outline",
+  inline = false,
   floating = false,
   className,
 }: NoticeProps) {
   const { fg, bg } = TONE_COLORS[tone];
   const color = cssVar(fg);
   const filled = variant === "filled";
+  const stacked = filled && !inline;
   const action =
     actionLabel && onAction ? (
       <button type="button" className={styles.action} style={{ color }} onClick={onAction}>
@@ -50,7 +54,7 @@ export function Notice({
     ) : null;
   return (
     <div
-      className={cx(styles.notice, filled && styles.filled, floating && styles.floating, className)}
+      className={cx(styles.notice, filled && styles.filled, filled && inline && styles.inline, floating && styles.floating, className)}
       style={filled ? { background: cssVar(bg) } : undefined}
       role={tone === "danger" ? "alert" : "status"}
     >
@@ -66,9 +70,9 @@ export function Notice({
         <Text variant="bodySmall" color={filled && !title ? "text" : "text-secondary"} wrap lines={null} selectable={filled}>
           {message}
         </Text>
-        {filled ? action : null}
+        {stacked ? action : null}
       </div>
-      {filled ? null : action}
+      {stacked ? null : action}
       {onDismiss ? <IconButton icon="close" label={dismissLabel} size={24} className={styles.dismiss} onClick={onDismiss} /> : null}
     </div>
   );

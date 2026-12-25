@@ -18,6 +18,7 @@ export const SHORTCUT_TITLES = {
   goOverview: "Go to: Overview",
   goInbox: "Go to: Inbox",
   goChats: "Go to: Chats",
+  goBrain: "Go to: Brain",
   goProjects: "Go to: Projects",
   goIssues: "Go to: Issues",
   goShell: "Go to: Shell",

@@ -45,6 +45,18 @@ function limitItems(account: ClaudeAccountLimits, nowS: number): PlanLimitItem[]
   });
 }
 
+export interface AccountUsage {
+  items: PlanLimitItem[];
+  /** Shown instead of the limits when there are none. */
+  message: string | null;
+}
+
+export function accountUsage(limits: ClaudeLimits, accountId: string, nowS: number): AccountUsage {
+  const account = limits.accounts.find((entry) => entry.accountId === accountId);
+  const items = account ? limitItems(account, nowS) : [];
+  return { items, message: items.length > 0 ? null : (account?.error ?? L.none) };
+}
+
 /** Accounts without any reported limit (no subscription login, failed lookup) are left out. */
 export function planLimits(limits: ClaudeLimits, accounts: ClaudeAccountList | undefined, nowS: number): AccountPlanLimits[] {
   return limits.accounts

@@ -8,7 +8,18 @@ export const Shader = () => null;
 export const Skia = {
   Color: () => new Float32Array([0, 0, 0, 1]),
   RuntimeEffect: { Make: () => ({}) },
+  Paint: () => ({
+    setAntiAlias: () => undefined,
+    setColor: () => undefined,
+    setStyle: () => undefined,
+    setStrokeCap: () => undefined,
+    setStrokeWidth: () => undefined,
+    setMaskFilter: () => undefined,
+    setAlphaf: () => undefined,
+  }),
+  MaskFilter: { MakeBlur: () => ({}) },
   Path: {
+    MakeFromSVGString: () => ({ contains: () => true }),
     Make: () => ({
       moveTo: () => undefined,
       lineTo: () => undefined,
@@ -44,3 +55,9 @@ export const usePathValue = () => ({ value: Skia.Path.Make() });
 export const Mask = Passthrough;
 export const Image = () => null;
 export const useImage = () => null;
+export const Picture = () => null;
+export const createPicture = () => ({});
+export const BlurStyle = { Normal: 0 };
+export const PaintStyle = { Fill: 0, Stroke: 1 };
+export const StrokeCap = { Butt: 0, Round: 1, Square: 2 };
+export const PointMode = { Points: 0, Lines: 1, Polygon: 2 };

@@ -1,3 +1,4 @@
+import { ForkedFrom } from "../../../components/ForkedFrom";
 import { useState } from "react";
 import { ActionButton } from "../../../components/ActionButton";
 import { Checkbox } from "../../../components/Checkbox";
@@ -51,6 +52,7 @@ export function VerdictDialog() {
                 <Text variant="bodySmall" className={styles.grow} title={chat.title}>
                   {chat.title}
                 </Text>
+                <ForkedFrom fork={chat.fork} className={styles.fork} />
                 <IconButton icon="close" iconSize={14} size={22} label={L.removeChat(chat.title)} onClick={() => model.removeChat(chat.id)} />
               </div>
             ))}

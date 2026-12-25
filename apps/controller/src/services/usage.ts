@@ -152,7 +152,7 @@ export class UsageService {
         claudeAccountId: file.accountId,
         projectId,
         cwd: transcript.cwd,
-        title: fork ? (fork.title ?? truncate(fork.prompt, TITLE_LENGTH)) : transcript.title,
+        title: run?.title ?? (fork ? (fork.title ?? truncate(fork.prompt, TITLE_LENGTH)) : transcript.title),
         preview: transcript.preview,
         model: transcript.model,
         startedAt: fork?.startedAt ?? transcript.startedAt ?? modified,

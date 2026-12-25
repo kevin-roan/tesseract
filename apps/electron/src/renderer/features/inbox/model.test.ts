@@ -2,8 +2,8 @@ import type { InboxItem } from "@tesseract/protocol";
 import { sampleAgentRun, sampleClaudeSession, sampleInboxItem } from "@tesseract/protocol/fixtures";
 import { describe, expect, it } from "vitest";
 import { ALL_INBOX_PROJECTS } from "./constants";
-import { inboxButtonLabel } from "./labels";
-import { chatTitleLookup, filterInbox, groupInbox, inboxDotTone, inboxProjectOptions, inboxTarget, markInboxRead } from "./model";
+import { inboxSummary } from "./labels";
+import { chatTitleLookup, filterInbox, groupInbox, inboxProjectOptions, inboxTarget, markInboxRead } from "./model";
 
 const item = (patch: Partial<InboxItem>): InboxItem => ({ ...sampleInboxItem, agentRunId: null, terminalId: null, sessionId: null, ...patch });
 const READ = "2026-09-23T10:08:00.000Z";
@@ -49,7 +49,7 @@ describe("inbox model", () => {
     expect(open({ agentRunId: "run_1", terminalId: "trm_1" })).toMatchObject({ page: "agents", params: { runId: "run_1" } });
     expect(open({ terminalId: "trm_1", sessionId: "s1" })).toMatchObject({ page: "terminals", params: { terminalId: "trm_1" } });
     expect(open({ sessionId: "s1" })).toMatchObject({ page: "agents", params: { runId: "run_late" } });
-    expect(open({ sessionId: "s2" })).toEqual({ kind: "transcript", session });
+    expect(open({ sessionId: "s2" })).toEqual({ page: "agents", params: { session } });
     expect(open({ sessionId: "gone" })).toMatchObject({ page: "projects", params: { projectId: "web" } });
     expect(open({ projectId: null })).toBeNull();
   });
@@ -65,15 +65,9 @@ describe("inbox model", () => {
     expect(titleOf(true)({ agentRunId: null, sessionId: "s3" })).toBeNull();
   });
 
-  it("marks the button while something is unread, louder when it waits on the user", () => {
-    expect(inboxDotTone({ unreadCount: 4, attentionCount: 1 })).toBe("warning");
-    expect(inboxDotTone({ unreadCount: 4, attentionCount: 0 })).toBe("info");
-    expect(inboxDotTone({ unreadCount: 0, attentionCount: 0 })).toBeNull();
-  });
-
-  it("says in the button's label what is waiting", () => {
-    expect(inboxButtonLabel({ unreadCount: 4, attentionCount: 1 })).toBe("Inbox: 1 item waiting on you");
-    expect(inboxButtonLabel({ unreadCount: 4, attentionCount: 0 })).toBe("Inbox: 4 unread");
-    expect(inboxButtonLabel({ unreadCount: 0, attentionCount: 0 })).toBe("Inbox");
+  it("summarises what is waiting", () => {
+    expect(inboxSummary({ unreadCount: 4, attentionCount: 1 })).toBe("1 item waiting on you");
+    expect(inboxSummary({ unreadCount: 4, attentionCount: 0 })).toBe("4 unread");
+    expect(inboxSummary({ unreadCount: 0, attentionCount: 0 })).toBeNull();
   });
 });

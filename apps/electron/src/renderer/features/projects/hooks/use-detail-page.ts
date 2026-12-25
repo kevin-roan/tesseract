@@ -10,6 +10,7 @@ import { DETAIL_LABELS } from "../labels";
 import { claudeAccountOptions } from "../model";
 import type { ProjectTabId } from "../types";
 import { useClaudeAccount } from "./use-claude-account";
+import { useHideProject } from "./use-hide-project";
 import { useProjectDetail } from "./use-project-detail";
 import { useRemoveProject } from "./use-remove-project";
 
@@ -37,6 +38,11 @@ export function useDetailPage({ projectId, initialTab, tabAt, syncCount, refresh
 
   const account = useClaudeAccount({ project, accounts: state.accounts, setProject: detail.setProject, report: detail.report });
   const removal = useRemoveProject(project, onRemoved);
+  const hideProject = useHideProject();
+
+  const toggleHidden = useCallback(() => {
+    if (project) void hideProject(project, !project.hidden);
+  }, [hideProject, project]);
 
   const chips = useMemo(
     () => (project ? detailChips({ project, processes: state.processes, builds: state.builds, runs: detail.runs, git: state.git, accounts: state.accounts }) : []),
@@ -98,6 +104,7 @@ export function useDetailPage({ projectId, initialTab, tabAt, syncCount, refresh
     actions,
     refresh,
     copyPath,
+    toggleHidden,
     removal,
     renameOpen,
     openRename: () => setRenameOpen(true),

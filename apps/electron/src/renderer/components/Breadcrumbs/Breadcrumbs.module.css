@@ -15,9 +15,9 @@
   min-width: 0;
   max-width: 240px;
   overflow: hidden;
-  padding: 2px 6px;
+  padding: 2px 8px;
   border: 0;
-  border-radius: var(--to-radius-xs);
+  border-radius: var(--to-radius-pill);
   background: transparent;
   color: var(--to-text-secondary);
   font: inherit;

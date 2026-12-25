@@ -30,6 +30,7 @@ import type { OpencodeExec } from "../opencode";
 import { defaultBinary, expandHome, pathWith, resolveBinary } from "./binary";
 import { AGENT_DRIVERS } from "./drivers";
 import { probeProvider } from "./probe";
+import { pickSmallModel, type SmallModel } from "./small-model";
 import { ProviderSecrets, type SecretValues } from "./secrets";
 import { blankProvider, DEFAULT_SELECTION, isBuiltIn, ProviderStore, type ProviderCheck, type SavedProvider, type SavedProviders } from "./store";
 import type { AgentDriver } from "./types";
@@ -184,6 +185,11 @@ export class ProviderService {
     if (!provider.enabled) throw conflict(`${name} is turned off. Turn it on in Settings → Providers.`);
     requireFits(provider.agent, name, selection.model ?? undefined, selection.effort ?? undefined);
     return { runtime: this.runtime(provider), model: selection.model ?? undefined, effort: selection.effort ?? undefined };
+  }
+
+  /** What a small side job of a chat runs with, such as putting a reply into spoken words. */
+  smallModel(id: string, chatModel?: string): SmallModel {
+    return pickSmallModel(this.models(this.require(id), this.checks.get(id)), chatModel);
   }
 
   /** Runs the built-in OpenCode provider's CLI; null while it is missing or turned off. */

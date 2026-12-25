@@ -16,6 +16,7 @@ import type {
   AgentRunEvent,
   Transcription,
   SttStatus,
+  TtsStatus,
   Upload,
   Artifact,
   BuildJob,
@@ -27,6 +28,7 @@ import type {
   ClaudeAuthStatus,
   ClaudeAccountList,
   Inbox,
+  BrainContext,
   Verdict,
   InboxItem,
   ListeningPorts,
@@ -759,6 +761,20 @@ export const sampleIosAppRun: AppRun = {
   viewer: { kind: "ios", udid: sampleSimDevice.udid },
 };
 
+export const sampleBrainContext: BrainContext = {
+  id: "brn_0123456789",
+  projectId: "electron-hello",
+  title: "Desktop sidebar",
+  summary: "Sidebar and context menus of the desktop app",
+  state: "ready",
+  error: null,
+  characters: 58,
+  sourceSessionId: "5b0f6a3e-2c1d-4e8f-9a7b-1c2d3e4f5a6b",
+  sourceRunId: "run_2b8d4f6h0j",
+  createdAt: TS,
+  updatedAt: TS,
+};
+
 export const sampleVerdict: Verdict = {
   id: "vrd_0123456789",
   name: "Sidebar bugs",
@@ -796,4 +812,9 @@ export const sampleVerdict: Verdict = {
   createdAt: TS,
   updatedAt: TS,
   completedAt: null,
+};
+
+export const sampleTtsStatus: TtsStatus = {
+  supported: true,
+  voices: [{ id: "en_US-lessac-medium", name: "Lessac", accent: "US", quality: "medium", sizeBytes: 63_201_294, installed: false, installing: false, progress: 0, error: null }],
 };

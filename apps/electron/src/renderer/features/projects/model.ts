@@ -266,7 +266,8 @@ export function matches(project: Project, query: string): boolean {
   return tokens.every((token) => haystack.includes(token));
 }
 
-export function inTab(activity: Pick<Activity, "kind">, tab: ListTab): boolean {
+export function inTab({ activity, hidden }: { activity: Pick<Activity, "kind">; hidden: boolean }, tab: ListTab): boolean {
+  if (hidden || tab === "hidden") return hidden && tab === "hidden";
   if (tab === "active") return activity.kind !== "idle";
   if (tab === "idle") return activity.kind === "idle";
   return true;
@@ -293,6 +294,7 @@ export function cardModel(project: Project, processes: readonly ProcessInfo[], b
     commitWhen: formatRelativeTime(lastCommit?.date, now),
     tags: project.buildTargets.map(targetLabel),
     confidential: project.confidential ? { label: CONFIDENTIAL_LABEL, tone: "warning" } : null,
+    hidden: project.hidden ?? false,
   };
 }
 

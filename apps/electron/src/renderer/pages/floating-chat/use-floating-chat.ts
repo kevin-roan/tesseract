@@ -13,6 +13,8 @@ import { projectOptions } from "../../features/agents/model";
 import { useQuickRunsStore } from "../../features/agents/quick-runs-store";
 import { withAppCommands } from "../../features/agents/slash-commands";
 import { useAgentsUi } from "../../features/agents/store";
+import { useNewChatBrain } from "../../features/brain/hooks/use-brain-draft";
+import { useBrainEvents } from "../../features/brain/hooks/use-brain-events";
 import { useVoiceHost } from "../../features/voice";
 import { ipc } from "../../lib/ipc";
 import { useChatSwitching } from "../../shell/hooks/use-chat-switching";
@@ -25,11 +27,13 @@ export function useFloatingChat() {
   const { projects } = useAgentProjects();
   const runner = useStartRun();
   const attachments = useAgentAttachments();
+  const brain = useNewChatBrain();
   const fileMentions = useFileMentions(ui.draft.projectId);
   const agentChoice = useDraftChoice();
   const claudeCommands = useSlashCommands(ui.draft.projectId, agentChoice.choice?.agent ?? null);
   const slashCommands = useMemo(() => withAppCommands(claudeCommands), [claudeCommands]);
   useAgentEvents();
+  useBrainEvents();
   useIncognitoRoot();
   useVoiceHost();
 
@@ -57,6 +61,8 @@ export function useFloatingChat() {
         prompt: attachments.prompt(text),
         projectId: ui.draft.projectId,
         attachmentIds: attachments.uploadIds,
+        brainContextIds: brain.ids,
+        needsMe: ui.draft.needsMe,
         ...agentChoice.start,
       },
       { open: false },
@@ -78,7 +84,7 @@ export function useFloatingChat() {
 
   return {
     collapsed,
-    hasDraft: ui.draft.prompt.trim() !== "" || attachments.hasItems,
+    hasDraft: ui.draft.prompt.trim() !== "" || attachments.hasItems || brain.hasItems,
     minimize: () => setCollapsed(true),
     restore: () => setCollapsed(false),
     conversationId,
@@ -89,6 +95,7 @@ export function useFloatingChat() {
       agentChoice,
       options: projectOptions(projects),
       attachments,
+      brain,
       busy: runner.busy,
       error: runner.error,
       focusToken: ui.focusToken,

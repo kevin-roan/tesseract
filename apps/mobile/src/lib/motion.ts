@@ -1,6 +1,6 @@
-import { Easing, ReduceMotion, type WithTimingConfig } from "react-native-reanimated";
+import { Easing, ReduceMotion, type WithSpringConfig, type WithTimingConfig } from "react-native-reanimated";
 
-import { Durations, Easings, WINDOW_MOTION_MS } from "@/theme";
+import { Durations, Easings, WindowSprings } from "@/theme";
 
 const [x1, y1, x2, y2] = Easings.standard;
 
@@ -15,8 +15,6 @@ export function motionTiming(duration?: number): WithTimingConfig {
 
 export const linearTiming = motionTiming;
 
-/** Constant speed, for the floating windows: the steep standard curve makes their travel look like a jump. */
-export function windowTiming(): WithTimingConfig {
-  "worklet";
-  return { duration: WINDOW_MOTION_MS, easing: Easing.linear, reduceMotion: ReduceMotion.System };
+export function windowSpring(kind: keyof typeof WindowSprings): WithSpringConfig {
+  return { ...WindowSprings[kind], reduceMotion: ReduceMotion.System };
 }

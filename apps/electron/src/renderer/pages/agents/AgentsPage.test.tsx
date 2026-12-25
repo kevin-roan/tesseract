@@ -69,8 +69,13 @@ function withProviders(settings: ProviderSettings | null) {
 const changed = (id: string, change: Partial<Provider>) => sampleProviderSettings.providers.map((provider) => (provider.id === id ? { ...provider, ...change } : provider));
 const CODEX_DEFAULT: ProviderSettings = { ...sampleProviderSettings, defaultSelection: { providerId: "codex-work", model: "gpt-6-sol", effort: "high" } };
 
+async function mainComposerInput() {
+  const inputs = await screen.findAllByRole("textbox", { name: "Ask anything. @ files, $ skills, / commands" }, SLOW);
+  return inputs.find((input) => !input.closest("aside"))!;
+}
+
 async function openComposer() {
-  const input = await screen.findByRole("textbox", { name: "Ask anything. @ files, $ skills, / commands" }, SLOW);
+  const input = await mainComposerInput();
   const composer = composerOf(input);
   const trigger = () => within(composer).getByRole("button", { name: AGENT_MODEL_PICKER_LABELS.picker });
   return {
@@ -98,7 +103,7 @@ describe("AgentsPage", () => {
   it("opens the new conversation view and fills a suggestion without sending", async () => {
     renderRoutes(ROUTES, "/agents");
     fireEvent.click(await screen.findByRole("button", { name: "New conversation" }, SLOW));
-    const input = await screen.findByRole("textbox", { name: "Ask anything. @ files, $ skills, / commands" });
+    const input = await mainComposerInput();
     fireEvent.click(screen.getByRole("button", { name: "Fix failing tests" }));
     expect((input as HTMLTextAreaElement).value).toBe("Run the test suite, find the failing tests and fix them.");
     expect(useAgentsUi.getState().view).toBe("new");
@@ -106,7 +111,7 @@ describe("AgentsPage", () => {
 
   it("starts a conversation and selects the new run", async () => {
     renderRoutes(ROUTES, "/agents/new");
-    const input = await screen.findByRole("textbox", { name: "Ask anything. @ files, $ skills, / commands" }, SLOW);
+    const input = await mainComposerInput();
     fireEvent.change(input, { target: { value: "Write the release notes" } });
     fireEvent.click(screen.getByRole("button", { name: "Start conversation" }));
     await waitFor(() => expect(useAgentsUi.getState().view).toBe("conversation"));
@@ -170,7 +175,7 @@ describe("AgentsPage", () => {
     withProviders(null);
     withRoutes({ method: "GET", path: routePatterns.rest.opencodeModels, respond: () => ({ available: true, models: ["opencode/big-pickle", "anthropic/claude-sonnet-4-5"], efforts: { "anthropic/claude-sonnet-4-5": ["low", "high"] } }) });
     renderRoutes(ROUTES, "/agents/new");
-    const input = await screen.findByRole("textbox", { name: "Ask anything. @ files, $ skills, / commands" }, SLOW);
+    const input = await mainComposerInput();
     const composer = composerOf(input);
     fireEvent.click(within(composer).getByRole("button", { name: AGENT_MODEL_PICKER_LABELS.picker }));
     fireEvent.click(await screen.findByRole("button", { name: "OpenCode" }));
@@ -191,7 +196,7 @@ describe("AgentsPage", () => {
       respond: () => ({ available: true, models: ["opencode/big-pickle", "anthropic/claude-sonnet-4-5"], efforts: { "anthropic/claude-sonnet-4-5": ["low", "high"] } }),
     });
     renderRoutes(ROUTES, "/agents/new");
-    const input = await screen.findByRole("textbox", { name: "Ask anything. @ files, $ skills, / commands" }, SLOW);
+    const input = await mainComposerInput();
     const composer = composerOf(input);
     const pickModel = async (name: string) => {
       fireEvent.click(within(composer).getByRole("button", { name: AGENT_MODEL_PICKER_LABELS.picker }));
@@ -228,7 +233,7 @@ describe("AgentsPage", () => {
       }),
     );
     renderRoutes(ROUTES, "/agents/new");
-    const composer = composerOf(await screen.findByRole("textbox", { name: "Ask anything. @ files, $ skills, / commands" }, SLOW));
+    const composer = composerOf(await mainComposerInput());
     fireEvent.click(within(composer).getByRole("button", { name: COMPOSER_LABELS.attach }));
     fireEvent.click(await screen.findByRole("menuitem", { name: COMPOSER_LABELS.paste }));
     expect(await within(composer).findByLabelText("shot.png")).toBeTruthy();
@@ -249,10 +254,10 @@ describe("AgentsPage", () => {
     await waitFor(() => expect(starts).toHaveLength(1), SLOW);
     expect(starts[0]).toMatchObject({ prompt: "Ship it", projectId: "tesseract", agent: "claude", providerId: "claude" });
     await waitFor(() => expect(useAgentsUi.getState().view).toBe("conversation"));
-    expect(useAgentsUi.getState().draft).toEqual({ prompt: "", projectId: "", choice: null });
+    expect(useAgentsUi.getState().draft).toEqual({ prompt: "", projectId: "", choice: null, brainContexts: [], needsMe: false });
     await waitFor(() => expect(router.state.location.state).toBeNull());
     await router.navigate("/agents/new");
-    await screen.findByRole("textbox", { name: "Ask anything. @ files, $ skills, / commands" });
+    await mainComposerInput();
     expect(starts).toHaveLength(1);
   });
 
@@ -339,6 +344,7 @@ describe("AgentsPage", () => {
       const group = within(dialog).getByRole("group", { name: "Codex Work" });
       fireEvent.click(within(group).getByRole("option", { name: "GPT-6-Sol" }));
       expect(useAgentsUi.getState().draft.choice).toMatchObject({ providerId: "codex-work", model: "gpt-6-sol" });
+      expect(document.querySelector('[data-provider="codex-work"] [data-agent="codex"]')).toBeTruthy();
     });
 
     it("says why a provider is not ready and links to its settings", async () => {

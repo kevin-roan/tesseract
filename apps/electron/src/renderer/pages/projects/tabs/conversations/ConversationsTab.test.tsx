@@ -1,10 +1,17 @@
 import { fireEvent, screen } from "@testing-library/react";
 import type { ClaudeSession } from "@tesseract/protocol";
 import { sampleAgentRun, sampleClaudeSession } from "@tesseract/protocol/fixtures";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { resetChatRange } from "../../../../features/agents/chat-range";
 import { renderTab } from "../kit/testing";
 import { ConversationsTab } from "./ConversationsTab";
+
+const navigate = vi.fn();
+
+vi.mock("../../../../app/navigation", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  useNavigateTo: () => navigate,
+}));
 
 const session = (patch: Partial<ClaudeSession>): ClaudeSession => ({
   ...sampleClaudeSession,
@@ -42,9 +49,10 @@ describe("ConversationsTab", () => {
     );
     expect(screen.getByText("Fix the build")).toBeTruthy();
     expect(screen.getByText("Untitled chat")).toBeTruthy();
-    expect(screen.getByLabelText("Working")).toBeTruthy();
+    expect(screen.getByRole("status", { name: "Working" })).toBeTruthy();
     expect(screen.getAllByRole("button", { name: "Open chat" })).toHaveLength(2);
     fireEvent.click(screen.getAllByRole("button", { name: "Open chat" })[1]!);
-    expect(screen.getByRole("dialog")).toBeTruthy();
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(navigate).toHaveBeenCalledWith("agents", { session: expect.objectContaining({ sessionId: "s2" }) });
   });
 });

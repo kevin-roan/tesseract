@@ -103,6 +103,23 @@ describe("follow-ups", () => {
     expect(previousRun(second, [first, second, other])?.id).toBe("run_a");
     expect(previousRun(first, [first, second])).toBeNull();
   });
+
+  it("links a follow-up via resumedSessionId even when sessionId changes or is null", () => {
+    const resumed = run({ id: "run_b", sessionId: "s_new", resumedSessionId: "s1", startedAt: "2026-09-23T11:00:00Z" });
+    const pending = run({ id: "run_c", sessionId: null, resumedSessionId: "s_new", startedAt: "2026-09-23T12:00:00Z" });
+    const all = [first, resumed, pending, other];
+    expect(previousRun(resumed, all)?.id).toBe("run_a");
+    expect(previousRun(pending, all)?.id).toBe("run_b");
+    expect(isFollowUp(resumed, all)).toBe(true);
+    expect([...followUpIds(all)]).toEqual(["run_b", "run_c"]);
+  });
+
+  it("links a whole-session fork to the newest earlier run of forkedFromSessionId", () => {
+    const whole = run({ id: "run_f", sessionId: "fork_s", resumedSessionId: null, forkedFromRunId: null, forkedFromSessionId: "s1", startedAt: "2026-09-23T12:00:00Z" });
+    expect(previousRun(whole, [first, second, whole])?.id).toBe("run_b");
+    expect(isFollowUp(whole, [first, second, whole])).toBe(false);
+    expect([...followUpIds([first, second, whole])]).toEqual(["run_b"]);
+  });
 });
 
 describe("filters", () => {

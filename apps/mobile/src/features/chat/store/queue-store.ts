@@ -1,9 +1,17 @@
 import { create } from "zustand";
 
+import type { AgentRunBrainContext } from "@tesseract/protocol";
+
 import type { DraftAttachment } from "@/features/attachments/types";
 
 /** A message sent while Claude was still working, held until the run ends; `attachments` are what it shows of its files. */
-export type QueuedMessage = { id: string; prompt: string; attachmentIds: string[]; attachments: DraftAttachment[] };
+export type QueuedMessage = {
+  id: string;
+  prompt: string;
+  attachmentIds: string[];
+  attachments: DraftAttachment[];
+  brainContexts?: AgentRunBrainContext[];
+};
 
 type QueueStore = {
   /** Queued messages per run they wait on, oldest first. */
@@ -58,9 +66,10 @@ const EMPTY: QueuedMessage[] = [];
 export const useQueuedMessages = (runId: string) => useQueueStore((state) => state.queues[runId] ?? EMPTY);
 
 /** Queued messages handed back to the composer at once, in the order they were written. */
-export function combineQueued(messages: readonly QueuedMessage[]): { prompt: string; attachmentIds: string[] } {
+export function combineQueued(messages: readonly QueuedMessage[]): { prompt: string; attachmentIds: string[]; brainContexts: AgentRunBrainContext[] } {
   return {
     prompt: messages.map((message) => message.prompt).join("\n\n"),
     attachmentIds: messages.flatMap((message) => message.attachmentIds),
+    brainContexts: messages.flatMap((message) => message.brainContexts ?? []),
   };
 }

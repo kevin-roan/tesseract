@@ -12,6 +12,8 @@ export interface GroupBandProps {
   title: string;
   icon?: IconName | null;
   iconColor?: SemanticColor;
+  /** Takes the place of the icon, e.g. a tinted logo. */
+  leading?: ReactNode;
   count?: number | null;
   subtitle?: string | null;
   actionLabel?: string;
@@ -27,6 +29,7 @@ export function GroupBand({
   title,
   icon,
   iconColor = DEFAULT_BAND_ICON_COLOR,
+  leading,
   count,
   subtitle,
   actionLabel,
@@ -38,7 +41,7 @@ export function GroupBand({
 }: GroupBandProps) {
   return (
     <div className={cx(styles.band, className)}>
-      {icon ? <Icon name={icon} color={iconColor} className={styles.icon} /> : null}
+      {leading ?? (icon ? <Icon name={icon} color={iconColor} className={styles.icon} /> : null)}
       <Text as="h3" variant="label" className={styles.title} redact={redactTitle}>
         {title}
       </Text>

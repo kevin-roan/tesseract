@@ -51,6 +51,9 @@ export interface MenuItemProps extends Omit<ButtonHTMLAttributes<HTMLButtonEleme
   checkbox?: boolean;
   /** The label names a project or account: blank in incognito. */
   redact?: boolean;
+  /** Muted text after the label. */
+  meta?: string | null;
+  redactMeta?: boolean;
 }
 
 export function MenuItem({
@@ -65,6 +68,8 @@ export function MenuItem({
   type = "button",
   role = checkbox ? "menuitemcheckbox" : "menuitem",
   redact = false,
+  meta,
+  redactMeta = false,
   ...rest
 }: MenuItemProps) {
   return (
@@ -87,6 +92,11 @@ export function MenuItem({
       <span className={styles.itemLabel} data-private={redact ? "" : undefined}>
         {label}
       </span>
+      {meta ? (
+        <span className={styles.itemMeta} data-private={redactMeta ? "" : undefined}>
+          {meta}
+        </span>
+      ) : null}
       {showCheck ? <Icon name="check" className={cx(styles.check, selected ? styles.checkVisible : null)} /> : null}
     </button>
   );

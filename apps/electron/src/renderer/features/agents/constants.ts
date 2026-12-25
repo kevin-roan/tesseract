@@ -3,7 +3,7 @@ import type { Tone } from "../../theme/colors";
 export const AGENT_FILTERS = ["all", "running", "attention", "archived"] as const;
 export type AgentFilter = (typeof AGENT_FILTERS)[number];
 
-export const DETAIL_VIEWS = ["empty", "new", "conversation"] as const;
+export const DETAIL_VIEWS = ["empty", "new", "conversation", "session"] as const;
 export type DetailView = (typeof DETAIL_VIEWS)[number];
 
 export const FINAL_STATES = ["succeeded", "failed", "cancelled"] as const;
@@ -25,6 +25,7 @@ export const BADGE_MAX = 99;
 export const RUNS_INTERVAL_MS = 10_000;
 export const RUNS_HIDDEN_INTERVAL_MS = 60_000;
 export const DETAILS_INTERVAL_MS = 30_000;
+export const SESSION_LIVE_INTERVAL_MS = 3000;
 export const TIME_TICK_MS = 30_000;
 export const INBOX_LIMIT = 100;
 export const SESSIONS_LIMIT = 50;
@@ -41,15 +42,21 @@ export const SHELL_POLL_INTERVAL_MS = 2000;
 
 export const AGENTS_QUERY_KEYS = {
   runs: ["agents", "runs"] as const,
+  allRuns: ["agents", "runs", "all"] as const,
   archived: ["agents", "runs", "archived"] as const,
+  allArchived: ["agents", "runs", "archived", "all"] as const,
+  runDetail: (id: string) => ["agents", "runs", "detail", id] as const,
   inbox: ["agents", "inbox"] as const,
   sessions: ["agents", "sessions"] as const,
+  sessionMessages: (sessionId: string) => ["agents", "sessions", sessionId, "messages"] as const,
   slashCommands: ["agents", "slash-commands"] as const,
   fileMentions: (projectId: string, query: string) => ["agents", "file-mentions", projectId, query] as const,
   shells: (runId: string) => ["agents", "shells", runId] as const,
   shellLog: (runId: string, shellId: string) => ["agents", "shells", runId, shellId, "log"] as const,
   projects: ["projects"] as const,
 };
+
+export const MISSING_HISTORY_STALE_MS = 60_000;
 
 export const OPENCODE_MODELS_KEY = ["agents", "opencode-models"] as const;
 /** opencode's model list changes only when providers are added on the host. */
@@ -91,3 +98,4 @@ export const DRAFT_KEY_RANDOM_CHARS = 6;
 
 export const QUICK_RUNS = { storageKey: "tesseract.quick-runs", limit: 50 } as const;
 export const SEEN_RUNS = { storageKey: "tesseract.seen-runs", limit: 500 } as const;
+export const PREVIOUS_CHATS = { storageKey: "tesseract.previous-chats", limit: 200 } as const;

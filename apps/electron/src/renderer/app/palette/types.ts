@@ -1,3 +1,4 @@
+import type { ForkOrigin } from "../../components/ForkedFrom";
 import type { LucideIcon } from "lucide-react";
 import type { IconName } from "../../theme/icons";
 
@@ -12,6 +13,10 @@ export interface PaletteCommand {
   redact?: boolean;
   /** The subtitle names a project: blank in incognito. */
   redactSubtitle?: boolean;
+  /** Where a forked chat came from. */
+  fork?: ForkOrigin | null;
+  /** Second line: the text that matched. */
+  excerpt?: string;
   keywords?: readonly string[];
   shortcut?: string;
   run(): void;
@@ -23,6 +28,7 @@ export interface PaletteResult {
   command: PaletteCommand;
   score: number;
   ranges: MatchRange[];
+  excerptRanges?: MatchRange[];
 }
 
 export interface PaletteSection {

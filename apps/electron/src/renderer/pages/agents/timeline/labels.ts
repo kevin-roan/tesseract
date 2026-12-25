@@ -10,6 +10,7 @@ export const ACTIVITY_LABELS = {
   thinking: "Thinking",
   ready: "Getting ready…",
   steps: (count: number) => (count === 1 ? "1 step" : `${count} steps`),
+  earlier: (count: number) => (count === 1 ? "Show 1 earlier step" : `Show ${count} earlier steps`),
   show: "Show steps",
   hide: "Hide steps",
 } as const;

@@ -28,6 +28,7 @@ async function read() {
   renderRoutes([{ path: "/", element: <ConversationView runId={conversationDoneRun.id} runs={CONVERSATION_RUNS} names={{}} onSelectRun={vi.fn()} /> }], "/");
   await screen.findByText(/^Done in/);
   fireEvent.click(screen.getAllByRole("button", { name: "Read aloud" }).at(-1)!);
+  await waitFor(() => expect(test.spoken.length).toBeGreaterThan(0));
 }
 
 describe("reading a reply aloud", () => {

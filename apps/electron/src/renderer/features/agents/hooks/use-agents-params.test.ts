@@ -1,3 +1,4 @@
+import { sampleClaudeSession } from "@tesseract/protocol/fixtures";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { usePaletteStore } from "../../../app/palette/store";
 import { resetAgentsUi, useAgentsUi } from "../store";
@@ -11,11 +12,16 @@ describe("agents navigation params", () => {
     expect(useAgentsUi.getState()).toMatchObject({ view: "conversation", selectedRunId: "run_1" });
   });
 
+  it("shows a chat started outside Tesseract", () => {
+    applyAgentsParams({ session: sampleClaudeSession }, vi.fn());
+    expect(useAgentsUi.getState()).toMatchObject({ view: "session", selectedSession: sampleClaudeSession, selectedRunId: null });
+  });
+
   it("opens the new view and starts immediately with send", () => {
     const start = vi.fn();
-    applyAgentsParams({ prompt: "Fix it", send: true, projectId: "tesseract", attachmentIds: ["upl_1"] }, start);
+    applyAgentsParams({ prompt: "Fix it", send: true, projectId: "tesseract", attachmentIds: ["upl_1"], agent: "codex", providerId: "codex-work", model: "gpt-5", effort: "high" }, start);
     expect(useAgentsUi.getState()).toMatchObject({ view: "new", draft: { prompt: "Fix it", projectId: "tesseract" } });
-    expect(start).toHaveBeenCalledWith({ prompt: "Fix it", projectId: "tesseract", attachmentIds: ["upl_1"] });
+    expect(start).toHaveBeenCalledWith({ prompt: "Fix it", projectId: "tesseract", attachmentIds: ["upl_1"], agent: "codex", providerId: "codex-work", model: "gpt-5", effort: "high" });
   });
 
   it("recognises one-shot send params", () => {

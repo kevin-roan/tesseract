@@ -60,15 +60,14 @@ export function useDesktopViewer(source: string, viewOnly: boolean) {
     back();
   }, [float, title, keepsControl, back]);
 
-  const barActions = useMemo<HeaderAction[]>(
-    () => [
-      ...(rotation.supported ? [{ ...DISPLAY_ACTIONS.rotate, onPress: rotation.toggle, active: rotation.landscape }] : []),
-      { ...DISPLAY_ACTIONS.fullscreen, onPress: enterFullscreen },
-      { ...DESKTOP_ACTIONS.float, disabled: !canFloat, onPress: floatAway },
-      { ...PAGE_ACTIONS.reconnect, onPress: reconnect },
-    ],
-    [rotation.supported, rotation.toggle, rotation.landscape, enterFullscreen, canFloat, floatAway, reconnect],
-  );
+  const keyboardAction: HeaderAction = { ...DESKTOP_ACTIONS.keyboard, active: keyboard.open, disabled: !controlling, onPress: keyboard.toggle };
+  const barActions: HeaderAction[] = [
+    ...(rotation.supported ? [{ ...DISPLAY_ACTIONS.rotate, onPress: rotation.toggle, active: rotation.landscape }] : []),
+    keyboardAction,
+    { ...DISPLAY_ACTIONS.fullscreen, onPress: enterFullscreen },
+    { ...DESKTOP_ACTIONS.float, disabled: !canFloat, onPress: floatAway },
+    { ...PAGE_ACTIONS.reconnect, onPress: reconnect },
+  ];
 
   const pointerLabel = DESKTOP_VIEW_COPY.pointer[pointerMode];
   const toolActions: HeaderAction[] = [
@@ -79,7 +78,6 @@ export function useDesktopViewer(source: string, viewOnly: boolean) {
       disabled: !controlling,
       onPress: () => setPointerMode(nextPointerMode),
     },
-    { ...DESKTOP_ACTIONS.keyboard, active: keyboard.open, disabled: !controlling, onPress: keyboard.toggle },
     { ...DESKTOP_ACTIONS.disconnect, onPress: nav.back },
   ];
 
@@ -95,7 +93,7 @@ export function useDesktopViewer(source: string, viewOnly: boolean) {
     onBarLayout,
     onBack: nav.back,
     fullscreen,
-    exitFullscreenAction: { ...DISPLAY_ACTIONS.exitFullscreen, onPress: exitFullscreen },
+    fullscreenActions: [keyboardAction, { ...DISPLAY_ACTIONS.exitFullscreen, onPress: exitFullscreen }],
     safeArea,
     keyboard,
     showToolbar: !fullscreen || ended || page.error !== null,

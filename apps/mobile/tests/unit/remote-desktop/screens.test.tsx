@@ -6,6 +6,7 @@ import HostDesktopScreen from "@/app/host/desktop";
 import HostDesktopViewScreen from "@/app/host/desktop/view";
 import { useFloatingScreenStore } from "@/features/floating-screen/store/floating-screen-store";
 import { useHostStore } from "@/features/host-shell/store/host-store";
+import { useIslandStore } from "@/features/island/store/island-store";
 import { useDesktopEntry } from "@/features/remote-desktop/hooks/use-desktop-entry";
 import { useDesktopSession } from "@/features/remote-desktop/hooks/use-desktop-session";
 import { DESKTOP_COPY, DESKTOP_VIEW_COPY } from "@/features/remote-desktop/utils/content";
@@ -201,7 +202,7 @@ describe("viewer screen", () => {
   it("holds a modifier for one key of the shortcut bar", async () => {
     const webview = await open();
     await post(webview, pageState({ control: true }));
-    await fireEvent.press(screen.getByTestId("desktop-keyboard"));
+    await fireEvent.press(screen.getByTestId("stage-keyboard"));
     expect(scripts()).toContain('{"kind":"keyboard","open":true}');
 
     await fireEvent.press(screen.getByTestId("desktop-hold-ctrl"));
@@ -216,10 +217,23 @@ describe("viewer screen", () => {
     expect(scripts()).toContain('{"kind":"keyboard","open":false}');
   });
 
+  it("keeps the keyboard beside the exit button in full screen, clear of the chat button", async () => {
+    const webview = await open();
+    await post(webview, pageState({ control: true }));
+    await fireEvent.press(screen.getByTestId("stage-fullscreen"));
+    expect(useIslandStore.getState().immersive).toBe(true);
+    await fireEvent.press(screen.getByTestId("stage-keyboard"));
+    expect(scripts()).toContain('{"kind":"keyboard","open":true}');
+    expect(screen.getByTestId("desktop-key-bar")).toBeTruthy();
+
+    await fireEvent.press(screen.getByTestId("stage-exit-fullscreen"));
+    expect(useIslandStore.getState().immersive).toBe(false);
+  });
+
   it("lifts the shortcut bar above the keyboard", async () => {
     const webview = await open();
     await post(webview, pageState({ control: true }));
-    await fireEvent.press(screen.getByTestId("desktop-keyboard"));
+    await fireEvent.press(screen.getByTestId("stage-keyboard"));
     // The style follows the keyboard on the UI thread, without rendering again.
     const lifted = async (height: number) => {
       await moveKeyboard(height);

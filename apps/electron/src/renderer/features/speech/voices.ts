@@ -10,6 +10,12 @@ export function sortVoices(voices: readonly SpeechVoice[], locale: string): Spee
   return [...voices].sort((a, b) => rank(a) - rank(b) || a.language.localeCompare(b.language) || a.name.localeCompare(b.name));
 }
 
-export function voiceOptions(voices: readonly SpeechVoice[], defaultLabel: string): ChoiceOption[] {
-  return [{ id: "", label: defaultLabel }, ...voices.map(({ id, name, language }) => ({ id, label: `${name} · ${language}` }))];
+/** English voices and the chosen one; every voice when the system has no English one. */
+export function englishVoices(voices: readonly SpeechVoice[], selectedId: string): SpeechVoice[] {
+  const english = ({ language }: SpeechVoice) => languageOf(language) === "en";
+  return voices.some(english) ? voices.filter((voice) => english(voice) || voice.id === selectedId) : [...voices];
+}
+
+export function voiceOptions(voices: readonly SpeechVoice[]): ChoiceOption[] {
+  return voices.map(({ id, name, language }) => ({ id, label: `${name} · ${language}` }));
 }

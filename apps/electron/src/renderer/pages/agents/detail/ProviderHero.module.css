@@ -1,0 +1,16 @@
+/* The minimum height leaves room for the composer's hints, which open upwards. */
+.hero {
+  display: flex;
+  flex: 1 0 auto;
+  align-items: center;
+  justify-content: center;
+  min-height: 176px;
+}
+
+.provider {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-width: 0;
+  max-width: 100%;
+}

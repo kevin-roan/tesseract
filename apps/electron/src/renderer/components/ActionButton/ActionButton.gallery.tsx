@@ -1,5 +1,6 @@
 import { defineGalleryEntry } from "../../app/define";
 import { GalleryColumn, GalleryRow } from "../../gallery/group-0";
+import { AgentLogo } from "../AgentLogo";
 import { ActionButton } from "./ActionButton";
 import { GALLERY_LABELS as L } from "./gallery-labels";
 
@@ -16,6 +17,11 @@ export default defineGalleryEntry({
         <ActionButton variant="destructive" label={L.destructive} />
         <ActionButton variant="flat" label={L.flat} />
         <ActionButton variant="link" label={L.link} />
+      </GalleryRow>
+      <GalleryRow caption={L.tones}>
+        <ActionButton tone="danger" label={L.stop} icon="stop-run" />
+        <ActionButton tone="success" label={L.shell} icon="shell" />
+        <ActionButton tone="claude" label={L.claude} mark={<AgentLogo agent="claude" />} />
       </GalleryRow>
       <GalleryRow caption={L.states}>
         <ActionButton variant="primary" label={L.disabled} disabled />

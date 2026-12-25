@@ -1,10 +1,10 @@
 import { useEffect } from "react";
 import { AppState } from "react-native";
-import { cancelAnimation, useAnimatedStyle, useSharedValue, withTiming, type SharedValue } from "react-native-reanimated";
+import { cancelAnimation, useAnimatedStyle, useSharedValue, withSpring, type SharedValue } from "react-native-reanimated";
 
-import { windowTiming } from "@/lib/motion";
+import { windowSpring } from "@/lib/motion";
 
-import { ISLAND_ORB_LIFT_SCALE } from "../utils/constants";
+import { ISLAND_LAND_SQUASH, ISLAND_ORB_LIFT_SCALE } from "../utils/constants";
 
 /**
  * Cross-fades the button at (`x`, `y`) with the window it opens into; `progress` is 1 while the window is open.
@@ -21,7 +21,7 @@ export function useIslandMorph(open: boolean, x: SharedValue<number>, y: SharedV
       progress.set(target);
       return;
     }
-    progress.set(withTiming(target, windowTiming()));
+    progress.set(withSpring(target, windowSpring(open ? "open" : "close")));
   }, [open, progress]);
 
   useEffect(() => {
@@ -33,10 +33,15 @@ export function useIslandMorph(open: boolean, x: SharedValue<number>, y: SharedV
     return () => subscription.remove();
   }, [open, progress]);
 
-  const button = useAnimatedStyle(() => ({
-    opacity: 1 - Math.min(1, progress.get() / span),
-    transform: [{ translateX: x.get() }, { translateY: y.get() }, { scale: 1 + (ISLAND_ORB_LIFT_SCALE - 1) * lift.get() }],
-  }), [span]);
+  const button = useAnimatedStyle(() => {
+    const p = progress.get();
+    // The closing spring dips below 0: the button gives under the window landing on it, then springs back.
+    const landing = 1 + Math.min(0, p) * ISLAND_LAND_SQUASH;
+    return {
+      opacity: 1 - Math.max(0, Math.min(1, p / span)),
+      transform: [{ translateX: x.get() }, { translateY: y.get() }, { scale: (1 + (ISLAND_ORB_LIFT_SCALE - 1) * lift.get()) * landing }],
+    };
+  }, [span]);
 
   return { button, progress };
 }

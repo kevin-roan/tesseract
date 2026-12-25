@@ -1,4 +1,4 @@
-import { AgentBadge } from "../../../../components/AgentBadge";
+import { Icon } from "../../../../components/Icon";
 import { Switch } from "../../../../components/Switch";
 import { Text } from "../../../../components/Text";
 import { useAgentChoice } from "../../../../features/agents/hooks/use-agent-choice";
@@ -18,14 +18,13 @@ export interface ClaudeCalloutProps {
 
 export function ClaudeCallout({ assigned, hint, choice, onChange, onChoice }: ClaudeCalloutProps) {
   const state = useAgentChoice(choice, onChoice);
-  const name = state.provider?.name ?? L.agent;
   return (
     <div className={styles.callout} data-active={assigned || undefined}>
-      <AgentBadge agent={state.provider?.agent} />
+      <Icon name="agent" size="lg" color="text-secondary" />
       <div className={styles.calloutText}>
-        <Text variant="label">{L.assignTo(name)}</Text>
+        <Text variant="label">{L.assignAgent}</Text>
         <Text variant="caption" color="text-secondary" wrap lines={null}>
-          {hint ? L.claudeHints[hint](name) : L.claudeOff(name)}
+          {hint ? L.claudeHints[hint] : L.claudeOff}
         </Text>
         {assigned ? (
           <div className={styles.calloutPickers}>
@@ -33,7 +32,7 @@ export function ClaudeCallout({ assigned, hint, choice, onChange, onChoice }: Cl
           </div>
         ) : null}
       </div>
-      <Switch checked={assigned} label={L.assignTo(name)} onChange={onChange} />
+      <Switch checked={assigned} label={L.assignAgent} onChange={onChange} />
     </div>
   );
 }

@@ -32,6 +32,7 @@ function inbox(overrides: object = {}) {
     projectName: () => "Electron hello",
     frameworkOf: () => "electron",
     titleOf: (item: { title: string }) => item.title,
+    forkOf: () => null,
     unreadCount: 1,
     attentionCount: 1,
     loading: false,
@@ -83,6 +84,12 @@ describe("InboxScreen", () => {
     expect(state.headerActions[0].onPress).toHaveBeenCalled();
   });
 
+  it("says which items are about a fork", async () => {
+    mockInbox.mockReturnValue(inbox({ forkOf: (item: { id: string }) => (item.id === sampleInbox.items[0].id ? { title: "Fix the login", runId: null } : null) }));
+    await render(<InboxScreen />);
+    expect(screen.getAllByText("forked from Fix the login")).toHaveLength(1);
+  });
+
   it("shows the empty and error states", async () => {
     mockInbox.mockReturnValue(inbox({ sections: [], headerActions: [] }));
     await render(<InboxScreen />);
@@ -110,10 +117,14 @@ describe("chat screens", () => {
       open,
       newChat: jest.fn(),
       projectName: () => null,
+      forkOf: () => ({ title: null, runId: null }),
+      needsMe: () => true,
       refreshing: false,
       refresh: jest.fn(),
     });
     await render(<ChatsScreen />);
+    expect(screen.getByText("forked from another chat")).toBeOnTheScreen();
+    expect(screen.getByText("Needs me")).toBeOnTheScreen();
     await fireEvent.press(screen.getByText(sampleClaudeSession.title!));
     expect(open).toHaveBeenCalledWith(sampleClaudeSession);
   });

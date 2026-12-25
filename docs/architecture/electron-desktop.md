@@ -176,8 +176,10 @@ sequenceDiagram
 All windows are frameless. macOS uses `hiddenInset` traffic lights at (14, 14);
 Linux and Windows draw `WindowControls` in the renderer. The background colour
 is set before first paint from the active scheme (`#09090A` dark, `#F5F5F6` light)
-so there is no white flash. Zoom is `webContents.setZoomFactor`, persisted as
-`zoom` in settings.
+so there is no white flash. Zoom is `webContents.setZoomFactor` with
+`zoomMode: "isolated"`, so each window zooms on its own. The main window's zoom is
+persisted as `zoom` in settings, the others by window kind in `windowZoom`
+(`src/main/windows/zoom.ts`).
 
 Each window receives a `RuntimeInfo` through `additionalArguments`
 (`--tesseract-runtime=<json>`: platform, arch, version, window kind, fixtures,
@@ -500,7 +502,9 @@ actions and old scripts that call the app with `--sync` keep working.
 - **Command palette** (`app/palette/`) and global shortcuts (`app/shortcuts/`) replace
   the GTK accelerators. The palette has a second mode, the floating conversation search
   (`openConversationSearch()`, mode `conversations`): the sidebar and Agents search buttons and
-  `agents?search` open it, one row per chat (its newest turn), matched on prompt and project. The
+  `agents?search` open it, one row per chat (its newest turn), matched on prompt and project. Its
+  **Messages** toggle (off each time it opens) also searches what was said, on the controller
+  (`GET /v1/agent/runs/search`), and lists those chats with an excerpt. The
   palette, dialogs, Preferences and the issue sheet blur what is behind them (`--to-overlay-blur`).
 - **Voice input** (`features/voice/`, `components/Voice/`): a mic button in the Agents, host chat and
   sidebar composers records the default microphone (MediaRecorder, mp4/ogg/webm, whichever Chromium
@@ -512,25 +516,36 @@ actions and old scripts that call the app with `--sync` keep working.
   one; with none on screen a new chat opens. One session per window, shared by all its composers.
   The desktop environment may claim Alt+Space for itself (e.g. KRunner or a window menu); then use
   the mic button.
-- **Read aloud** (`features/speech/`): the speaker button beside Copy reads a reply with the computer's own voices; a
+- **Read aloud** (`features/speech/`): the speaker button beside Copy reads a reply with a Piper voice from the connected
+  computer, falling back to this computer's own voices (`engine/read-aloud.ts`; voices are downloaded and deleted in
+  Settings → Read aloud). What it says is written first by a small model of the reply's provider (`script.ts`,
+  `POST /v1/tts/script`), so no markdown is read out; when that fails the reply itself is read. Chats started outside Tesseract have the button too. A
   bar above the composer shows the sentence being read, with skip, pause, speed and stop. Speed and voice are saved in
   the settings (`readAloudRate`, `readAloudVoice`) and change from the bar or Settings → Read aloud. `player.ts` is the
   only writer of `useSpeechStore`; it reads one sentence at a time through a `SpeechEngine`. macOS and Windows use
   Chromium's `speechSynthesis`. On Linux Chromium has no voices without speech-dispatcher, so main runs `espeak-ng`
   (`src/core/speech/`, IPC `speech.synthesize`) and the renderer plays the WAV; the deb recommends the package, AppImage
-  users install it themselves. A reply is read under its run id, so a follow-up keeps it going; it stops once no view in
-  the window shows that chat, and pauses while dictating.
+  users install it themselves. A reply is read under its run id, so a follow-up keeps it going; once no view in the
+  main window shows that chat, the reading goes on and its player moves above the sidebar composer (`BackgroundSpeech`; to the
+  bottom of the page while the sidebar is hidden), where clicking the sentence goes back to the chat. Windows without a
+  sidebar stop reading instead, as does switching machines. It pauses while dictating.
 - **Fork a chat** (`forkDraft` in `use-conversation.ts`): the fork button under a reply (every finished turn for Claude, only the
   newest for OpenCode, see `canForkRun`), **Fork chat** in the ⋯ menu or `chatFork` (Prefix f) shows the chat up to that turn.
   Nothing is sent until the first message, which starts a new chat with `fork: { runId }`; Cancel goes back. The original is
   not touched, also while it is still working. The fork shows the copied turns (`previousRun`) but is listed, archived and
-  deleted on its own; the fork icon in its header opens the original.
+  deleted on its own; the "forked from …" line under its header title links to the original. Every list that names chats (sidebar,
+  Overview, palette, inbox, project chats, quick cards, verdicts) shows a fork's origin with `ForkedFrom` ("forked from …", as GitHub does), from
+  `forkLookup` in `features/agents/model.ts` (`chatForks` in the protocol package, which the phone uses too).
 - **`/new <prompt>`** in any Agents composer (also the sidebar one) starts a chat with that prompt in
   the same project and opens it in a chat window (`window.openChat(runId)`, route `/chat/<runId>`,
   window kind `chat`, one per run, closing it does not touch the chat). `/clear` and `/new` are
   listed among Claude's slash commands with the `app` tag. The follow-up composer's Clear chat button
   (Alt+C) does the same as `/clear` and keeps the draft. Clearing while the agent works hides the
   earlier turns but keeps the working turn on screen; a notice's Show chat undoes a clear.
+- **Needs me** (`components/NeedsMe`): a green chip above the input of every chat composer, shown once something is
+  typed and as long as the chat is marked. In an open chat it saves at once (`useNeedsMe`); a new chat takes it along
+  with its first message. Marked chats are green in the sidebar, Overview, a project's Chats tab and quick chat cards,
+  and stay listed past the 30 days and the sidebar limits until the chip is clicked again. The mobile app does the same.
 - **Composer hints** (`components/Composer/use-composer-hints.ts`): `/` at the start lists commands; `$` lists
   skills and `@` searches the project's files (`GET /v1/projects/:id/files/search`), both anywhere in the text.
   A skill is inserted as `/name`, a file as `@path` (quoted when it has spaces).

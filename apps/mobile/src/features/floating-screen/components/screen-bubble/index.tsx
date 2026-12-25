@@ -1,5 +1,6 @@
 import { View, type ViewStyle } from "react-native";
 import { GestureDetector, GestureHandlerRootView, type GestureType } from "react-native-gesture-handler";
+import type { Icon } from "phosphor-react-native";
 import Animated, { type AnimatedStyle } from "react-native-reanimated";
 
 import Pressable from "@/components/ui/pressable";
@@ -9,11 +10,12 @@ import { useThemeStyles } from "@/hooks/use-theme-styles";
 import { playHaptic } from "@/lib/haptics";
 import { IconSize, Timings } from "@/theme";
 
-import { BUBBLE_ACTIONS, BUBBLE_CLOSE_ACTION, FLOATING_SCREEN_COPY, FLOATING_SCREEN_ICONS } from "../../utils/content";
+import { BUBBLE_ACTIONS, BUBBLE_CLOSE_ACTION, FLOATING_SCREEN_COPY } from "../../utils/content";
 import createStyles from "./styles";
 
 export type ScreenBubbleProps = {
   name: string;
+  icon: Icon;
   badge: DesktopBadge;
   /** The window is open in its place. */
   hidden: boolean;
@@ -23,9 +25,8 @@ export type ScreenBubbleProps = {
   style: AnimatedStyle<ViewStyle>;
 };
 
-const ScreenBubble = ({ name, badge, hidden, onPress, onClose, gesture, style }: ScreenBubbleProps) => {
+const ScreenBubble = ({ name, icon: BubbleIcon, badge, hidden, onPress, onClose, gesture, style }: ScreenBubbleProps) => {
   const { theme, styles } = useThemeStyles(createStyles);
-  const BubbleIcon = FLOATING_SCREEN_ICONS.bubble;
 
   return (
     <Animated.View

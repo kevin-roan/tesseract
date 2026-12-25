@@ -19,6 +19,8 @@ export const ISLAND_CAPSULE_WIDTH = 120;
 export const ISLAND_CAPSULE_HEIGHT = 44;
 /** Share of the way out of the chat button over which the button and the chat window trade places. */
 export const ISLAND_MERGE_SPAN = 0.15;
+/** How much the button shrinks for each unit the closing spring overshoots. */
+export const ISLAND_LAND_SQUASH = 4;
 export const CAPTURE_CARD_MAX_WIDTH = 420;
 /** Seconds of fling velocity added to where the island lands. */
 export const ISLAND_ORB_FLING_PROJECTION = 0.12;

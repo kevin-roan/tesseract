@@ -92,7 +92,7 @@ app withdraws its tokens from every paired computer (`api/live-activity.ts`), or
 - The iOS module keeps the latest push tokens and sends them again when JS starts listening: iOS hands them out at launch,
   before the island code is loaded.
 - `onPushToken` → `client.registerLiveActivity({ kind, token, activityId })` on the active sandbox. The app no longer sends
-  `pinned`; the controller still accepts it from older versions.
+  `pinned`; the controller accepts it from older versions and ignores it.
 
 ### Actions and deep links
 

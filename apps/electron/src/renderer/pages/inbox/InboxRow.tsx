@@ -1,4 +1,5 @@
 import type { InboxItem } from "@tesseract/protocol";
+import { ForkedFrom, forkText } from "../../components/ForkedFrom";
 import { Icon } from "../../components/Icon";
 import { IconButton } from "../../components/IconButton";
 import { ProjectLogo } from "../../components/ProjectLogo";
@@ -23,7 +24,7 @@ export function InboxRow({ row, onOpen, onMarkRead }: InboxRowProps) {
   return (
     <Row
       className={styles.row}
-      label={joinMeta(unread && L.unread, row.project, row.kindLabel, row.title, row.time)}
+      label={joinMeta(unread && L.unread, row.project, row.kindLabel, row.title, row.fork && forkText(row.fork), row.time)}
       onActivate={() => onOpen(item)}
       hoverActions={unread ? <IconButton icon="check" label={L.markRead} size={24} onClick={() => onMarkRead(item)} /> : undefined}
     >
@@ -45,6 +46,7 @@ export function InboxRow({ row, onOpen, onMarkRead }: InboxRowProps) {
           </Text>
           {unread ? <ToneDot tone={row.attention ? meta.tone : "info"} /> : null}
         </span>
+        <ForkedFrom fork={row.fork} />
         <span className={styles.line}>
           {row.project ? (
             <Text variant="caption" color="text-tertiary" className={styles.project} redact>

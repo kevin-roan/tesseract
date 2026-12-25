@@ -5,9 +5,12 @@ import type { AgentChoiceState } from "../../features/agents/hooks/use-agent-cho
 import type { AgentAttachments } from "../../features/agents/hooks/use-attachments";
 import type { ProjectOption } from "../../features/agents/model";
 import type { NewDraft } from "../../features/agents/store";
+import type { BrainDraft } from "../../features/brain/hooks/use-brain-draft";
 import { useComposerVoice } from "../../features/voice";
 import { ChoicePickers } from "../agents/shared/ChoicePickers";
 import { AttachmentDrafts } from "../agents/shared/AttachmentDrafts";
+import { BrainButton } from "../agents/shared/BrainButton";
+import { BrainDrafts } from "../agents/shared/BrainChips";
 import { useNewChatCommands } from "../agents/shared/use-new-chat-commands";
 import { ProjectPicker } from "../agents/detail/ProjectPicker";
 import { FLOATING_CHAT_LABELS } from "./labels";
@@ -18,6 +21,7 @@ export interface FloatingNewProps {
   agentChoice: AgentChoiceState;
   options: readonly ProjectOption[];
   attachments: AgentAttachments;
+  brain: BrainDraft;
   busy: boolean;
   error: string | null;
   focusToken: number;
@@ -29,7 +33,7 @@ export interface FloatingNewProps {
 }
 
 /** The quick chat's composer, without the header card, suggestions or account picker. */
-export function FloatingNew({ draft, agentChoice, options, attachments, busy, error, focusToken, slashCommands, fileMentions, onDraft, onSubmit, onSendToMain }: FloatingNewProps) {
+export function FloatingNew({ draft, agentChoice, options, attachments, brain, busy, error, focusToken, slashCommands, fileMentions, onDraft, onSubmit, onSendToMain }: FloatingNewProps) {
   const inputRef = useRef<HTMLTextAreaElement | null>(null);
   const voice = useComposerVoice(draft.prompt, (prompt) => onDraft({ prompt }));
   useNewChatCommands(inputRef);
@@ -43,6 +47,7 @@ export function FloatingNew({ draft, agentChoice, options, attachments, busy, er
         value={draft.prompt}
         onChange={(prompt) => onDraft({ prompt })}
         voice={voice}
+        needsMe={{ active: draft.needsMe, onToggle: () => onDraft({ needsMe: !draft.needsMe }) }}
         onSubmit={onSubmit}
         placeholder={FLOATING_CHAT_LABELS.placeholder}
         sendLabel={FLOATING_CHAT_LABELS.send}
@@ -50,7 +55,7 @@ export function FloatingNew({ draft, agentChoice, options, attachments, busy, er
         busy={busy}
         locked={agentChoice.locked}
         hasAttachments={attachments.hasItems}
-        attachmentsBlocked={attachments.blocked}
+        attachmentsBlocked={attachments.blocked || brain.blocked}
         onAttach={attachments.attach}
         onDropFiles={attachments.dropFiles}
         inputRef={inputRef}
@@ -63,7 +68,13 @@ export function FloatingNew({ draft, agentChoice, options, attachments, busy, er
             <ChoicePickers state={agentChoice} />
           </>
         }
-        tray={<AttachmentDrafts attachments={attachments} />}
+        tray={
+          <>
+            <BrainDrafts draft={brain} />
+            <AttachmentDrafts attachments={attachments} />
+          </>
+        }
+        accessories={<BrainButton draft={brain} projectId={draft.projectId || null} />}
       />
     </div>
   );

@@ -10,6 +10,18 @@ export function keepFocus(element: HTMLElement): void {
   element.addEventListener("mousedown", (event) => event.preventDefault());
 }
 
+/**
+ * Stops iOS from selecting text and opening its edit menu on a touch surface. Its selection gestures (long press,
+ * double tap, two-finger drag) also cancel the page's own touches. Pointer events still arrive.
+ */
+export function blockNativeTouch(element: HTMLElement): void {
+  for (const type of ["touchstart", "touchmove", "touchend"] as const) {
+    element.addEventListener(type, (event) => {
+      if (event.cancelable) event.preventDefault();
+    }, { passive: false });
+  }
+}
+
 /** Space the embedding app's floating chrome covers, exposed to CSS as `--inset-top` / `--inset-bottom`. */
 export function applyInsets(insets: { top: number; bottom: number }): void {
   const style = document.documentElement.style;

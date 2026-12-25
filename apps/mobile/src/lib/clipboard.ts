@@ -15,3 +15,13 @@ function loadClipboard(): typeof ExpoClipboard | null {
 export const Clipboard = loadClipboard();
 
 export const COPY_FEEDBACK_MS = 1600;
+
+export async function copyToClipboard(text: string): Promise<boolean> {
+  if (!Clipboard) return false;
+  try {
+    await Clipboard.setStringAsync(text);
+    return true;
+  } catch {
+    return false;
+  }
+}

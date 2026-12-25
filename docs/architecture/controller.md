@@ -48,6 +48,7 @@ apps/controller/src/
 | `display`, `vnc-bridge` | `xdpyinfo` probe, RFB banner probe of 5901, screenshots, WS↔TCP bridge |
 | `agent-runs`, `agent-stream` | headless `claude -p` runs (with `--append-system-prompt <confidentialPrompt(id)>` in a confidential project), stream-json parsing into `AgentRunEvent`s |
 | `uploads`, `transcriptions` | phone attachments in `/workspace/.tesseract/uploads`, speech-to-text of voice notes ([below](#uploads-and-speech-to-text)) |
+| `brain`, `brain-source`, `brain-text` | contexts saved from chats or written by hand, and handing them to runs ([below](#brain)) |
 | `issues` | project issues (per-project numbers, board ordering, comments, `issue.*` events) and Claude automation: agent runs for issues assigned to Claude, run lifecycle → issue status, follow-up comments resuming the session, reconcile after a restart ([issues.md](issues.md)) |
 | `inbox`, `claude-hooks` | the notification inbox (dedupe, read state, pruning, `inbox.updated`) and the mapping of Claude Code hook calls onto it ([below](#inbox-and-claude-hooks)) |
 | `push` | registered Expo push tokens and pushes of inbox items through `TESSERACT_PUSH_URL` ([below](#inbox-and-claude-hooks)) |
@@ -100,6 +101,7 @@ running, which is how it runs on a laptop for development and tests.
 | Data | Where | Notes |
 |---|---|---|
 | Processes, terminals (metadata), builds, artifacts, agent runs and their events, the inbox (newest 1 000 items), uploads, push devices, live activity tokens, settings (the STT profile) | `$TESSERACT_DATA_DIR/state.db` | SQLite, WAL. Back up with the controller stopped ([operations](../runbooks/operations.md#back-up-volumes)) |
+| Brain contexts | `$TESSERACT_DATA_DIR/brain/<id>.md`, the rest in `state.db` table `brain_contexts` | 0600 files, 0700 dir |
 | Token | `$TESSERACT_DATA_DIR/token` | 0600, unless `TESSERACT_TOKEN` is set |
 | Device tokens, used claim `jti`s | `state.db` tables `device_tokens` (SHA-256 of each token, never the token) and `used_claim_jtis` (kept until `exp` + 30 s) | [Claim and device tokens](#claim-and-device-tokens) |
 | Process and build logs | `$TESSERACT_DATA_DIR/logs/<id>.log` | rotated to `<id>.log.1` at 5 MiB (one rotation kept) |
@@ -360,11 +362,28 @@ claude -p --output-format stream-json --verbose --permission-mode <mode | $TESSE
 - Finished runs can be archived (`archived_at`, hidden from the default list,
   `agent.updated` again) or deleted with their events (`agent.deleted`; inbox
   items keep their row, unlinked). Running runs are skipped by both.
+- `needs_me` marks a chat the user wants to check. It sits on the chat's newest run
+  only: a follow-up takes it over, and only the user clears it.
 - Cancel kills the process group. The run ends as `cancelled`. Anything the
   run left in its group or session (a dev server started with `&`) is stopped
   when it ends and reported as a `system` event.
 - Without credentials, Claude exits within about a second ("Not logged in ·
   Please run /login") and the run ends as `failed`.
+
+## Brain
+
+A brain context is a Markdown file about a piece of work that any chat can start from.
+
+- **Writing.** A tool-less one-shot call to the chat's own provider (Claude with `sonnet`, the others with the chat's
+  model in `plan` mode in an empty folder), 5 minutes at most. It gets the chat (a Claude transcript, which includes what a
+  fork copied; else the stored runs), the files the chat and its subagents edited, and the contexts the chat started from.
+  A chat over 240,000 characters loses its tool calls first, then its middle.
+- **Updating.** `refresh` also gives the agent the current text and asks for its next version. The title stays.
+- **Using.** `brainContextIds` puts the texts in a `<tesseract-brain>` block ahead of the prompt: a content block of its own
+  for Claude, so transcripts still show only what the user typed, and the start of the prompt for the others. The run keeps
+  `brainContexts: { id, title }[]`; `prompt` stays as typed. The agent's session holds the text, so follow-ups don't repeat it.
+- **Confidential projects.** Their contexts are redacted, attach only to runs of that project and cannot be moved out of it.
+- After a restart, a context left in `writing` becomes `ready` with its old text, or `failed` without one.
 
 ## Uploads and speech-to-text
 
@@ -540,7 +559,7 @@ the last 7 days plus the runs started today → `usage`, zeros when transcripts 
 changed, sends ActivityKit pushes straight to APNs (`services/apns.ts`, `node:http2`, one
 session per host reused and reopened on close, 10 s per request):
 
-- every `activity` token gets `event: "update"` (always, when it was registered `pinned`), or `event: "end"` with a `dismissal-date`
+- every `activity` token gets `event: "update"`, or `event: "end"` with a `dismissal-date`
   of now, so it leaves the lock screen at once, when no run or command is left (those tokens are then deleted; the next activity
   registers a new one);
 - with no `activity` token, a run that just started is sent as `event: "start"` to every
@@ -719,7 +738,7 @@ provider, its driver (`drivers/<agent>.ts`) builds the arguments and stdin and p
   deleted is refused (409).
 - **Environment:** the controller's, then the provider's variables and home folder, then `TESSERACT_AGENT_RUN_ID` and
   the confidential settings. Confidential projects run with Claude only.
-- **Chat titles** (`run-titles.ts`): with `autoTitle` the chat's own provider writes the title, Claude with Haiku and the
+- **Chat titles** (`run-titles.ts`): with `autoTitle` the chat's own provider writes the title, again on every follow-up (from the current title, the last turn and the new prompt), Claude with Haiku and the
   others with the chat's model. That extra call stays in the other CLIs' own history.
 - **Storage:** settings are the `providers` entry of the `settings` table, each provider read by itself so a damaged one
   does not lose the others. `providers.checks` has the last findings, so models show at once after a restart.

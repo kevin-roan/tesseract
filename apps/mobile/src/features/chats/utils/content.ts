@@ -37,6 +37,13 @@ export const CHATS_TAB_COPY = {
   forked: "Fork",
 } as const;
 
+export const FORKED_FROM_COPY = {
+  prefix: "forked from",
+  unknown: "another chat",
+  full: (title: string) => `Forked from “${title}”`,
+  fullUnknown: "Forked from another chat",
+} as const;
+
 export const CHATS_SCREEN_COPY = {
   title: "Chats",
   subtitle: "Conversations on this computer",

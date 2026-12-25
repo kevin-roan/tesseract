@@ -1,6 +1,6 @@
 import type { AgentRun } from "@tesseract/protocol";
 import type { ChoiceOption } from "../../../../components/ChoiceDropdown";
-import { chatTitle } from "../../../../features/agents/model";
+import { chatTitle, forkLookup } from "../../../../features/agents/model";
 import { HOST_TERMINAL_KINDS, type HostShellState, type HostTerminalKind } from "../../../../../shared/contracts/hostShell";
 import type { MasterHostState } from "../../../../../shared/contracts/masterHost";
 import type { HostGitAction, SyncLinkSummary } from "../../../../../shared/contracts/syncback";
@@ -124,5 +124,6 @@ export const NEW_CHAT = "new";
 
 export function hostChatOptions(runs: readonly AgentRun[] | undefined, claudeTitles = false, limit = 30): ChoiceOption[] {
   const recent = [...(runs ?? [])].sort((a, b) => b.startedAt.localeCompare(a.startedAt)).slice(0, limit);
-  return [{ id: NEW_CHAT, label: L.newChat }, ...recent.map((run) => ({ id: run.id, label: chatTitle(run, claudeTitles) }))];
+  const forkOf = forkLookup(runs ?? [], claudeTitles);
+  return [{ id: NEW_CHAT, label: L.newChat }, ...recent.map((run) => ({ id: run.id, label: chatTitle(run, claudeTitles), ...(forkOf(run) ? { icon: "fork" as const } : {}) }))];
 }

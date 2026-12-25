@@ -4,14 +4,16 @@ import { ReplyCopy } from "./ReplyCopy";
 import styles from "./RunTimeline.module.css";
 
 export interface ReplyActionsProps {
-  /** The run the reply belongs to. */
+  /** The run the reply belongs to, or the message it is in a `sessionId`. */
   id: string;
+  /** The chat outside Tesseract the reply is from. */
+  sessionId?: string;
   text: string | null | undefined;
   /** Starts a new chat from this turn; left out where that is not possible. */
   onFork?: () => void;
 }
 
-export function ReplyActions({ id, text, onFork }: ReplyActionsProps) {
+export function ReplyActions({ id, sessionId, text, onFork }: ReplyActionsProps) {
   const reply = text?.trim() ? text : null;
   if (!reply && !onFork) return null;
   return (
@@ -19,7 +21,7 @@ export function ReplyActions({ id, text, onFork }: ReplyActionsProps) {
       {reply ? (
         <>
           <ReplyCopy text={reply} />
-          <SpeakButton id={id} text={reply} className={styles.replySpeak} />
+          <SpeakButton id={id} sessionId={sessionId} text={reply} className={styles.replySpeak} />
         </>
       ) : null}
       {onFork ? <ForkButton onFork={onFork} /> : null}

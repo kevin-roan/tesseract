@@ -24,7 +24,7 @@ export const SECTION_KEYWORDS: Readonly<Record<PreferencesSectionId, readonly st
   providers: ["agent", "codex", "opencode", "antigravity", "cursor", "claude", "model", "effort", "api key", "environment"],
   claude: ["agent", "login", "token", "usage", "chat titles"],
   stt: ["voice", "microphone", "dictation", "transcription", "whisper"],
-  "read-aloud": ["speech", "voice", "speak", "listen", "text to speech", "tts", "speed"],
+  "read-aloud": ["speech", "voice", "speak", "listen", "text to speech", "tts", "speed", "piper", "model", "download"],
   about: ["version", "updates", "cli", "command line", "files", "advanced"],
   connection: ["controller", "machines", "api url", "token", "pairing", "phones", "qr"],
   account: ["profile", "sign in", "sign out", "tailscale", "login"],

@@ -81,7 +81,7 @@
   height: 32px;
   padding: 0;
   border: none;
-  border-radius: var(--to-radius-md);
+  border-radius: var(--to-radius-pill);
   background: var(--to-accent);
   color: var(--to-text-on-accent);
   transition: var(--to-state-transition);

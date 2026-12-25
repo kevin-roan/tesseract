@@ -30,6 +30,17 @@ describe("ProjectCard", () => {
     }
   });
 
+  it("hides and unhides without opening", () => {
+    const onOpen = vi.fn();
+    const onToggleHidden = vi.fn();
+    const { rerender } = render(<ProjectCard model={MINIMAL} onOpen={onOpen} onToggleHidden={onToggleHidden} />);
+    fireEvent.click(screen.getByRole("button", { name: "Hide plain" }));
+    expect(onToggleHidden).toHaveBeenCalledWith(MINIMAL);
+    rerender(<ProjectCard model={{ ...MINIMAL, hidden: true }} onOpen={onOpen} onToggleHidden={onToggleHidden} />);
+    expect(screen.getByRole("button", { name: "Unhide plain" })).toBeTruthy();
+    expect(onOpen).not.toHaveBeenCalled();
+  });
+
   it("hides empty optional parts", () => {
     const { container } = render(<ProjectCard model={MINIMAL} onOpen={vi.fn()} />);
     expect(container.querySelector(".subtitle")).toBeNull();

@@ -7,6 +7,7 @@ export const PLACEHOLDER_GLYPH_SIZE = 48;
 export const CHIP_ICON_SIZE = 16;
 /** With a single provider the model menu offers a search box only once its list is this long. */
 export const MODEL_SEARCH_MIN_OPTIONS = 8;
+export const HERO_LOGO_SIZE = 40;
 export const RAIL_GLYPH_SIZE = 16;
 export const GROUP_GLYPH_SIZE = 12;
 /** The rail's favorites entry; provider ids start with a letter. */

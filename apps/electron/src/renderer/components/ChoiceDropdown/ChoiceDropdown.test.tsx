@@ -38,6 +38,23 @@ describe("ChoiceDropdown", () => {
     fireEvent.keyDown(trigger, { key: "ArrowDown" });
     expect(trigger.getAttribute("aria-expanded")).toBe("true");
   });
+
+  it("unfolds an option's details without picking it", () => {
+    const onChange = vi.fn();
+    const details = { icon: "usage" as const, label: (option: { id: string }) => `About ${option.id}`, render: (id: string) => <p>details of {id}</p> };
+    render(<ChoiceDropdown options={PROJECT_CHOICES} value="all" onChange={onChange} ariaLabel="Project" details={details} />);
+    fireEvent.click(screen.getByRole("button", { name: "Project" }));
+    fireEvent.click(screen.getByRole("button", { name: "About tesseract" }));
+    expect(screen.getByText("details of tesseract")).toBeTruthy();
+    fireEvent.keyDown(screen.getByRole("option", { name: "retail-app" }), { key: "ArrowRight" });
+    expect(screen.getByText("details of retail-app")).toBeTruthy();
+    expect(screen.queryByText("details of tesseract")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "About retail-app" }));
+    expect(screen.queryByText("details of retail-app")).toBeNull();
+    expect(onChange).not.toHaveBeenCalled();
+    expect(screen.getByRole("listbox")).toBeTruthy();
+  });
+
   it("skips disabled options with the arrow keys", () => {
     const options = [
       { id: "a", label: "Alpha" },

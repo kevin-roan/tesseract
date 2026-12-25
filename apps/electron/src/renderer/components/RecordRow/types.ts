@@ -16,5 +16,6 @@ export interface RecordStatus {
   label: string;
   tone?: Tone;
   glyph?: boolean;
+  /** In progress: a pulsing badge, or a spinner in place of the glyph. */
   live?: boolean;
 }

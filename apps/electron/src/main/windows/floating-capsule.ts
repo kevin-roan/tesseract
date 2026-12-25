@@ -46,6 +46,7 @@ export async function applyCapsule(window: BrowserWindow, state: CapsuleState): 
   const target = resizeFromCorner(bounds, collapsed ? capsule : state.size, area);
   if (process.platform === "darwin") window.setWindowButtonVisibility(!collapsed);
   if (collapsed) {
+    window.setMaximumSize(0, 0);
     window.setMinimumSize(target.width, target.height);
     window.setBounds(target);
     window.setMaximumSize(target.width, target.height);
@@ -57,4 +58,9 @@ export async function applyCapsule(window: BrowserWindow, state: CapsuleState): 
   await placeInCompositor(window, target, collapsed ? Math.round(target.height / 2) : null, current).catch((error: unknown) =>
     log.warn(`could not place the floating chat: ${String(error)}`),
   );
+}
+
+/** Fits the capsule to a new zoom; an open window keeps its size. */
+export async function refitCapsule(window: BrowserWindow): Promise<void> {
+  if (isCollapsed(window)) await applyCapsule(window, markCollapsed(window, true));
 }

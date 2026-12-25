@@ -14,4 +14,8 @@ export const GALLERY_LABELS = {
   sizeSm: "sm",
   sizeDialog: "dialog",
   states: "states",
+  tones: "tones",
+  stop: "Stop",
+  shell: "Shell",
+  claude: "Claude CLI",
 } as const;

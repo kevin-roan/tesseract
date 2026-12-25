@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { ChoiceDropdown, type ChoiceOption } from "../../../components/ChoiceDropdown";
+import { ChoiceDropdown, type ChoiceDetails, type ChoiceOption } from "../../../components/ChoiceDropdown";
 import { Icon } from "../../../components/Icon";
 import type { SemanticColor } from "../../../theme/colors";
 import type { IconName } from "../../../theme/icons";
@@ -16,14 +16,15 @@ export interface PickerPillProps<T extends string> {
   tooltip: string;
   disabled?: boolean;
   redact?: boolean;
+  details?: ChoiceDetails<T>;
   onChange(id: NoInfer<T>): void;
 }
 
-export function PickerPill<T extends string>({ icon, iconColor = "text-secondary", glyph, options, value, tooltip, disabled, redact, onChange }: PickerPillProps<T>) {
+export function PickerPill<T extends string>({ icon, iconColor = "text-secondary", glyph, options, value, tooltip, disabled, redact, details, onChange }: PickerPillProps<T>) {
   return (
     <div className={styles.pill}>
       {glyph ?? (icon ? <Icon name={icon} size={PILL_GLYPH_SIZE} color={iconColor} /> : null)}
-      <ChoiceDropdown options={options} value={value} onChange={onChange} tooltip={tooltip} disabled={disabled} redact={redact} className={styles.dropdown} />
+      <ChoiceDropdown options={options} value={value} onChange={onChange} tooltip={tooltip} disabled={disabled} redact={redact} details={details} className={styles.dropdown} />
     </div>
   );
 }

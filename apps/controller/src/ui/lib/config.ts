@@ -218,6 +218,7 @@ export const DESKTOP_GESTURE_OPTIONS: DesktopGestureOptions = {
   longPressMs: 500,
   dragDelayMs: 120,
   pinchSlop: 24,
+  stillSlop: 4,
   scrollSlop: 12,
 };
 

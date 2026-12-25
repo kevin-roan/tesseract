@@ -12,6 +12,7 @@ import {
   fixtureAttentionItems,
   fixtureClaudeCommands,
   fixtureProjectFiles,
+  fixtureReplies,
   fixtureRunningRun,
   fixtureTerminalSession,
   minutesAgo,
@@ -103,6 +104,16 @@ function remove({ body }: HttpFixtureRequest) {
   world.runs = world.runs.filter((run) => !ids.has(run.id) || run.state === "running");
   world.archived = world.archived.filter((run) => !ids.has(run.id));
   return { count: before - world.runs.length - world.archived.length };
+}
+
+export function searchRuns({ query }: HttpFixtureRequest) {
+  const terms = (query.get("q") ?? "").toLowerCase().split(/\s+/).filter(Boolean);
+  const said = (run: AgentRun) => fixtureReplies[run.id] ?? run.prompt;
+  return {
+    matches: state()
+      .runs.filter((run) => terms.every((term) => said(run).toLowerCase().includes(term)))
+      .map((run) => ({ run, excerpt: said(run) })),
+  };
 }
 
 export default defineHttpFixtures([

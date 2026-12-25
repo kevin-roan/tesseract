@@ -1,66 +1,51 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { useWindowDimensions, type LayoutChangeEvent } from "react-native";
+import type { LayoutChangeEvent } from "react-native";
 import { useLocalSearchParams } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import type { TesseractClient } from "@tesseract/client";
 
 import type { HeaderAction } from "@/components/ui/header";
 import { useFullscreen } from "@/features/sandbox/hooks/use-fullscreen";
 import { usePageImmersiveSync, usePageInsetsSync } from "@/features/sandbox/hooks/use-page-insets-sync";
-import { useWebPageSession } from "@/features/sandbox/hooks/use-web-page-session";
+import { usePageKeyboard } from "@/features/sandbox/hooks/use-page-keyboard";
 import { DISPLAY_ACTIONS, PAGE_ACTIONS } from "@/features/sandbox/utils/actions";
 import { displayInsets } from "@/features/sandbox/utils/display";
-import { pageTone, stateLabel } from "@/features/sandbox/utils/states";
 import { useRotationToggle } from "@/hooks/use-orientation-lock";
-import { originOf } from "@/lib/url";
 
-import { hostKeys } from "../api/query-keys";
 import type { HostDeviceKind } from "../types";
 import { androidScreenName } from "../utils/android";
-import { HOST_DEVICE_COPY, HOST_SCREEN } from "../utils/content";
-import { HOST_DEVICES } from "../utils/devices";
+import { HOST_SCREEN } from "../utils/content";
+import { DEVICE_ACTIONS, DEVICE_TOOLBARS } from "../utils/device-page";
 import { iosScreenName } from "../utils/ios";
+import { useDeviceFloat } from "./use-device-float";
+import { useDeviceSession } from "./use-device-session";
 import { useHostAndroidStatus } from "./use-host-android-status";
-import { useHostClient } from "./use-host-client";
 import { useHostIosStatus } from "./use-host-ios-status";
 import { useHostNavigation } from "./use-host-navigation";
 
-const UNSUPPORTED = new Error(HOST_DEVICE_COPY.unsupported);
-
 export function useHostDeviceScreen(kind: HostDeviceKind) {
   const nav = useHostNavigation();
-  const spec = HOST_DEVICES[kind];
-  const { host, hydrated, client } = useHostClient();
+  const { serial } = useLocalSearchParams<{ serial?: string }>();
+  const session = useDeviceSession({ kind, serial, surface: "screen" });
+  const { page, state, takesCommands, connected, send, host, hydrated, client } = session;
   const { status: android } = useHostAndroidStatus(client !== null && kind === "android");
   const { status: ios } = useHostIosStatus(client !== null && kind === "ios");
-  const window = useWindowDimensions();
-  const [maxSize] = useState(() => spec?.maxSize(window.width, window.height, window.scale) ?? 0);
-  const { serial } = useLocalSearchParams<{ serial?: string }>();
+  const float = useDeviceFloat(kind, serial);
 
-  const target = useMemo(
-    () => ({
-      key: host ? [...hostKeys.page(host, kind), serial ?? null] : hostKeys.root,
-      client: client,
-      origin: host ? originOf(host.baseUrl) : null,
-    }),
-    [host, client, kind, serial],
-  );
-  const build = useCallback(
-    (client: TesseractClient) => (spec ? spec.pageUrl(client, maxSize, serial) : Promise.reject(UNSUPPORTED)),
-    [spec, maxSize, serial],
-  );
-  const page = useWebPageSession(kind, kind, build, client !== null && spec !== null, undefined, target);
-
-  const { pairForScreen } = nav;
+  const { pairForScreen, back } = nav;
   useEffect(() => {
     if (hydrated && !client) pairForScreen({ kind, serial });
   }, [hydrated, client, pairForScreen, kind, serial]);
+
+  const live = takesCommands && connected;
+  const showKeyboard = useCallback((open: boolean) => send({ kind: "keyboard", open }), [send]);
+  const keyboard = usePageKeyboard(showKeyboard, live);
 
   const safeArea = useSafeAreaInsets();
   const rotation = useRotationToggle();
   const { fullscreen, enter: enterFullscreen, exit: exitFullscreen } = useFullscreen();
   const [barBottom, setBarBottom] = useState(0);
-  const insets = useMemo(() => displayInsets({ barBottom, safeBottom: safeArea.bottom, fullscreen }), [barBottom, safeArea.bottom, fullscreen]);
+  const safeBottom = takesCommands ? 0 : safeArea.bottom;
+  const insets = useMemo(() => displayInsets({ barBottom, safeBottom, fullscreen }), [barBottom, safeBottom, fullscreen]);
   usePageInsetsSync(page.surfaceRef, page.connection, insets);
   usePageImmersiveSync(page.surfaceRef, page.connection, fullscreen);
 
@@ -69,29 +54,43 @@ export function useHostDeviceScreen(kind: HostDeviceKind) {
     setBarBottom(y + height);
   }, []);
 
-  const { reconnect } = page;
-  const barActions = useMemo<HeaderAction[]>(
-    () => [
-      ...(rotation.supported ? [{ ...DISPLAY_ACTIONS.rotate, onPress: rotation.toggle, active: rotation.landscape }] : []),
-      { ...DISPLAY_ACTIONS.fullscreen, onPress: enterFullscreen },
-      { ...PAGE_ACTIONS.reconnect, onPress: reconnect },
-    ],
-    [rotation.supported, rotation.toggle, rotation.landscape, enterFullscreen, reconnect],
-  );
-  const name = kind === "android" ? androidScreenName(android.data, serial) : iosScreenName(ios.data, serial);
-  const title = spec?.title ?? HOST_SCREEN.title;
+  const title = session.title ?? HOST_SCREEN.title;
+  const name = (kind === "android" ? androidScreenName(android.data, serial) : iosScreenName(ios.data, serial)) ?? state?.deviceName ?? undefined;
+
+  const floatAway = () => {
+    float(name ?? title);
+    back();
+  };
+
+  const barActions: HeaderAction[] = [
+    ...(rotation.supported ? [{ ...DISPLAY_ACTIONS.rotate, onPress: rotation.toggle, active: rotation.landscape }] : []),
+    { ...DISPLAY_ACTIONS.fullscreen, onPress: enterFullscreen },
+    { ...DEVICE_ACTIONS.float, disabled: client === null, onPress: floatAway },
+    { ...PAGE_ACTIONS.reconnect, onPress: page.reconnect },
+  ];
+
+  const { keys, rotates } = DEVICE_TOOLBARS[kind];
+  const keyboardAction: HeaderAction = { ...DEVICE_ACTIONS.keyboard, active: keyboard.open, disabled: !live, onPress: keyboard.toggle };
+  const toolActions: HeaderAction[] = [
+    ...keys.map(({ key, ...action }) => ({ ...action, disabled: !live, onPress: () => send({ kind: "key", key }) })),
+    keyboardAction,
+    ...(rotates ? [{ ...DEVICE_ACTIONS.rotate, disabled: !live, onPress: () => send({ kind: "rotate" }) }] : []),
+  ];
 
   return {
     nav,
-    page: spec ? page : { ...page, error: UNSUPPORTED, isLoading: false },
+    page,
     barActions,
-    exitFullscreenAction: { ...DISPLAY_ACTIONS.exitFullscreen, onPress: exitFullscreen },
+    toolActions,
+    showToolbar: takesCommands && !fullscreen,
+    keyboard,
+    fullscreenActions: [...(takesCommands ? [keyboardAction] : []), { ...DISPLAY_ACTIONS.exitFullscreen, onPress: exitFullscreen }],
     fullscreen,
     safeArea,
     onBarLayout,
     title,
     subtitle: [name, host?.name].filter(Boolean).join(" · ") || undefined,
-    badge: { label: stateLabel(page.connection), tone: pageTone(page.connection) },
+    badge: session.badge,
   };
 }
 

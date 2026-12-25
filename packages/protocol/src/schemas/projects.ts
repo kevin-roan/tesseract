@@ -57,6 +57,8 @@ export const ProjectSchema = z.object({
   kind: ProjectKindSchema.optional(),
   /** `claude`: linked automatically from a Claude Code chat (host runtime); `user`: added by hand. Older controllers omit it. */
   source: ProjectSourceSchema.optional(),
+  /** Left out of the apps' project lists unless asked for. Older controllers omit it. */
+  hidden: z.boolean().optional(),
 });
 export type Project = z.infer<typeof ProjectSchema>;
 
@@ -125,6 +127,9 @@ export type CreateProject = z.infer<typeof CreateProjectSchema>;
 /** `name: null` drops the custom name, so the project falls back to its package.json name or id. */
 export const RenameProjectSchema = z.object({ name: NameSchema.nullable() });
 export type RenameProject = z.infer<typeof RenameProjectSchema>;
+
+export const SetProjectHiddenSchema = z.object({ hidden: z.boolean() });
+export type SetProjectHidden = z.infer<typeof SetProjectHiddenSchema>;
 
 export const CreateProjectResponseSchema = z.object({
   project: ProjectSchema,

@@ -9,6 +9,8 @@ import {
   directMachineUrl,
   directNotice,
   dismissDirectNotice,
+  claimNetworkMachine,
+  discoverNetwork,
   DISCOVERY_MESSAGES,
   discoverDocker,
   discoveryDisabled,
@@ -39,6 +41,7 @@ import {
 import { effectiveEnv } from "../../core/docker";
 import { dropMasterHost, isLoopbackUrl, parseMasterHostLink, type SavedMasterHost } from "../../core/master-host";
 import { createLogger } from "../../core/log";
+import { runCommand } from "../../core/process";
 import { CONFIG_FILE_NAME } from "../../core/paths";
 import type {
   AddMachineOptions,
@@ -47,6 +50,7 @@ import type {
   ConnectionSnapshot,
   DirectPairingInfo,
   DiscoveryResult,
+  NetworkMachine,
   SavedMachine,
 } from "../../shared/contracts/connection";
 import { IpcError } from "../../shared/ipc-types";
@@ -376,6 +380,25 @@ async function directPairing(): Promise<DirectPairingInfo | null> {
   return { link, url, name, local: isLoopbackUrl(url), active: (await activeConnection())?.apiUrl === direct.apiUrl };
 }
 
+let networkFound: NetworkMachine[] = [];
+
+async function network(): Promise<NetworkMachine[]> {
+  const { fixtures, isTest } = mainContext();
+  if (fixtures || isTest) return [];
+  const saved = (await connectionSnapshot()).machines.map((item) => item.apiUrl);
+  networkFound = await discoverNetwork(runCommand, effectiveEnv(), saved);
+  return networkFound;
+}
+
+/** Only claims what `network()` listed, so the renderer can't aim the request elsewhere. */
+async function claimNetwork(url: string): Promise<ConnectionInput> {
+  const machine = networkFound.find((item) => item.url === url);
+  if (!machine) throw new IpcError("not_found", CONNECTION_MESSAGES.unknownMachine);
+  const input = await claimNetworkMachine(machine).catch(() => null);
+  if (!input) throw new IpcError("unavailable", CONNECTION_MESSAGES.claimRefused(machine.name));
+  return input;
+}
+
 async function refreshStatus(): Promise<ConnectionSnapshot> {
   await probeStatuses();
   return connectionSnapshot();
@@ -409,6 +432,8 @@ export default defineService(
       return changed();
     },
     directPairing: () => directPairing(),
+    network: () => network(),
+    claimNetwork: (_context, url) => claimNetwork(url),
   },
   {
     start: async () => {

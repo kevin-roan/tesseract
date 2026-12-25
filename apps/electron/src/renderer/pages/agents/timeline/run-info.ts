@@ -7,6 +7,7 @@ import type { TimelineItem } from "./model";
 export { formatBytes } from "../../../features/agents/format";
 export {
   chatTitle,
+  forkLookup,
   isFinal,
   plainText,
   previousRun,
@@ -35,6 +36,12 @@ export function earlierRuns(run: AgentRun, runs: readonly AgentRun[]): AgentRun[
   return turns;
 }
 
+/** The Claude session a chat was started in outside Tesseract, and when its first run here took over. */
+export function outsideSession(run: AgentRun, runs: readonly AgentRun[]): { sessionId: string; until: string } | null {
+  const first = earlierRuns(run, runs)[0] ?? run;
+  return first.agent === "claude" && first.resumedSessionId ? { sessionId: first.resumedSessionId, until: first.startedAt } : null;
+}
+
 /** The chat's newest turn a new chat can be forked from; turns copied from the chat it was forked from do not count. */
 export function forkableTurn(run: AgentRun, runs: readonly AgentRun[]): AgentRun | null {
   const turns = [...earlierRuns(run, runs), run].filter((turn) => turn.id === run.id || turn.sessionId === run.sessionId);
@@ -46,7 +53,8 @@ export function forkOrigin(run: AgentRun, runs: readonly AgentRun[]): AgentRun |
   const first = [...earlierRuns(run, runs), run].findLast((turn) => turn.forkedFromSessionId);
   if (!first) return null;
   const source = runs.filter((other) => other.sessionId === first.forkedFromSessionId);
-  return source.reduce<AgentRun | null>((newest, other) => (newest && newest.startedAt >= other.startedAt ? newest : other), null);
+  const candidates = source.length > 0 ? source : runs.filter((other) => other.resumedSessionId === first.forkedFromSessionId);
+  return candidates.reduce<AgentRun | null>((newest, other) => (newest && newest.startedAt >= other.startedAt ? newest : other), null);
 }
 
 /** Where a rerun of `run` starts from, when it was the first turn of a fork. */

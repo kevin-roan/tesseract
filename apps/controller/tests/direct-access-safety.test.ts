@@ -49,7 +49,7 @@ const open = async (name: string, path: string) => (await t.json<{ project: { id
 describe("single instance", () => {
   test("a second serve exits before touching the live database, whatever its bind address", async () => {
     await stopAfter();
-    const env = { ...process.env, HOME: home, XDG_DATA_HOME: undefined, TESSERACT_HOST_WORKSPACE: undefined, SHELL: "/bin/sh", TESSERACT_LOG_LEVEL: "error" };
+    const env = { ...process.env, HOME: home, XDG_DATA_HOME: undefined, TESSERACT_HOST_WORKSPACE: undefined, TESSERACT_HOST_WORKSPACE_PUBLIC_URL: undefined, TESSERACT_HOST_SHELL_PUBLIC_URL: undefined, SHELL: "/bin/sh", TESSERACT_LOG_LEVEL: "error" };
     const spawn = (bind: string, port: string) =>
       Bun.spawn([process.execPath, ENTRY, "host", "workspace", "serve", "--bind", bind, "--port", port], { env, stdout: "ignore", stderr: "pipe" });
     const port = await freePort();

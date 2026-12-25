@@ -58,6 +58,10 @@
   caret-color: var(--to-accent);
 }
 
+.messagesToggle {
+  margin-right: 12px;
+}
+
 .input::placeholder {
   color: var(--to-text-tertiary);
 }
@@ -124,6 +128,34 @@
   color: var(--to-text);
 }
 
+.tall {
+  min-height: 52px;
+}
+
+.itemText {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.itemLine {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.itemExcerpt {
+  overflow: hidden;
+  color: var(--to-text-secondary);
+  font-size: 12px;
+  line-height: 16px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .itemTitle {
   flex: 0 1 auto;
   min-width: 0;
@@ -132,6 +164,10 @@
   text-overflow: ellipsis;
   white-space: nowrap;
   line-height: 18px;
+}
+
+.itemFork {
+  max-width: 40%;
 }
 
 .itemSubtitle {
@@ -154,6 +190,13 @@
   background: transparent;
   color: var(--to-highlight);
   font-weight: 500;
+}
+
+.status {
+  padding: 8px;
+  color: var(--to-text-tertiary);
+  font-size: 12px;
+  line-height: 16px;
 }
 
 .empty {

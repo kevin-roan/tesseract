@@ -93,9 +93,9 @@
 .action {
   flex: none;
   min-height: 28px;
-  padding: 0 8px;
+  padding: 0 10px;
   border: none;
-  border-radius: var(--to-radius-sm);
+  border-radius: var(--to-radius-pill);
   background: transparent;
   color: var(--to-accent-strong);
   font-size: 13px;

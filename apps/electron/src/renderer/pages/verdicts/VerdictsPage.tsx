@@ -5,6 +5,7 @@ import { ConfirmDialog } from "../../components/ConfirmDialog";
 import { EmptyState } from "../../components/EmptyState";
 import { ListGroup } from "../../components/GroupBand";
 import { PageBody } from "../../components/PageBody";
+import { useForkLookup } from "../../features/agents/hooks/use-fork-lookup";
 import { VERDICT_ICON, VERDICTS_MAX_WIDTH } from "../../features/verdicts/constants";
 import { useVerdictsPage, type VerdictsPageModel } from "../../features/verdicts/hooks/use-verdicts-page";
 import { VERDICTS_LABELS as L } from "../../features/verdicts/labels";
@@ -20,6 +21,7 @@ function VerdictsState({ page }: { page: VerdictsPageModel }) {
 }
 
 function VerdictGroup({ title, verdicts, page }: { title: string; verdicts: readonly Verdict[]; page: VerdictsPageModel }) {
+  const forkOf = useForkLookup();
   if (verdicts.length === 0) return null;
   return (
     <ListGroup title={title} count={verdicts.length}>
@@ -30,6 +32,7 @@ function VerdictGroup({ title, verdicts, page }: { title: string; verdicts: read
             verdict={verdict}
             expanded={page.expandedIds.has(verdict.id)}
             focused={page.focusId === verdict.id}
+            forkOf={forkOf}
             onToggle={page.toggleExpanded}
             onOpenChat={page.openChat}
             onRunNow={page.runNow}

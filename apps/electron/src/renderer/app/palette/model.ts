@@ -85,6 +85,18 @@ export function mergeRanges(ranges: readonly MatchRange[]): MatchRange[] {
   return merged;
 }
 
+/** Every place one of the query's words occurs in `text`. */
+export function wordRanges(text: string, query: string): MatchRange[] {
+  const haystack = text.toLowerCase();
+  const ranges: MatchRange[] = [];
+  for (const term of new Set(query.trim().toLowerCase().split(/\s+/).filter(Boolean))) {
+    for (let index = haystack.indexOf(term); index !== -1; index = haystack.indexOf(term, index + term.length)) {
+      ranges.push([index, index + term.length]);
+    }
+  }
+  return mergeRanges(ranges);
+}
+
 export function scoreCommand(command: PaletteCommand, query: string): PaletteResult | null {
   const trimmed = query.trim();
   if (!trimmed) return { command, score: 0, ranges: [] };

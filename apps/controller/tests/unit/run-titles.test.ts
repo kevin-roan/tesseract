@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { parseRunTitle, runTitleArgs } from "../../src/services/run-titles";
+import { followUpTitleInput, parseRunTitle, runTitleArgs } from "../../src/services/run-titles";
 
 const reply = (result: unknown, isError = false) => JSON.stringify({ type: "result", is_error: isError, result });
 
@@ -16,6 +16,15 @@ describe("run titles", () => {
     expect(parseRunTitle(reply("   \n "))).toBeNull();
     expect(parseRunTitle(reply(42))).toBeNull();
     expect(parseRunTitle("not json")).toBeNull();
+  });
+
+  test("a follow-up is named from the title, the last turn and the new prompt", () => {
+    const input = followUpTitleInput("do this and deploy", { title: "Fix login", prompt: "what is left?", reply: `${"x".repeat(5_000)} push the relay` });
+    expect(input).toContain("<current_title>\nFix login\n");
+    expect(input).toContain("push the relay\n</last_reply>");
+    expect(input).toEndWith("<task>\ndo this and deploy\n</task>");
+    expect(input.length).toBeLessThan(2_500);
+    expect(followUpTitleInput("go", { title: null, prompt: "hi", reply: null })).toBe("<last_message>\nhi\n</last_message>\n<task>\ngo\n</task>");
   });
 
   test("the title call has no tools, no transcript and no settings", () => {

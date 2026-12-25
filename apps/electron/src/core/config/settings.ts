@@ -4,7 +4,7 @@ import { HOST_TAILNET_MODES, type HostTailnetMode } from "../../shared/contracts
 import { formatFeatureList, FEATURES_SETTINGS_KEY, resolveFeatures } from "../../shared/features";
 import { parseKeybindingOverrides, parseStroke, parseVimEscape } from "../../shared/keybindings";
 import { resolveCodeFontId, resolveInterfaceFontId } from "../../shared/fonts";
-import type { Appearance } from "../../shared/runtime";
+import type { Appearance, WindowKind, WindowZoom } from "../../shared/runtime";
 import { resolveThemeId } from "../../shared/themes";
 import {
   APPEARANCES,
@@ -37,6 +37,7 @@ export const SETTINGS_KEYS = {
   interfaceFont: "interfaceFont",
   codeFont: "codeFont",
   zoom: "zoom",
+  windowZoom: "windowZoom",
   sidebarWidth: "sidebarWidth",
   sidebarHidden: "sidebarHidden",
   hostShellAutostart: "host_shell_autostart",
@@ -72,6 +73,24 @@ export function stepZoom(current: number, direction: -1 | 0 | 1): number {
   return [...ZOOM_STEPS].reverse().find((step) => step < current - 1e-9) ?? ZOOM_MIN;
 }
 
+function parseWindowZoom(value: unknown): WindowZoom {
+  if (typeof value !== "object" || value === null || Array.isArray(value)) return {};
+  return Object.fromEntries(Object.entries(value).filter(([, zoom]) => isNumber(zoom)).map(([kind, zoom]) => [kind, clampZoom(zoom as number)]));
+}
+
+/** The chat preview cannot take the focus, so it follows the floating chat it opens from. */
+function zoomOwner(kind: WindowKind): WindowKind {
+  return kind === "preview" ? "float" : kind;
+}
+
+export function zoomForWindow(settings: Pick<AppSettings, "zoom" | "windowZoom">, kind: WindowKind): number {
+  return kind === "main" ? settings.zoom : (settings.windowZoom[zoomOwner(kind)] ?? DEFAULT_SETTINGS.zoom);
+}
+
+export function zoomPatch(settings: Pick<AppSettings, "windowZoom">, kind: WindowKind, zoom: number): Partial<AppSettings> {
+  return kind === "main" ? { zoom } : { windowZoom: { ...settings.windowZoom, [zoomOwner(kind)]: zoom } };
+}
+
 export function clampSidebarWidth(value: unknown): number {
   if (!isNumber(value)) return SIDEBAR_WIDTH_DEFAULT;
   return Math.min(SIDEBAR_WIDTH_MAX, Math.max(SIDEBAR_WIDTH_MIN, Math.round(value)));
@@ -95,6 +114,7 @@ export function settingsFromConfig(data: ConfigData): AppSettings {
     interfaceFont: resolveInterfaceFontId(data[SETTINGS_KEYS.interfaceFont]),
     codeFont: resolveCodeFontId(data[SETTINGS_KEYS.codeFont]),
     zoom: isNumber(zoom) ? clampZoom(zoom) : DEFAULT_SETTINGS.zoom,
+    windowZoom: parseWindowZoom(data[SETTINGS_KEYS.windowZoom]),
     sidebarWidth: clampSidebarWidth(data[SETTINGS_KEYS.sidebarWidth]),
     sidebarHidden: data[SETTINGS_KEYS.sidebarHidden] === true,
     hostShellAutostart: data[SETTINGS_KEYS.hostShellAutostart] === true,

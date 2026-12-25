@@ -1,6 +1,7 @@
 export const SIDEBAR_COMPOSER_LABELS = {
-  placeholder: "Ask Claude…",
+  placeholder: "Ask anything. @ files, $ skills, / commands",
   send: "Send (Ctrl+Enter)",
+  sendToWindow: "Send in a new chat window",
   projectTooltip: "Project for the new conversation",
   projectPillTooltip: "Project",
   noProject: "No project",

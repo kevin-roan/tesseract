@@ -6,4 +6,5 @@ export * from "./discovery";
 export * from "./pairing";
 export * from "./token-vault";
 export * from "./machines";
+export * from "./network";
 export * from "./direct";

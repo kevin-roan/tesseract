@@ -2,7 +2,7 @@ import type { SemanticColor, Tone } from "../../theme/colors";
 import type { IconName } from "../../theme/icons";
 
 export type ActivityKind = "agent" | "building" | "running" | "idle";
-export type ListTab = "all" | "active" | "idle";
+export type ListTab = "all" | "active" | "idle" | "hidden";
 export type ProjectTabId = "processes" | "builds" | "artifacts" | "files" | "git" | "sync" | "conversations" | "issues";
 export type GroupId = ActivityKind | "all";
 
@@ -28,6 +28,7 @@ export interface CardModel {
   commitWhen: string;
   tags: string[];
   confidential: ToneLabel | null;
+  hidden: boolean;
 }
 
 export interface CardGroup {

@@ -11,6 +11,14 @@ export const SPEECH_LOOKAHEAD = 3;
 export const SPEECH_START_TIMEOUT_MS = 8000;
 export const SPEECH_SETTINGS_DEBOUNCE_MS = 250;
 export const VOICES_TIMEOUT_MS = 8000;
+export const PIPER_STATUS_TTL_MS = 15_000;
+export const PIPER_STATUS_TIMEOUT_MS = 3000;
+export const PIPER_SYNTHESIS_TIMEOUT_MS = 20_000;
+/** Longer than the computer gives its model. */
+export const SPEECH_SCRIPT_TIMEOUT_MS = 35_000;
+/** Longer than the request's own timeout, which reports the better error. */
+export const PIPER_START_TIMEOUT_MS = 25_000;
+export const PIPER_POLL_MS = 1000;
 
 /** iOS speeds up much faster than its rate suggests once above normal. */
 export const IOS_FAST_RATE_FACTOR = 0.3;

@@ -7,7 +7,7 @@ import { scheduleOnRN } from "react-native-worklets";
 
 import type { WindowOrigin } from "@/features/floating-chat/hooks/use-window-frame";
 import type { FrameBounds } from "@/features/floating-chat/types";
-import { WINDOW_DRAG_SLOP, WINDOW_ENTER_SCALE, WINDOW_MARGIN } from "@/features/floating-chat/utils/constants";
+import { WINDOW_DRAG_SLOP, WINDOW_ENTER_SCALE, WINDOW_FADE_SPAN, WINDOW_MARGIN } from "@/features/floating-chat/utils/constants";
 
 import { useFloatingScreenStore } from "../store/floating-screen-store";
 import { BUBBLE_SIZE } from "../utils/constants";
@@ -77,7 +77,7 @@ export function useScreenFrame(enabled: boolean, aspect: number, origin: WindowO
     return {
       width: shown.width,
       height: shown.height,
-      opacity: p,
+      opacity: Math.max(0, Math.min(1, p / WINDOW_FADE_SPAN)),
       transform: [
         { translateX: interpolate(p, [0, 1], [fromX, shown.x]) },
         { translateY: interpolate(p, [0, 1], [fromY, shown.y]) },

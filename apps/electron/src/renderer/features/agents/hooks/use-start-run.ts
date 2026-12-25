@@ -1,4 +1,4 @@
-import type { AgentRun, StartAgentRun } from "@tesseract/protocol";
+import type { AgentRun, AgentRunMode, StartAgentRun } from "@tesseract/protocol";
 import { useCallback, useState } from "react";
 import { describeError } from "../../../app/connection";
 import { useApiClient } from "../../../app/data";
@@ -20,7 +20,10 @@ export interface StartRunInput extends StartChoice {
   prompt: string;
   projectId?: string | null;
   attachmentIds?: readonly string[];
+  brainContextIds?: readonly string[];
   resumeSessionId?: string | null;
+  needsMe?: boolean;
+  mode?: AgentRunMode;
   autoTitle?: boolean;
 }
 
@@ -29,16 +32,19 @@ export interface StartRunOptions {
   open?: boolean;
 }
 
-export function startRunBody({ prompt, projectId, attachmentIds, resumeSessionId, agent, providerId, model, effort, autoTitle }: StartRunInput): StartAgentRun {
+export function startRunBody({ prompt, projectId, attachmentIds, brainContextIds, resumeSessionId, needsMe, agent, providerId, model, effort, mode, autoTitle }: StartRunInput): StartAgentRun {
   return {
     prompt,
     ...(agent ? { agent } : {}),
     ...(providerId ? { providerId } : {}),
     ...(projectId ? { projectId } : {}),
     ...(attachmentIds && attachmentIds.length ? { attachmentIds: [...attachmentIds] } : {}),
+    ...(brainContextIds?.length ? { brainContextIds: [...brainContextIds] } : {}),
     ...(resumeSessionId ? { resumeSessionId } : {}),
+    ...(needsMe ? { needsMe } : {}),
     ...(model ? { model } : {}),
     ...(effort ? { effort } : {}),
+    ...(mode ? { mode } : {}),
     ...(autoTitle ? { autoTitle } : {}),
   };
 }
@@ -62,7 +68,7 @@ export function useStartRun() {
         cache.upsert(run);
         const ui = useAgentsUi.getState();
         if (!open) {
-          ui.openNew({ prompt: "" });
+          ui.openNew({ prompt: "", brainContexts: [], needsMe: false });
         } else {
           if (!input.resumeSessionId) ui.resetDraft();
           ui.selectStarted(run.id);

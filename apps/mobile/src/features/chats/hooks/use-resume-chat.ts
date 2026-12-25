@@ -2,6 +2,7 @@ import { useCallback, useMemo, useState } from "react";
 import { router } from "expo-router";
 import { forkSupport, type AgentRun } from "@tesseract/protocol";
 
+import type { BrainChat } from "@/features/brain/utils/contexts";
 import { useChatComposer, type ComposerFork } from "@/features/chat/hooks/use-chat-composer";
 import { useRunTools } from "@/features/sandbox/hooks/use-run-tools";
 import { useAgentRuns, useProjects } from "@/features/sandbox/hooks/use-sandbox-queries";
@@ -40,12 +41,17 @@ export function useResumeChat(sessionId: string) {
   /** Computers that cannot fork leave the field out of their runs. */
   const canFork = Boolean(sessionId && forkSupport(SESSION_AGENT) && runs.data?.some((run) => run.forkedFromSessionId !== undefined));
   const fork = useMemo<ComposerFork | null>(() => (forking ? { from: { sessionId }, sessionId } : null), [forking, sessionId]);
+  const brainChat = useMemo<BrainChat | null>(
+    () => (sessionId && !cleared && !forking ? { source: { sessionId }, runIds: [], sessionIds: [sessionId], used: [] } : null),
+    [sessionId, cleared, forking],
+  );
   const composer = useChatComposer({
     defaultProjectId: session?.projectId ?? null,
     resumeSessionId: cleared ? null : sessionId || null,
     fork,
     defaultAgent: SESSION_AGENT,
     resumeAccountId: session?.claudeAccountId ?? null,
+    brainChat,
     onStarted,
     onClear,
   });

@@ -14,13 +14,13 @@ describe("ReadAloudPreferences", () => {
     restores.push(overrideIpcFixtures({ app: { settings: () => DEFAULT_SETTINGS, updateSettings } }));
     renderRoutes([{ path: "*", element: <ReadAloudPreferences /> }], "/");
     const voice = await screen.findByRole("button", { name: "Voice" });
-    expect(voice.textContent).toBe("System default");
+    expect(voice.textContent).toBe("Automatic");
     await waitFor(() => {
       if (!screen.queryByRole("listbox")) fireEvent.click(voice);
-      expect(screen.getByRole("option", { name: "German · de" })).toBeTruthy();
+      expect(screen.getByRole("option", { name: "English (Great Britain) · en-gb" })).toBeTruthy();
     });
-    fireEvent.click(screen.getByRole("option", { name: "German · de" }));
-    await waitFor(() => expect(updateSettings).toHaveBeenCalledWith({ readAloudVoice: "de" }));
+    fireEvent.click(screen.getByRole("option", { name: "English (Great Britain) · en-gb" }));
+    await waitFor(() => expect(updateSettings).toHaveBeenCalledWith({ readAloudVoice: "en-gb" }));
   });
 
   it("says what to install when the computer can't speak", async () => {
@@ -28,5 +28,14 @@ describe("ReadAloudPreferences", () => {
     restores.push(overrideIpcFixtures({ speech: { voices } }));
     renderRoutes([{ path: "*", element: <ReadAloudPreferences /> }], "/");
     expect(await screen.findByText(/espeak-ng/)).toBeTruthy();
+  });
+
+  it("downloads a Piper voice and deletes it again", async () => {
+    renderRoutes([{ path: "*", element: <ReadAloudPreferences /> }], "/");
+    fireEvent.click(await screen.findByRole("button", { name: "Download" }));
+    expect(await screen.findByRole("button", { name: "In use" })).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Delete Lessac" }));
+    expect(await screen.findByRole("button", { name: "Download" })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Delete Lessac" })).toBeNull();
   });
 });

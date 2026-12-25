@@ -54,6 +54,7 @@ export default function InboxScreen() {
                   key={item.id}
                   item={item}
                   title={inbox.titleOf(item)}
+                  fork={inbox.forkOf(item)}
                   project={inbox.projectName(item.projectId)}
                   framework={inbox.frameworkOf(item.projectId)}
                   onPress={inbox.open}

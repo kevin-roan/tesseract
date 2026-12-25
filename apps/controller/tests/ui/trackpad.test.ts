@@ -58,6 +58,13 @@ afterEach(async () => {
 });
 
 describe("Trackpad", () => {
+  test("keeps iOS text selection off the pad", () => {
+    const { layer } = setup();
+    const event = new dom.Event("touchstart", { bubbles: true, cancelable: true });
+    layer.dispatchEvent(event as never);
+    expect(event.defaultPrevented).toBe(true);
+  });
+
   test("stays out of the way until enabled and hides its cursor when disabled", () => {
     const { trackpad, layer, cursor, received, touch } = setup();
     expect(layer.hidden).toBe(true);

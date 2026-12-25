@@ -5,6 +5,7 @@ import {
   attentionForRun,
   chatTitle,
   followUpIds,
+  forkLookup,
   isArchived,
   isFinal,
   matchesProjectFilter,
@@ -16,6 +17,7 @@ import {
   runTotalTokens,
   stateLabel,
   stateTone,
+  type ForkLookup,
   type ProjectNames,
 } from "../agents/model";
 import { isUnseenFinish, type SeenRuns } from "../agents/seen-runs";
@@ -95,6 +97,7 @@ export interface ChatsContext {
   seen: SeenRuns;
   claudeTitles: boolean;
   followUps: ReadonlySet<string>;
+  forkOf: ForkLookup;
   now: number;
 }
 
@@ -117,13 +120,15 @@ function lastLine(text: string | null | undefined): string {
 }
 
 export function chatsContext(input: Omit<ChatsInput, "filters" | "sessions">): ChatsContext {
+  const known = [...(input.runs ?? []), ...(input.archived ?? [])];
   return {
     names: projectNames(input.projects),
     badges: projectBadges(input.projects),
     attention: input.attention,
     seen: input.seen,
     claudeTitles: input.claudeTitles,
-    followUps: followUpIds([...(input.runs ?? []), ...(input.archived ?? [])]),
+    followUps: followUpIds(known),
+    forkOf: forkLookup(known, input.claudeTitles),
     now: input.now,
   };
 }
@@ -153,10 +158,12 @@ export function chatRow(run: AgentRun, ctx: ChatsContext): ChatRowItem {
     archived,
     unseen: !archived && isUnseenFinish(run, ctx.seen),
     attention: needsYou(run, ctx.attention),
+    needsMe: run.needsMe ?? false,
     time: formatRelativeTime(run.startedAt, ctx.now),
     timeTitle: started === null ? "" : new Date(started * 1000).toLocaleString(),
     meta: joinMeta(formatTokens(runTotalTokens(run)), runDuration(run, ctx.now)),
     followUp: ctx.followUps.has(run.id),
+    fork: ctx.forkOf(run),
     preview: lastLine(run.state === "failed" ? (run.error ?? run.result) : (run.result ?? run.error)),
     canArchive: !archived && !running,
     canUnarchive: archived,
@@ -424,7 +431,7 @@ export function overviewChats(input: ChatsInput): OverviewChatsData {
       ? recentChatRuns(history, input.now * 1000, (run) => needsYou(run, input.attention))
       : history;
   const archived = input.archived?.filter(isArchived) ?? null;
-  const ctx = chatsContext({ ...input, runs, archived });
+  const ctx = chatsContext({ ...input, archived });
   const projects = projectRows(input.projects ?? [], history ?? [], input.sessions, filters.query, ctx);
   const groups = filters.view === "chats" ? groupChats(filterChats(filters, runs, archived, ctx), filters.grouping, ctx) : [];
   const total = filters.view === "chats" ? groups.reduce((sum, group) => sum + group.items.length, 0) : projects.length;

@@ -41,6 +41,7 @@ const NAMED: Record<keyof typeof T, ShortcutDefinition> = {
   goOverview: { title: T.goOverview, group: "navigation", bindings: [] },
   goInbox: { title: T.goInbox, group: "navigation", bindings: prefix("Shift+I") },
   goChats: { title: T.goChats, group: "navigation", bindings: prefix("s") },
+  goBrain: { title: T.goBrain, group: "navigation", bindings: prefix("Shift+B") },
   goProjects: { title: T.goProjects, group: "navigation", bindings: prefix("Shift+P") },
   goIssues: { title: T.goIssues, group: "navigation", bindings: [] },
   goShell: { title: T.goShell, group: "navigation", bindings: [] },

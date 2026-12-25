@@ -3,13 +3,13 @@ import { ROUTE } from "../../shared/routes";
 import { IpcError } from "../../shared/ipc-types";
 import { IPC_LABELS, WINDOW_LABELS } from "../labels";
 import { trackRendererLoad } from "../services/idle";
-import { currentSettings } from "../services/settings";
 import { keepBorderless } from "./compositor-border";
 import { FLOAT_WINDOW, TRANSPARENT_BACKGROUND } from "./config";
 import { applyCapsule, isCollapsed, markCollapsed } from "./floating-capsule";
 import { closeChatPreview, toggleChatPreview } from "./preview-window";
 import { baseWindowOptions, focusWindow, loadRoute } from "./manager";
 import { emitWindowState } from "./state";
+import { initWindowZoom } from "./zoom";
 
 let floating: BrowserWindow | null = null;
 
@@ -63,7 +63,7 @@ export async function openFloatingWindow(runId?: string): Promise<BrowserWindow>
     closeChatPreview();
   });
   window.on("hide", closeChatPreview);
-  window.webContents.setZoomFactor(currentSettings().zoom);
+  initWindowZoom(window, "float");
   window.once("ready-to-show", () => window.show());
   await loadRoute(window, ROUTE.float(runId));
   return window;

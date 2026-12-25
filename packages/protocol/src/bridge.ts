@@ -16,6 +16,7 @@ export const PAGE_MESSAGES = {
   desktopState: "desktop-state",
   desktopNeedTicket: "desktop-need-ticket",
   desktopCommand: "tesseract-desktop-command",
+  deviceCommand: "tesseract-device-command",
   reconnect: "tesseract-reconnect",
   inputMode: "tesseract-input-mode",
   insets: "tesseract-insets",
@@ -73,3 +74,28 @@ export type DesktopPageCommand =
   | { kind: "key"; key: string; modifiers: string[] }
   | { kind: "text"; text: string }
   | { kind: "zoom-reset" };
+
+/** Hardware keys an app toolbar can press on the Android and iOS screen pages. */
+export const DEVICE_PAGE_KEYS = ["back", "home", "app_switch", "power"] as const;
+export type DevicePageKey = (typeof DEVICE_PAGE_KEYS)[number];
+
+/** `android-state` / `ios-state` payload. Pages from before `DevicePageCommand` send only `state` and `reason`. */
+export type DevicePageState = {
+  state: PageState;
+  /** The page takes `DevicePageCommand`s, so the app can draw the key bar itself. */
+  commands: boolean;
+  reason: string | null;
+  deviceName: string | null;
+  width: number | null;
+  height: number | null;
+};
+
+/**
+ * App → page commands: native `window.tesseract.device(command)`, web `{ type: "tesseract-device-command", command }`.
+ * `key-bar` shows or hides the page's own key bar.
+ */
+export type DevicePageCommand =
+  | { kind: "key-bar"; visible: boolean }
+  | { kind: "key"; key: DevicePageKey }
+  | { kind: "rotate" }
+  | { kind: "keyboard"; open: boolean };

@@ -1,8 +1,12 @@
+import type { TesseractClient } from "@tesseract/client";
+import { PIPER_VOICE_PREFIX, resolveReadAloudVoice, type TtsStatus } from "@tesseract/protocol";
+
 import { useMicrophoneStore } from "../store/microphone-store";
 import { useSpeechSettingsStore } from "../store/speech-settings-store";
 import { IDLE_SPEECH, type SpeechState, useSpeechStore } from "../store/speech-store";
-import type { SpeechPlayer, SpeechStatus, SpeechVoice } from "../types";
+import type { SpeechPlayer, SpeechScriptWriter, SpeechStatus, SpeechVoice } from "../types";
 import {
+  PIPER_START_TIMEOUT_MS,
   SPEECH_ERRORS,
   SPEECH_EVENTS,
   SPEECH_LOOKAHEAD,
@@ -12,8 +16,11 @@ import {
 } from "../utils/engine-constants";
 import { toSpeechChunks } from "../utils/speakable";
 import { toSpeechVoices } from "../utils/native-voices";
+import { piperSpeech } from "./piper-speech";
+import { piperStatus } from "./piper-status";
 import { holdAudioSession, releaseAudioSession } from "./speech-audio-session";
 import { speechModule, utteranceOptions, type UtteranceOptions, whenSpeechReady } from "./speech-native";
+import { speechSource } from "./speech-source";
 
 /** A message being read, and how far it got. */
 type Reading = {
@@ -28,6 +35,9 @@ type Reading = {
   paused: boolean;
   /** A voice that failed, so the default one is used instead. */
   rejectedVoice: string | null;
+  /** The computer the reply is on, and its Piper voices; both null to read with the device. */
+  client: TesseractClient | null;
+  tts: TtsStatus | null;
 };
 
 /** What was handed to the system since it was last silenced. Events for anything else are stale. */
@@ -43,6 +53,8 @@ const idPrefix = `speech-${Date.now().toString(36)}-`;
 
 let reading: Reading | null = null;
 let batch: Batch | null = null;
+/** Waiting for what to say; nothing is being read meanwhile. */
+let preparing: { id: string; aborter: AbortController } | null = null;
 let sequence = 0;
 let closing: Promise<unknown> = Promise.resolve();
 let startTimer: Timer | undefined;
@@ -67,15 +79,25 @@ function publishReading(target: Reading): void {
   });
 }
 
+const isPiper = ({ voice }: UtteranceOptions) => voice?.startsWith(PIPER_VOICE_PREFIX) === true;
+
 function silence(): void {
   clearTimeout(startTimer);
   clearTimeout(settingsTimer);
-  if (!batch || !speechModule) return;
+  if (!batch) return;
+  const { options } = batch;
   batch = null;
-  closing = speechModule.stop().catch(() => undefined);
+  if (isPiper(options)) void piperSpeech.stop();
+  else if (speechModule) closing = speechModule.stop().catch(() => undefined);
+}
+
+function cancelPreparing(): void {
+  preparing?.aborter.abort();
+  preparing = null;
 }
 
 function end(state: SpeechState): void {
+  cancelPreparing();
   silence();
   releaseAudioSession();
   reading = null;
@@ -89,32 +111,45 @@ function finish(): void {
   end(IDLE_SPEECH);
 }
 
-function currentOptions({ rejectedVoice }: Reading): UtteranceOptions {
+function currentOptions({ rejectedVoice, client, tts }: Reading): UtteranceOptions {
   const settings = useSpeechSettingsStore.getState();
-  return utteranceOptions(settings.voiceId === rejectedVoice ? { ...settings, voiceId: null } : settings);
+  const { piper, device } = resolveReadAloudVoice(settings.voiceId, client ? tts : null);
+  if (piper) return { rate: settings.rate, pitch: settings.pitch, volume: settings.volume, voice: `${PIPER_VOICE_PREFIX}${piper}` };
+  return utteranceOptions({ ...settings, voiceId: device === rejectedVoice ? null : device });
 }
 
 function recover(target: Reading, failed: Batch, message: string): void {
-  if (!failed.options.voice) return fail(target.id, message);
-  target.rejectedVoice = failed.options.voice;
+  if (isPiper(failed.options) && speechModule) target.tts = null;
+  else if (failed.options.voice && !isPiper(failed.options)) target.rejectedVoice = failed.options.voice;
+  else return fail(target.id, message);
   void readOn(target);
 }
 
 function expectStart(target: Reading, current: Batch): void {
   clearTimeout(startTimer);
-  startTimer = setTimeout(() => {
-    if (batch === current) recover(target, current, SPEECH_ERRORS.timeout);
-  }, SPEECH_START_TIMEOUT_MS);
+  startTimer = setTimeout(
+    () => {
+      if (batch === current) recover(target, current, SPEECH_ERRORS.timeout);
+    },
+    isPiper(current.options) ? PIPER_START_TIMEOUT_MS : SPEECH_START_TIMEOUT_MS,
+  );
+}
+
+function say(target: Reading, id: string, text: string, options: UtteranceOptions): Promise<unknown> {
+  if (isPiper(options) && target.client) {
+    const voice = options.voice!.slice(PIPER_VOICE_PREFIX.length);
+    return piperSpeech.speak(target.client, id, text, { voice, rate: options.rate ?? 1, volume: options.volume ?? 1 });
+  }
+  return speechModule ? speechModule.speak(id, text, options) : Promise.reject(new Error(SPEECH_ERRORS.unavailable));
 }
 
 function enqueue(target: Reading, current: Batch): void {
-  if (!speechModule) return;
   while (current.next < target.chunks.length && current.next < target.index + SPEECH_LOOKAHEAD) {
     const index = current.next++;
     const base = index === target.index ? target.offset : 0;
     const id = `${idPrefix}${++sequence}`;
     current.utterances.set(id, { index, base });
-    speechModule.speak(id, target.chunks[index].slice(base), current.options).catch(() => {
+    say(target, id, target.chunks[index].slice(base), current.options).catch(() => {
       if (batch === current) recover(target, current, SPEECH_ERRORS.failed);
     });
   }
@@ -128,7 +163,7 @@ async function readOn(target: Reading): Promise<void> {
   publishReading(target);
   expectStart(target, current);
   await closing;
-  await whenSpeechReady();
+  if (!isPiper(current.options)) await whenSpeechReady();
   if (batch !== current) return;
   await holdAudioSession();
   if (batch === current) enqueue(target, current);
@@ -179,8 +214,16 @@ function onSettingsChange(): void {
 }
 
 function connect(): void {
-  if (connected || !speechModule) return;
+  if (connected) return;
   connected = true;
+  piperSpeech.addListener(SPEECH_EVENTS.started, ({ id }) => onSpoken(id, 0));
+  piperSpeech.addListener(SPEECH_EVENTS.done, ({ id }) => onDone(id));
+  piperSpeech.addListener(SPEECH_EVENTS.error, ({ id }) => {
+    const found = locate(id);
+    if (found) recover(found.target, found.current, SPEECH_ERRORS.failed);
+  });
+  useSpeechSettingsStore.subscribe(onSettingsChange);
+  if (!speechModule) return;
   speechModule.addListener(SPEECH_EVENTS.started, ({ id }) => onSpoken(id, 0));
   speechModule.addListener(SPEECH_EVENTS.boundary, ({ id, charIndex }) => onSpoken(id, charIndex));
   speechModule.addListener(SPEECH_EVENTS.done, ({ id }) => onDone(id));
@@ -191,31 +234,54 @@ function connect(): void {
     const found = locate(id);
     if (found) recover(found.target, found.current, SPEECH_ERRORS.failed);
   });
-  useSpeechSettingsStore.subscribe(onSettingsChange);
 }
 
-function toReading(id: string, chunks: string[]): Reading {
+function toReading(id: string, chunks: string[], client: TesseractClient | null): Reading {
   let length = 0;
   const starts = chunks.map((chunk) => {
     const start = length;
     length += chunk.length;
     return start;
   });
-  return { id, chunks, starts, length, index: 0, offset: 0, started: false, paused: false, rejectedVoice: null };
+  return { id, chunks, starts, length, index: 0, offset: 0, started: false, paused: false, rejectedVoice: null, client, tts: null };
 }
 
-async function play(id: string, markdown: string): Promise<void> {
-  if (!speechModule) return fail(id, SPEECH_ERRORS.unavailable);
+/** The words to read, or the reply as it is written when that fails; null once cancelled. */
+async function prepare(id: string, markdown: string, write: SpeechScriptWriter): Promise<string | null> {
+  const current = { id, aborter: new AbortController() };
+  end({ ...IDLE_SPEECH, activeId: id, status: "loading" });
+  preparing = current;
+  const script = await write(current.aborter.signal).catch(() => "");
+  if (preparing !== current) return null;
+  preparing = null;
+  return script.trim() ? script : markdown;
+}
+
+async function play(id: string, markdown: string, write?: SpeechScriptWriter): Promise<void> {
+  const client = speechSource();
+  if (!speechModule && !client) return fail(id, SPEECH_ERRORS.unavailable);
   if (useMicrophoneStore.getState().busy) return;
   connect();
+  cancelPreparing();
   silence();
-  const chunks = toSpeechChunks(markdown);
+  const text = write ? await prepare(id, markdown, write) : markdown;
+  if (text === null) return;
+  const chunks = toSpeechChunks(text);
   if (chunks.length === 0) return fail(id, SPEECH_ERRORS.empty);
-  reading = toReading(id, chunks);
-  await readOn(reading);
+  const target = toReading(id, chunks, client);
+  reading = target;
+  if (client) {
+    publishReading(target);
+    const tts = await piperStatus(client);
+    if (reading !== target) return;
+    target.tts = tts;
+    if (target.paused) return;
+  }
+  await readOn(target);
 }
 
 function pause(): void {
+  if (preparing) return end(IDLE_SPEECH);
   if (!reading || reading.paused) return;
   silence();
   releaseAudioSession();
@@ -238,8 +304,9 @@ function skip(sentences: number): void {
   else void readOn(reading);
 }
 
-async function toggle(id: string, markdown: string): Promise<void> {
-  if (reading?.id !== id) return play(id, markdown);
+async function toggle(id: string, markdown: string, write?: SpeechScriptWriter): Promise<void> {
+  if (preparing?.id === id) return end(IDLE_SPEECH);
+  if (reading?.id !== id) return play(id, markdown, write);
   if (reading.paused) return continueReading();
   pause();
 }

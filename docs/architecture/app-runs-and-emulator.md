@@ -493,6 +493,11 @@ app does not retry on its own) and `android-need-ticket` like the VNC page (blue
 frames are decoded with `createImageBitmap` (else `<img>`), only the newest pending frame is
 drawn, so it works in iOS WKWebView over plain http.
 
+The state message also carries `commands: true`, `deviceName`, `width` and `height`. When the app sees `commands`, it hides
+the page's bottom bar and draws its own toolbar, driving the page with `window.tesseract.device(command)` (framed:
+`tesseract-device-command`): `key-bar`, `key` (back, home, app_switch, power), `rotate` and `keyboard`. A page from an
+older host sends no `commands` and keeps its own bar.
+
 ### 2.5 iOS Simulator (macOS host)
 
 The host daemon also drives the iOS Simulator on a Mac (`TESSERACT_IOS=1`): `/v1/ios`, `/v1/ios/simulator`,

@@ -27,6 +27,22 @@
   min-width: 0;
 }
 
+.headerText {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: flex-start;
+  min-width: 0;
+}
+
+.headerLine {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  min-width: 0;
+}
+
 .headerProject {
   flex: 1 1 0;
   min-width: 0;
@@ -46,12 +62,8 @@
 .headerEnd {
   display: flex;
   align-items: center;
-  gap: 2px;
+  gap: 6px;
   flex: none;
-}
-
-.stopButton.stopButton {
-  min-height: 28px;
 }
 
 .sync {
@@ -83,11 +95,8 @@
 .notices {
   display: flex;
   flex-direction: column;
-  gap: 8px;
-  width: 100%;
-  max-width: var(--chat-width);
-  margin: 0 auto;
-  padding: 12px 24px 0 24px;
+  gap: 6px;
+  padding-bottom: 4px;
 }
 
 .noticeItem {

@@ -19,11 +19,18 @@ export function useNewChat(redacted: boolean) {
 
   const sharedCount = useIslandStore((state) => state.sharedItems.length);
   const takeShared = useIslandStore((state) => state.takeSharedItems);
-  const { drop, project } = composer;
+  const { drop, project, brain } = composer;
   const attachShared = useCallback(() => drop(takeShared()), [drop, takeShared]);
   const shown = useMemo(
-    () => (redacted && project?.id ? { ...composer, project: { ...project, label: FLOATING_CHAT_COPY.hidden } } : composer),
-    [redacted, composer, project],
+    () =>
+      redacted
+        ? {
+            ...composer,
+            project: project?.id ? { ...project, label: FLOATING_CHAT_COPY.hidden } : project,
+            brain: { ...brain, picked: brain.picked.map((context) => ({ ...context, title: FLOATING_CHAT_COPY.hidden })) },
+          }
+        : composer,
+    [redacted, composer, project, brain],
   );
 
   return { composer: shown, sharedCount, attachShared };

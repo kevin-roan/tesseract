@@ -2,7 +2,7 @@ import type { TailnetFileTarget, TailnetWaitingFile } from "@tesseract/protocol"
 
 import * as Tailnet from "@/modules/tesseract-tailnet";
 
-import { TailnetUnavailableError } from "../utils/errors";
+import { TailnetUnavailableError, taildropSendError } from "../utils/errors";
 
 function requireNetwork(): void {
   if (!Tailnet.isTailnetAvailable()) throw new TailnetUnavailableError();
@@ -15,7 +15,11 @@ export async function taildropTargets(): Promise<TailnetFileTarget[]> {
 
 export async function taildropSend(peerId: string, uri: string, name: string): Promise<void> {
   requireNetwork();
-  await Tailnet.sendFile(peerId, uri, name);
+  try {
+    await Tailnet.sendFile(peerId, uri, name);
+  } catch (error) {
+    throw taildropSendError(error);
+  }
 }
 
 export async function taildropWaiting(): Promise<TailnetWaitingFile[]> {

@@ -13,7 +13,6 @@ import { INBOX_LABELS as L } from "../../features/inbox/labels";
 import { usePageHeader } from "../../shell/header-store";
 import { FilterMenu } from "../overview/chats/FilterMenu";
 import { HeaderActions } from "../projects/HeaderActions";
-import { SessionTranscriptDialog } from "../projects/tabs/conversations/SessionTranscriptDialog";
 import { InboxRow } from "./InboxRow";
 import styles from "./InboxPage.module.css";
 
@@ -89,7 +88,6 @@ export default function InboxPage() {
           <InboxState page={page} />
         </div>
       )}
-      {page.transcript ? <SessionTranscriptDialog session={page.transcript} onClose={page.closeTranscript} /> : null}
     </>
   );
 }

@@ -92,6 +92,7 @@ describe("chat screens", () => {
     await act(async () => result.current.composer.send());
     await waitFor(() => expect(result.current.runId).toBe("run_resumed"));
     expect(fake.startAgentRun).toHaveBeenCalledWith({
+      autoTitle: true,
       prompt: "Keep going",
       agent: "claude",
       mode: "bypassPermissions",

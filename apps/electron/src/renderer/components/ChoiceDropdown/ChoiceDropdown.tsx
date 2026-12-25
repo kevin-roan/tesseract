@@ -1,9 +1,10 @@
 import { useId } from "react";
 import { cx } from "../../lib/cx";
-import { Floating, MenuItem } from "../ActionMenu";
+import { Floating } from "../ActionMenu";
 import { Tooltip } from "../Tooltip";
 import { CARET_PATH, CARET_SIZE } from "./constants";
-import { choiceLabel, type ChoiceOption } from "./model";
+import { ChoiceItem } from "./ChoiceItem";
+import { choiceLabel, type ChoiceDetails, type ChoiceOption } from "./model";
 import { useChoiceDropdown } from "./use-choice-dropdown";
 import styles from "./ChoiceDropdown.module.css";
 
@@ -20,6 +21,7 @@ export interface ChoiceDropdownProps<T extends string = string> {
   className?: string;
   /** Options name projects or accounts: blank in incognito. */
   redact?: boolean;
+  details?: ChoiceDetails<T>;
 }
 
 export function ChoiceDropdown<T extends string = string>({
@@ -32,6 +34,7 @@ export function ChoiceDropdown<T extends string = string>({
   disabled = false,
   className,
   redact = false,
+  details,
 }: ChoiceDropdownProps<T>) {
   const listId = useId();
   const dropdown = useChoiceDropdown(options, value, onChange);
@@ -70,18 +73,15 @@ export function ChoiceDropdown<T extends string = string>({
         ignoreRef={dropdown.triggerRef}
       >
         {options.map((option) => (
-          <MenuItem
+          <ChoiceItem
             key={option.id}
-            role="option"
-            aria-selected={option.id === dropdown.selected}
-            label={option.label}
-            icon={option.icon}
-            iconColor={option.iconColor}
+            option={option}
             selected={option.id === dropdown.selected}
-            disabled={option.disabled}
-            showCheck
             redact={redact}
-            onClick={() => dropdown.pick(option.id)}
+            details={details}
+            expanded={option.id === dropdown.expanded}
+            onPick={dropdown.pick}
+            onToggleDetails={dropdown.toggleDetails}
           />
         ))}
       </Floating>

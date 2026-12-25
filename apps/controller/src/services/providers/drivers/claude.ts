@@ -38,6 +38,7 @@ export const claudeDriver: AgentDriver = {
       effort: run.effort,
       attachments: run.attachments,
       uploadsDir: run.uploadsDir,
+      context: options.context,
       confidential: options.confidential,
       unattended: options.unattended,
     });
